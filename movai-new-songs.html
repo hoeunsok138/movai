@@ -1200,6 +1200,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
         <button type="button" data-lang-val="kh" data-i18n="langNameKh">ខ្មែរ</button>
       </div>
     </div>
+    <div id="autoRepairStatus" style="padding:10px 20px 2px;font-size:12px;line-height:1.5;color:#a3e635;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">&#9679; Auto-Repair &middot; ON &mdash; last check &hellip;</div>
     <div class="menu-sep"></div>
     <div class="menu-user" id="menuUser" hidden></div>
     <a href="movai-new-profile.html" id="menuSignIn" data-i18n="menuSignIn">Sign In</a>
@@ -2019,6 +2020,21 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
           er.textContent = job.failMsg || t("genFailed");
           sub.appendChild(er);
           row.appendChild(acts);
+        } else if (job.state === "partial") {
+          /* One song arrived, the other did not — the row says so, with
+             the recovery result (or the "trying…" line while checking).
+             The finished song above keeps working; Dismiss clears it. */
+          var mn = document.createElement("span");
+          mn.className = "c-err";
+          mn.textContent = job.missingNote || t("genFailed");
+          sub.appendChild(mn);
+          var dis = document.createElement("button");
+          dis.type = "button";
+          dis.className = "minibtn";
+          dis.textContent = "Dismiss";
+          dis.addEventListener("click", function(){ removePending(job); renderCreating(); });
+          acts.appendChild(dis);
+          row.appendChild(acts);
         } else {
           var secs = document.createElement("span");
           secs.className = "secs";
@@ -2065,6 +2081,111 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
       }
     });
   }, 1000);
+  /* ---- song-missing detection + recovery (Auto-Repair) ----
+     Suno generates 2 clips per generation; sometimes only 1 arrives.
+     When a generation finishes with a song missing, the row must SAY
+     so (never silence): first "Song 2 is missing — trying to recover
+     it…", then POST /api/public/song-recovery-check {taskId, email}
+     (a pure read — it never costs credits) and render the result. A
+     recovered song appears like any finished song and the robot
+     announces it. If not recovered, the server's own missing[].reason
+     is shown plainly; when the server gives no reason we say so —
+     never a made-up reason. If the endpoint is not live yet, the call
+     fails silently and the no-reason line is shown. */
+  function arRobot(){
+    try { return window.MovaiAutoRepair || null; } catch (e) { return null; }
+  }
+  function missingSlots(job){
+    var out = [];
+    (job.slots || []).forEach(function(slot, i){ if (!slot || !slot.url) out.push(i); });
+    return out;
+  }
+  function missingLabel(idxs){
+    if (idxs.length === 2) return "Both songs";
+    return "Song " + (idxs[0] + 1);
+  }
+  function serverMissingReason(job){
+    try {
+      var m = job.serverMissing;
+      if (m && m.length && m[0] && typeof m[0].reason === "string" && m[0].reason) return m[0].reason;
+    } catch (e) {}
+    return "";
+  }
+  function checkSongRecovery(job){
+    if (!job || job.recoveryChecked) return;
+    job.recoveryChecked = true;
+    savePendingGens(email, pendingJobs);
+    var ar = arRobot();
+    /* The robot TALKS while it works: the missing-song script, phrase
+       after phrase (bilingual, typewriter), looping until the answer. */
+    try {
+      if (ar && ar.robotSpeak) ar.robotSpeak("songRecovering", { kind: "working", loop: true });
+      else if (ar && ar.robotWorking) ar.robotWorking("Bringing your song back…");
+    } catch (e) {}
+    apiPost("/api/public/song-recovery-check", { taskId: job.jobId, email: job.email }, 30000).then(function(d){
+      if (!job || job.state !== "partial") return;
+      if (d && d.ok !== false && d.recovered === true) {
+        var rec = [];
+        try { rec = Array.isArray(d.songs) ? normSongs({ songs: d.songs }) : []; } catch (e) {}
+        rec.forEach(function(s){
+          if (!s || !s.url) return;
+          var idxs = missingSlots(job);
+          if (!idxs.length) return;
+          var idx = idxs[0];
+          var slot = job.slots[idx];
+          slot.url = s.url; slot.streamUrl = s.streamUrl || ""; slot.title = s.title || job.title;
+          slot.audioId = s.audioId || ""; slot.taskId = s.taskId || ""; slot.image = s.image || "";
+          slot.done = true;
+          finishedUrls[playUrl(s.url)] = true;
+          /* Save now, but do NOT refresh the list yet — the song must
+             POP UP right after the robot's final phrase, not before. */
+          saveSongToHistory(s, { jobId: job.jobId, idx: idx, email: job.email,
+            title: job.title, model: job.model, style: job.style, lyrics: job.lyrics
+          }).then(function(ok){ slot.saved = ok === true; });
+          if (job.mode === "cover") coverVocalCheckFor(job, slot);
+        });
+        try { if (ar && ar.recordFix) ar.recordFix("Song recovered"); } catch (e) {}
+        /* The final phrase types out first; the list refreshes the
+           moment it finishes, so the user sees the song appear. */
+        var showRecovered = function(){
+          if (!job || job.state !== "partial") return;
+          job.state = "done";
+          removePending(job);
+          renderCreating();
+          loadSongsQuiet();
+        };
+        if (ar && ar.robotSpeak) {
+          ar.robotSpeak("songRecovered", { kind: "done", onDone: showRecovered });
+        } else {
+          try { if (ar && ar.robotDone) ar.robotDone("Fixed! Your song is back!"); } catch (e) {}
+          showRecovered();
+        }
+        /* Safety net: if the speech is ever interrupted, the song still
+           appears within 20s instead of staying hidden. */
+        setTimeout(function(){ if (job && job.state === "partial") showRecovered(); }, 20000);
+        return;
+      }
+      var reason = "";
+      try {
+        if (d && Array.isArray(d.missing) && d.missing.length && d.missing[0] && d.missing[0].reason) reason = String(d.missing[0].reason);
+        else if (d && typeof d.reason === "string" && d.reason) reason = d.reason;
+      } catch (e) {}
+      if (!reason) reason = serverMissingReason(job);
+      var idxs = missingSlots(job);
+      job.missingNote = missingLabel(idxs) + " could not be saved: " + (reason || "the provider gave no reason");
+      savePendingGens(email, pendingJobs);
+      renderCreating();
+    }).catch(function(){
+      /* Endpoint not live yet / network blip: fail silently — the row
+         keeps the honest no-reason line instead of a made-up cause. */
+      if (!job || job.state !== "partial") return;
+      var reason2 = serverMissingReason(job);
+      var idxs2 = missingSlots(job);
+      job.missingNote = missingLabel(idxs2) + " could not be saved: " + (reason2 || "the provider gave no reason");
+      savePendingGens(email, pendingJobs);
+      renderCreating();
+    });
+  }
   function pollJob(job){
     if (job.state !== "creating") return;
     if (Date.now() - (job.startedAt || Date.now()) > 10 * 60 * 1000) {
@@ -2089,6 +2210,11 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
         job.state = "failed"; job.failMsg = cleanErr(j.error);
         removePending(job); renderCreating(); return;
       }
+      /* Task-level missing list from the server (only present when a
+         song is missing/unrecoverable) — its reason is the honest one
+         to show if recovery fails. Absent when the endpoint is not
+         live yet: everything below still works without it. */
+      if (j && Array.isArray(j.missing) && j.missing.length) { job.serverMissing = j.missing; }
       var songs = normSongs(j);
       songs.slice(0, 2).forEach(function(s, i){
         var slot = job.slots[i];
@@ -2112,6 +2238,25 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
       var done = st === "done" || st === "complete" || st === "completed" ||
         st === "succeeded" || st === "success" || st === "finished" || j.done === true;
       if (done) {
+        var miss = missingSlots(job);
+        if (miss.length) {
+          /* Generation finished with a song missing — do NOT drop the
+             row silently. Keep it as "partial" and try to recover it. */
+          job.state = "partial";
+          if (!job.recoveryChecked) {
+            job.missingNote = missingLabel(miss) + (miss.length === 2 ? " are missing — trying to recover them…" : " is missing — trying to recover it…");
+            savePendingGens(email, pendingJobs);
+            renderCreating();
+            checkSongRecovery(job);
+          } else {
+            /* Already checked (e.g. after a reload): keep the row with
+               its final note instead of calling the endpoint again. */
+            if (!job.missingNote) job.missingNote = missingLabel(miss) + " could not be saved: " + (serverMissingReason(job) || "the provider gave no reason");
+            savePendingGens(email, pendingJobs);
+            renderCreating();
+          }
+          return;
+        }
         job.state = "done";
         // A save that failed (offline moment) gets one fresh retry now —
         // same stable id, fresh ts, so the server merges it, never dupes.
@@ -4177,7 +4322,18 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
     pendingJobs = loadPendingGens(email);
     pendingJobs.forEach(function(job){
       if (!job.slots || job.slots.length !== 2) job.slots = [{}, {}];
-      job.state = "creating";
+      /* A "partial" job (1 of 2 songs, recovery already checked) stays
+         partial after a reload — it is shown, not re-polled. EXCEPT when
+         its note is still the "trying to recover…" line: the check was
+         still in flight when the page went away, so re-run it instead
+         of showing "trying…" forever. The check is read-only, so
+         re-running it never costs credits. */
+      if (job.state === "partial" && job.missingNote && job.missingNote.indexOf("trying to recover") >= 0) {
+        job.state = "creating";
+        job.recoveryChecked = false;
+      } else if (job.state !== "partial") {
+        job.state = "creating";
+      }
     });
     renderCreating();
     pendingJobs.forEach(function(job){ pollJob(job); });

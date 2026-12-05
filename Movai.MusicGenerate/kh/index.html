@@ -370,6 +370,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
       <button type="button" data-lang-val="kh" data-i18n="langNameKh">Khmer</button>
     </div>
 
+    <div id="autoRepairStatus" style="padding:10px 20px 2px;font-size:12px;line-height:1.5;color:#a3e635;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">&#9679; Auto-Repair &middot; ON &mdash; last check &hellip;</div>
     <div class="menu-sep"></div>
     <a href="/movai-new-profile.html" id="menuSignIn" data-i18n="menuSignIn">Sign In</a>
     <button class="btn-ghost" id="menuSignOut" type="button" hidden data-i18n="menuSignOut">Sign Out</button>
@@ -2275,6 +2276,77 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
     });
     crossMatchList(); /* a cross-page song may now match the fresh rows */
   }
+  /* ---- direct-return missing song (Auto-Repair) ----
+     Sometimes the generation answers at once with only 1 of the 2
+     songs. Say so under the results and try the recovery check — the
+     same read-only endpoint My Songs uses (never costs credits). A
+     recovered song is saved and shown with the others; if it cannot
+     be recovered, the server's own reason is shown, or "the provider
+     gave no reason" when there is none. Endpoint not live yet: the
+     call fails silently and the no-reason line is shown. */
+  function checkDirectMissing(j, firstSong, meta){
+    try {
+      var taskId = (j && (j.taskId || j.task_id)) || (firstSong && firstSong.taskId) || "";
+      resultNote.hidden = false;
+      if (!taskId) {
+        resultNote.textContent = "Song 2 is missing — the provider gave no reason";
+        return;
+      }
+      resultNote.textContent = "Song 2 is missing — trying to recover it…";
+      var ar = null;
+      try { ar = window.MovaiAutoRepair || null; } catch (e) {}
+      /* The robot TALKS while it works: the missing-song script, phrase
+         after phrase (bilingual, typewriter), looping until the answer. */
+      try {
+        if (ar && ar.robotSpeak) ar.robotSpeak("songRecovering", { kind: "working", loop: true });
+        else if (ar && ar.robotWorking) ar.robotWorking("Bringing your song back…");
+      } catch (e) {}
+      apiPost("/api/public/song-recovery-check", { taskId: taskId, email: meta.email }, 30000).then(function(d){
+        if (d && d.ok !== false && d.recovered === true) {
+          var rec = [];
+          try { rec = Array.isArray(d.songs) ? normSongs({ songs: d.songs }) : []; } catch (e) {}
+          /* The final phrase types out first; the recovered song pops
+             into the results the moment it finishes. */
+          var showRecovered = function(){
+            if (rec.length) {
+              var all = [firstSong].concat(rec).slice(0, 2);
+              var m2 = { jobId: "direct_" + Date.now().toString(36), email: meta.email,
+                title: meta.title, model: meta.model, style: meta.style, lyrics: meta.lyrics };
+              rec.forEach(function(s, k){
+                saveSongToHistory(s, { jobId: m2.jobId, idx: k + 1, email: meta.email,
+                  title: meta.title, model: meta.model, style: meta.style, lyrics: meta.lyrics }).catch(function(){});
+              });
+              saveLastSongs(meta.title, meta.model, all);
+              renderResults(all, false);
+            }
+            resultNote.hidden = false;
+            resultNote.textContent = "Song 2 recovered";
+          };
+          try { if (ar && ar.recordFix) ar.recordFix("Song recovered"); } catch (e) {}
+          if (ar && ar.robotSpeak) {
+            ar.robotSpeak("songRecovered", { kind: "done", onDone: showRecovered });
+          } else {
+            try { if (ar && ar.robotDone) ar.robotDone("Fixed! Your song is back!"); } catch (e) {}
+            showRecovered();
+          }
+          /* Safety net: if the speech is ever interrupted, the song
+             still appears within 20s instead of staying hidden. */
+          setTimeout(function(){
+            if (resultNote.textContent.indexOf("trying to recover") >= 0) showRecovered();
+          }, 20000);
+          return;
+        }
+        var reason = "";
+        try {
+          if (d && Array.isArray(d.missing) && d.missing.length && d.missing[0] && d.missing[0].reason) reason = String(d.missing[0].reason);
+          else if (d && typeof d.reason === "string" && d.reason) reason = d.reason;
+        } catch (e) {}
+        resultNote.textContent = "Song 2 could not be saved: " + (reason || "the provider gave no reason");
+      }).catch(function(){
+        resultNote.textContent = "Song 2 could not be saved: the provider gave no reason";
+      });
+    } catch (e) {}
+  }
   /* Result songs carry url + streamUrl - if the first URL is a dead link,
      try the next one before giving up. */
   var playAltUrls = [];
@@ -3176,6 +3248,8 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
             });
           });
           renderResults(earlySongs, false);
+          if (earlySongs.length === 1) checkDirectMissing(j, earlySongs[0],
+            { title: title, model: model, style: style, lyrics: lyrics, email: user.email });
           refreshBalance();
           return;
         }

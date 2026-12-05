@@ -3,7 +3,14 @@
  * Self-healing for the MovAi website. Dependency-free, defensive:
  * every block is wrapped in try/catch and every feature is
  * feature-detected, so this file can NEVER crash the page.
- * Silent unless it is fixing something.
+ * Silent unless it is fixing something — and when it fixes something
+ * it SHOWS it through the robot (see below): a little mascot with a
+ * wrench that pops up and SPEAKS — typewriter, one short phrase at a
+ * time, in the site's language (Khmer when movai-lang=kh, English
+ * otherwise): polite, sorry for the trouble, thankful for waiting,
+ * like the owner himself standing there. Tap the robot for its status
+ * ("Auto-Repair · ON · last check HH:MM · last fix: …"). A one-line
+ * status also lives in the drawer (#autoRepairStatus).
  *
  * 1. Self-update — polls /version.json; reloads once when it changes.
  * 2. Server down/slow — polls GET /api/health; friendly banner +
@@ -11,6 +18,10 @@
  * 3. Frozen page — heartbeat + watchdog; reloads ONCE per session.
  * 4. Failed API call — window.fetch wrapper; safe retries only.
  * 5. Report to Admin — best-effort POST /api/public/client-report.
+ * 6. Song recovery — pages call POST /api/public/song-recovery-check
+ *    when a generation finishes with a song missing; a recovered song
+ *    is announced with the toast above (see movai-new-songs.html and
+ *    Movai.MusicGenerate/kh/index.html).
  *
  * Safety rules (never break these):
  * - No auto-reload loops: version reloads are once-per-version,
@@ -107,55 +118,377 @@
     } catch (e) { /* never throw */ }
   }
 
-  /* ---------- small UI: toast + status banner (created lazily) ---------- */
-  function el(id, styles, text) {
-    var n = document.getElementById(id);
-    if (n) return n;
-    if (!document.body) return null;
-    n = document.createElement('div');
-    n.id = id;
-    for (var k in styles) { try { n.style[k] = styles[k]; } catch (e) {} }
-    if (text) n.textContent = text;
-    document.body.appendChild(n);
-    return n;
+  /* ---------- THE ROBOT — the visible face of Auto-Repair ----------
+   * A little robot mascot holding a wrench, drawn as inline SVG only
+   * (no raster, no emoji). It floats bottom-LEFT above the tab bar:
+   * bottom-right is already taken by the AI Chat button on every page
+   * (right:16px, bottom:tab-bar+12px), so the robot lives on the free
+   * left side instead — same spot on all 9 pages, never covering the
+   * tab bar, the Create button, or the chat button.
+   * Idle: ~56px, bobbing gently, eyes looking left and right.
+   * Working (a fix is running): pops up bigger, wrench spins, speech
+   * bubble says what it is doing. Done: happy face (^^ eyes, big
+   * smile) + bubble with the result, then settles back to idle.
+   * Tap the robot: status bubble (last check / last fix).
+   * pointer-events:none on the wrapper — only the robot button itself
+   * takes taps, so page content underneath is never blocked. z-index
+   * 55: above the tab bar (45) and player (40), below the drawer (56)
+   * and sheets (70+). Injected from here so no per-page markup edits
+   * are needed; every block is defensive. */
+  var ROBOT_CSS = [
+    '#movai-ar-robot{position:fixed;left:14px;bottom:calc(var(--d4-tabh,74px) + 12px);z-index:55;pointer-events:none;font-family:inherit}',
+    '#movai-ar-robot .ar-btn{pointer-events:auto;display:block;width:56px;height:56px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:ar-bob 3s ease-in-out infinite}',
+    '#movai-ar-robot .ar-btn:focus-visible{outline:2px solid #a3e635;outline-offset:2px;border-radius:50%}',
+    '#movai-ar-robot .ar-btn svg{display:block;width:56px;height:56px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}',
+    '#movai-ar-robot .ar-bot{display:block;transition:transform .3s ease}',
+    '#movai-ar-robot.working .ar-bot{animation:ar-work-bounce .6s ease-in-out infinite}',
+    '#movai-ar-robot.done .ar-bot{transform:scale(1.18)}',
+    '#movai-ar-robot .ar-eyes{animation:ar-eyes 5s ease-in-out infinite}',
+    '#movai-ar-robot.done .ar-eyes{display:none}',
+    '#movai-ar-robot .ar-eyes-happy{display:none}',
+    '#movai-ar-robot.done .ar-eyes-happy{display:block}',
+    '#movai-ar-robot .ar-smile-big{display:none}',
+    '#movai-ar-robot.done .ar-smile-big{display:block}',
+    '#movai-ar-robot.done .ar-smile{display:none}',
+    '#movai-ar-robot .ar-wrench-spin{transform-box:fill-box;transform-origin:center}',
+    '#movai-ar-robot.working .ar-wrench-spin{animation:ar-wrench-spin .7s linear infinite}',
+    '#movai-ar-robot .ar-bubble{position:absolute;left:64px;bottom:10px;max-width:min(64vw,260px);background:#0b0f0b;color:#e8f5d6;border:1px solid #a3e635;border-radius:14px;padding:9px 13px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.45);opacity:0;transform:translateY(4px);transition:opacity .3s ease,transform .3s ease;pointer-events:none}',
+    '#movai-ar-robot .ar-bubble.show{opacity:1;transform:translateY(0)}',
+    '#movai-ar-robot .ar-bubble::after{content:"";position:absolute;left:-7px;bottom:16px;border:7px solid transparent;border-right-color:#a3e635;border-left:0}',
+    'body.drawer-open #movai-ar-robot{opacity:0;pointer-events:none}',
+    '@keyframes ar-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}',
+    '@keyframes ar-eyes{0%,100%{transform:translateX(0)}25%{transform:translateX(2px)}55%{transform:translateX(-2px)}75%{transform:translateX(1px)}}',
+    '@keyframes ar-wrench-spin{to{transform:rotate(360deg)}}',
+    '@keyframes ar-work-bounce{0%,100%{transform:scale(1.22) translateY(0)}50%{transform:scale(1.22) translateY(-4px)}}',
+    '@media (prefers-reduced-motion:reduce){#movai-ar-robot .ar-btn,#movai-ar-robot .ar-eyes,#movai-ar-robot.working .ar-wrench-spin,#movai-ar-robot.working .ar-bot{animation:none!important}}'
+  ].join('\n');
+  /* Round head, smiling face, small body, one arm holding a wrench.
+   * Colours: D4 lime #a3e635 on near-black #050505 / #141416. */
+  var ROBOT_SVG = '<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">'
+    + '<line x1="32" y1="10" x2="32" y2="5" stroke="#a3e635" stroke-width="2" stroke-linecap="round"/>'
+    + '<circle cx="32" cy="4" r="2.2" fill="#a3e635"/>'
+    + '<rect x="14" y="10" width="36" height="26" rx="12" fill="#a3e635"/>'
+    + '<g class="ar-eyes"><circle cx="26" cy="21" r="2.8" fill="#050505"/><circle cx="38" cy="21" r="2.8" fill="#050505"/></g>'
+    + '<g class="ar-eyes-happy"><path d="M23 22 Q26 18.5 29 22" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M35 22 Q38 18.5 41 22" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/></g>'
+    + '<path class="ar-smile" d="M26 28 Q32 33 38 28" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<path class="ar-smile-big" d="M25 27 Q32 36 39 27" stroke="#050505" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    + '<rect x="21" y="38" width="22" height="15" rx="7" fill="#141416" stroke="#a3e635" stroke-width="1.5"/>'
+    + '<circle cx="32" cy="45.5" r="2" fill="#a3e635"/>'
+    + '<path d="M42 44 L49 39" stroke="#a3e635" stroke-width="3" stroke-linecap="round"/>'
+    + '<g transform="translate(51 36) rotate(35)"><g class="ar-wrench-spin">'
+    + '<path d="M-4.6 -5.5 A5.6 5.6 0 1 0 4.6 -5.5 L2.3 -9.3 L0 -6.2 L-2.3 -9.3 Z" fill="#e8f5d6"/>'
+    + '<rect x="-1.8" y="-2" width="3.6" height="13" rx="1.8" fill="#e8f5d6"/>'
+    + '</g></g></svg>';
+  var robotEl = null, robotBubble = null;
+  function ensureRobot() {
+    try {
+      if (robotEl && document.getElementById('movai-ar-robot')) return robotEl;
+      if (!document.body) return null;
+      if (!document.getElementById('movai-ar-robot-css')) {
+        var st = document.createElement('style');
+        st.id = 'movai-ar-robot-css';
+        st.textContent = ROBOT_CSS;
+        (document.head || document.getElementsByTagName('head')[0] || document.documentElement).appendChild(st);
+      }
+      var wrap = document.createElement('div');
+      wrap.id = 'movai-ar-robot';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ar-btn';
+      btn.setAttribute('aria-label', 'Auto-Repair status');
+      var bot = document.createElement('span');
+      bot.className = 'ar-bot';
+      bot.innerHTML = ROBOT_SVG;
+      btn.appendChild(bot);
+      var bub = document.createElement('div');
+      bub.className = 'ar-bubble';
+      bub.setAttribute('role', 'status');
+      wrap.appendChild(btn);
+      wrap.appendChild(bub);
+      document.body.appendChild(wrap);
+      btn.addEventListener('click', function () { try { robotShowStatus(); } catch (e) {} });
+      robotEl = wrap; robotBubble = bub;
+      return wrap;
+    } catch (e) { return null; }
   }
-  var TOAST_STYLE = {
-    position: 'fixed', left: '50%', bottom: '76px',
-    transform: 'translateX(-50%)', zIndex: '99999',
-    background: '#0b0f0b', color: '#e8f5d6',
-    border: '1px solid #a3e635', borderRadius: '999px',
-    padding: '10px 18px', fontSize: '14px', fontFamily: 'inherit',
-    boxShadow: '0 6px 24px rgba(0,0,0,0.45)', whiteSpace: 'nowrap',
-    maxWidth: '92vw', overflow: 'hidden', textOverflow: 'ellipsis'
+  safe(function () {
+    ensureRobot();
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('DOMContentLoaded', function () { ensureRobot(); });
+      window.addEventListener('load', function () { ensureRobot(); });
+    }
+  });
+  function robotSetState(state) {
+    safe(function () {
+      var r = ensureRobot(); if (!r) return;
+      r.classList.remove('working', 'done');
+      if (state) r.classList.add(state);
+    });
+  }
+  /* ---------- THE ROBOT SPEAKS — typewriter, one phrase at a time -----
+   * The bubble NEVER shows a whole paragraph at once. Words appear one
+   * by one; one short phrase at a time; when the next phrase starts,
+   * the previous one disappears and the new one types out. Phrase
+   * after phrase, continuously — that is how the robot "talks".
+   * BILINGUAL: it speaks the site's current language (localStorage
+   * "movai-lang": "kh" = Khmer, anything else = English). Every
+   * scenario has a Khmer script and an English script. Tone is always
+   * the owner's own: friendly, polite, sorry for the trouble, thankful
+   * for waiting — like he is standing there himself.
+   * Phrases are short (one line each in the bubble) so the typewriter
+   * reads naturally on a phone. */
+  var ROBOT_WORD_MS = 170;         // ms per word while typing
+  var ROBOT_PHRASE_HOLD_MS = 900;  // pause after a phrase, before the next
+  var ROBOT_DONE_HOLD_MS = 1500;   // pause after the final phrase, before hiding
+  var ROBOT_SCRIPTS = {
+    /* Missing song — EXACT script (Khmer first, English in parens).
+       Phrases 1-3 play while the recovery is running; phrase 4 plays
+       after the song is back. */
+    songRecovering: {
+      kh: [
+        'អូ អ្នកកំពុងតែមានបញ្ហាអ្វីមួយ',
+        'សូមរង់ចាំបន្តិច ខ្ញុំនឹងជួសជុលឱ្យអ្នក ហើយនឹងយកបទចម្រៀងនោះឲ្យអ្នកវិញ',
+        'សូមអាធ្យាស្រ័យផង ហើយសូមអរគុណសម្រាប់ការរង់ចាំ'
+      ],
+      en: [
+        "Oh, it looks like there's a problem",
+        "Please wait a moment — I'll fix it for you and bring that song back to you",
+        'Sorry about that, and thank you for waiting'
+      ]
+    },
+    songRecovered: {
+      kh: ['ខ្ញុំបានយកបទចម្រៀងដែលបាត់មកជូនអ្នកវិញហើយ។ សូមអរគុណសម្រាប់ការរង់ចាំ។'],
+      en: ["I've brought the missing song back to you. Thank you for waiting."]
+    },
+    serverDown: {
+      kh: [
+        'អូ ម៉ាស៊ីនមេកំពុងសម្រាកបន្តិច',
+        'សូមរង់ចាំបន្តិច ខ្ញុំកំពុងភ្ជាប់វាឡើងវិញ',
+        'សូមអាធ្យាស្រ័យផង ហើយសូមអរគុណសម្រាប់ការរង់ចាំ'
+      ],
+      en: [
+        'Oh, the server is taking a short rest',
+        "Please wait a moment — I'm reconnecting it",
+        'Sorry about that, and thank you for waiting'
+      ]
+    },
+    serverRecovered: {
+      kh: ['ម៉ាស៊ីនមេបានភ្ជាប់ឡើងវិញហើយ! សូមអរគុណសម្រាប់ការរង់ចាំ។'],
+      en: ['The server is back! Thank you for waiting.']
+    },
+    frozen: {
+      kh: [
+        'អូ ទំព័រនេះជាប់គាំងបន្តិច',
+        'ខ្ញុំបានផ្ទុកវាឡើងវិញឱ្យអ្នកហើយ។ សូមអរគុណសម្រាប់ការរង់ចាំ។'
+      ],
+      en: [
+        'Oh, this page froze for a moment',
+        "I've reloaded it for you. Thank you for waiting."
+      ]
+    },
+    versionUpdated: {
+      kh: [
+        'អូ មានកំណែថ្មី ខ្ញុំបានធ្វើបច្ចុប្បន្នភាពឱ្យអ្នកហើយ',
+        'សូមអរគុណសម្រាប់ការរង់ចាំ។'
+      ],
+      en: [
+        "Oh, there's a new version — I've updated it for you",
+        'Thank you for waiting.'
+      ]
+    }
   };
-  var BANNER_STYLE = {
-    position: 'fixed', top: '0', left: '0', right: '0', zIndex: '99999',
-    background: '#141a12', color: '#e8f5d6',
-    borderBottom: '1px solid #a3e635',
-    padding: '9px 12px', fontSize: '13px', fontFamily: 'inherit',
-    textAlign: 'center'
-  };
-  function showToast(text) {
+  function robotLang() {
+    try {
+      var l = localStorage.getItem('movai-lang');
+      if (l === 'kh') return 'kh';
+    } catch (e) {}
+    return 'en';
+  }
+  /* Speech engine state. speakToken cancels a stale script the moment
+   * a new one starts; speakActive tells callers (e.g. the server-down
+   * retry) whether the robot is mid-sentence. */
+  var speakToken = 0;
+  var speakActive = false;
+  var speakTimer = null;
+  function robotStopSpeaking() {
+    speakToken++;
+    speakActive = false;
+    if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
     safe(function () {
-      var t = el('movai-ar-toast', TOAST_STYLE, text);
-      if (!t) return;
-      t.textContent = text;
-      t.style.display = 'block';
-      setTimeout(function () { try { t.style.display = 'none'; } catch (e) {} }, 4000);
+      if (robotBubble) robotBubble.classList.remove('show');
+      robotSetState('');
     });
   }
-  function showBanner(text) {
+  /* Speak phrases one at a time, word by word.
+   * input: a scenario name ('songRecovering', 'serverDown', …), a
+   * single string, or an array of phrases (already in the right
+   * language). opts: {kind:'working'|'done'|'info', loop:bool,
+   * hold:bool, onDone:fn} — onDone runs AFTER the final phrase has
+   * been read (callers use it to show the recovered song). hold keeps
+   * the bubble + state up after typing (a fix still running). If the
+   * robot cannot be built, onDone still runs so the page never waits
+   * on the robot. A new speak() cancels the old one; a cancelled
+   * script's onDone never fires. */
+  function robotSpeak(input, opts) {
+    opts = opts || {};
+    var kind = opts.kind || 'done';
+    var loop = !!opts.loop;
+    var hold = !!opts.hold;
+    var onDone = (typeof opts.onDone === 'function') ? opts.onDone : null;
+    var phrases = null;
+    if (typeof input === 'string' && ROBOT_SCRIPTS[input]) {
+      var sc = ROBOT_SCRIPTS[input];
+      phrases = sc[robotLang()] || sc.en;
+    } else if (typeof input === 'string' && input) {
+      phrases = [input];
+    } else if (Array.isArray(input) && input.length) {
+      phrases = input;
+    }
+    if (!phrases || !phrases.length) { if (onDone) safe(onDone); return; }
+    var r = ensureRobot();
+    if (!r || !robotBubble) { if (onDone) safe(onDone); return; }
+    var myToken = ++speakToken;
+    speakActive = true;
+    if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+    robotBubble.classList.add('show');
+    robotSetState(kind === 'working' ? 'working' : (kind === 'done' ? 'done' : ''));
+    var idx = 0;
+    function finish() {
+      if (myToken !== speakToken) return; // superseded: onDone must not fire
+      speakActive = false;
+      if (onDone) safe(onDone);
+      if (hold) return; // bubble + state stay up until the next speak/done
+      speakTimer = setTimeout(function () {
+        if (myToken !== speakToken) return;
+        try {
+          if (robotBubble) robotBubble.classList.remove('show');
+          robotSetState('');
+        } catch (e) {}
+      }, kind === 'info' ? 5000 : ROBOT_DONE_HOLD_MS);
+    }
+    function typePhrase() {
+      if (myToken !== speakToken) return;
+      if (idx >= phrases.length) {
+        if (loop) { idx = 0; } else { finish(); return; }
+      }
+      var phrase = String(phrases[idx++]);
+      var words = phrase.split(/\s+/).filter(function (w) { return !!w; });
+      var shown = 0;
+      function typeWord() {
+        if (myToken !== speakToken) return;
+        if (shown >= words.length) {
+          /* Phrase complete: drop the caret, hold, then next phrase. */
+          try { robotBubble.textContent = phrase; } catch (e) {}
+          speakTimer = setTimeout(typePhrase, ROBOT_PHRASE_HOLD_MS);
+          return;
+        }
+        shown++;
+        /* A block caret at the end while typing, so it reads as live
+           * typing rather than text popping in. */
+        try { robotBubble.textContent = words.slice(0, shown).join(' ') + ' ▍'; } catch (e) {}
+        speakTimer = setTimeout(typeWord, ROBOT_WORD_MS);
+      }
+      typeWord();
+    }
+    typePhrase();
+  }
+  /* A fix is running: robot pops up, wrench spins, and it TALKS through
+   * the script — phrase after phrase, looping until the fix finishes. */
+  function robotWorking(input) {
+    if (typeof input === 'string' && ROBOT_SCRIPTS[input]) {
+      robotSpeak(input, { kind: 'working', loop: true });
+    } else {
+      robotSpeak(input || 'Repairing…', { kind: 'working', hold: true });
+    }
+  }
+  /* A fix finished: happy robot + the "fixed" phrase, then settles. */
+  function robotDone(input) {
+    if (typeof input === 'string' && ROBOT_SCRIPTS[input]) {
+      robotSpeak(input, { kind: 'done' });
+    } else {
+      robotSpeak(input || 'Fixed!', { kind: 'done' });
+    }
+  }
+  /* The old toast name now speaks through the robot. A scenario name
+   * plays its script; any other text is typed as one phrase. */
+  function showRepairToast(text) { robotDone(text); }
+  function showToast(text) { showRepairToast(text); }
+  /* Tap the robot: status bubble — last check + last fix, typed out. */
+  function robotShowStatus() {
     safe(function () {
-      var b = el('movai-ar-banner', BANNER_STYLE, text);
-      if (b) { b.textContent = text; b.style.display = 'block'; }
+      var txt = 'Auto-Repair · ON';
+      var lastCheck = null;
+      try { lastCheck = parseInt(readStore(LAST_CHECK_KEY) || '', 10) || null; } catch (e) {}
+      txt += lastCheck ? ' · last check ' + fmtClock(lastCheck) : ' · checking…';
+      var fix = null;
+      try { fix = JSON.parse(readStore(LAST_FIX_KEY) || 'null'); } catch (e) { fix = null; }
+      if (fix && fix.text) {
+        txt += ' · last fix: ' + String(fix.text);
+        if (fix.at) txt += ' ' + fmtClock(fix.at);
+      }
+      robotSpeak(txt, { kind: 'info' });
     });
   }
-  function hideBanner() {
+  /* A fix that ends in a reload (version update, frozen page) cannot
+   * show its bubble before the reload — the new page shows it instead. */
+  function toastAfterReload(text) {
+    try {
+      if (text) storeSession('movai-ar-toast-next', String(text));
+    } catch (e) {}
+  }
+  safe(function () {
+    var pending = readSession('movai-ar-toast-next');
+    if (pending) {
+      try { sessionStorage.removeItem('movai-ar-toast-next'); } catch (e) {}
+      setTimeout(function () { showRepairToast(pending); }, 700);
+    }
+  });
+
+  /* ---------- Visible status: drawer line #autoRepairStatus ----------
+   * One line in the drawer (every page): "Auto-Repair · ON — last check
+   * HH:MM" plus " · fixed: <what> HH:MM" when a fix happened recently.
+   * Last check = the latest health-check completion; last fix persists
+   * in localStorage so it survives reloads. Never crashes if the
+   * element (or storage) is missing — the line simply stays as-is. */
+  var LAST_FIX_KEY = 'movai-repair-last-fix';
+  var LAST_CHECK_KEY = 'movai-repair-last-check';
+  function fmtClock(ms) {
+    try {
+      var d = new Date(ms);
+      var h = d.getHours(), m = d.getMinutes();
+      return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    } catch (e) { return ''; }
+  }
+  function recordFix(text) {
+    try {
+      if (!text) return;
+      store(LAST_FIX_KEY, JSON.stringify({ text: String(text), at: now() }));
+    } catch (e) {}
+    updateDrawerStatus();
+  }
+  function updateDrawerStatus() {
     safe(function () {
-      var b = document.getElementById('movai-ar-banner');
-      if (b) b.style.display = 'none';
+      var line = document.getElementById('autoRepairStatus');
+      if (!line) return;
+      var txt = 'Auto-Repair · ON';
+      var lastCheck = null;
+      try { lastCheck = parseInt(readStore(LAST_CHECK_KEY) || '', 10) || null; } catch (e) {}
+      if (lastCheck) txt += ' — last check ' + fmtClock(lastCheck);
+      var fix = null;
+      try { fix = JSON.parse(readStore(LAST_FIX_KEY) || 'null'); } catch (e) { fix = null; }
+      if (fix && fix.text) {
+        txt += ' · fixed: ' + String(fix.text);
+        if (fix.at) txt += ' ' + fmtClock(fix.at);
+      }
+      line.textContent = txt;
     });
   }
+  safe(function () {
+    updateDrawerStatus();
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('DOMContentLoaded', function () { updateDrawerStatus(); });
+    }
+  });
 
   /* ---------- 1. Self-update ---------- */
   var seenVersion = readStore('movai-ar-version'); // last version we accepted
@@ -184,7 +517,10 @@
       storeSession('movai-ar-reloaded-for', v);
       seenVersion = v;
       report('version-update', 'New version detected: ' + v + ' — reloading');
-      showToast('New version — updating…');
+      /* The reload follows at once, so the proof toast shows on the
+       * new page instead of flashing on the old one. */
+      recordFix('Updated to the new version');
+      toastAfterReload('versionUpdated');
       setTimeout(function () { try { location.reload(); } catch (e) {} }, 900);
     }).catch(function () { /* version.json missing/unreachable: silent */ });
   }
@@ -216,17 +552,26 @@
     function finish(ok) {
       if (done) return; done = true;
       if (timer) clearTimeout(timer);
+      /* Every completed check refreshes the drawer "last check" time. */
+      try { store(LAST_CHECK_KEY, String(now())); } catch (e) {}
+      updateDrawerStatus();
       if (ok) {
         if (serverDown) {
-          serverDown = false; backoffStep = 0; hideBanner();
+          serverDown = false; backoffStep = 0;
           report('server-recovered', 'Server answered /api/health again');
+          recordFix('Server reconnected');
+          robotSpeak('serverRecovered');
         }
         scheduleHealth(HEALTH_POLL_MS);
       } else {
         if (!serverDown) {
           serverDown = true; backoffStep = 0;
-          showBanner('Server is resting — reconnecting…');
           report('server-down', 'No answer from GET /api/health');
+          robotSpeak('serverDown', { kind: 'working', loop: true });
+        } else if (!speakActive) {
+          /* Still down and the robot went quiet (e.g. the user tapped
+             it for status): start the script again on this retry. */
+          robotSpeak('serverDown', { kind: 'working', loop: true });
         }
         var wait = HEALTH_BACKOFF_MS[Math.min(backoffStep, HEALTH_BACKOFF_MS.length - 1)];
         backoffStep++;
@@ -260,7 +605,9 @@
         if (readSession('movai-ar-froze-reloaded')) return;
         storeSession('movai-ar-froze-reloaded', '1');
         report('page-frozen', 'No heartbeat for ' + FREEZE_AFTER_MS + 'ms — reloading');
-        showToast('The page froze — reloading…');
+        /* Proof toast shows on the reloaded page (this one goes away). */
+        recordFix('Page was frozen — reloaded');
+        toastAfterReload('frozen');
         setTimeout(function () { try { location.reload(); } catch (e) {} }, 800);
       } catch (e) {}
     }, WATCHDOG_MS);
@@ -396,13 +743,22 @@
     window.fetch = wrappedFetch;
   });
 
-  /* Public handle (debugging / Admin): window.MovaiAutoRepair.report(...) */
+  /* Public handle (debugging / Admin / song-recovery pages):
+   * window.MovaiAutoRepair.report(...) */
   safe(function () {
     window.MovaiAutoRepair = {
       report: report,
-      version: '1.0.0',
+      version: '1.3.0',
       checkVersion: checkVersion,
-      healthCheck: healthCheck
+      healthCheck: healthCheck,
+      showRepairToast: showRepairToast,
+      robotSpeak: robotSpeak,
+      robotWorking: robotWorking,
+      robotDone: robotDone,
+      robotStopSpeaking: robotStopSpeaking,
+      robotShowStatus: robotShowStatus,
+      recordFix: recordFix,
+      updateDrawerStatus: updateDrawerStatus
     };
   });
 })();
