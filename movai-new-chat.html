@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="movai-icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="movai-icon-512.png">
 <link rel="apple-touch-icon" href="movai-icon-192.png">
-<title>MovAi Music Generate Kh — AI Chat</title>
+<title>MovAi — AI Chat</title>
 <script>try{var _mt=localStorage.getItem("movai-theme")||"auto";var _md=_mt==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_mt==="night";document.documentElement.setAttribute("data-theme",_md?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
 <style>
   /* MovAi new — KIE.AI clean look, one single pale background, no layers. */
@@ -720,14 +720,11 @@ html[data-theme="light"] .menu a::after,html[data-theme="light"] .menu button.me
 <div class="wrap">
   <header id="hdr">
     <div class="hdr-row hdr-sub chat-hdr">
-      <a class="hdr-back" href="index.html" aria-label="Back">&#8249;</a>
       <img class="chat-logo" src="movai-logo-mark.svg" width="44" height="44" alt="MovAi logo">
       <span class="hdr-sec chat-id">
         <span class="hdr-sec-name" data-i18n="secChat">AI Chat</span>
-        <span class="hdr-online"><span class="online-check">✓</span> <span data-i18n="online">Online</span></span>
       </span>
       <button class="hdr-btn hdr-dots" id="createdBtn" type="button" data-i18n-aria="createdTitle">&#8942;</button>
-      <button class="hdr-btn" id="newChatBtn" type="button" data-i18n="newChat">ជជែកថ្មី</button>
     </div>
   </header>
   <div class="menu-veil" id="menuVeil"></div>
@@ -940,8 +937,8 @@ html[data-theme="light"] .menu a::after,html[data-theme="light"] .menu button.me
       videoConfirm: "A 5-second video costs 240 Media Credits. Continue?",
       creatingImage: "Creating image…",
       creatingVideo: "Creating video…",
-      videoGenLocked: "Video Generate ត្រូវបានបិទដោយ Admin · Video generation is disabled by the Admin",
-      mvLocked: "MV Video ត្រូវបានបិទដោយ Admin · MV Video is disabled by the Admin",
+      videoGenLocked: "Video Generate is disabled by the Admin",
+      mvLocked: "MV Video is disabled by the Admin",
       copied: "Copied",
       retry: "Retry",
       noServer: "Could not reach the server. Please try again.",
@@ -979,6 +976,18 @@ html[data-theme="light"] .menu a::after,html[data-theme="light"] .menu button.me
     }
   };
   var LANG_KEY = "movai-lang";
+  /* Design 4 one-time language reset (2026-12-05): the UI is English
+     first. If this device ever stored Khmer ("movai-lang"="kh") the whole
+     UI rendered Khmer and looked nothing like the approved English
+     mockup. On the first load after this build, force English and
+     remember the reset, so a deliberate later language choice (drawer
+     picker -> setLang) still sticks. */
+  try {
+    if (!localStorage.getItem("movai-d4-lang-reset")) {
+      localStorage.setItem(LANG_KEY, "en");
+      localStorage.setItem("movai-d4-lang-reset", "1");
+    }
+  } catch (e) {}
   var lang = "en";
   try {
     var _sl = localStorage.getItem(LANG_KEY) || "";
@@ -1360,6 +1369,13 @@ html[data-theme="light"] .menu a::after,html[data-theme="light"] .menu button.me
   }
   function renderSessList(){
     sessListEl.innerHTML = "";
+    /* Design 4: "New chat" lives here, as the first row of the
+       Conversations list (mockup s5 shows the list, no header button). */
+    var newRow = el("button", "sess-row sess-new");
+    newRow.type = "button";
+    newRow.appendChild(el("span", "sess-title", "+ " + t("newChat")));
+    newRow.addEventListener("click", function(){ sessListEl.hidden = true; newSession(); });
+    sessListEl.appendChild(newRow);
     if (!sessions.length) {
       sessListEl.appendChild(el("div", "sess-empty", t("noSessions")));
       return;
@@ -2214,7 +2230,7 @@ html[data-theme="light"] .menu a::after,html[data-theme="light"] .menu button.me
     sessToggle.classList.toggle("open", !sessListEl.hidden);
     if (!sessListEl.hidden) renderSessList();
   });
-  newChatBtn.addEventListener("click", newSession);
+  if (newChatBtn) newChatBtn.addEventListener("click", newSession);
 
   function gateGuest(){
     var em = getEmail();
