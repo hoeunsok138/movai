@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="movai-icon-512.png">
 <link rel="apple-touch-icon" href="movai-icon-192.png">
 <title>MovAi — AI Chat</title>
-<script>try{if(!localStorage.getItem("movai-d4-theme-reset")){localStorage.setItem("movai-theme","night");localStorage.setItem("movai-d4-theme-reset","1")}var _mt=localStorage.getItem("movai-theme")||"night";var _md=_mt==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_mt==="night";document.documentElement.setAttribute("data-theme",_md?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<script>try{if(!localStorage.getItem("movai-d4-theme-reset-v2")){localStorage.setItem("movai-theme","night");localStorage.setItem("movai-d4-theme-reset-v2","1")}var _mt=localStorage.getItem("movai-theme")||"night";var _md=_mt==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_mt==="night";document.documentElement.setAttribute("data-theme",_md?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <style>
   /* MovAi new — KIE.AI clean look, one single pale background, no layers. */
   *{box-sizing:border-box}
@@ -819,16 +819,29 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
   .homebar,.d4-homebar,.movai-homebar{display:none!important}
 }
 </style>
+<style>/* D4 dark hardening: dark is flat #050505, always wins */
+html[data-theme="dark"]{background:#050505 !important}
+html[data-theme="dark"] body{background:#050505 !important;background-image:none !important}
+</style>
+<style>/* D4 chat: separate list/thread views, lime bubbles, roomy input */
+body.chat-list .input-bar{display:none !important}
+#listView[hidden],#threadView[hidden]{display:none}
+#threadBack{margin:2px 0 4px}
+#threadTitle{margin-bottom:10px}
+.input-in{gap:10px}
+html[data-theme="dark"] .msg.user{background:#a3e635;color:#050505;box-shadow:none}
+html[data-theme="dark"] .msg.ai{background:#1a1a1a;color:#f5f5f5}
+html[data-theme="dark"] .send-btn{background:#a3e635;color:#050505;box-shadow:none}
+html[data-theme="dark"] .send-btn:disabled{background:#333333;color:#9ca3af;box-shadow:none}
+</style>
 </head>
-<body>
+<body class="chat-list">
 <div id="bgVeil" aria-hidden="true"></div>
 <div class="wrap">
   <header id="hdr">
     <div class="hdr-row hdr-sub chat-hdr">
       <img class="chat-logo" src="movai-logo-mark.svg" width="44" height="44" alt="MovAi logo">
-      <span class="hdr-sec chat-id">
-        <span class="hdr-sec-name" data-i18n="secChat">AI Chat</span>
-      </span>
+      <span class="hdr-sec chat-id"></span>
       <span style="display:flex;align-items:center;gap:2px"><button class="menu-btn" id="menuFab" type="button" aria-label="Menu" data-i18n-aria="menuAria" aria-expanded="false">&#9776;</button><button class="hdr-btn hdr-dots" id="createdBtn" type="button" data-i18n-aria="createdTitle">&#8942;</button></span>
     </div>
   </header>
@@ -866,11 +879,12 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
   </nav>
 
   <main class="movai-fade-blur">
+    <div id="listView">
     <div class="title" data-i18n="secChat">AI Chat</div>
     <div class="sess-bar">
-      <button class="sess-btn" id="sessToggle" type="button" data-i18n="conversations">Conversations</button>
+      <button class="sess-btn open" id="sessToggle" type="button" data-i18n="conversations">Conversations</button>
     </div>
-    <div class="sess-list" id="sessList" hidden></div>
+    <div class="sess-list" id="sessList"></div>
 
     <div class="pkg">
       <div class="t" style="margin-bottom:10px" data-i18n="createdTitle">Created</div>
@@ -878,6 +892,11 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
       <div class="rowline"><span data-i18n="createdVideos">Videos</span><button class="minibtn" id="createdViewVideos" type="button" data-i18n="view">View</button></div>
     </div>
 
+        </div><!-- /listView -->
+
+    <div id="threadView" hidden>
+    <div class="thread-top"><button class="btn-ghost" id="threadBack" type="button" style="width:auto;padding:0 16px"><span>&#8249; </span><span data-i18n="conversations">Conversations</span></button></div>
+    <div class="title" id="threadTitle"></div>
     <div class="msgs" id="msgs"></div>
 
     <div class="genbox" id="genBox"></div>
@@ -891,6 +910,7 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
     <div class="vg-note" id="vgNote" hidden><div class="note" data-i18n="videoGenLocked">Video Generate is disabled by the Admin.</div></div>
 
     <div class="signin-bar" id="signinBar" hidden><span data-i18n="signInToChat">Please sign in first to chat</span> <a href="movai-new-profile.html" data-i18n="signInLink">Sign in</a></div>
+    </div><!-- /threadView -->
   </main>
 </div>
 
@@ -1445,6 +1465,10 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
   var sessListEl = document.getElementById("sessList");
   var sessToggle = document.getElementById("sessToggle");
   var newChatBtn = document.getElementById("newChatBtn");
+  var listViewEl = document.getElementById("listView");
+  var threadViewEl = document.getElementById("threadView");
+  var threadBackBtn = document.getElementById("threadBack");
+  var threadTitleEl = document.getElementById("threadTitle");
 
   var SESS_KEY = "movai-chat-sessions";
   var CUR_KEY = "movai-chat-current";
@@ -1534,7 +1558,7 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
     var newRow = el("button", "sess-row sess-new");
     newRow.type = "button";
     newRow.appendChild(el("span", "sess-title", "+ " + t("newChat")));
-    newRow.addEventListener("click", function(){ sessListEl.hidden = true; newSession(); });
+    newRow.addEventListener("click", function(){ sessListEl.hidden = true; newSession(); showThread(); });
     sessListEl.appendChild(newRow);
     if (!sessions.length) {
       sessListEl.appendChild(el("div", "sess-empty", t("noSessions")));
@@ -1561,7 +1585,7 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
         pendingPhoto = null;
         try { localStorage.setItem(CUR_KEY, cur.id); } catch (e) {}
         sessListEl.hidden = true;
-        renderMessages();
+        showThread();
       });
       acts.appendChild(openBtn);
       var del = el("span", "sess-del", "✕");
@@ -1718,6 +1742,7 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
   }
   function renderMessages(){
     msgsEl.innerHTML = "";
+    if (threadTitleEl) threadTitleEl.textContent = (cur && cur.title) || t("newChat");
     if (!cur.messages.length) {
       msgsEl.appendChild(el("div", "msg bubble ai", t("welcome")));
       renderGenBox();
@@ -2423,6 +2448,24 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendUser(inputEl.value); }
   });
   sendBtn.addEventListener("click", function(){ sendUser(inputEl.value); });
+  /* ---- Design 4: list view vs thread view (clean, separate) ---- */
+  function showThread(){
+    if (threadTitleEl) threadTitleEl.textContent = (cur && cur.title) || t("newChat");
+    if (listViewEl) listViewEl.hidden = true;
+    if (threadViewEl) threadViewEl.hidden = false;
+    document.body.classList.remove("chat-list");
+    renderMessages();
+    scrollBottom();
+  }
+  function showList(){
+    if (threadViewEl) threadViewEl.hidden = true;
+    if (listViewEl) listViewEl.hidden = false;
+    document.body.classList.add("chat-list");
+    if (sessListEl) sessListEl.hidden = false;
+    if (sessToggle) sessToggle.classList.add("open");
+    renderSessList();
+  }
+  if (threadBackBtn) threadBackBtn.addEventListener("click", function(){ showList(); });
   sessToggle.addEventListener("click", function(){
     sessListEl.hidden = !sessListEl.hidden;
     sessToggle.classList.toggle("open", !sessListEl.hidden);
@@ -2528,6 +2571,7 @@ html[data-theme="light"] .menu .seg-mini{border-color:rgba(0,0,0,.20)}
   loadFeatureSettings();
   updateVgNote();
   snapRestore();
+  showList();
 })();
 </script>
 <script>
