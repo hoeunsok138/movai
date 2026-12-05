@@ -11,1142 +11,540 @@
 <title>MovAi — Create Song</title>
 <script>try{var _mt=localStorage.getItem("movai-theme")||"auto";var _md=_mt==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_mt==="night";document.documentElement.setAttribute("data-theme",_md?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
 <style>
-  /* MovAi new — KIE.AI clean look, one single pale background, no layers. */
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;overflow-x:hidden}
-  html{
-    background:linear-gradient(180deg,#e8f5f0 0%,#f2faf6 45%,#ffffff 100%);
-    background-attachment:fixed;
-    -webkit-text-size-adjust:100%;
-  }
-  body{
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-    color:#1f2937;
-    background:linear-gradient(180deg,#e8f5f0 0%,#f2faf6 45%,#ffffff 100%);
-    background-attachment:fixed;
-    min-height:100vh;
-  }
-  a{color:#1f2937;text-decoration:none}
-  button{font:inherit;color:inherit;background:transparent;border:0;padding:0;cursor:pointer}
-  button:disabled{opacity:.45;cursor:default}
-  img{display:block;max-width:100%}
+/* ===== Design 4 — Bold Minimal (2026-12-05), literal s2/s3/s14/s15 rebuild =====
+   Mockup class rules copied from movai-redesign-4-full.html style block (lines 7-135).
+   Dark is the default (mockup colors as-is); light mode = the mockup
+   .screen-light rules mapped to html[data-theme="light"] selectors (at the
+   end of this block). Page layout: body #050505 / #fff, content max-width
+   430px centered, main padding 24px 20px 120px. Tab bar fixed at bottom,
+   max-width 430px centered, home pill inside it; player bar sits above it.
+   Functional hooks the inline scripts query (.seg-btn, .model-btn,
+   .model-drop/.model-opt, .play-btn, .btn-label, .bal-note, .cover-msg,
+   .style-preset-*, .chip, .res-*) keep their class names; only the
+   visuals are rebuilt. No provider names in visible UI — only "MovAi". */
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#050505}
+html[data-theme="light"]{background:#ffffff}
+body{background:#050505;color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh;-webkit-text-size-adjust:100%}
+html[data-theme="light"] body{background:#ffffff;color:#111827}
+a{color:#f5f5f5;text-decoration:none}
+html[data-theme="light"] a{color:#111827}
+button{font-family:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+img{display:block;max-width:100%}
+[hidden]{display:none !important}
+::selection{background:rgba(163,230,53,.4);color:#050505}
 
-  .wrap{max-width:720px;margin:0 auto}
+/* ---- Layout: 430px centered column; header in normal flow (no fixed bar) ---- */
+.wrap{max-width:430px;margin:0 auto}
+main{padding:24px 20px 120px}
+body.player-on main{padding-bottom:255px}
+header{padding:18px 20px 0}
+.hdr-logo{display:flex;align-items:center;gap:8px}
+.hdr-logo img{flex:none}
+.hdr-logo b{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;line-height:1;background:linear-gradient(90deg,#f5f5f5,#a3e635);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme="light"] .hdr-logo b{background:linear-gradient(90deg,#111827,#65a30d);-webkit-background-clip:text;background-clip:text;color:transparent}
 
-  /* ---- Header: two rows, directly on the background (transparent) ---- */
-  header{position:fixed;top:0;left:0;right:0;z-index:50;max-width:720px;margin:auto;
-    background:linear-gradient(180deg,#e8f5f0 0%,#f2faf6 45%,#ffffff 100%);
-    background-attachment:fixed;}
-  .hdr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
-    padding-left:16px;padding-right:16px}
-  .hdr-top{padding-top:14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb}
-  .hdr-sub{padding-top:11px;padding-bottom:11px;border-bottom:1px solid #e5e7eb}
-  .hdr-logo{display:flex;align-items:center;gap:8px;color:#1f2937;min-width:0}
-  .hdr-logo svg,.hdr-logo img{flex:none}
-  .hdr-logo b{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;line-height:1;background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .hdr-right{display:flex;align-items:center;gap:4px}
-  .icon-btn{font-size:1.35rem;line-height:1;color:#1f2937;padding:4px 9px;border-radius:8px}
-  .icon-btn:active{background:#e5e7eb}
-  .hdr-sec{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-  .hdr-sec .icon-btn{padding:4px 8px}
-  .hdr-sec-name{font-size:1rem;font-weight:600;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hdr-btn{flex:none;font-size:.9rem;font-weight:600;color:#1f2937;
-    border:1px solid #d1d5db;border-radius:8px;padding:6px 12px;background:transparent}
-  .hdr-btn:active{background:#e5e7eb}
-  .hdr-back{font-size:1.5rem;font-weight:700;color:inherit;text-decoration:none;padding:0 10px 0 0;line-height:1.2}
-
-  /* ---- Bottom menu: fixed bottom-left button, bottom sheet (never rises to the top) ---- */
-  .menu-fab{position:fixed;left:16px;bottom:16px;z-index:60;
-    width:52px;height:52px;border-radius:50%;
-    background:#f2faf6;border:1px solid #d1d5db;
-    font-size:1.4rem;line-height:1;color:#1f2937;
-    display:flex;align-items:center;justify-content:center;
-    box-shadow:0 2px 10px rgba(0,0,0,.12);transition:opacity .25s ease}
-  .menu-fab:active{background:#e5e7eb}
-  .menu-veil{position:fixed;inset:0;z-index:55;display:none;
-    background:rgba(242,250,246,.55);
-    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-  .menu-veil.open{display:block;animation:veilIn .18s ease-out}
-  @keyframes veilIn{from{opacity:0}to{opacity:1}}
-  .menu{position:fixed;left:0;right:0;bottom:0;z-index:56;
-    max-height:70vh;overflow-y:auto;
-    background:#f2faf6;border-top:1px solid #e5e7eb;border-radius:16px 16px 0 0;
-    padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));
-    transform:translateY(105%);transition:transform .22s ease-out;
-    visibility:hidden}
-  .menu.open{transform:translateY(0);visibility:visible;animation:sheetIn .25s ease-out}
-  @keyframes sheetIn{from{filter:blur(6px)}to{filter:blur(0)}}
-  .menu.open + .menu-fab{display:none}
-  .menu a,.menu button.menu-link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-    padding:13px 20px;font-size:.95rem;color:#1f2937;border-bottom:1px solid #eef1f0;background:transparent}
-  .menu a .nav-ic{display:inline-flex;flex:none;line-height:0}
-  .menu a .nav-ic svg{display:block;width:20px;height:20px}
-  .menu a:last-child,.menu button.menu-link:last-child{border-bottom:0}
-  .menu a:active,.menu button.menu-link:active{background:#e5e7eb}
-  .menu .menu-sep{height:1px;background:#e5e7eb;margin:6px 0}
-  .menu .menu-user{padding:12px 20px 4px;font-size:.85rem;color:#6b7280}
-  [hidden]{display:none !important}
-  .menu a[aria-current="page"]{font-weight:700}
-
-  /* ---- Create form: plain elements directly on the background ---- */
-  main{padding:108px 16px 120px}
-  .field{margin-bottom:22px}
-  .lbl{display:block;font-size:.92rem;font-weight:700;color:#1f2937;margin-bottom:7px}
-  .hint{font-size:.82rem;color:#6b7280;margin-top:6px}
-  .txt{width:100%;font:inherit;font-size:.95rem;color:#1f2937;
-    background:#ffffff;border:1px solid #d1d5db;border-radius:999px;
-    padding:10px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05);
-    transition:border-color .15s ease,box-shadow .15s ease}
-  .txt:focus{outline:none;border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
-  textarea.txt{resize:vertical;min-height:150px;line-height:1.5;border-radius:20px}
-  .count{text-align:right;font-size:.82rem;color:#6b7280;margin-top:5px}
-  .rowline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .seg{display:flex;gap:8px;flex-wrap:wrap}
-  .seg-btn{font-size:.92rem;font-weight:600;color:#1f2937;
-    border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;background:transparent}
-  .seg-btn:active{background:#e5e7eb}
-  .seg-btn[aria-pressed="true"]{background:#1f2937;color:#ffffff;border-color:#1f2937}
-  /* Stage 35: every model chip ALWAYS carries its model color (same
-     colors as the AI Models tiles) — tinted border+text when
-     unselected, SOLID color when selected. The old green rules
-     (light + dark) are deleted: at night the dark teal rule beat
-     these colors, so the selected model showed teal. */
-  #modelRow .seg-btn.mdl-c0{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,.08)}
-  #modelRow .seg-btn.mdl-c0[aria-pressed="true"]{background:#22c55e;border-color:#22c55e;color:#ffffff}
-  #modelRow .seg-btn.mdl-c1{border-color:#4ade80;color:#4ade80;background:rgba(74,222,128,.08)}
-  #modelRow .seg-btn.mdl-c1[aria-pressed="true"]{background:#4ade80;border-color:#4ade80;color:#ffffff}
-  #modelRow .seg-btn.mdl-c2{border-color:#059669;color:#059669;background:rgba(5,150,105,.08)}
-  #modelRow .seg-btn.mdl-c2[aria-pressed="true"]{background:#059669;border-color:#059669;color:#ffffff}
-  #modelRow .seg-btn.mdl-c3{border-color:#16a34a;color:#16a34a;background:rgba(22,163,74,.08)}
-  #modelRow .seg-btn.mdl-c3[aria-pressed="true"]{background:#16a34a;border-color:#16a34a;color:#ffffff}
-  /* Stage 35: voice chips, same pattern — Male blue, Female pink,
-     Random purple, My Voice green (its tile color). */
-  #voiceRow .seg-btn.voice-c0{border-color:#10b981;color:#10b981;background:rgba(16,185,129,.08)}
-  #voiceRow .seg-btn.voice-c0[aria-pressed="true"]{background:#10b981;border-color:#10b981;color:#ffffff}
-  #voiceRow .seg-btn.voice-c1{border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,.08)}
-  #voiceRow .seg-btn.voice-c1[aria-pressed="true"]{background:#22c55e;border-color:#22c55e;color:#ffffff}
-  #voiceRow .seg-btn.voice-c2{border-color:#16a34a;color:#16a34a;background:rgba(22,163,74,.08)}
-  #voiceRow .seg-btn.voice-c2[aria-pressed="true"]{background:#16a34a;border-color:#16a34a;color:#ffffff}
-  #voiceRow .seg-btn.voice-c3{border-color:#059669;color:#059669;background:rgba(5,150,105,.08)}
-  #voiceRow .seg-btn.voice-c3[aria-pressed="true"]{background:#059669;border-color:#059669;color:#ffffff}
-  /* Stage 35: AI Lyrics button amber (its tile color); Cover toggle orange. */
-  #aiLyricsBtn{background:#22c55e;border-color:#22c55e;color:#ffffff}
-  #aiLyricsBtn:disabled{opacity:.55}
-  #coverToggle{color:#4ade80}
-  .acct{font-size:.95rem;color:#1f2937}
-  .acct b{font-weight:700}
-  .linklike{font-size:.92rem;color:#1f2937;text-decoration:underline;padding:0}
-  .bal{font-size:.95rem;color:#1f2937}
-  .bal b{font-weight:700}
-  .gen-btn{display:block;width:100%;font-size:1rem;font-weight:700;color:#ffffff;
-    background:linear-gradient(90deg,#22c55e,#4ade80);border-radius:999px;padding:13px 16px;
-    box-shadow:0 0 16px rgba(255,90,40,.35)}
-  .gen-btn:disabled{opacity:.55}
-  .gen-btn:active{opacity:.85}
-  .prog{font-size:.95rem;color:#1f2937;margin-top:14px}
-  .prog .secs{font-weight:700}
-  .err{font-size:.95rem;color:#991b1b;margin-top:14px}
-  .err .retry{margin-top:8px;color:#1f2937;text-decoration:underline;font-size:.95rem;display:inline-block}
-  .ok-note{font-size:.95rem;color:#1f2937;margin-top:14px}
-  .res-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
-    padding:12px 0;background:transparent;border:0;border-bottom:1px solid #eef1f0}
-  .play-btn{flex:none;width:44px;height:44px;border:1px solid #d1d5db;border-radius:50%;
-    font-size:1rem;color:#1f2937;line-height:1}
-  .play-btn:active{background:#e5e7eb}
-  /* ---- Now-playing bar (same as My Songs): slim, directly on the background ---- */
-  .player{position:fixed;left:0;right:0;bottom:0;z-index:40;
-    background:linear-gradient(90deg,#22c55e,#4ade80);
-    border-top:0;border-radius:16px 16px 0 0;
-    box-shadow:0 -4px 24px rgba(34,197,94,.28);
-    padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));}
-  .player[hidden]{display:none}
-  .player-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
-  .player-modes{max-width:720px;margin:8px auto 0;display:flex;gap:8px}
-  .player-modes .mode-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);font-size:.82rem;font-weight:600;color:#ffffff;cursor:pointer}
-  .player-modes .mode-btn .mode-ico{font-size:1rem;line-height:1}
-  .player-modes .mode-btn.on{background:#ffffff;border-color:#ffffff;color:#22c55e}
-  .player img{width:40px;height:40px;flex:none;border-radius:6px;object-fit:cover;background:#dfe7e2}
-  .player-title{flex:1;min-width:0;font-size:.92rem;font-weight:600;color:#ffffff;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .player button{flex:none;font-size:.9rem;font-weight:600;color:#ffffff;
-    border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 11px;background:rgba(255,255,255,.12)}
-  .player button:active{background:rgba(255,255,255,.25)}
-  .player .p-close{border:0;font-size:1.05rem;padding:6px 8px}
-  .player button svg{width:20px;height:20px;fill:currentColor;vertical-align:middle}
-  .player .p-close svg{width:18px;height:18px}
-  .mode-ico svg{width:16px;height:16px;fill:currentColor;vertical-align:-3px}
-  .player-seek{max-width:720px;margin:8px auto 0;display:flex;align-items:center;gap:8px}
-  .player-seek input[type="range"]{flex:1;min-width:0;accent-color:#ffffff}
-  .player-time{font-size:.75rem;font-weight:600;color:rgba(255,255,255,.85);min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
-  .player-err{max-width:720px;margin:6px auto 0;font-size:.82rem;font-weight:600;color:#ffffff;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .player-err[hidden]{display:none}
-  .res-text{flex:1;min-width:0}
-  .res-title{display:block;font-size:.95rem;font-weight:600;color:#1f2937;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .res-sub{display:block;font-size:.8rem;color:#6b7280;margin-top:3px}
-  .res-dur{flex:none;font-size:.85rem;color:#6b7280}
-  .res-dl{flex:none;font-size:.85rem;color:#1f2937;text-decoration:underline}
-  .sec-title{font-size:1rem;font-weight:700;margin:26px 0 4px;background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .divider{border:0;border-top:1px solid #e5e7eb;margin:10px 0 0}
-  .mini-btn{font-size:.88rem;font-weight:600;color:#1f2937;
-    border:1px solid #d1d5db;border-radius:8px;padding:8px 12px;background:transparent}
-  .mini-btn:active{background:#e5e7eb}
-  .mini-btn.dark{background:#1f2937;color:#ffffff;border-color:#1f2937}
-  .mini-btn.green{background:#0f766e;color:#ffffff;border-color:#0f766e}
-  /* ---- Cover: collapsible box, plain rows ---- */
-  .cover-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;
-    font-size:.95rem;font-weight:700;color:#1f2937;padding:2px 0}
-  .cover-box{border:1px dashed #d1d5db;border-radius:12px;padding:12px;margin-top:8px}
-  .cover-fileinfo{font-size:.85rem;color:#1f2937;margin-top:8px}
-  .cover-msg{font-size:.85rem;color:#6b7280;margin-top:8px;min-height:16px}
-  .cover-msg.err-t{color:#991b1b}
-  .cover-msg.ok-t{color:#0f766e;font-weight:600}
-  .bar{height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:8px}
-  .bar>div{height:100%;width:0;background:#0f766e}
-  .chk-row{display:flex;align-items:center;gap:8px;font-size:.92rem;color:#1f2937;margin-top:12px}
-  .chk-row input{width:18px;height:18px;accent-color:#0f766e}
-  /* ---- Gift sheet ---- */
-  .gift-veil{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
-    background:rgba(242,250,246,.7);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:16px}
-  .gift-card{width:100%;max-width:360px;text-align:center;
-    background:#ffffff;border:1px solid #d3e5da;border-radius:16px;padding:24px 20px}
-  .gift-ico{font-size:3rem;line-height:1.1}
-  .gift-card h3{margin:12px 0 0;font-size:1.2rem;font-weight:800;color:#1f2937}
-  .gift-card p{margin:10px 0 0;font-size:.95rem;line-height:1.6;color:#1f2937}
-  .gift-claim{display:block;width:100%;margin-top:20px;font-size:1rem;font-weight:700;
-    color:#ffffff;background:#0f766e;border-radius:10px;padding:13px 16px}
-  .gift-claim:active{opacity:.85}
-  .gift-later{display:inline-block;margin-top:12px;font-size:.9rem;color:#6b7280;
-    text-decoration:underline}
-  .gift-msg{font-size:.9rem;color:#991b1b;margin-top:10px;min-height:16px}
-  .gift-msg.ok-t{color:#0f766e;font-weight:600}
-  /* ---- Drawer settings: theme + language ---- */
-  .menu-set{padding:12px 20px 6px}
-  .menu-set-label{font-size:.85rem;font-weight:700;color:#6b7280;margin-bottom:8px}
-  .seg-mini{display:flex;gap:6px}
-  .seg-mini button{flex:1;font-size:.88rem;font-weight:600;color:#1f2937;
-    border:1px solid #d1d5db;border-radius:8px;padding:8px 6px;background:transparent}
-  .seg-mini button:active{background:#e5e7eb}
-  .seg-mini button.on{background:#0f766e;border-color:#0f766e;color:#ffffff}
-  /* ---- Chat button: bottom-right, slides in from the right edge ---- */
-  .chat-fab{position:fixed;right:16px;bottom:16px;z-index:60;
-    width:52px;height:52px;border-radius:50%;
-    background:#0f766e;border:1px solid #0f766e;
-    color:#ffffff;display:flex;align-items:center;justify-content:center;
-    box-shadow:0 2px 10px rgba(0,0,0,.18);
-    transform:translateX(calc(100% + 24px));opacity:0;filter:blur(6px);
-    transition:transform .45s ease-out,opacity .45s ease-out,filter .45s ease-out;
-    pointer-events:none}
-  .chat-fab.in{transform:translateX(0);opacity:1;filter:blur(0);pointer-events:auto}
-  .chat-fab.out{transform:translateX(calc(100% + 24px));opacity:0;filter:blur(6px);pointer-events:none}
-  .chat-fab:active{opacity:.85}
-  body.drawer-open .chat-fab{transform:translateX(calc(100% + 24px)) !important;opacity:0 !important;filter:blur(6px) !important;pointer-events:none !important}
-  body.scrolling .menu-fab,body.scrolling .chat-fab{opacity:0 !important;pointer-events:none !important}
-  .player-on .chat-fab{bottom:132px}
-  .player-on .menu-fab{bottom:132px}
-  body.player-on main{padding-bottom:190px}
-  .chat-fab svg{width:24px;height:24px;flex:none}
-  html[data-theme="dark"] .chat-fab{background:#0f766e;border-color:#0f766e;color:#ffffff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-  /* ---- Style picker (old-site style, rebuilt) ---- */
-  .style-preset-wrap{position:relative}
-  .style-preset-field{width:100%;display:flex;align-items:center;gap:10px;
-    min-height:48px;padding:10px 14px;text-align:left;cursor:pointer;
-    font-family:inherit;font-size:.9375rem;font-weight:800;line-height:1.2;color:#1f2937;
-    background:#ffffff;border:1px solid #d1d5db;border-radius:12px}
-  .style-preset-field .spf-label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .style-preset-field .spf-label.ph{color:#6b7280;font-weight:700}
-  .style-preset-field .spf-count{flex:none;display:inline-flex;align-items:center;justify-content:center;
-    min-width:24px;height:24px;padding:0 7px;border-radius:999px;
-    background:linear-gradient(90deg,#22c55e,#4ade80);color:#ffffff;font-size:.8125rem;font-weight:900;line-height:1}
-  .style-preset-field .spf-chev{flex:none;color:#6b7280;font-size:.75rem;transition:transform .2s}
-  .style-preset-wrap.open .spf-chev{transform:rotate(180deg)}
-  .style-preset-drop{position:absolute;top:100%;left:0;right:0;z-index:30;
-    max-height:17.25rem;overflow-y:auto;overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;
-    margin-top:6px;padding:6px;
-    background:#ffffff;border:1px solid #d1d5db;border-radius:12px;
-    box-shadow:0 16px 40px rgba(0,0,0,.35)}
-  .style-preset-drop::-webkit-scrollbar{width:5px}
-  .style-preset-drop::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:99px}
-  .style-preset-row{display:flex;align-items:center;gap:10px;width:100%;
-    min-height:48px;padding:10px 14px;text-align:left;cursor:pointer;
-    font-family:inherit;font-size:.9375rem;font-weight:800;line-height:1.2;color:#1f2937;
-    background:#ffffff;border:1px solid #d1d5db;border-radius:12px}
-  .style-preset-row + .style-preset-row{margin-top:6px}
-  .style-preset-row .preset-check{flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:26px;height:26px;border:2px solid #d1d5db;border-radius:8px;
-    background:transparent;color:transparent;font-size:1rem;font-weight:900;line-height:1}
-  .style-preset-row.on{border-color:#22c55e}
-  .style-preset-row.on .preset-check{background:#22c55e;border-color:#22c55e;color:#ffffff}
-  .style-preset-row .row-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .style-preset-row .row-del{flex:none;font-size:.9rem;color:#6b7280;padding:2px 8px;border-radius:50%}
-  .style-preset-row .row-del:active{background:#e5e7eb}
-  /* ---- Night theme: same layout, dark green-tinted background ---- */
-  html[data-theme="dark"]{background:var(--bg3,#020a05)}
-  html[data-theme="dark"] body{background:linear-gradient(180deg,var(--bg1,#04150b),var(--bg2,#0a2e1a),var(--bg3,#020a05));background-attachment:fixed;color:#e7f0ec}
-  html[data-theme="dark"] a{color:#e7f0ec}
-  html[data-theme="dark"] header{background:#000000}
-  html[data-theme="dark"] .hdr-top,html[data-theme="dark"] .hdr-sub{border-bottom-color:#262626}
-  html[data-theme="dark"] .hdr-sec-name,html[data-theme="dark"] .icon-btn{color:#e7f0ec}
-  html[data-theme="dark"] .hdr-logo b{background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
-  html[data-theme="dark"] .icon-btn:active{background:#1a1a1a}
-  html[data-theme="dark"] .hdr-btn{color:#e7f0ec;border-color:#333333}
-  html[data-theme="dark"] .hdr-btn:active{background:#1a1a1a}
-  html[data-theme="dark"] .menu-fab{background:#000000;border-color:#333333;color:#e7f0ec;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-  html[data-theme="dark"] .menu-fab:active{background:#1a1a1a}
-  html[data-theme="dark"] .menu-veil{background:rgba(14,26,21,.6)}
-  html[data-theme="dark"] .menu{background:#000000;border-top-color:#262626}
-  html[data-theme="dark"] .menu a,html[data-theme="dark"] .menu button.menu-link{color:#e7f0ec;border-bottom-color:#262626}
-  html[data-theme="dark"] .menu a:active,html[data-theme="dark"] .menu button.menu-link:active{background:#1a1a1a}
-  html[data-theme="dark"] .menu .menu-sep{background:#262626}
-  html[data-theme="dark"] .menu .menu-user{color:#9ca3af}
-  html[data-theme="dark"] .menu-set-label{color:#9ca3af}
-  html[data-theme="dark"] .seg-mini button{color:#e7f0ec;border-color:#333333}
-  html[data-theme="dark"] .seg-mini button:active{background:#1a1a1a}
-  html[data-theme="dark"] .seg-mini button.on{background:#0f766e;border-color:#0f766e;color:#ffffff}
-  html[data-theme="dark"] .res-row{border-bottom-color:#262626}
-  html[data-theme="dark"] .res-title,html[data-theme="dark"] .lbl,html[data-theme="dark"] .acct,html[data-theme="dark"] .bal,html[data-theme="dark"] .prog,html[data-theme="dark"] .count{color:#e7f0ec}
-  html[data-theme="dark"] .sec-title{background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
-  html[data-theme="dark"] .res-sub,html[data-theme="dark"] .res-dur,html[data-theme="dark"] .hint,html[data-theme="dark"] .cover-msg{color:#9ca3af}
-  html[data-theme="dark"] .err,html[data-theme="dark"] .cover-msg.err-t,html[data-theme="dark"] .gift-msg{color:#fca5a5}
-  html[data-theme="dark"] .cover-msg.ok-t,html[data-theme="dark"] .gift-msg.ok-t{color:#2dd4bf}
-  html[data-theme="dark"] .txt{background:#000000;border-color:#333333;color:#e7f0ec}
-  html[data-theme="dark"] .txt:focus{outline:none;border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
-  html[data-theme="dark"] .seg-btn,html[data-theme="dark"] .mini-btn{color:#e7f0ec;border-color:#333333}
-  html[data-theme="dark"] .seg-btn:active,html[data-theme="dark"] .mini-btn:active{background:#1a1a1a}
-  html[data-theme="dark"] .seg-btn[aria-pressed="true"]{background:#e7f0ec;color:#000000;border-color:#e7f0ec}
-  html[data-theme="dark"] .mini-btn.dark{background:#e7f0ec;color:#000000;border-color:#e7f0ec}
-  html[data-theme="dark"] .mini-btn.green{background:#0f766e;color:#ffffff;border-color:#0f766e}
-  html[data-theme="dark"] .res-dl,html[data-theme="dark"] .linklike{color:#e7f0ec}
-  html[data-theme="dark"] .play-btn{border-color:#333333;color:#e7f0ec}
-  html[data-theme="dark"] .play-btn:active{background:#1a1a1a}
-  html[data-theme="dark"] .player-time{color:rgba(255,255,255,.85)}
-  html[data-theme="dark"] .player{background:linear-gradient(90deg,#22c55e,#4ade80);border-top:0}
-  html[data-theme="dark"] .player-title{color:#ffffff}
-  html[data-theme="dark"] .player button{color:#ffffff;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.12)}
-  html[data-theme="dark"] .player button:active{background:rgba(255,255,255,.25)}
-  html[data-theme="dark"] .player-err{color:#ffffff}
-  html[data-theme="dark"] .player img{background:#262626}
-  html[data-theme="dark"] .cover-box{border-color:#333333}
-  html[data-theme="dark"] .cover-fileinfo{color:#e7f0ec}
-  html[data-theme="dark"] .bar{background:#262626}
-  html[data-theme="dark"] .divider{border-top-color:#262626}
-  html[data-theme="dark"] .gift-veil{background:rgba(14,26,21,.75)}
-  html[data-theme="dark"] .gift-card{background:#000000;border-color:#262626}
-  html[data-theme="dark"] .gift-card h3,html[data-theme="dark"] .gift-card p{color:#e7f0ec}
-  html[data-theme="dark"] .gift-later{color:#9ca3af}
-  html[data-theme="dark"] .style-preset-field{background:#000000;border-color:#333333;color:#e7f0ec}
-  html[data-theme="dark"] .style-preset-field .spf-label.ph{color:#9ca3af}
-  html[data-theme="dark"] .style-preset-field .spf-chev{color:#9ca3af}
-  html[data-theme="dark"] .style-preset-drop{background:#000000;border-color:#333333}
-  html[data-theme="dark"] .style-preset-row{background:#000000;border-color:#333333;color:#e7f0ec}
-  html[data-theme="dark"] .style-preset-row .preset-check{border-color:#333333}
-  html[data-theme="dark"] .style-preset-row.on{border-color:#22c55e}
-  html[data-theme="dark"] .style-preset-row.on .preset-check{background:#22c55e;border-color:#22c55e;color:#ffffff}
-  html[data-theme="dark"] .style-preset-row .row-del{color:#9ca3af}
-  html[data-theme="dark"] .style-preset-row .row-del:active{background:#1a1a1a}
-#bgVeil{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.45))}
-</style>
-<style>
-/* ===== Create page — homepage-match redesign (CSS ONLY, 2026-12-01) =====
-   Same visual language as the homepage design image: near-black green
-   (#020a05/#04150b), green radial glow at the top (header) + a green halo
-   around the form card, dark glassy card, bright green gradient pill
-   buttons with green glow, white text, muted green-grey hints.
-   NO HTML/JS changed — every control stays exactly as it was, only restyled.
-   Every rule is written as `html[data-theme="dark"] X, X` so day and night
-   look IDENTICAL (the old dark rules are more specific than plain base
-   rules, so a plain base rule alone would lose in night mode).
-   NOTE: body background is NOT forced with !important — applyBgTheme sets
-   an inline dark-green gradient on body (same colours), and !important
-   would hide a background image if one is ever uploaded from Admin.
-   The glow is the header radial + the card's outer green halo. */
-html[data-theme="dark"],html{background:linear-gradient(180deg,#04150b 0%,#0a2e1a 45%,#020a05 100%);background-attachment:fixed}
-html[data-theme="dark"] body,body{background:linear-gradient(180deg,#04150b 0%,#0a2e1a 45%,#020a05 100%);background-attachment:fixed;color:#e7f0ec}
-html[data-theme="dark"] a,a{color:#e7f0ec}
-::selection{background:rgba(34,197,94,.4);color:#e7f0ec}
-
-/* ---- Header: dark with a green radial glow at the top ---- */
-html[data-theme="dark"] header,header{background:radial-gradient(ellipse 130% 140px at 50% -30px,rgba(34,197,94,.32),rgba(34,197,94,0) 70%),linear-gradient(180deg,rgba(2,10,5,.97),rgba(4,21,11,.95));box-shadow:0 10px 30px rgba(0,0,0,.45),0 1px 0 rgba(34,197,94,.25);color:#e7f0ec}
-html[data-theme="dark"] .hdr-top,html[data-theme="dark"] .hdr-sub,.hdr-top,.hdr-sub{border-bottom-color:rgba(34,197,94,.28)}
-html[data-theme="dark"] .hdr-sec-name,html[data-theme="dark"] .icon-btn,.hdr-sec-name,.icon-btn{color:#e7f0ec}
-html[data-theme="dark"] .icon-btn:active,.icon-btn:active{background:rgba(34,197,94,.15)}
-html[data-theme="dark"] .hdr-btn,.hdr-btn{color:#e7f0ec;border-color:rgba(34,197,94,.45);border-radius:999px;background:rgba(15,36,26,.9);padding:6px 14px}
-html[data-theme="dark"] .hdr-btn:active,.hdr-btn:active{background:rgba(34,197,94,.22)}
-
-/* ---- Form card: dark glassy, green border, green halo glow ---- */
-main{position:relative;margin:64px 16px 28px;padding:22px 16px 26px;background:linear-gradient(180deg,rgba(10,46,26,.62),rgba(2,10,5,.82));border:1px solid rgba(34,197,94,.35);border-radius:24px;box-shadow:0 0 44px rgba(34,197,94,.16),0 0 110px rgba(34,197,94,.10),0 18px 50px rgba(0,0,0,.55)}
-html[data-theme="dark"] .divider,.divider{border-top-color:rgba(34,197,94,.30)}
-
-/* ---- Labels / hints: white bold labels, muted green-grey helper text ---- */
-html[data-theme="dark"] .lbl,.lbl{color:#e7f0ec}
-html[data-theme="dark"] .hint,html[data-theme="dark"] .count,.hint,.count{color:#9ca3af}
-#mvPhrase{color:#e7f0ec !important}
-
-/* ---- Text inputs + lyrics textarea: dark, green border, glow on focus ---- */
-html[data-theme="dark"] .txt,.txt{background:#0f241a;border-color:rgba(34,197,94,.32);color:#e7f0ec;box-shadow:0 1px 3px rgba(0,0,0,.35)}
-html[data-theme="dark"] .txt:focus,.txt:focus{outline:none;border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25),0 0 18px rgba(34,197,94,.30)}
-.txt::placeholder{color:#7d9a8a;opacity:1}
-
-/* ---- Segmented pickers (model / voice): dark pills, selected = solid green + glow ---- */
-html[data-theme="dark"] .seg-btn,.seg-btn{color:#e7f0ec;border-color:rgba(34,197,94,.35);border-radius:999px;background:rgba(15,36,26,.9);padding:9px 16px}
-html[data-theme="dark"] .seg-btn:active,.seg-btn:active{background:rgba(34,197,94,.20)}
-html[data-theme="dark"] .seg-btn[aria-pressed="true"],.seg-btn[aria-pressed="true"]{background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150b;border-color:transparent;box-shadow:0 0 18px rgba(34,197,94,.45)}
-/* Model + voice keep their own green shades; add the selected glow. */
-#modelRow .seg-btn.mdl-c0[aria-pressed="true"],#modelRow .seg-btn.mdl-c1[aria-pressed="true"],#modelRow .seg-btn.mdl-c2[aria-pressed="true"],#modelRow .seg-btn.mdl-c3[aria-pressed="true"],#voiceRow .seg-btn.voice-c0[aria-pressed="true"],#voiceRow .seg-btn.voice-c1[aria-pressed="true"],#voiceRow .seg-btn.voice-c2[aria-pressed="true"],#voiceRow .seg-btn.voice-c3[aria-pressed="true"]{box-shadow:0 0 18px rgba(34,197,94,.50)}
-#modelRow .seg-btn.mdl-c0,#modelRow .seg-btn.mdl-c1,#modelRow .seg-btn.mdl-c2,#modelRow .seg-btn.mdl-c3,#voiceRow .seg-btn.voice-c0,#voiceRow .seg-btn.voice-c1,#voiceRow .seg-btn.voice-c2,#voiceRow .seg-btn.voice-c3{border-radius:999px}
-
-/* ---- Mini buttons (AI Lyrics, Add, Record, Choose file, Use link) ---- */
-html[data-theme="dark"] .mini-btn,.mini-btn{color:#e7f0ec;border-color:rgba(34,197,94,.35);border-radius:999px;background:rgba(15,36,26,.9)}
-html[data-theme="dark"] .mini-btn:active,.mini-btn:active{background:rgba(34,197,94,.20)}
-html[data-theme="dark"] .mini-btn.dark,.mini-btn.dark{background:#14532d;color:#ffffff;border-color:rgba(34,197,94,.55)}
-html[data-theme="dark"] .mini-btn.green,.mini-btn.green{background:#16a34a;color:#ffffff;border-color:#16a34a}
-#aiLyricsBtn{background:linear-gradient(90deg,#22c55e,#4ade80);border-color:transparent;color:#04150b;border-radius:999px;box-shadow:0 0 16px rgba(34,197,94,.45)}
-
-/* ---- Generate button: brightest element — green gradient pill + strong glow ---- */
-.gen-btn{display:block;width:100%;font-size:1.05rem;font-weight:700;color:#04150b;background:linear-gradient(90deg,#22c55e,#4ade80);border-radius:999px;padding:15px 16px;box-shadow:0 0 24px rgba(34,197,94,.55),0 6px 20px rgba(0,0,0,.45)}
-.gen-btn:disabled{opacity:.55}
-.gen-btn:active{opacity:.85}
-
-/* ---- Balance / progress / messages / results ---- */
-html[data-theme="dark"] .bal,.bal{color:#e7f0ec}
-.bal b{color:#4ade80}
-html[data-theme="dark"] .prog,.prog{color:#e7f0ec}
-html[data-theme="dark"] .err,.err{color:#fca5a5}
-html[data-theme="dark"] .err .retry,.err .retry{color:#e7f0ec}
-html[data-theme="dark"] .ok-note,.ok-note{color:#86efac}
-html[data-theme="dark"] .res-row,.res-row{border-bottom-color:rgba(34,197,94,.20)}
-html[data-theme="dark"] .res-title,.res-title{color:#e7f0ec}
-html[data-theme="dark"] .res-sub,html[data-theme="dark"] .res-dur,.res-sub,.res-dur{color:#9ca3af}
-html[data-theme="dark"] .res-dl,.res-dl{color:#4ade80}
-html[data-theme="dark"] .play-btn,.play-btn{border-color:rgba(34,197,94,.45);color:#e7f0ec;background:rgba(15,36,26,.9)}
-html[data-theme="dark"] .play-btn:active,.play-btn:active{background:rgba(34,197,94,.20)}
-html[data-theme="dark"] .linklike,.linklike{color:#4ade80}
-html[data-theme="dark"] .acct,.acct{color:#e7f0ec}
-
-/* ---- Style picker dropdown: dark glassy ---- */
-html[data-theme="dark"] .style-preset-field,.style-preset-field{background:#0f241a;border-color:rgba(34,197,94,.35);color:#e7f0ec;border-radius:14px}
-html[data-theme="dark"] .style-preset-field .spf-label.ph,.style-preset-field .spf-label.ph{color:#7d9a8a}
-html[data-theme="dark"] .style-preset-field .spf-chev,.style-preset-field .spf-chev{color:#9ca3af}
-html[data-theme="dark"] .style-preset-drop,.style-preset-drop{background:#0a1f14;border-color:rgba(34,197,94,.35);box-shadow:0 16px 40px rgba(0,0,0,.6),0 0 24px rgba(34,197,94,.15)}
-html[data-theme="dark"] .style-preset-drop::-webkit-scrollbar-thumb,.style-preset-drop::-webkit-scrollbar-thumb{background:rgba(34,197,94,.45)}
-html[data-theme="dark"] .style-preset-row,.style-preset-row{background:#0f241a;border-color:rgba(34,197,94,.25);color:#e7f0ec}
-html[data-theme="dark"] .style-preset-row.on,.style-preset-row.on{border-color:#22c55e;box-shadow:0 0 12px rgba(34,197,94,.30)}
-html[data-theme="dark"] .style-preset-row .preset-check,.style-preset-row .preset-check{border-color:rgba(34,197,94,.45)}
-html[data-theme="dark"] .style-preset-row .row-del,.style-preset-row .row-del{color:#9ca3af}
-html[data-theme="dark"] .style-preset-row .row-del:active,.style-preset-row .row-del:active{background:rgba(34,197,94,.15)}
-
-/* ---- Cover box + progress bar + checkbox ---- */
-html[data-theme="dark"] .cover-box,.cover-box{border-color:rgba(34,197,94,.35);background:rgba(15,36,26,.55);border-radius:16px}
-html[data-theme="dark"] .cover-fileinfo,.cover-fileinfo{color:#e7f0ec}
-html[data-theme="dark"] .cover-msg,.cover-msg{color:#9ca3af}
-html[data-theme="dark"] .cover-msg.err-t,.cover-msg.err-t{color:#fca5a5}
-html[data-theme="dark"] .cover-msg.ok-t,.cover-msg.ok-t{color:#4ade80}
-html[data-theme="dark"] .bar,.bar{background:rgba(34,197,94,.15)}
-html[data-theme="dark"] .bar>div,.bar>div{background:linear-gradient(90deg,#22c55e,#4ade80)}
-html[data-theme="dark"] .chk-row,.chk-row{color:#e7f0ec}
-.chk-row input{accent-color:#22c55e}
-
-/* ---- Bottom menu drawer + fabs: dark glassy, green accents ---- */
-html[data-theme="dark"] .menu-veil,.menu-veil{background:rgba(2,10,5,.62)}
-html[data-theme="dark"] .menu,.menu{background:linear-gradient(180deg,#062015,#020a05);border-top-color:rgba(34,197,94,.35);box-shadow:0 -10px 40px rgba(0,0,0,.6)}
-html[data-theme="dark"] .menu a,html[data-theme="dark"] .menu button.menu-link,.menu a,.menu button.menu-link{color:#e7f0ec;border-bottom-color:rgba(34,197,94,.15)}
-html[data-theme="dark"] .menu a:active,html[data-theme="dark"] .menu button.menu-link:active,.menu a:active,.menu button.menu-link:active{background:rgba(34,197,94,.15)}
-html[data-theme="dark"] .menu .menu-sep,.menu .menu-sep{background:rgba(34,197,94,.25)}
-html[data-theme="dark"] .menu .menu-user,.menu .menu-user{color:#9ca3af}
-.menu a[aria-current="page"]{color:#4ade80}
-html[data-theme="dark"] .menu-set-label,.menu-set-label{color:#9ca3af}
-html[data-theme="dark"] .seg-mini button,.seg-mini button{color:#e7f0ec;border-color:rgba(34,197,94,.35);background:rgba(15,36,26,.9)}
-html[data-theme="dark"] .seg-mini button:active,.seg-mini button:active{background:rgba(34,197,94,.20)}
-html[data-theme="dark"] .seg-mini button.on,.seg-mini button.on{background:linear-gradient(90deg,#22c55e,#4ade80);border-color:transparent;color:#04150b}
-html[data-theme="dark"] .menu-fab,.menu-fab{background:#0f241a;border-color:rgba(34,197,94,.5);color:#e7f0ec;box-shadow:0 4px 18px rgba(0,0,0,.5),0 0 16px rgba(34,197,94,.25)}
-html[data-theme="dark"] .menu-fab:active,.menu-fab:active{background:rgba(34,197,94,.20)}
-html[data-theme="dark"] .chat-fab,.chat-fab{background:linear-gradient(135deg,#22c55e,#4ade80);border-color:transparent;color:#04150b;box-shadow:0 4px 18px rgba(0,0,0,.5),0 0 20px rgba(34,197,94,.50)}
-
-/* ---- Gift sheet: dark glassy card, green claim button ---- */
-html[data-theme="dark"] .gift-veil,.gift-veil{background:rgba(2,10,5,.78)}
-html[data-theme="dark"] .gift-card,.gift-card{background:linear-gradient(180deg,#0a2e1a,#04150b);border-color:rgba(34,197,94,.40);border-radius:20px;box-shadow:0 0 40px rgba(34,197,94,.25)}
-html[data-theme="dark"] .gift-card h3,html[data-theme="dark"] .gift-card p,.gift-card h3,.gift-card p{color:#e7f0ec}
-.gift-claim{background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150b;box-shadow:0 0 20px rgba(34,197,94,.45)}
-html[data-theme="dark"] .gift-later,.gift-later{color:#9ca3af}
-html[data-theme="dark"] .gift-msg,.gift-msg{color:#fca5a5}
-html[data-theme="dark"] .gift-msg.ok-t,.gift-msg.ok-t{color:#4ade80}
-
-/* ---- Night veil softened so it dims the image, not the glow ---- */
-#bgVeil{background:linear-gradient(180deg,rgba(2,10,5,.22),rgba(2,10,5,.22))}
-html[data-theme="dark"] .player img,.player img{background:#0f241a}
-</style>
-<style>
-/* ===== Create page — approved redesign (2026-12-05) =====
-   Approved mockup: Simple/Custom tabs, lyrics box as hero, style chips in
-   ONE horizontal scrollable row, Add Style in both tabs, Title in both
-   tabs, Model pills, Instrumental switch, Cover upload (MP3) in both tabs,
-   compact sizes, dark-green MovAi brand, rainbow highlight on Create.
-   NO new features: every control below drives the SAME existing state and
-   the SAME existing handlers (doGenerate, AI Lyrics, cover upload, My Voice).
-   No provider names in visible UI — only "MovAi". */
-.credit-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:999px;background:rgba(15,36,26,.9);border:1px solid rgba(34,197,94,.45);font-size:13px;font-weight:700;color:#4ade80;white-space:nowrap}
-.credit-pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}
-.credit-pill b{color:#4ade80}
-
-/* ---- Mode tabs ---- */
-.create-tabs{display:flex;background:rgba(15,36,26,.9);border:1px solid rgba(34,197,94,.35);border-radius:999px;padding:4px;gap:4px;margin-bottom:20px}
-.create-tab{flex:1;min-height:42px;border:none;border-radius:999px;background:transparent;color:#9ca3af;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .18s ease,color .18s ease}
-.create-tab.active{background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150a}
-.create-view[hidden]{display:none}
-
-/* ---- Compact fields ---- */
-.field{margin-bottom:18px}
-textarea.txt.lyrics{min-height:300px}
-textarea.txt.desc{min-height:150px}
-
-/* ---- Style chips: ONE horizontal row, scrolls left-right when many ---- */
-.chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:10px;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+/* ---- Mockup core classes (dark default) ---- */
+.title{font-size:30px;font-weight:900;letter-spacing:-.5px;margin-bottom:16px}
+.wordmark{font-size:64px;font-weight:900;letter-spacing:-2px;line-height:1;margin:8px 0 16px}
+.ai{color:#a3e635}
+.badge{display:inline-block;border:1px solid rgba(163,230,53,.6);color:#a3e635;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;margin:8px 0}
+.lbl{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#9ca3af;margin:22px 0 8px;font-weight:700}
+.field{width:100%;background:#111;border:1px solid rgba(255,255,255,.15);border-radius:14px;color:#f5f5f5;padding:14px;font-size:15px;font-family:inherit}
+.field:focus{outline:none;border-color:#a3e635;box-shadow:0 0 0 3px rgba(163,230,53,.25)}
+.field::placeholder{color:#9ca3af;opacity:1}
+textarea.field{min-height:140px;resize:vertical;line-height:1.5}
+#lyrics{min-height:300px}
+#sDesc{min-height:150px}
+.chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:0 0 auto;min-height:40px;padding:6px 13px;border-radius:999px;border:1px solid rgba(34,197,94,.18);background:rgba(15,36,26,.9);color:#e7f0ec;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-.chip.selected{background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150a;border-color:transparent}
+.chip{flex:0 0 auto;white-space:nowrap;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;background:transparent;color:#f5f5f5;font-family:inherit}
+.chip.on,.chip.selected{background:#a3e635;color:#050505;border-color:#a3e635}
 .chip-del{flex:none;font-size:11px;opacity:.75;padding:0 2px;line-height:1}
 .chip.selected .chip-del{opacity:.9}
+.addrow{display:flex;gap:8px;margin-top:10px}
+.addrow .field{flex:1}
+.btn-lime{width:100%;background:#a3e635;color:#050505;font-weight:800;font-size:17px;border:none;border-radius:16px;min-height:56px;margin:10px 0}
+.btn-ghost{width:100%;background:transparent;border:1px solid rgba(255,255,255,.25);color:#f5f5f5;font-weight:700;font-size:15px;border-radius:16px;min-height:48px;margin:10px 0}
+.btn-create{position:relative;overflow:hidden;width:100%;background:#a3e635;color:#050505;font-weight:900;font-size:19px;border:none;border-radius:18px;min-height:64px;margin:16px 0 8px}
+.btn-create .btn-label{position:relative;z-index:2}
+.btn-create:active{transform:scale(.99)}
+.rainbow-strip{position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#ef4444,#f97316,#eab308,#22c55e,#3b82f6,#a855f7,#ec4899)}
+/* Slow rainbow sweep across the Create button (user-approved, 2026-12-05);
+   the static strip above shows the colours even in a still screenshot. */
+.btn-create::before{content:"";position:absolute;top:0;left:0;width:60%;height:100%;background:linear-gradient(105deg,transparent 0%,rgba(255,59,48,.65) 16%,rgba(255,149,0,.65) 30%,rgba(255,204,0,.65) 44%,rgba(52,199,89,.65) 58%,rgba(0,122,255,.65) 72%,rgba(175,82,222,.65) 86%,transparent 100%);transform:translateX(-220%) skewX(-18deg);animation:rainbowSweep 5s ease-in-out infinite;pointer-events:none}
+@keyframes rainbowSweep{0%{transform:translateX(-220%) skewX(-18deg)}55%{transform:translateX(300%) skewX(-18deg)}100%{transform:translateX(300%) skewX(-18deg)}}
+.seg{display:flex;border:1px solid rgba(255,255,255,.2);border-radius:14px;overflow:hidden}
+.seg button{flex:1;background:transparent;border:none;color:#f5f5f5;font-size:15px;font-weight:700;min-height:48px}
+.seg button.on,.seg button[aria-pressed="true"]{background:#a3e635;color:#050505}
+.modellist{margin-top:8px}
+.model-select{position:relative}
+.model-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;margin-top:0;background:#141416;border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.5);padding:4px 10px}
+.model-drop[hidden]{display:none}
+.model-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:12px 4px;border:none;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:#f5f5f5;font-size:15px;font-weight:600;text-align:left}
+.model-opt:last-child{border-bottom:none}
+.model-opt .s{font-size:13px;font-weight:500;color:#9ca3af}
+.model-opt.selected{color:#a3e635}
+.model-opt.selected .s{color:#a3e635}
+.model-opt.selected::after{content:"✓";color:#a3e635;font-weight:800}
+.rowline{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-size:16px;font-weight:700}
+.switch{width:52px;height:30px;border-radius:999px;background:#333;position:relative;flex:0 0 auto}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.switch .track{position:absolute;inset:0;border-radius:999px;background:#333;transition:background .18s ease;pointer-events:none}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .18s ease,background .18s ease}
+.switch input:checked + .track{background:#a3e635}
+.switch input:checked + .track::after{left:25px;background:#050505}
+.dropbox{border:1px dashed rgba(255,255,255,.3);border-radius:16px;padding:20px;text-align:center;margin:10px 0}
+.note{font-size:13px;color:#9ca3af;line-height:1.5;margin:8px 0}
+.note.picked{color:#a3e635;font-weight:700}
+.songrow{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.08);padding:14px 0}
+.songrow .t{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songrow .s{font-size:13px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songrow>div:last-child{display:flex;gap:6px;flex:0 0 auto}
+.minibtn{background:transparent;border:1px solid rgba(255,255,255,.25);color:#f5f5f5;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;font-family:inherit}
+.pkg{border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:18px;margin:12px 0}
+.pkg .t{font-size:16px;font-weight:700}
+.pkg .s{font-size:13px;color:#9ca3af;margin:4px 0 10px}
+.tag{display:inline-block;background:#a3e635;color:#050505;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px;margin-bottom:8px}
 
-/* ---- Model / voice rows: horizontal scroll, same pill look ---- */
+/* ---- Create page: mode tabs (mockup .seg look), field wrappers, messages ---- */
+.create-tabs{display:flex;border:1px solid rgba(255,255,255,.2);border-radius:14px;overflow:hidden;margin-bottom:20px}
+.create-tab{flex:1;background:transparent;border:none;color:#f5f5f5;font-size:15px;font-weight:700;min-height:48px}
+.create-tab.active{background:#a3e635;color:#050505}
+.create-view[hidden]{display:none}
+.fld{margin-bottom:18px}
+.hint{font-size:13px;color:#9ca3af;margin-top:6px}
+.prog{font-size:15px;color:#f5f5f5;margin-top:14px}
+.prog .secs{font-weight:700}
+.err{font-size:15px;color:#fca5a5;margin-top:14px}
+.err .retry{margin-top:8px;color:#f5f5f5;text-decoration:underline;font-size:15px;display:inline-block;background:none;border:0;padding:0}
 .chips-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
 .chips-row::-webkit-scrollbar{display:none}
 .chips-row .seg-btn{flex:0 0 auto;white-space:nowrap}
-.row-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-.row-2col>*{min-width:0}
+.seg-btn{font-size:15px;font-weight:600;color:#f5f5f5;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:9px 16px;background:transparent;font-family:inherit}
+.seg-btn[aria-pressed="true"]{background:#a3e635;color:#050505;border-color:#a3e635}
+.cover-msg{font-size:13px;color:#9ca3af;margin-top:8px;min-height:16px}
+.cover-msg.err-t{color:#fca5a5}
+.cover-msg.ok-t{color:#a3e635;font-weight:600}
+.bar{height:3px;background:#222;border-radius:2px;margin:10px 0;overflow:hidden}
+.bar>div{height:100%;width:0;background:#a3e635;border-radius:2px}
+.cover-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:0;text-align:left}
+.res-cover{width:48px;height:48px;flex:none;border-radius:10px;object-fit:cover;background:#222}
 
-/* ---- Model dropdown: one compact button, tap to expand ----
-   The 4 visible model pills blew the 2-col grid out (grid items
-   default min-width:auto, so the pills' min-content width forced the
-   column wide) and pushed Voice off the right edge. The pills stay
-   in the DOM (hidden) so all existing handlers keep working; the
-   dropdown drives them via .click(). */
-.model-select{position:relative}
-.model-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid rgba(34,197,94,.45);background:rgba(15,36,26,.9);color:#e7f0ec;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left}
-.model-btn .model-chev{color:#4ade80;font-size:13px;flex:none}
-.model-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;background:#0f241a;border:1px solid rgba(34,197,94,.45);border-radius:14px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.5)}
-.model-drop[hidden]{display:none}
-.model-opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:10px 14px;border:none;border-bottom:1px solid rgba(34,197,94,.12);background:transparent;color:#e7f0ec;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
-.model-opt:last-child{border-bottom:none}
-.model-opt.selected{color:#4ade80;background:rgba(34,197,94,.12)}
-.model-opt.selected::after{content:"✓";color:#4ade80;font-weight:800}
+/* ---- Style picker (live dropdown; button restyled as mockup .btn-ghost) ---- */
+.style-preset-wrap{position:relative}
+.style-preset-field{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;text-align:left;font-size:15px;font-weight:700;color:#f5f5f5;background:transparent;border:1px solid rgba(255,255,255,.25);border-radius:16px}
+.style-preset-field .spf-label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.style-preset-field .spf-label.ph{color:#9ca3af;font-weight:700}
+.style-preset-field .spf-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#a3e635;color:#050505;font-size:13px;font-weight:900;line-height:1}
+.style-preset-field .spf-chev{flex:none;color:#9ca3af;font-size:12px;transition:transform .2s}
+.style-preset-wrap.open .spf-chev{transform:rotate(180deg)}
+.style-preset-drop{position:absolute;top:100%;left:0;right:0;z-index:30;max-height:17.25rem;overflow-y:auto;overscroll-behavior:contain;margin-top:6px;padding:6px;background:#141416;border:1px solid rgba(255,255,255,.12);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+.style-preset-drop::-webkit-scrollbar{width:5px}
+.style-preset-drop::-webkit-scrollbar-thumb{background:rgba(163,230,53,.45);border-radius:99px}
+.style-preset-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;text-align:left;font-size:15px;font-weight:700;color:#f5f5f5;background:#141416;border:1px solid rgba(255,255,255,.12);border-radius:12px}
+.style-preset-row + .style-preset-row{margin-top:6px}
+.style-preset-row .preset-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:2px solid rgba(255,255,255,.25);border-radius:8px;color:transparent;font-size:16px;font-weight:900;line-height:1}
+.style-preset-row.on{border-color:#a3e635}
+.style-preset-row.on .preset-check{background:#a3e635;border-color:#a3e635;color:#050505}
+.style-preset-row .row-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.style-preset-row .row-del{flex:none;font-size:14px;color:#9ca3af;padding:2px 8px;border-radius:50%}
 
-/* ---- Instrumental toggle switch ---- */
-.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(15,36,26,.9);border:1px solid rgba(34,197,94,.18);border-radius:16px;padding:10px 14px;min-height:48px;cursor:pointer}
-.toggle-row .t-text{font-size:14px;font-weight:600;line-height:1.45;color:#e7f0ec}
-.toggle-row .t-text small{display:block;font-size:12px;color:#9ca3af;font-weight:500}
-.switch{position:relative;width:52px;height:30px;flex:0 0 auto}
-.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.switch .track{position:absolute;inset:0;border-radius:999px;background:#1d3a2a;border:1px solid rgba(34,197,94,.18);transition:background .18s ease;pointer-events:none}
-.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8fae9c;transition:transform .18s ease,background .18s ease}
-.switch input:checked + .track{background:linear-gradient(90deg,#22c55e,#4ade80)}
-.switch input:checked + .track::after{transform:translateX(22px);background:#04150a}
+/* ---- Drawer (mockup s14): bottom sheet, .pkg panel, rowlines, segs ---- */
+.menu-veil{position:fixed;inset:0;z-index:55;display:none;background:rgba(0,0,0,.6)}
+.menu-veil.open{display:block;animation:veilIn .18s ease-out}
+@keyframes veilIn{from{opacity:0}to{opacity:1}}
+.menu{position:fixed;left:0;right:0;bottom:0;z-index:56;width:100%;max-width:430px;margin:0 auto;max-height:70vh;overflow-y:auto;background:#0b0b0d;border:1px solid rgba(255,255,255,.12);border-bottom:0;border-radius:18px 18px 0 0;padding:6px 18px calc(10px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .22s ease-out;visibility:hidden}
+.menu.open{transform:translateY(0);visibility:visible;animation:sheetIn .25s ease-out}
+@keyframes sheetIn{from{filter:blur(6px)}to{filter:blur(0)}}
+.menu.open + .menu-fab{display:none}
+.menu a{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:14px 0;font-size:16px;font-weight:700;color:#f5f5f5}
+.menu a::after{content:"›";color:#9ca3af;font-weight:400}
+.menu a .row-name{flex:1;min-width:0}
+.menu a[aria-current="page"]{color:#a3e635}
+.menu a:active{background:rgba(163,230,53,.08)}
+.menu .menu-sep{height:1px;background:rgba(255,255,255,.12);margin:6px 0}
+.menu .menu-user{padding:12px 0 4px;font-size:13px;color:#9ca3af}
+.menu .tag{margin:0 0 0 6px}
+.menu .btn-ghost{margin-top:16px}
+.menu-fab{position:fixed;left:16px;bottom:calc(83px + env(safe-area-inset-bottom,0px));z-index:60;width:52px;height:52px;border-radius:50%;background:#141416;border:1px solid rgba(255,255,255,.12);font-size:22px;line-height:1;color:#f5f5f5;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.4);transition:opacity .25s ease}
+.menu-fab:active{background:rgba(163,230,53,.15)}
+.chat-fab{position:fixed;right:16px;bottom:calc(83px + env(safe-area-inset-bottom,0px));z-index:60;width:52px;height:52px;border-radius:50%;background:#a3e635;border:1px solid #a3e635;color:#050505;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.4);transform:translateX(calc(100% + 24px));opacity:0;filter:blur(6px);transition:transform .45s ease-out,opacity .45s ease-out,filter .45s ease-out;pointer-events:none}
+.chat-fab.in{transform:translateX(0);opacity:1;filter:blur(0);pointer-events:auto}
+.chat-fab.out{transform:translateX(calc(100% + 24px));opacity:0;filter:blur(6px);pointer-events:none}
+.chat-fab svg{width:24px;height:24px;flex:none}
+body.drawer-open .chat-fab{transform:translateX(calc(100% + 24px)) !important;opacity:0 !important;filter:blur(6px) !important;pointer-events:none !important}
+body.scrolling .menu-fab,body.scrolling .chat-fab{opacity:0 !important;pointer-events:none !important}
+.player-on .chat-fab,.player-on .menu-fab{bottom:calc(211px + env(safe-area-inset-bottom,0px))}
 
-/* ---- Cover upload: dashed box, clearly visible in both tabs ---- */
-.cover-box{border:1.5px dashed rgba(34,197,94,.5);border-radius:16px;background:rgba(15,36,26,.55);padding:14px}
-.cover-box .cover-fileinfo{margin-top:10px}
-.cover-box .cover-msg{margin-top:8px}
-.s-cover-box{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
-.s-cover-box .cover-fileinfo{margin-top:0}
-.s-cover-box .cover-msg{margin-top:0}
-.cover-fileinfo.picked{color:#4ade80;font-weight:700}
+/* ---- Gift popup (mockup s15): centered .pkg, veil dims the page ---- */
+.gift-veil{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+.gift-veil[hidden]{display:none}
+.gift-msg{font-size:13px;color:#fca5a5;margin-top:10px;min-height:16px}
+.gift-msg.ok-t{color:#a3e635;font-weight:600}
 
-/* ---- Badges + notes under the Create button ---- */
-.badge-free{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#4ade80;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.18);padding:4px 10px;border-radius:999px}
-.create-sub{margin-top:10px;text-align:center;font-size:13px;font-weight:600;color:#4ade80}
-.create-note{text-align:center}
+/* ---- Player bar: flat panel sitting ABOVE the tab bar ---- */
+.player{position:fixed;left:0;right:0;bottom:calc(67px + env(safe-area-inset-bottom,0px));z-index:40;width:100%;max-width:430px;margin:0 auto;background:#141416;border:1px solid rgba(255,255,255,.12);border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.4);padding:12px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.player[hidden]{display:none}
+.player-in{max-width:430px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.player-in img{width:40px;height:40px;flex:none;border-radius:6px;object-fit:cover;background:#262626}
+.player-title{flex:1;min-width:0;font-size:15px;font-weight:600;color:#f5f5f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player button{flex:none;font-size:13px;font-weight:600;color:#f5f5f5;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 12px;background:transparent}
+.player button:active{background:rgba(163,230,53,.15)}
+.player .p-close{border:0;font-size:15px;padding:8px}
+.player button svg{width:20px;height:20px;fill:currentColor;vertical-align:middle}
+.player .p-close svg{width:18px;height:18px}
+.player-seek{max-width:430px;margin:8px auto 0;display:flex;align-items:center;gap:8px}
+.player-seek input[type="range"]{flex:1;min-width:0;accent-color:#a3e635}
+.player-time{font-size:12px;font-weight:600;color:#9ca3af;min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.player-modes{max-width:430px;margin:8px auto 0;display:flex;gap:8px}
+.player-modes .mode-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:transparent;font-size:13px;font-weight:600;color:#f5f5f5}
+.player-modes .mode-btn.on{background:#a3e635;border-color:#a3e635;color:#050505}
+.mode-ico svg{width:16px;height:16px;fill:currentColor;vertical-align:-3px}
+.player-err{max-width:430px;margin:6px auto 0;font-size:13px;font-weight:600;color:#f5f5f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.player-err[hidden]{display:none}
 
-/* ---- Create button: RAINBOW highlight ----
-   A diagonal RAINBOW band (all colours) sweeps SLOWLY across the button,
-   left to right, over and over — plus a STATIC rainbow strip along the
-   top edge so the colours show even in a still screenshot.
-   No pulsing, no blinking glow, no single colour. */
-.gen-btn{position:relative;overflow:hidden;width:100%;min-height:54px;border:none;border-radius:18px;background:linear-gradient(90deg,#22c55e,#4ade80);color:#04150a;font-size:17.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:0 8px 22px rgba(34,197,94,.28)}
-.gen-btn::before{content:"";position:absolute;top:0;left:0;width:60%;height:100%;background:linear-gradient(105deg,transparent 0%,rgba(255,59,48,.65) 16%,rgba(255,149,0,.65) 30%,rgba(255,204,0,.65) 44%,rgba(52,199,89,.65) 58%,rgba(0,122,255,.65) 72%,rgba(175,82,222,.65) 86%,transparent 100%);transform:translateX(-220%) skewX(-18deg);animation:rainbowSweep 5s ease-in-out infinite;pointer-events:none}
-@keyframes rainbowSweep{0%{transform:translateX(-220%) skewX(-18deg)}55%{transform:translateX(300%) skewX(-18deg)}100%{transform:translateX(300%) skewX(-18deg)}}
-.gen-btn::after{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:18px 18px 0 0;background:linear-gradient(90deg,#ff3b30 0%,#ff9500 18%,#ffcc00 36%,#34c759 54%,#007aff 72%,#af52de 90%,#ff2d92 100%);pointer-events:none}
-.gen-btn .btn-label{position:relative;z-index:2}
-.gen-btn:active{transform:scale(.99)}
-.gen-btn:disabled{opacity:.55}
-</style>
-<style>
-/* ===== Design 4 — Bold Minimal (approved 2026-12-05) =====
-   Appended override block. Existing CSS is NOT deleted; everything
-   below wins by source order + equal-or-higher specificity.
-   Tokens — Dark: bg #050505, panels #0b0b0d/#141416, hairline
-   rgba(255,255,255,.12), text #f5f5f5, muted #9ca3af, accent #a3e635.
-   Light: bg #ffffff, panels #f6f7f8, text #111827, muted #6b7280,
-   accent #65a30d. No emojis in new UI. Rainbow strip on Create kept. */
+/* ---- iPhone bottom tab bar (mockup .tabbar/.tab/.homebar, fixed) ---- */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:45;width:100%;max-width:430px;margin:0 auto;background:rgba(22,22,22,.94);border-top:1px solid rgba(255,255,255,.14);border-radius:18px 18px 0 0;padding:10px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbar-tabs{display:flex;justify-content:space-around;align-items:center}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;color:#9ca3af;font-size:11px;font-weight:600;text-decoration:none;flex:1}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.active{color:#a3e635}
+.homebar{width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);margin:8px auto 0}
 
-/* ---- Shared soft blur transition (same on all 9 pages) ----
-   No fill mode anywhere: after the animation ends the
-   filter is fully removed, so fixed elements keep working. */
+/* ---- Shared soft blur transition (same on all 9 pages) ---- */
 @keyframes movaiFadeBlurIn{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:blur(0)}}
 .movai-fade-blur{animation:movaiFadeBlurIn .45s ease}
 button,a,.tab,.menu-link{transition:opacity .25s ease,background-color .25s ease,border-color .25s ease,transform .2s ease}
+#bgVeil{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.45))}
 
-/* ---- Page background + text (both themes) ---- */
-html[data-theme="dark"],html[data-theme="dark"] body{background:#050505;color:#f5f5f5}
-html[data-theme="light"],html[data-theme="light"] body{background:#ffffff;color:#111827}
-html[data-theme="dark"] body,html[data-theme="light"] body{background-image:none}
-body{padding-bottom:calc(65px + env(safe-area-inset-bottom,0px))}
-::selection{background:rgba(163,230,53,.4);color:#050505}
-
-/* ---- Header: flat, hairline border, lime wordmark ---- */
-html[data-theme="dark"] header{background:#050505;box-shadow:none;color:#f5f5f5}
-html[data-theme="light"] header{background:#ffffff;box-shadow:none;color:#111827}
-html[data-theme="dark"] .hdr-top,html[data-theme="dark"] .hdr-sub{border-bottom-color:rgba(255,255,255,.12)}
-html[data-theme="light"] .hdr-top,html[data-theme="light"] .hdr-sub{border-bottom-color:rgba(0,0,0,.1)}
-html[data-theme="dark"] .hdr-logo b{background:linear-gradient(90deg,#f5f5f5,#a3e635);-webkit-background-clip:text;background-clip:text;color:transparent}
-html[data-theme="light"] .hdr-logo b{background:linear-gradient(90deg,#111827,#65a30d);-webkit-background-clip:text;background-clip:text;color:transparent}
-html[data-theme="dark"] .hdr-sec-name,html[data-theme="dark"] .icon-btn{color:#f5f5f5}
-html[data-theme="light"] .hdr-sec-name,html[data-theme="light"] .icon-btn{color:#111827}
-html[data-theme="dark"] .hdr-sec-name,html[data-theme="light"] .hdr-sec-name{font-size:1.15rem;font-weight:800;letter-spacing:-.02em}
-html[data-theme="dark"] .hdr-btn{border-color:rgba(255,255,255,.25);background:transparent;color:#f5f5f5;border-radius:999px}
-html[data-theme="light"] .hdr-btn{border-color:rgba(0,0,0,.25);background:transparent;color:#111827;border-radius:999px}
-html[data-theme="dark"] .icon-btn:active,html[data-theme="light"] .icon-btn:active{background:rgba(163,230,53,.15)}
-html[data-theme="dark"] .hdr-btn:active,html[data-theme="light"] .hdr-btn:active{background:rgba(163,230,53,.15)}
-
-/* ---- Main: flat page, no green card/halo ---- */
-html[data-theme="dark"] main,html[data-theme="light"] main{position:relative;margin:64px auto 28px;padding:22px 16px 26px;max-width:720px;background:transparent;border:0;border-radius:0;box-shadow:none}
-
-/* ---- Labels: small caps; section titles huge + bold ---- */
-html[data-theme="dark"] .lbl{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:#9ca3af}
-html[data-theme="light"] .lbl{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:#6b7280}
-html[data-theme="dark"] .sec-title{background:none;color:#a3e635;font-size:1.5rem;font-weight:900;letter-spacing:-.02em}
-html[data-theme="light"] .sec-title{background:none;color:#65a30d;font-size:1.5rem;font-weight:900;letter-spacing:-.02em}
-html[data-theme="dark"] .hint,html[data-theme="dark"] .count,html[data-theme="dark"] .cover-msg{color:#9ca3af}
-html[data-theme="light"] .hint,html[data-theme="light"] .count,html[data-theme="light"] .cover-msg{color:#6b7280}
-html[data-theme="dark"] #mvPhrase{color:#f5f5f5 !important}
-html[data-theme="light"] #mvPhrase{color:#111827 !important}
-
-/* ---- Inputs: flat panels, hairline border, lime focus ---- */
-html[data-theme="dark"] .txt{background:#141416;border:1px solid rgba(255,255,255,.12);color:#f5f5f5;box-shadow:none;border-radius:14px}
-html[data-theme="light"] .txt{background:#f6f7f8;border:1px solid #e5e7eb;color:#111827;box-shadow:none;border-radius:14px}
-html[data-theme="dark"] .txt:focus{outline:none;border-color:#a3e635;box-shadow:0 0 0 3px rgba(163,230,53,.25)}
-html[data-theme="light"] .txt:focus{outline:none;border-color:#65a30d;box-shadow:0 0 0 3px rgba(101,163,13,.2)}
-.txt::placeholder{color:#9ca3af;opacity:1}
-
-/* ---- Tabs, chips, segmented pickers: lime = selected ---- */
-html[data-theme="dark"] .create-tabs{background:#141416;border:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .create-tabs{background:#f6f7f8;border:1px solid #e5e7eb}
-html[data-theme="dark"] .create-tab{color:#9ca3af}
-html[data-theme="light"] .create-tab{color:#6b7280}
-html[data-theme="dark"] .create-tab.active{background:#a3e635;color:#050505}
-html[data-theme="light"] .create-tab.active{background:#65a30d;color:#ffffff}
-html[data-theme="dark"] .chip{border-color:rgba(255,255,255,.2);background:transparent;color:#f5f5f5}
-html[data-theme="light"] .chip{border-color:#d1d5db;background:transparent;color:#111827}
-html[data-theme="dark"] .chip.selected{background:#a3e635;color:#050505;border-color:#a3e635}
-html[data-theme="light"] .chip.selected{background:#65a30d;color:#ffffff;border-color:#65a30d}
-html[data-theme="dark"] .seg-btn{color:#f5f5f5;border-color:rgba(255,255,255,.2);border-radius:999px;background:transparent}
-html[data-theme="light"] .seg-btn{color:#111827;border-color:#d1d5db;border-radius:999px;background:transparent}
-html[data-theme="dark"] .seg-btn[aria-pressed="true"]{background:#a3e635;color:#050505;border-color:#a3e635;box-shadow:none}
-html[data-theme="light"] .seg-btn[aria-pressed="true"]{background:#65a30d;color:#ffffff;border-color:#65a30d;box-shadow:none}
-html[data-theme="dark"] #modelRow .seg-btn.mdl-c0,html[data-theme="dark"] #modelRow .seg-btn.mdl-c1,html[data-theme="dark"] #modelRow .seg-btn.mdl-c2,html[data-theme="dark"] #modelRow .seg-btn.mdl-c3,html[data-theme="dark"] #voiceRow .seg-btn.voice-c0,html[data-theme="dark"] #voiceRow .seg-btn.voice-c1,html[data-theme="dark"] #voiceRow .seg-btn.voice-c2,html[data-theme="dark"] #voiceRow .seg-btn.voice-c3{border-color:rgba(255,255,255,.2);color:#f5f5f5;background:transparent}
-html[data-theme="dark"] #modelRow .seg-btn.mdl-c0[aria-pressed="true"],html[data-theme="dark"] #modelRow .seg-btn.mdl-c1[aria-pressed="true"],html[data-theme="dark"] #modelRow .seg-btn.mdl-c2[aria-pressed="true"],html[data-theme="dark"] #modelRow .seg-btn.mdl-c3[aria-pressed="true"],html[data-theme="dark"] #voiceRow .seg-btn.voice-c0[aria-pressed="true"],html[data-theme="dark"] #voiceRow .seg-btn.voice-c1[aria-pressed="true"],html[data-theme="dark"] #voiceRow .seg-btn.voice-c2[aria-pressed="true"],html[data-theme="dark"] #voiceRow .seg-btn.voice-c3[aria-pressed="true"]{background:#a3e635;border-color:#a3e635;color:#050505;box-shadow:none}
-html[data-theme="light"] #modelRow .seg-btn.mdl-c0,html[data-theme="light"] #modelRow .seg-btn.mdl-c1,html[data-theme="light"] #modelRow .seg-btn.mdl-c2,html[data-theme="light"] #modelRow .seg-btn.mdl-c3,html[data-theme="light"] #voiceRow .seg-btn.voice-c0,html[data-theme="light"] #voiceRow .seg-btn.voice-c1,html[data-theme="light"] #voiceRow .seg-btn.voice-c2,html[data-theme="light"] #voiceRow .seg-btn.voice-c3{border-color:#d1d5db;color:#111827;background:transparent}
-html[data-theme="light"] #modelRow .seg-btn.mdl-c0[aria-pressed="true"],html[data-theme="light"] #modelRow .seg-btn.mdl-c1[aria-pressed="true"],html[data-theme="light"] #modelRow .seg-btn.mdl-c2[aria-pressed="true"],html[data-theme="light"] #modelRow .seg-btn.mdl-c3[aria-pressed="true"],html[data-theme="light"] #voiceRow .seg-btn.voice-c0[aria-pressed="true"],html[data-theme="light"] #voiceRow .seg-btn.voice-c1[aria-pressed="true"],html[data-theme="light"] #voiceRow .seg-btn.voice-c2[aria-pressed="true"],html[data-theme="light"] #voiceRow .seg-btn.voice-c3[aria-pressed="true"]{background:#65a30d;border-color:#65a30d;color:#ffffff;box-shadow:none}
-
-html[data-theme="dark"] .mini-btn{color:#f5f5f5;border-color:rgba(255,255,255,.25);border-radius:999px;background:transparent}
-html[data-theme="light"] .mini-btn{color:#111827;border-color:rgba(0,0,0,.25);border-radius:999px;background:transparent}
-html[data-theme="dark"] .mini-btn.dark{background:#f5f5f5;color:#050505;border-color:#f5f5f5}
-html[data-theme="light"] .mini-btn.dark{background:#111827;color:#ffffff;border-color:#111827}
-html[data-theme="dark"] .mini-btn.green{background:#a3e635;color:#050505;border-color:#a3e635}
-html[data-theme="light"] .mini-btn.green{background:#65a30d;color:#ffffff;border-color:#65a30d}
-html[data-theme="dark"] #aiLyricsBtn{background:#a3e635;border-color:transparent;color:#050505;border-radius:999px;box-shadow:none}
-html[data-theme="light"] #aiLyricsBtn{background:#65a30d;border-color:transparent;color:#ffffff;border-radius:999px;box-shadow:none}
-
-/* ---- Create button: lime, KEEP rainbow sweep + static strip ---- */
-html[data-theme="dark"] .gen-btn{background:#a3e635;color:#050505;font-size:19px;font-weight:900;min-height:64px;border-radius:18px;box-shadow:0 8px 22px rgba(163,230,53,.28)}
-html[data-theme="light"] .gen-btn{background:#65a30d;color:#ffffff;font-size:19px;font-weight:900;min-height:64px;border-radius:18px;box-shadow:0 8px 22px rgba(101,163,13,.28)}
-
-/* ---- Credit pill, badges, balance, progress, errors ---- */
-html[data-theme="dark"] .credit-pill{background:#141416;border:1px solid rgba(163,230,53,.6);color:#a3e635}
-html[data-theme="light"] .credit-pill{background:#f6f7f8;border:1px solid rgba(101,163,13,.6);color:#65a30d}
-.credit-pill::before{background:#a3e635}
-html[data-theme="light"] .credit-pill::before{background:#65a30d}
-.credit-pill b{color:inherit}
-html[data-theme="dark"] .bal{color:#f5f5f5}
-html[data-theme="light"] .bal{color:#111827}
-.bal b{color:#a3e635}
-html[data-theme="light"] .bal b{color:#65a30d}
-html[data-theme="dark"] .badge-free{color:#a3e635;background:rgba(163,230,53,.12);border:1px solid rgba(163,230,53,.3)}
-html[data-theme="light"] .badge-free{color:#65a30d;background:rgba(101,163,13,.1);border:1px solid rgba(101,163,13,.3)}
-html[data-theme="dark"] .create-sub{color:#a3e635}
-html[data-theme="light"] .create-sub{color:#65a30d}
-html[data-theme="dark"] .prog{color:#f5f5f5}
-html[data-theme="light"] .prog{color:#111827}
-html[data-theme="dark"] .err{color:#fca5a5}
-html[data-theme="light"] .err{color:#991b1b}
-html[data-theme="dark"] .err .retry{color:#f5f5f5}
-html[data-theme="light"] .err .retry{color:#111827}
-html[data-theme="dark"] .ok-note{color:#a3e635}
-html[data-theme="light"] .ok-note{color:#65a30d}
-
-/* ---- Model dropdown, style picker, cover, toggle, voice box ---- */
-html[data-theme="dark"] .model-btn{border:1px solid rgba(255,255,255,.25);background:#141416;color:#f5f5f5}
-html[data-theme="light"] .model-btn{border:1px solid #d1d5db;background:#f6f7f8;color:#111827}
-html[data-theme="dark"] .model-btn .model-chev{color:#a3e635}
-html[data-theme="light"] .model-btn .model-chev{color:#65a30d}
-html[data-theme="dark"] .model-drop{background:#141416;border:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .model-drop{background:#ffffff;border:1px solid #e5e7eb}
-html[data-theme="dark"] .model-opt{color:#f5f5f5;border-bottom-color:rgba(255,255,255,.08)}
-html[data-theme="light"] .model-opt{color:#111827;border-bottom-color:rgba(0,0,0,.08)}
-html[data-theme="dark"] .model-opt.selected{color:#a3e635;background:rgba(163,230,53,.12)}
-html[data-theme="light"] .model-opt.selected{color:#65a30d;background:rgba(101,163,13,.1)}
-html[data-theme="dark"] .style-preset-field{background:#141416;border:1px solid rgba(255,255,255,.12);color:#f5f5f5}
-html[data-theme="light"] .style-preset-field{background:#f6f7f8;border:1px solid #e5e7eb;color:#111827}
-html[data-theme="dark"] .style-preset-field .spf-count{background:#a3e635;color:#050505}
-html[data-theme="light"] .style-preset-field .spf-count{background:#65a30d;color:#ffffff}
-html[data-theme="dark"] .style-preset-drop{background:#141416;border:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .style-preset-drop{background:#ffffff;border:1px solid #e5e7eb}
-html[data-theme="dark"] .style-preset-row{background:#141416;border:1px solid rgba(255,255,255,.12);color:#f5f5f5}
-html[data-theme="light"] .style-preset-row{background:#ffffff;border:1px solid #e5e7eb;color:#111827}
-html[data-theme="dark"] .style-preset-row.on{border-color:#a3e635}
-html[data-theme="light"] .style-preset-row.on{border-color:#65a30d}
-html[data-theme="dark"] .style-preset-row.on .preset-check{background:#a3e635;border-color:#a3e635;color:#050505}
-html[data-theme="light"] .style-preset-row.on .preset-check{background:#65a30d;border-color:#65a30d;color:#ffffff}
-html[data-theme="dark"] .cover-box{border:1.5px dashed rgba(163,230,53,.5);background:rgba(163,230,53,.06)}
-html[data-theme="light"] .cover-box{border:1.5px dashed rgba(101,163,13,.5);background:rgba(101,163,13,.05)}
-html[data-theme="dark"] .cover-toggle{color:#f5f5f5}
-html[data-theme="light"] .cover-toggle{color:#111827}
-html[data-theme="dark"] .cover-fileinfo.picked{color:#a3e635}
-html[data-theme="light"] .cover-fileinfo.picked{color:#65a30d}
-html[data-theme="dark"] .cover-msg.ok-t{color:#a3e635}
-html[data-theme="light"] .cover-msg.ok-t{color:#65a30d}
-html[data-theme="dark"] .bar{background:rgba(255,255,255,.12)}
-html[data-theme="light"] .bar{background:#e5e7eb}
-html[data-theme="dark"] .bar>div{background:#a3e635}
-html[data-theme="light"] .bar>div{background:#65a30d}
-html[data-theme="dark"] .toggle-row{background:#141416;border:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .toggle-row{background:#f6f7f8;border:1px solid #e5e7eb}
-html[data-theme="dark"] .toggle-row .t-text{color:#f5f5f5}
-html[data-theme="light"] .toggle-row .t-text{color:#111827}
-html[data-theme="dark"] .toggle-row .t-text small{color:#9ca3af}
-html[data-theme="light"] .toggle-row .t-text small{color:#6b7280}
-.switch input:checked + .track{background:#a3e635}
+/* ================= Light / day mode =================
+   Mockup .screen-light rules mapped to html[data-theme="light"]. */
+html[data-theme="light"] .title{color:#111827}
+html[data-theme="light"] .wordmark{color:#111827}
+html[data-theme="light"] .wordmark .ai{color:#65a30d}
+html[data-theme="light"] .ai{color:#65a30d}
+html[data-theme="light"] .lbl{color:#6b7280}
+html[data-theme="light"] .field{background:#f3f4f6;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .field:focus{border-color:#65a30d;box-shadow:0 0 0 3px rgba(101,163,13,.2)}
+html[data-theme="light"] .field::placeholder{color:#6b7280}
+html[data-theme="light"] .songrow{border-color:rgba(0,0,0,.08)}
+html[data-theme="light"] .songrow .s{color:#6b7280}
+html[data-theme="light"] .note{color:#6b7280}
+html[data-theme="light"] .note.picked{color:#65a30d}
+html[data-theme="light"] .btn-ghost{border-color:rgba(0,0,0,.25);color:#111827}
+html[data-theme="light"] .minibtn{border-color:rgba(0,0,0,.25);color:#111827}
+html[data-theme="light"] .chip{border-color:#d1d5db;color:#111827}
+html[data-theme="light"] .chip.on,html[data-theme="light"] .chip.selected{background:#65a30d;color:#fff;border-color:#65a30d}
+html[data-theme="light"] .badge{color:#65a30d;border-color:#65a30d}
+html[data-theme="light"] .btn-lime{background:#65a30d;color:#fff}
+html[data-theme="light"] .btn-create{background:#65a30d;color:#fff}
+html[data-theme="light"] .seg{border-color:rgba(0,0,0,.2)}
+html[data-theme="light"] .seg button{color:#111827}
+html[data-theme="light"] .seg button.on,html[data-theme="light"] .seg button[aria-pressed="true"]{background:#65a30d;color:#fff}
+html[data-theme="light"] .seg-btn{color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .seg-btn[aria-pressed="true"]{background:#65a30d;color:#fff;border-color:#65a30d}
+html[data-theme="light"] .switch{background:#d1d5db}
+html[data-theme="light"] .switch .track{background:#d1d5db}
 html[data-theme="light"] .switch input:checked + .track{background:#65a30d}
-.switch .track::after{background:#f5f5f5}
-.switch input:checked + .track::after{background:#050505}
-html[data-theme="dark"] .chk-row{color:#f5f5f5}
-html[data-theme="light"] .chk-row{color:#111827}
-.chk-row input{accent-color:#a3e635}
-
-/* ---- Results rows ---- */
-html[data-theme="dark"] .res-row{border-bottom-color:rgba(255,255,255,.08)}
-html[data-theme="light"] .res-row{border-bottom-color:rgba(0,0,0,.08)}
-html[data-theme="dark"] .res-title{color:#f5f5f5}
-html[data-theme="light"] .res-title{color:#111827}
-html[data-theme="dark"] .res-sub,html[data-theme="dark"] .res-dur{color:#9ca3af}
-html[data-theme="light"] .res-sub,html[data-theme="light"] .res-dur{color:#6b7280}
-html[data-theme="dark"] .res-dl{color:#f5f5f5}
-html[data-theme="light"] .res-dl{color:#111827}
-html[data-theme="dark"] .play-btn{border-color:rgba(255,255,255,.25);color:#f5f5f5}
-html[data-theme="light"] .play-btn{border-color:rgba(0,0,0,.25);color:#111827}
-html[data-theme="dark"] .divider{border-top-color:rgba(255,255,255,.12)}
-html[data-theme="light"] .divider{border-top-color:rgba(0,0,0,.1)}
-
-/* ---- Drawer (bottom sheet) + floating buttons: flat panels, above tab bar ---- */
-html[data-theme="dark"] .menu{background:#0b0b0d;border-top:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .menu{background:#ffffff;border-top:1px solid rgba(0,0,0,.1)}
-html[data-theme="dark"] .menu a,html[data-theme="dark"] .menu button.menu-link{color:#f5f5f5;border-bottom-color:rgba(255,255,255,.08)}
-html[data-theme="light"] .menu a,html[data-theme="light"] .menu button.menu-link{color:#111827;border-bottom-color:rgba(0,0,0,.08)}
-html[data-theme="dark"] .menu .menu-sep{background:rgba(255,255,255,.12)}
-html[data-theme="light"] .menu .menu-sep{background:rgba(0,0,0,.1)}
-html[data-theme="dark"] .menu .menu-user,html[data-theme="dark"] .menu-set-label{color:#9ca3af}
-html[data-theme="light"] .menu .menu-user,html[data-theme="light"] .menu-set-label{color:#6b7280}
-html[data-theme="dark"] .menu-veil,html[data-theme="light"] .menu-veil{background:rgba(0,0,0,.6)}
-html[data-theme="dark"] .seg-mini button{color:#f5f5f5;border-color:rgba(255,255,255,.25)}
-html[data-theme="light"] .seg-mini button{color:#111827;border-color:rgba(0,0,0,.25)}
-html[data-theme="dark"] .seg-mini button.on{background:#a3e635;border-color:#a3e635;color:#050505}
-html[data-theme="light"] .seg-mini button.on{background:#65a30d;border-color:#65a30d;color:#ffffff}
-html[data-theme="dark"] .menu-fab{background:#141416;border:1px solid rgba(255,255,255,.12);color:#f5f5f5;bottom:calc(81px + env(safe-area-inset-bottom,0px))}
-html[data-theme="light"] .menu-fab{background:#ffffff;border:1px solid rgba(0,0,0,.12);color:#111827;bottom:calc(81px + env(safe-area-inset-bottom,0px))}
-html[data-theme="dark"] .chat-fab{background:#a3e635;border-color:#a3e635;color:#050505;bottom:calc(81px + env(safe-area-inset-bottom,0px))}
-html[data-theme="light"] .chat-fab{background:#65a30d;border-color:#65a30d;color:#ffffff;bottom:calc(81px + env(safe-area-inset-bottom,0px))}
-.player-on .chat-fab,.player-on .menu-fab{bottom:calc(197px + env(safe-area-inset-bottom,0px))}
-
-/* ---- Gift popup ---- */
-html[data-theme="dark"] .gift-veil,html[data-theme="light"] .gift-veil{background:rgba(0,0,0,.6)}
-html[data-theme="dark"] .gift-card{background:#0b0b0d;border:1px solid rgba(255,255,255,.12)}
-html[data-theme="light"] .gift-card{background:#ffffff;border:1px solid rgba(0,0,0,.1)}
-html[data-theme="dark"] .gift-card h3,html[data-theme="dark"] .gift-card p{color:#f5f5f5}
-html[data-theme="light"] .gift-card h3,html[data-theme="light"] .gift-card p{color:#111827}
-html[data-theme="dark"] .gift-claim{background:#a3e635;color:#050505}
-html[data-theme="light"] .gift-claim{background:#65a30d;color:#ffffff}
-html[data-theme="dark"] .gift-later{color:#9ca3af}
-html[data-theme="light"] .gift-later{color:#6b7280}
-html[data-theme="dark"] .gift-msg{color:#fca5a5}
-html[data-theme="light"] .gift-msg{color:#991b1b}
-html[data-theme="dark"] .gift-msg.ok-t{color:#a3e635}
-html[data-theme="light"] .gift-msg.ok-t{color:#65a30d}
-
-/* ---- Player bar: flat panel sitting ABOVE the tab bar ---- */
-html[data-theme="dark"] .player{position:fixed;left:0;right:0;bottom:calc(65px + env(safe-area-inset-bottom,0px));z-index:40;background:#141416;border-top:1px solid rgba(255,255,255,.12);border-radius:0;box-shadow:0 -4px 24px rgba(0,0,0,.4)}
-html[data-theme="light"] .player{position:fixed;left:0;right:0;bottom:calc(65px + env(safe-area-inset-bottom,0px));z-index:40;background:#ffffff;border-top:1px solid rgba(0,0,0,.12);border-radius:0;box-shadow:0 -4px 24px rgba(0,0,0,.12)}
-html[data-theme="dark"] .player-title{color:#f5f5f5}
-html[data-theme="light"] .player-title{color:#111827}
-html[data-theme="dark"] .player button{color:#f5f5f5;border-color:rgba(255,255,255,.25);background:transparent}
-html[data-theme="light"] .player button{color:#111827;border-color:rgba(0,0,0,.25);background:transparent}
-html[data-theme="dark"] .player button:active,html[data-theme="light"] .player button:active{background:rgba(163,230,53,.15)}
-html[data-theme="dark"] .player-time{color:#9ca3af}
-html[data-theme="light"] .player-time{color:#6b7280}
-html[data-theme="dark"] .player img,html[data-theme="light"] .player img{background:#262626}
-html[data-theme="dark"] .player-err{color:#f5f5f5}
-html[data-theme="light"] .player-err{color:#111827}
-html[data-theme="dark"] .player-modes .mode-btn{border:1px solid rgba(255,255,255,.25);background:transparent;color:#f5f5f5}
-html[data-theme="light"] .player-modes .mode-btn{border:1px solid rgba(0,0,0,.25);background:transparent;color:#111827}
-html[data-theme="dark"] .player-modes .mode-btn.on{background:#a3e635;border-color:#a3e635;color:#050505}
-html[data-theme="light"] .player-modes .mode-btn.on{background:#65a30d;border-color:#65a30d;color:#ffffff}
-html[data-theme="dark"] .player-seek input[type="range"]{accent-color:#a3e635}
-html[data-theme="light"] .player-seek input[type="range"]{accent-color:#65a30d}
-body.player-on main{padding-bottom:255px}
-
-/* ---- iPhone bottom tab bar (Design 4): z-index below drawer (56) /
-   popups (80) / fabs (60), above content and player (40) ---- */
-.d4-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(11,11,13,.96);border-top:1px solid rgba(255,255,255,.12);padding:8px 4px calc(6px + env(safe-area-inset-bottom,0px))}
-.d4-tabs{display:flex;max-width:720px;margin:0 auto}
-.d4-tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;text-decoration:none}
-html[data-theme="dark"] .d4-tab{color:#9ca3af}
-html[data-theme="light"] .d4-tab{color:#6b7280}
-.d4-tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-html[data-theme="dark"] .d4-tab.active{color:#a3e635}
-html[data-theme="light"] .d4-tab.active{color:#65a30d}
-.d4-home{width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);margin:8px auto 0}
-html[data-theme="light"] .d4-tabbar{background:rgba(255,255,255,.96);border-top-color:rgba(0,0,0,.12)}
-html[data-theme="light"] .d4-home{background:rgba(0,0,0,.85)}
-/* ===== D4 contrast fixes (2026-12-05 audit) — same class of bug as Profile:
-   the homepage-match layer set pale text (#e7f0ec / #fca5a5 / #9ca3af / #7d9a8a)
-   in BOTH modes, so in light mode pale text sat on light panels. Every rule
-   below is appended last, so it wins at equal specificity. No HTML/JS changed. --- */
-/* Cover file status ("No cover yet" line): was #e7f0ec on a light box in light */
-html[data-theme="dark"] .cover-fileinfo{color:#f5f5f5}
-html[data-theme="light"] .cover-fileinfo{color:#111827}
-/* Cover error message: light pink #fca5a5 on white in light mode */
-html[data-theme="dark"] .cover-msg.err-t{color:#fca5a5}
+html[data-theme="light"] .switch input:checked + .track::after{background:#fff}
+html[data-theme="light"] .dropbox{border-color:rgba(0,0,0,.3)}
+html[data-theme="light"] .pkg{border-color:rgba(0,0,0,.15)}
+html[data-theme="light"] .pkg .s{color:#6b7280}
+html[data-theme="light"] .tag{background:#65a30d;color:#fff}
+html[data-theme="light"] .model-opt{color:#111827;border-bottom-color:rgba(0,0,0,.08)}
+html[data-theme="light"] .model-opt .s{color:#6b7280}
+html[data-theme="light"] .model-opt.selected{color:#65a30d}
+html[data-theme="light"] .model-opt.selected .s{color:#65a30d}
+html[data-theme="light"] .model-opt.selected::after{color:#65a30d}
+html[data-theme="light"] .model-drop{background:#fff;border-color:#e5e7eb;box-shadow:0 14px 30px rgba(0,0,0,.18)}
+html[data-theme="light"] .create-tabs{border-color:rgba(0,0,0,.2)}
+html[data-theme="light"] .create-tab{color:#111827}
+html[data-theme="light"] .create-tab.active{background:#65a30d;color:#fff}
+html[data-theme="light"] .hint{color:#6b7280}
+html[data-theme="light"] .prog{color:#111827}
+html[data-theme="light"] .err{color:#991b1b}
+html[data-theme="light"] .err .retry{color:#111827}
+html[data-theme="light"] .cover-msg{color:#6b7280}
 html[data-theme="light"] .cover-msg.err-t{color:#991b1b}
-/* Style-picker placeholder label, chevron + preset delete "x":
-   were #7d9a8a / #9ca3af in both modes, too pale on light panels */
-html[data-theme="dark"] .style-preset-field .spf-label.ph{color:#9ca3af}
+html[data-theme="light"] .cover-msg.ok-t{color:#65a30d}
+html[data-theme="light"] .bar{background:#e5e7eb}
+html[data-theme="light"] .bar>div{background:#65a30d}
+html[data-theme="light"] .style-preset-field{border-color:rgba(0,0,0,.25);color:#111827}
 html[data-theme="light"] .style-preset-field .spf-label.ph{color:#6b7280}
-html[data-theme="dark"] .style-preset-field .spf-chev{color:#9ca3af}
+html[data-theme="light"] .style-preset-field .spf-count{background:#65a30d;color:#fff}
 html[data-theme="light"] .style-preset-field .spf-chev{color:#6b7280}
-html[data-theme="dark"] .style-preset-row .row-del{color:#9ca3af}
+html[data-theme="light"] .style-preset-drop{background:#fff;border-color:#e5e7eb}
+html[data-theme="light"] .style-preset-row{background:#fff;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .style-preset-row.on{border-color:#65a30d}
+html[data-theme="light"] .style-preset-row.on .preset-check{background:#65a30d;border-color:#65a30d;color:#fff}
+html[data-theme="light"] .style-preset-row .preset-check{border-color:#d1d5db}
 html[data-theme="light"] .style-preset-row .row-del{color:#6b7280}
-/* ===== Design 4 — Create layout rebuild (2026-12-05, s2/s3) =====
-   Appended last so it wins at equal specificity. NOTHING above is
-   deleted or rewritten. Only new selectors + overrides for the
-   restructured Create sections. No JS changed: every id, class and
-   data-i18n hook the handlers use is untouched; fields were only
-   reordered / re-wrapped inside their own view.
-   Mockup refs: s2 Simple (title, badge, Description hero, Title,
-   chips + Add Style, Model dropdown, Instrumental switch, Cover,
-   credits note above Create, rainbow Create) and s3 Custom (same +
-   Lyrics hero with 0/5000 + AI Lyrics row, Style dropdown then chips
-   then custom input, Voice row, My Voice panel, Cover with URL row,
-   "Your songs" results). */
-/* ---- Page title (mockup .title, 30px/900) + mode badge (mockup .badge) ---- */
-.d4-create-head{margin:2px 0 0}
-.d4-page-title{font-size:30px;font-weight:900;letter-spacing:-.5px;line-height:1.15;margin:2px 0 14px}
-html[data-theme="dark"] .d4-page-title{color:#f5f5f5}
-html[data-theme="light"] .d4-page-title{color:#111827}
-.badge{display:inline-block;border:1px solid rgba(163,230,53,.6);color:#a3e635;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;line-height:1.2}
-html[data-theme="light"] .badge{border-color:rgba(101,163,13,.6);color:#65a30d}
-.d4-view-badge{margin:2px 0 18px}
-/* ---- Add-style / cover-URL rows (mockup .addrow): input stretches, button hugs ---- */
-.addrow{display:flex;gap:8px;margin-top:10px}
-.addrow .txt{flex:1;min-width:0}
-.addrow .mini-btn{flex:none}
-/* ---- Lyrics meta row (mockup s3): count left, language + AI Lyrics right ---- */
-.lyrics-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
-.lyrics-meta .count{margin-top:0;text-align:left}
-.lyrics-meta .rowline{flex:none}
-/* ---- Credits note sits ABOVE the Create button (mockup s2/s3) ---- */
-.create-sub{margin-top:0;margin-bottom:12px}
-/* ---- Model dropdown options carry the mockup's quality note ---- */
-.model-opt .model-opt-sub{font-size:13px;font-weight:500;color:#9ca3af}
-html[data-theme="light"] .model-opt .model-opt-sub{color:#6b7280}
-.model-opt.selected .model-opt-sub{color:#a3e635}
-html[data-theme="light"] .model-opt.selected .model-opt-sub{color:#65a30d}
-/* ---- My Voice setup as a clean bordered panel (mockup s3 .pkg) ---- */
-html[data-theme="dark"] #myVoiceBox{border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;background:#141416}
-html[data-theme="light"] #myVoiceBox{border:1px solid #e5e7eb;border-radius:18px;padding:16px;background:#f6f7f8}
-/* ---- Results heading is the mockup's small-caps "Your songs" label ---- */
-#resultTitle{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;background:none}
-html[data-theme="dark"] #resultTitle{color:#9ca3af}
-html[data-theme="light"] #resultTitle{color:#6b7280}
+html[data-theme="light"] .menu{background:#fff;border-color:rgba(0,0,0,.1)}
+html[data-theme="light"] .menu a{color:#111827}
+html[data-theme="light"] .menu a::after{color:#6b7280}
+html[data-theme="light"] .menu a[aria-current="page"]{color:#65a30d}
+html[data-theme="light"] .menu .menu-sep{background:rgba(0,0,0,.1)}
+html[data-theme="light"] .menu .menu-user{color:#6b7280}
+html[data-theme="light"] .menu-fab{background:#fff;border-color:rgba(0,0,0,.12);color:#111827}
+html[data-theme="light"] .chat-fab{background:#65a30d;border-color:#65a30d;color:#fff}
+html[data-theme="light"] .gift-msg{color:#991b1b}
+html[data-theme="light"] .gift-msg.ok-t{color:#65a30d}
+html[data-theme="light"] .player{background:#fff;border-color:rgba(0,0,0,.12);box-shadow:0 -4px 24px rgba(0,0,0,.12)}
+html[data-theme="light"] .player-title{color:#111827}
+html[data-theme="light"] .player button{color:#111827;border-color:rgba(0,0,0,.25)}
+html[data-theme="light"] .player-time{color:#6b7280}
+html[data-theme="light"] .player-modes .mode-btn{border-color:rgba(0,0,0,.25);color:#111827}
+html[data-theme="light"] .player-modes .mode-btn.on{background:#65a30d;border-color:#65a30d;color:#fff}
+html[data-theme="light"] .player-seek input[type="range"]{accent-color:#65a30d}
+html[data-theme="light"] .player-err{color:#111827}
+html[data-theme="light"] .tabbar{background:rgba(255,255,255,.94);border-top-color:rgba(0,0,0,.12)}
+html[data-theme="light"] .tab{color:#6b7280}
+html[data-theme="light"] .tab.active{color:#65a30d}
+html[data-theme="light"] .homebar{background:rgba(0,0,0,.85)}
 </style>
 </head>
 <body>
 <div id="bgVeil" aria-hidden="true"></div>
 <div class="wrap">
   <header id="hdr">
-    <div class="hdr-row hdr-top">
-      <a class="hdr-logo" href="/index.html">
-        <img src="/movai-logo-mark.svg" width="26" height="26" alt="MovAi logo">
-        <b>MovAi</b>
-      </a>
-      <span class="credit-pill" id="balLine">ក្រេឌីតចម្រៀង៖ …</span>
-    </div>
+    <a class="hdr-logo" href="/index.html">
+      <img src="/movai-logo-mark.svg" width="26" height="26" alt="MovAi logo">
+      <b>MovAi</b>
+    </a>
   </header>
   <div class="menu-veil" id="menuVeil"></div>
-  <nav class="menu" id="menu" aria-label="Menu" data-i18n-aria="menuAria">
-      <a href="/index.html" data-i18n="navHome"><span class="nav-ic" style="color:#059669"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>ទំព័រដើម</a>
-      <a href="/Movai.MusicGenerate/kh" aria-current="page" data-i18n="navCreate"><span class="nav-ic" style="color:#22c55e"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>បង្កើតចម្រៀង</a>
-      <a href="/movai-new-market.html" data-i18n="navMarket"><span class="nav-ic" style="color:#22c55e"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>ផ្សារ</a>
-      <a href="/movai-new-songs.html" data-i18n="navSongs"><span class="nav-ic" style="color:#22c55e"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>ចម្រៀងរបស់ខ្ញុំ</a>
-      <a href="/movai-new-profile.html" data-i18n="navProfile"><span class="nav-ic" style="color:#16a34a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>ប្រវត្តិរូប</a>
-      <a href="/movai-new-chat.html" data-i18n="navChat"><span class="nav-ic" style="color:#0d9488"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>ឆាត</a>
-    <div class="menu-set">
-      <div class="menu-set-label" id="menuFnsLbl">មុខងារ</div>
-      <div class="menu-fns" id="menuFns"></div>
+  <nav class="menu pkg" id="menu" aria-label="Menu" data-i18n-aria="menuAria">
+    <div class="rowline">
+      <span style="font-size:22px;font-weight:800">☰</span>
+      <div class="wordmark" style="font-size:32px;margin:0">Mov<span class="ai">Ai</span></div>
     </div>
-    <div class="menu-set">
-      <div class="menu-set-label" data-i18n="theme">រូបរាង</div>
-      <div class="seg-mini" id="themeSeg">
-        <button type="button" data-theme-val="day" data-i18n="themeDay">ថ្ងៃ</button>
-        <button type="button" data-theme-val="night" data-i18n="themeNight">យប់</button>
-        <button type="button" data-theme-val="auto" data-i18n="themeAuto">ស្វ័យប្រវត្តិ</button>
-      </div>
-    </div>
-    <div class="menu-set">
-      <div class="menu-set-label" data-i18n="lang">ភាសា</div>
-      <div class="seg-mini" id="langSeg">
-        <button type="button" data-lang-val="en" data-i18n="langNameEn">English</button>
-        <button type="button" data-lang-val="kh" data-i18n="langNameKh">ខ្មែរ</button>
-      </div>
-    </div>
-    <div class="menu-sep"></div>
     <div class="menu-user" id="menuUser" hidden></div>
-    <a href="/movai-new-profile.html" id="menuSignIn" data-i18n="menuSignIn">ចូលប្រើ</a>
-    <button class="menu-link" id="menuSignOut" type="button" hidden data-i18n="menuSignOut">ចាកចេញ</button>
+
+    <div class="lbl" data-i18n="menuAria">Menu</div>
+    <a href="/index.html"><span class="row-name" data-i18n="navHome">Home</span></a>
+    <a href="/Movai.MusicGenerate/kh" aria-current="page"><span class="row-name" data-i18n="navCreate">Create Song</span></a>
+    <a href="/movai-new-market.html"><span class="row-name" data-i18n="navMarket">Marketplace</span></a>
+    <a href="/movai-new-songs.html"><span class="row-name" data-i18n="navSongs">My Songs</span></a>
+    <a href="/movai-new-profile.html"><span class="row-name" data-i18n="navProfile">Profile</span></a>
+    <a href="/movai-new-chat.html"><span class="row-name" data-i18n="navChat">AI Chat</span></a>
+
+    <div class="lbl" id="menuFnsLbl">Features</div>
+    <div class="menu-fns" id="menuFns"></div>
+
+    <div class="lbl" data-i18n="theme">Theme</div>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-theme-val="day" data-i18n="themeDay">Day</button>
+      <button type="button" data-theme-val="night" data-i18n="themeNight">Night</button>
+      <button type="button" data-theme-val="auto" data-i18n="themeAuto">Auto</button>
+    </div>
+
+    <div class="lbl" data-i18n="lang">Language</div>
+    <div class="seg" id="langSeg">
+      <button type="button" data-lang-val="en" data-i18n="langNameEn">English</button>
+      <button type="button" data-lang-val="kh" data-i18n="langNameKh">Khmer</button>
+    </div>
+
+    <div class="menu-sep"></div>
+    <a href="/movai-new-profile.html" id="menuSignIn" data-i18n="menuSignIn">Sign In</a>
+    <button class="btn-ghost" id="menuSignOut" type="button" hidden data-i18n="menuSignOut">Sign Out</button>
   </nav>
   <button class="menu-fab" id="menuFab" type="button" aria-label="Menu" data-i18n-aria="menuAria" aria-expanded="false">&#9776;</button>
   <button class="chat-fab" id="chatFab" type="button" aria-label="AI Chat" data-i18n-aria="chatFabAria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
 
   <main class="movai-fade-blur">
-    <!-- Design 4 (s2/s3): big page title above the mode tabs -->
-    <div class="d4-create-head">
-      <h1 class="d4-page-title">Create New Song</h1>
-    </div>
-    <!-- Mode tabs: Simple / Custom (approved redesign) -->
+    <!-- Mode tabs: Simple / Custom (each view shows its mockup badge below) -->
     <div class="create-tabs" role="tablist" aria-label="Create mode">
-      <button class="create-tab active" id="tabSimple" type="button" role="tab" aria-selected="true" data-i18n="simpleTab">សាមញ្ញ</button>
-      <button class="create-tab" id="tabCustom" type="button" role="tab" aria-selected="false" data-i18n="customTab">ផ្ទាល់ខ្លួន</button>
+      <button class="create-tab active" id="tabSimple" type="button" role="tab" aria-selected="true" data-i18n="simpleTab">Simple</button>
+      <button class="create-tab" id="tabCustom" type="button" role="tab" aria-selected="false" data-i18n="customTab">Custom</button>
     </div>
 
-    <!-- ============ SIMPLE VIEW ============ -->
+    <!-- ============ SIMPLE VIEW (mockup s2) ============ -->
     <section class="create-view" id="viewSimple">
-      <div class="d4-view-badge"><span class="badge" data-i18n="simpleTab">Simple</span></div>
-      <div class="field">
-        <label class="lbl" for="sDesc">Description</label>
-        <textarea class="txt desc" id="sDesc" maxlength="500" placeholder="ពណ៌នាបទដែលអ្នកចង់បាន… ឧ. បទ Phonk សោកសៅ អំពីការធ្លាក់ដល់សូន្យ តែមិនបោះបង់ ច្រៀងដោយបុរស" data-i18n-ph="descPh"></textarea>
-        <div class="hint" id="sAiMsg"></div>
+      <div class="title">Create New Song</div>
+      <div style="margin:10px 0 20px"><span class="badge" data-i18n="simpleTab">Simple</span></div>
+
+      <div class="lbl">Description</div>
+      <textarea class="field" id="sDesc" rows="4" maxlength="500" placeholder="Describe the song you want… e.g. a sad Phonk song about falling to zero, sung by a male voice" data-i18n-ph="descPh"></textarea>
+      <div class="hint" id="sAiMsg"></div>
+
+      <div class="lbl" data-i18n="titleLbl">Title</div>
+      <input class="field" id="sTitle" type="text" maxlength="80" placeholder="Song title" data-i18n-ph="titlePh">
+
+      <div class="lbl" data-i18n="styleLbl">Style</div>
+      <div class="chips" id="sChips"></div>
+      <div class="addrow">
+        <input class="field" id="sStyleAddText" type="text" placeholder="Add style…" data-i18n-ph="addStylePh" aria-label="Add a custom style">
+        <button class="minibtn" id="sStyleAddBtn" type="button" data-i18n="addBtn">Add Style</button>
       </div>
 
-      <div class="field">
-        <label class="lbl" for="sTitle" data-i18n="titleLbl">ចំណងជើងចម្រៀង</label>
-        <input class="txt" id="sTitle" type="text" maxlength="80" placeholder="ចំណងជើងចម្រៀង" data-i18n-ph="titlePh">
-      </div>
-
-      <div class="field">
-        <span class="lbl" data-i18n="styleLbl">រចនាបថ</span>
-        <div class="chips" id="sChips"></div>
-        <div class="addrow">
-          <input class="txt" id="sStyleAddText" type="text" style="flex:1;min-width:0" placeholder="វាយរចនាបថ រួចចុចបន្ថែម" data-i18n-ph="addStylePh" aria-label="Add a custom style">
-          <button class="mini-btn dark" id="sStyleAddBtn" type="button" data-i18n="addBtn">បន្ថែម</button>
+      <div class="lbl" data-i18n="modelLbl">Model</div>
+      <div class="model-select">
+        <button class="btn-ghost model-btn" id="sModelBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="model-btn-label">V6 Ultra</span></button>
+        <div class="modellist model-drop" id="sModelDrop" role="listbox" aria-label="Model" hidden>
+          <button class="model-opt" type="button" role="option" data-model="v6"><span>V6 Ultra</span><span class="s">Best quality</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v6-wild"><span>V6 Pro</span><span class="s">Balanced</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v6-mini"><span>V6 Mini</span><span class="s">Fast</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v5_5"><span>V5.5</span><span class="s">Classic</span></button>
         </div>
       </div>
+      <div class="seg chips-row" id="sModelRow" role="group" aria-label="Model" hidden>
+        <button class="seg-btn mdl-c0" type="button" data-model="v6" aria-pressed="true">V6 Ultra</button>
+        <button class="seg-btn mdl-c1" type="button" data-model="v6-wild" aria-pressed="false">V6 Pro</button>
+        <button class="seg-btn mdl-c2" type="button" data-model="v6-mini" aria-pressed="false">V6 Mini</button>
+        <button class="seg-btn mdl-c3" type="button" data-model="v5_5" aria-pressed="false">V5.5</button>
+      </div>
 
-      <div class="field">
-        <span class="lbl" data-i18n="modelLbl">ម៉ូដែល</span>
-        <div class="model-select">
-          <button class="model-btn" id="sModelBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="model-btn-label">V6 Ultra</span><span class="model-chev">▾</span></button>
-          <div class="model-drop" id="sModelDrop" role="listbox" aria-label="Model" hidden>
-            <button class="model-opt" type="button" role="option" data-model="v6">V6 Ultra<span class="model-opt-sub">Best quality</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v6-wild">V6 Pro<span class="model-opt-sub">Balanced</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v6-mini">V6 Mini<span class="model-opt-sub">Fast</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v5_5">V5.5<span class="model-opt-sub">Classic</span></button>
-          </div>
+      <label class="rowline" style="margin-top:20px"><span>Instrumental</span><span class="switch"><input type="checkbox" id="sInstrumental"><span class="track"></span></span></label>
+      <div class="note" data-i18n="instrumentalHint">On = no vocals</div>
+
+      <div class="lbl" data-i18n="coverLbl">Cover</div>
+      <div class="dropbox">
+        <div class="note" id="sCoverStatus" data-i18n="coverStatusEmpty">No cover yet — upload an MP3 to use as the song cover</div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
+          <button class="minibtn" id="sCoverBtn" type="button" data-i18n="coverUploadBtn">Upload MP3</button>
+          <button class="minibtn" id="sCoverClearBtn" type="button" hidden data-i18n="coverRemove">Remove</button>
+          <button class="minibtn" id="sCoverListenBtn" type="button" hidden data-i18n="coverListen">Listen</button>
         </div>
-        <div class="seg chips-row" id="sModelRow" role="group" aria-label="Model" hidden>
-          <button class="seg-btn mdl-c0" type="button" data-model="v6" aria-pressed="true">V6 Ultra</button>
-          <button class="seg-btn mdl-c1" type="button" data-model="v6-wild" aria-pressed="false">V6 Pro</button>
-          <button class="seg-btn mdl-c2" type="button" data-model="v6-mini" aria-pressed="false">V6 Mini</button>
-          <button class="seg-btn mdl-c3" type="button" data-model="v5_5" aria-pressed="false">V5.5</button>
-        </div>
+        <div class="cover-msg" id="sCoverMsg"></div>
       </div>
 
-      <div class="field">
-        <label class="toggle-row">
-          <span class="t-text">🎵 Instrumental <small data-i18n="instrumentalHint">បើក = អត់សំឡេងច្រៀង · បិទ = មានសំឡេងច្រៀង</small></span>
-          <span class="switch"><input type="checkbox" id="sInstrumental"><span class="track"></span></span>
-        </label>
-      </div>
-
-      <div class="field">
-        <span class="lbl" data-i18n="coverLbl">🖼️ Cover បទ</span>
-        <div class="cover-box s-cover-box">
-          <div class="rowline" style="justify-content:center">
-            <button class="mini-btn dark" id="sCoverBtn" type="button" data-i18n="coverUploadBtn">📁 Upload MP3</button>
-            <button class="mini-btn" id="sCoverClearBtn" type="button" hidden data-i18n="coverRemove">✕ លុបចេញ</button>
-            <button class="mini-btn" id="sCoverListenBtn" type="button" hidden data-i18n="coverListen">▶ ស្ដាប់</button>
-          </div>
-          <div class="cover-fileinfo" id="sCoverStatus" data-i18n="coverStatusEmpty">មិនទាន់មាន Cover — អាប់ឡូត MP3 ដើម្បីដាក់ជា Cover បទ</div>
-          <div class="cover-msg" id="sCoverMsg"></div>
-        </div>
-      </div>
-
-      <div class="field">
-        <div class="create-sub" data-i18n="genBadge">AI បង្កើតបទ: MovAi · 12 Credit / បទ</div>
-        <button class="gen-btn" id="sGenBtn" type="button" disabled><span class="btn-label">🎵 បង្កើតបទ</span></button>
-      </div>
+      <div class="note bal-note" id="balLine" style="margin:16px 0">12 Credits / song · Balance: 12 Credit</div>
+      <button class="btn-create" id="sGenBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
+      <div class="note" style="margin-top:12px" data-i18n="genBadge">AI Song Maker: MovAi</div>
     </section>
 
-    <!-- ============ CUSTOM VIEW ============ -->
+    <!-- ============ CUSTOM VIEW (mockup s3) ============ -->
     <section class="create-view" id="viewCustom" hidden>
-      <div class="d4-view-badge"><span class="badge" data-i18n="customTab">Custom</span></div>
-      <div class="field">
-        <label class="lbl" for="lyrics" data-i18n="lyricsLbl">អត្ថបទចម្រៀង</label>
-        <textarea class="txt lyrics" id="lyrics" maxlength="5000" placeholder="សរសេរអត្ថបទចម្រៀងរបស់អ្នកនៅទីនេះ…" data-i18n-ph="lyricsPh"></textarea>
-        <div class="lyrics-meta">
-          <div class="count" id="lyrCount">0 / 5000</div>
-          <span class="rowline">
-            <button class="mini-btn" id="aiLangBtn" type="button" aria-pressed="false">&#127472;&#127469; ខ្មែរ &#9662;</button>
-            <button class="mini-btn dark" id="aiLyricsBtn" type="button" data-i18n="aiLyrics">អត្ថបទ AI</button>
-          </span>
-        </div>
-        <div class="hint" id="aiLyricsMsg"></div>
+      <div class="title">Create New Song</div>
+      <div style="margin:10px 0 20px"><span class="badge" data-i18n="customTab">Custom</span></div>
+
+      <div class="lbl" data-i18n="lyricsLbl">Lyrics</div>
+      <textarea class="field" id="lyrics" rows="5" maxlength="5000" placeholder="Write your lyrics here…" data-i18n-ph="lyricsPh"></textarea>
+      <div class="rowline" style="margin-top:8px"><span class="note" id="lyrCount">0 / 5000</span><button class="btn-lime" id="aiLyricsBtn" type="button" style="width:auto;padding:10px 18px" data-i18n="aiLyrics">AI Lyrics</button></div>
+      <div class="seg" id="aiLangSeg" style="margin-top:12px">
+        <button type="button" id="aiLangBtn" data-ai-lang="en" class="on">English</button>
+        <button type="button" data-ai-lang="kh">Khmer</button>
+      </div>
+      <div class="hint" id="aiLyricsMsg"></div>
+
+      <div class="lbl" id="styleLbl" data-i18n="styleLbl">Style</div>
+      <div class="style-preset-wrap" id="styleWrap">
+        <button type="button" class="style-preset-field" id="styleField" aria-haspopup="listbox" aria-expanded="false">
+          <span class="spf-label ph" id="styleFieldLabel">Choose a style</span>
+          <span class="spf-count" id="styleCount">11</span>
+          <span class="spf-chev" id="styleChev">&#9662;</span>
+        </button>
+        <div class="style-preset-drop" id="styleDrop" hidden role="listbox" aria-labelledby="styleLbl"></div>
+      </div>
+      <div class="chips" id="styleChips" style="margin-top:10px"></div>
+      <div class="rowline" style="margin-top:10px"><span class="note">Custom style — delete</span><button class="minibtn" id="styleDelBtn" type="button">Delete</button></div>
+      <input class="field" id="styleText" type="text" placeholder="Custom style…" data-i18n-ph="stylePh" aria-label="Style text" style="margin-top:8px">
+      <div class="addrow">
+        <input class="field" id="styleAddText" type="text" placeholder="Add style…" data-i18n-ph="addStylePh" aria-label="Add a custom style">
+        <button class="minibtn" id="styleAddBtn" type="button" data-i18n="addBtn">Add Style</button>
       </div>
 
-      <div class="field">
-        <span class="lbl" id="styleLbl" data-i18n="styleLbl">រចនាបថ</span>
-        <div class="style-preset-wrap" id="styleWrap" hidden>
-          <button type="button" class="style-preset-field" id="styleField" aria-haspopup="listbox" aria-expanded="false">
-            <span class="spf-label ph" id="styleFieldLabel">ជ្រើសរើសរចនាបថ</span>
-            <span class="spf-count" id="styleCount">11</span>
-            <span class="spf-chev" id="styleChev">&#9662;</span>
-          </button>
-          <div class="style-preset-drop" id="styleDrop" hidden role="listbox" aria-labelledby="styleLbl"></div>
-        </div>
-        <div class="chips" id="styleChips"></div>
-        <input class="txt" id="styleText" type="text" placeholder="វាយរចនាបថរបស់អ្នក" data-i18n-ph="stylePh" aria-label="Style text" style="margin-top:10px">
-        <div class="addrow">
-          <input class="txt" id="styleAddText" type="text" style="flex:1;min-width:0" placeholder="វាយរចនាបថ រួចចុចបន្ថែម" data-i18n-ph="addStylePh" aria-label="Add a custom style">
-          <button class="mini-btn dark" id="styleAddBtn" type="button" data-i18n="addBtn">បន្ថែម</button>
+      <div class="lbl" data-i18n="titleLbl">Title</div>
+      <input class="field" id="songTitle" type="text" maxlength="80" placeholder="Song title" data-i18n-ph="titlePh">
+
+      <div class="lbl" id="modelLbl" data-i18n="modelLbl">Model</div>
+      <div class="model-select">
+        <button class="btn-ghost model-btn" id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="model-btn-label">V6 Ultra</span></button>
+        <div class="modellist model-drop" id="modelDrop" role="listbox" aria-labelledby="modelLbl" hidden>
+          <button class="model-opt" type="button" role="option" data-model="v6"><span>V6 Ultra</span><span class="s">Best quality</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v6-wild"><span>V6 Pro</span><span class="s">Balanced</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v6-mini"><span>V6 Mini</span><span class="s">Fast</span></button>
+          <button class="model-opt" type="button" role="option" data-model="v5_5"><span>V5.5</span><span class="s">Classic</span></button>
         </div>
       </div>
-
-      <div class="field">
-        <label class="lbl" for="songTitle" data-i18n="titleLbl">ចំណងជើងចម្រៀង</label>
-        <input class="txt" id="songTitle" type="text" maxlength="80" placeholder="ចំណងជើងចម្រៀង" data-i18n-ph="titlePh">
+      <div class="seg chips-row" id="modelRow" role="group" aria-labelledby="modelLbl" hidden>
+        <button class="seg-btn mdl-c0" type="button" data-model="v6" aria-pressed="true">V6 Ultra</button>
+        <button class="seg-btn mdl-c1" type="button" data-model="v6-wild" aria-pressed="false">V6 Pro</button>
+        <button class="seg-btn mdl-c2" type="button" data-model="v6-mini" aria-pressed="false">V6 Mini</button>
+        <button class="seg-btn mdl-c3" type="button" data-model="v5_5" aria-pressed="false">V5.5</button>
       </div>
 
-      <div class="field">
-        <span class="lbl" id="modelLbl" data-i18n="modelLbl">ម៉ូដែល</span>
-        <div class="model-select">
-          <button class="model-btn" id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="model-btn-label">V6 Ultra</span><span class="model-chev">▾</span></button>
-          <div class="model-drop" id="modelDrop" role="listbox" aria-labelledby="modelLbl" hidden>
-            <button class="model-opt" type="button" role="option" data-model="v6">V6 Ultra<span class="model-opt-sub">Best quality</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v6-wild">V6 Pro<span class="model-opt-sub">Balanced</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v6-mini">V6 Mini<span class="model-opt-sub">Fast</span></button>
-            <button class="model-opt" type="button" role="option" data-model="v5_5">V5.5<span class="model-opt-sub">Classic</span></button>
-          </div>
-        </div>
-        <div class="seg chips-row" id="modelRow" role="group" aria-labelledby="modelLbl" hidden>
-          <button class="seg-btn mdl-c0" type="button" data-model="v6" aria-pressed="true">V6 Ultra</button>
-          <button class="seg-btn mdl-c1" type="button" data-model="v6-wild" aria-pressed="false">V6 Pro</button>
-          <button class="seg-btn mdl-c2" type="button" data-model="v6-mini" aria-pressed="false">V6 Mini</button>
-          <button class="seg-btn mdl-c3" type="button" data-model="v5_5" aria-pressed="false">V5.5</button>
-        </div>
+      <div class="lbl" id="voiceLbl" data-i18n="voiceLbl">Voice</div>
+      <div class="seg" id="voiceRow" role="group" aria-labelledby="voiceLbl">
+        <button class="seg-btn voice-c0" type="button" data-voice="male" aria-pressed="true" data-i18n="male">Male</button>
+        <button class="seg-btn voice-c1" type="button" data-voice="female" aria-pressed="false" data-i18n="female">Female</button>
+        <button class="seg-btn voice-c2" type="button" data-voice="random" aria-pressed="false" data-i18n="random">Random</button>
       </div>
-
-      <div class="field">
-        <span class="lbl" id="voiceLbl" data-i18n="voiceLbl">សំឡេង</span>
-        <div class="seg chips-row" id="voiceRow" role="group" aria-labelledby="voiceLbl">
-          <button class="seg-btn voice-c0" type="button" data-voice="male" aria-pressed="true" data-i18n="male">បុរស</button>
-          <button class="seg-btn voice-c1" type="button" data-voice="female" aria-pressed="false" data-i18n="female">ស្រី</button>
-          <button class="seg-btn voice-c2" type="button" data-voice="random" aria-pressed="false" data-i18n="random">ចៃដន្យ</button>
-          <button class="seg-btn voice-c3" type="button" data-voice="myvoice" aria-pressed="false" data-i18n="myVoice">សំឡេងខ្ញុំ</button>
+      <button class="btn-ghost" id="myVoiceBtn" type="button" style="margin-top:10px" data-i18n="myVoice">My Voice</button>
+      <div class="pkg" id="myVoiceBox" hidden style="margin-top:12px">
+        <div class="t">My Voice</div>
+        <div class="note">Record a sample to clone your voice</div>
+        <div class="note" id="myVoiceStatus" data-i18n="mvNotSetup">My Voice is not set up yet.</div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn-ghost" id="mvRecBtn" type="button" style="flex:1" data-i18n="mvRecordSample">Record sample</button>
+          <button class="btn-ghost" id="mvDeleteBtn" type="button" style="flex:1" hidden data-i18n="mvDelete">Delete voice</button>
         </div>
-      <!-- My Voice setup (old site flow) -->
-      <div id="myVoiceBox" hidden style="margin-top:12px">
-        <div class="hint" id="myVoiceStatus" style="margin-top:0" data-i18n="mvNotSetup" hidden>សំឡេងខ្ញុំមិនទាន់បានរៀបចំទេ។</div>
-        <div class="rowline" style="margin-top:10px">
-          <button class="mini-btn dark" id="mvRecBtn" type="button" data-i18n="mvRecordSample">● ថតសំឡេងគំរូ</button>
-          <button class="mini-btn" id="mvDeleteBtn" type="button" hidden data-i18n="mvDelete">លុបសំឡេងខ្ញុំ</button>
-        </div>
-        <div class="hint" id="mvStepHint" data-i18n="mvStep1">ជំហានទី ១៖ ថតសំឡេងច្រៀង ឬនិយាយរបស់អ្នក ១៥ វិនាទី រួចយើងនឹងពិនិត្យសំឡេង។</div>
+        <div class="note" id="mvStepHint" data-i18n="mvStep1">Step 1: record 15 seconds of your singing or talking, then we check your voice.</div>
         <div id="mvPhraseBox" hidden style="margin-top:10px">
-          <div class="lbl" style="margin-bottom:4px" data-i18n="mvReadPhrase">សូមអានឃ្លានេះឮៗ ជាភាសាអង់គ្លេស៖</div>
-          <div class="hint" id="mvPhrase" style="font-size:.95rem;color:#1f2937"></div>
-          <div class="rowline" style="margin-top:10px">
-            <button class="mini-btn dark" id="mvPhraseRecBtn" type="button" data-i18n="mvRecordPhrase">● ថតឃ្លា</button>
-            <button class="mini-btn green" id="mvSaveBtn" type="button" hidden data-i18n="mvSaveBtn">រក្សាទុកសំឡេងខ្ញុំ</button>
+          <div class="lbl" style="margin-bottom:4px" data-i18n="mvReadPhrase">Read this out loud, in English:</div>
+          <div class="note" id="mvPhrase"></div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn-ghost" id="mvPhraseRecBtn" type="button" style="flex:1" data-i18n="mvRecordPhrase">Record phrase</button>
+            <button class="btn-lime" id="mvSaveBtn" type="button" style="flex:1" hidden data-i18n="mvSaveBtn">Save</button>
           </div>
         </div>
         <div class="cover-msg" id="mvMsg"></div>
       </div>
-      </div>
 
-      <div class="field">
-        <label class="toggle-row">
-          <span class="t-text">🎵 Instrumental <small data-i18n="instrumentalHint">បើក = អត់សំឡេងច្រៀង · បិទ = មានសំឡេងច្រៀង</small></span>
-          <span class="switch"><input type="checkbox" id="instrumentalChk"><span class="track"></span></span>
-        </label>
-      </div>
+      <label class="rowline" style="margin-top:20px"><span>Instrumental</span><span class="switch"><input type="checkbox" id="instrumentalChk"><span class="track"></span></span></label>
+      <div class="note" data-i18n="instrumentalHint">On = no vocals</div>
 
-      <div class="field" id="coverField">
-        <button class="cover-toggle" id="coverToggle" type="button" aria-expanded="true">
-          <span data-i18n="coverLbl">🖼️ Cover បទ</span><span id="coverChev">&#9652;</span>
+      <div class="fld" id="coverField">
+        <button class="lbl cover-toggle" id="coverToggle" type="button" aria-expanded="true">
+          <span data-i18n="coverLbl">Cover</span><span id="coverChev">&#9652;</span>
         </button>
-        <div class="cover-box" id="coverBox">
-        <div class="rowline">
-          <input type="file" id="coverFileInput" accept="audio/mpeg,.mp3" hidden>
-          <button class="mini-btn dark" id="coverPickBtn" type="button" data-i18n="coverChoose">📁 ជ្រើសរើសចម្រៀង</button>
-          <button class="mini-btn" id="coverClearBtn" type="button" hidden data-i18n="coverRemove">✕ លុបចេញ</button>
-          <button class="mini-btn" id="coverListenBtn" type="button" hidden data-i18n="coverListen">▶ ស្ដាប់</button>
-        </div>
-        <div class="cover-fileinfo" id="coverFileInfo"></div>
-        <div class="bar" id="coverProg" hidden><div id="coverProgFill"></div></div>
-        <div class="addrow">
-          <input class="txt" id="coverUrl" type="url" placeholder="https://...mp3" style="flex:1;min-width:0">
-          <button class="mini-btn dark" id="coverUseUrlBtn" type="button" data-i18n="coverUseLink">ប្រើលីងនេះ</button>
-        </div>
-        <div class="cover-msg" id="coverMsg"></div>
+        <div id="coverBox">
+          <div class="dropbox">
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <input type="file" id="coverFileInput" accept="audio/mpeg,.mp3" hidden>
+              <button class="minibtn" id="coverPickBtn" type="button" data-i18n="coverChoose">Upload MP3</button>
+              <button class="minibtn" id="coverClearBtn" type="button" hidden data-i18n="coverRemove">Remove</button>
+              <button class="minibtn" id="coverListenBtn" type="button" hidden data-i18n="coverListen">Listen</button>
+            </div>
+            <div class="note" id="coverFileInfo"></div>
+            <div class="cover-msg" id="coverMsg"></div>
+          </div>
+          <div class="bar" id="coverProg" hidden><div id="coverProgFill"></div></div>
+          <div class="addrow">
+            <input class="field" id="coverUrl" type="url" placeholder="Or paste a cover URL…">
+            <button class="minibtn" id="coverUseUrlBtn" type="button" data-i18n="coverUseLink">Use this link</button>
+          </div>
         </div>
       </div>
 
-      <div class="field">
-        <div class="create-sub" data-i18n="genBadge">AI បង្កើតបទ: MovAi · 12 Credit / បទ</div>
-        <button class="gen-btn" id="genBtn" type="button" disabled><span class="btn-label">🎵 បង្កើតបទ</span></button>
+      <div class="note bal-note" style="margin:16px 0">12 Credits / song · Balance: 12 Credit</div>
+      <button class="btn-create" id="genBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
+
+      <div id="resultBox" hidden>
+        <div class="lbl" id="resultTitle" style="margin-top:24px" data-i18n="resultTitle">Your songs</div>
+        <div id="results"></div>
+        <div class="note" id="resultNote" hidden></div>
       </div>
     </section>
 
     <!-- Shared: sign-in hint / progress / errors (visible in both tabs) -->
-    <div class="field">
-      <div class="hint" id="genHint" data-i18n="genHint">សូមចូលប្រើជាមុនសិន ទើបបង្កើតចម្រៀងបាន។</div>
+    <div class="fld">
+      <div class="hint" id="genHint" data-i18n="genHint">Sign in to create a song.</div>
       <div class="prog" id="prog" hidden></div>
       <div class="err" id="genErr" hidden></div>
     </div>
-
-    <!-- Results -->
-    <div id="resultBox" hidden>
-      <div class="sec-title" id="resultTitle" data-i18n="resultTitle">ចម្រៀងរបស់អ្នក</div>
-      <div id="results"></div>
-      <div class="ok-note" id="resultNote" hidden></div>
-    </div>
   </main>
 </div>
-<!-- Gift CLAIM popup (new-user gift: 24 Song Credits, once per Gmail) -->
+<!-- Gift CLAIM popup (mockup s15: 24 Song Credits, once per Gmail) -->
 <div class="gift-veil" id="giftSheet" hidden role="dialog" aria-modal="true">
-  <div class="gift-card">
-    <div class="gift-ico">&#127873;</div>
-    <h3 data-i18n="claimTitle">អំណោយឥតគិតថ្លៃ</h3>
-    <p data-i18n="claimBody">អ្នកទទួលបាន ២៤ ក្រេឌីតចម្រៀងឥតគិតថ្លៃ — មួយ Gmail បានម្ដងតែប៉ុណ្ណោះ។ ចុចទទួលយកឥឡូវនេះ រួចចាប់ផ្ដើមបង្កើត។</p>
-    <button class="gift-claim" id="giftClaimBtn" type="button" data-i18n="claimBtn">ទទួលយក</button>
-    <button class="gift-later" id="giftLaterBtn" type="button" data-i18n="claimLater">មិនទាន់ទេ</button>
+  <div class="pkg" style="width:100%;max-width:360px;text-align:center;">
+    <div class="lbl" data-i18n="claimTitle">Free Gift</div>
+    <div class="title" style="margin:12px 0 4px;">24 Song Credits free</div>
+    <p class="note">One time per Gmail</p>
+    <button class="btn-lime" id="giftClaimBtn" type="button" style="margin-top:20px;" data-i18n="claimBtn">Claim</button>
+    <button class="btn-ghost" id="giftLaterBtn" type="button" style="margin-top:10px;" data-i18n="claimLater">Not now</button>
     <div class="gift-msg" id="giftMsg"></div>
   </div>
 </div>
@@ -1155,7 +553,7 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     <img id="pCover" alt="" src="">
     <span class="player-title" id="pTitle"></span>
     <button id="pPlay" type="button" aria-label="Play or pause" data-i18n-aria="playPause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-    <button id="pNext" type="button" data-i18n="next">បន្ទាប់</button>
+    <button id="pNext" type="button" data-i18n="next">Next</button>
     <button class="p-close" id="pClose" type="button" aria-label="Close" data-i18n-aria="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
   </div>
   <div class="player-seek">
@@ -1164,22 +562,22 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     <span class="player-time" id="pDur">0:00</span>
   </div>
   <div class="player-modes">
-    <button id="pRepeat" type="button" class="mode-btn"><span class="mode-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></span><span id="pRepeatLbl">ធ្វើម្តងទៀត</span></button>
-    <button id="pShuffle" type="button" class="mode-btn"><span class="mode-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></span><span id="pShuffleLbl">ចៃដន្យ</span></button>
+    <button id="pRepeat" type="button" class="mode-btn"><span class="mode-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></span><span id="pRepeatLbl">Repeat</span></button>
+    <button id="pShuffle" type="button" class="mode-btn"><span class="mode-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></span><span id="pShuffleLbl">Shuffle</span></button>
   </div>
   <div class="player-err" id="pErr" hidden></div>
 </div>
 <audio id="au" preload="none"></audio>
 <!-- Design 4 iPhone bottom tab bar: fixed, Create is the active tab. -->
-<nav class="d4-tabbar" id="tabBar" aria-label="Main navigation">
-  <div class="d4-tabs">
-    <a class="d4-tab" href="../../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Home</span></a>
-    <a class="d4-tab active" href="index.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Create</span></a>
-    <a class="d4-tab" href="../../movai-new-songs.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span>Songs</span></a>
-    <a class="d4-tab" href="../../movai-new-chat.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1L3 20l1-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg><span>Chat</span></a>
-    <a class="d4-tab" href="../../movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
+<nav class="tabbar" id="tabBar" aria-label="Main navigation">
+  <div class="tabbar-tabs">
+    <a class="tab" href="../../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Home</span></a>
+    <a class="tab active" href="index.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Create</span></a>
+    <a class="tab" href="../../movai-new-songs.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span>Songs</span></a>
+    <a class="tab" href="../../movai-new-chat.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1L3 20l1-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg><span>Chat</span></a>
+    <a class="tab" href="../../movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </div>
-  <div class="d4-home" aria-hidden="true"></div>
+  <div class="homebar" aria-hidden="true"></div>
 </nav>
 
 <script>
@@ -1205,8 +603,8 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       coverTooLong: "ចម្រៀងនោះវែងជាង ៨ នាទី។",
       coverReadFail: "អានឯកសារនោះមិនបានទេ។",
       coverNeedLink: "សូមដាក់លីង https:// ពេញលេញទៅកាន់ MP3។",
-      coverListen: "▶ ស្ដាប់",
-      coverStop: "❚❚ ឈប់",
+      coverListen: "ស្ដាប់",
+      coverStop: "ឈប់",
       aiWriting: "កំពុងសរសេរ… ",
       aiNeedTitle: "សូមដាក់ចំណងជើងចម្រៀងជាមុនសិន។",
       aiHasLyrics: "អត្ថបទបានសរសេររួចហើយ — លុបប្រអប់ជាមុនសិន ទើបប្រើ AI Lyrics បាន។",
@@ -1215,9 +613,9 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       mvNotReady: "សំឡេងខ្ញុំមិនទាន់បានរៀបចំទេ — សូមបើកផ្នែក My Voice ខាងក្រោម រួចថតសំឡេងជាមុនសិន។",
       mvReady: "សំឡេងខ្ញុំរួចរាល់ហើយ។",
       mvNotSetup: "សំឡេងខ្ញុំមិនទាន់បានរៀបចំទេ។",
-      mvRecordSample: "● ថតសំឡេងគំរូ",
-      mvStopRec: "■ ឈប់ថត",
-      mvRecordPhrase: "● ថតឃ្លា",
+      mvRecordSample: "ថតសំឡេងគំរូ",
+      mvStopRec: "ឈប់ថត",
+      mvRecordPhrase: "ថតឃ្លា",
       mvRecording: "កំពុងថត… ចុចឈប់ពេលអ្នកថតរួច។",
       mvNoMic: "មីក្រូហ្វូនត្រូវបានប្លុក — សូមអនុញ្ញាត រួចព្យាយាមម្ដងទៀត។",
       mvNoRec: "ឧបករណ៍នេះថតសំឡេងមិនបានទេ។",
@@ -1237,7 +635,7 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       mvCheckFail: "ពិនិត្យសំឡេងមិនបានទេ។",
       mvStep1: "ជំហានទី ១៖ ថតសំឡេងច្រៀង ឬនិយាយរបស់អ្នក ១៥ វិនាទី រួចយើងនឹងពិនិត្យសំឡេង។",
       mvYourSongsVoice: "ចម្រៀងរបស់អ្នកនឹងច្រៀងដោយសំឡេងរបស់អ្នក។",
-      mvSaveBtn: "រក្សាទុកសំឡេងខ្ញុំ",
+      mvSaveBtn: "រក្សាទុក",
       theme: "រូបរាង",
       themeDay: "ថ្ងៃ",
       themeNight: "យប់",
@@ -1257,11 +655,11 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       signedInAs: "បានចូលជា ",
       menuAria: "ម៉ឺនុយ",
       secCreate: "បង្កើតចម្រៀង",
-      coverLbl: "🖼️ Cover បទ",
+      coverLbl: "Cover បទ",
       coverSub: "ខូវើចម្រៀងដែលអ្នកមានរួចហើយ",
       coverHint: "អតិបរមា ៨ នាទី · MP3 · ខូវើច្រៀងចម្រៀងដដែល តន្ត្រីដដែល",
-      coverChoose: "📁 Upload MP3",
-      coverRemove: "✕ លុបចេញ",
+      coverChoose: "Upload MP3",
+      coverRemove: "លុបចេញ",
       coverUseLink: "ប្រើលីងនេះ",
       coverCost: "១២ ក្រេឌីតចម្រៀង · អ្នកទទួលបានចម្រៀងខូវើ ២ បទ។",
       titleLbl: "ចំណងជើងចម្រៀង",
@@ -1272,19 +670,19 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       stylePh: "វាយរចនាបថរបស់អ្នក",
       stylePlaceholder: "ជ្រើសរើសរចនាបថ",
       addStylePh: "វាយរចនាបថ រួចចុចបន្ថែម",
-      addBtn: "បន្ថែម",
+      addBtn: "បន្ថែមរចនាបថ",
       modelLbl: "ម៉ូដែល",
       voiceLbl: "សំឡេង",
       male: "បុរស",
       female: "ស្រី",
       random: "ចៃដន្យ",
       myVoice: "សំឡេងខ្ញុំ",
-      mvDelete: "លុបសំឡេងខ្ញុំ",
+      mvDelete: "លុបសំឡេង",
       mvReadPhrase: "សូមអានឃ្លានេះឮៗ ជាភាសាអង់គ្លេស៖",
       instrumental: "ឧបករណ៍ភ្លេងតែប៉ុណ្ណោះ (គ្មានសំឡេងច្រៀង)",
-      balLabel: "ក្រេឌីតចម្រៀង៖ ",
+      balNote: "១២ ក្រេឌីត / បទ · សមតុល្យ៖ {n} ក្រេឌីត",
       costHint: "ការបង្កើតម្ដងត្រូវការ ១២ ក្រេឌីត ហើយបង្កើតចម្រៀង ២ បទ។",
-      genBtn: "🎵 បង្កើតបទ",
+      genBtn: "បង្កើតបទ",
       genHint: "សូមចូលប្រើជាមុនសិន ទើបបង្កើតចម្រៀងបាន។",
       resultTitle: "ចម្រៀងរបស់អ្នក",
       download: "ទាញយក",
@@ -1315,12 +713,12 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       customTab: "ផ្ទាល់ខ្លួន",
       descPh: "ពណ៌នាបទដែលអ្នកចង់បាន… ឧ. បទ Phonk សោកសៅ អំពីការធ្លាក់ដល់សូន្យ តែមិនបោះបង់ ច្រៀងដោយបុរស",
       descHint: "✨ ប្រាប់ AI ជាប្រយោគមួយ — AI នឹងសរសេរអត្ថបទ និងរើសស្តាយឲ្យអ្នក។",
-      genBadge: "AI បង្កើតបទ: MovAi · 12 Credit / បទ",
+      genBadge: "AI បង្កើតបទ: MovAi",
       aiBadge: "AI សរសេរអត្ថបទ: MovAi · ឥតគិតថ្លៃ",
-      instrumentalHint: "បើក = អត់សំឡេងច្រៀង · បិទ = មានសំឡេងច្រៀង",
+      instrumentalHint: "បើក = អត់សំឡេងច្រៀង",
       coverStatusEmpty: "មិនទាន់មាន Cover — អាប់ឡូត MP3 ដើម្បីដាក់ជា Cover បទ",
       coverPickedSuffix: "✓ បានជ្រើសរើសជា Cover",
-      coverUploadBtn: "📁 Upload MP3"
+      coverUploadBtn: "Upload MP3"
     },
     en: {
       claimTitle: "Free Gift",
@@ -1340,8 +738,8 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       coverTooLong: "That song is longer than 8 minutes.",
       coverReadFail: "Could not read that file.",
       coverNeedLink: "Please paste a full https:// link to an MP3.",
-      coverListen: "▶ Listen",
-      coverStop: "❚❚ Stop",
+      coverListen: "Listen",
+      coverStop: "Stop",
       aiWriting: "Writing… ",
       aiNeedTitle: "Please enter a song title first.",
       aiHasLyrics: "Lyrics are already written — clear the box first to use AI Lyrics.",
@@ -1350,9 +748,9 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       mvNotReady: "My Voice is not set up yet — open My Voice below and record your sample first.",
       mvReady: "My Voice is ready.",
       mvNotSetup: "My Voice is not set up yet.",
-      mvRecordSample: "● Record a sample",
-      mvStopRec: "■ Stop recording",
-      mvRecordPhrase: "● Record the phrase",
+      mvRecordSample: "Record sample",
+      mvStopRec: "Stop",
+      mvRecordPhrase: "Record phrase",
       mvRecording: "Recording… tap Stop when you finish.",
       mvNoMic: "Microphone is blocked — please allow it and try again.",
       mvNoRec: "Recording is not supported on this device.",
@@ -1372,7 +770,7 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       mvCheckFail: "Voice check failed.",
       mvStep1: "Step 1: record 15 seconds of your singing or talking, then we check your voice.",
       mvYourSongsVoice: "Your songs will now sing in your voice.",
-      mvSaveBtn: "Save my voice",
+      mvSaveBtn: "Save",
       theme: "Theme",
       themeDay: "Day",
       themeNight: "Night",
@@ -1392,34 +790,34 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       signedInAs: "Signed in as ",
       menuAria: "Menu",
       secCreate: "Create Song",
-      coverLbl: "🖼️ Cover",
+      coverLbl: "Cover",
       coverSub: "Cover a song you already have",
       coverHint: "Max 8 min · MP3 · the cover sings the same song, same music",
-      coverChoose: "📁 Upload MP3",
-      coverRemove: "✕ Remove",
+      coverChoose: "Upload MP3",
+      coverRemove: "Remove",
       coverUseLink: "Use this link",
       coverCost: "12 Song Credits · you get 2 cover songs.",
-      titleLbl: "Song title",
+      titleLbl: "Title",
       titlePh: "Song title",
       lyricsLbl: "Lyrics",
       lyricsPh: "Write your lyrics here…",
       styleLbl: "Style",
-      stylePh: "Type your own style",
+      stylePh: "Custom style…",
       stylePlaceholder: "Choose a style",
       addStylePh: "Type a style, then Add",
-      addBtn: "Add",
+      addBtn: "Add Style",
       modelLbl: "Model",
       voiceLbl: "Voice",
       male: "Male",
       female: "Female",
       random: "Random",
       myVoice: "My Voice",
-      mvDelete: "Delete my voice",
+      mvDelete: "Delete voice",
       mvReadPhrase: "Read this out loud, in English:",
       instrumental: "Instrumental (no singing)",
-      balLabel: "Song credits: ",
+      balNote: "12 Credits / song · Balance: {n} Credit",
       costHint: "One creation costs 12 credits and makes 2 songs.",
-      genBtn: "🎵 Create Song",
+      genBtn: "Create Song",
       genHint: "Sign in to create a song.",
       resultTitle: "Your songs",
       download: "Download",
@@ -1450,12 +848,12 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
       customTab: "Custom",
       descPh: "Describe the song you want… e.g. a sad Phonk song about falling to zero but never giving up, sung by a man",
       descHint: "✨ Describe it in one sentence — AI will write the lyrics and pick a style for you.",
-      genBadge: "AI Song Maker: MovAi · 12 Credits / song",
+      genBadge: "AI Song Maker: MovAi",
       aiBadge: "AI Lyrics: MovAi · Free",
-      instrumentalHint: "On = no vocals · Off = with vocals",
+      instrumentalHint: "On = no vocals",
       coverStatusEmpty: "No cover yet — upload an MP3 to use as the song cover",
       coverPickedSuffix: "✓ selected as cover",
-      coverUploadBtn: "📁 Upload MP3"
+      coverUploadBtn: "Upload MP3"
     }
   };
   var LANG_KEY = "movai-lang";
@@ -2128,12 +1526,14 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
 
   /* ---- account ---- */
   function showBalance(){
-    if (!user) { balLine.textContent = t("balLabel") + "—"; return; }
-    var c = Math.floor(Number(user.songCredits) || 0);
-    balLine.innerHTML = "";
-    var boldEl = document.createElement("b");
-    boldEl.textContent = t("balLabel") + c;
-    balLine.appendChild(boldEl);
+    var c = user ? Math.floor(Number(user.songCredits) || 0) : "—";
+    var txt = t("balNote").replace("{n}", String(c));
+    /* Mockup s2/s3 credits note ("12 Credits / song · Balance: …") sits
+       above each Create button; both views carry a .bal-note twin so the
+       balance stays live whichever tab is open. */
+    var notes = document.querySelectorAll(".bal-note");
+    if (notes.length) { notes.forEach(function(el){ el.textContent = txt; }); return; }
+    if (balLine) balLine.textContent = txt;
   }
   function renderAccount(){
     var loggedIn = !!(user && user.email);
@@ -2174,17 +1574,20 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
   }
 
   /* ---- language ---- */
+  /* Mockup s14 Features, in mockup order, with its "New" tags. The old
+     icon/color fields are gone: the mockup rows are text-only rowlines. */
   var DRAWER_FNS = [
-    { kh: "បង្កើតចម្រៀង", en: "Create Song", href: "/Movai.MusicGenerate/kh", color: "#22c55e", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/></svg>" },
-    { kh: "ខូវើ", en: "Cover", href: "/Movai.MusicGenerate/kh", color: "#4ade80", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"23\"/><line x1=\"8\" y1=\"23\" x2=\"16\" y2=\"23\"/></svg>" },
-    { kh: "My Voice", en: "My Voice", href: "/Movai.MusicGenerate/kh", color: "#059669", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12h2l2-6 3 12 3-16 3 14 2-6 2 2h2\"/></svg>" },
-    { kh: "កាត់សំឡេង", en: "Vocal Remover", href: "/movai-new-songs.html", color: "#16a34a", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><line x1=\"20\" y1=\"4\" x2=\"8.12\" y2=\"15.88\"/><line x1=\"14.47\" y1=\"14.48\" x2=\"20\" y2=\"20\"/><line x1=\"8.12\" y1=\"8.12\" x2=\"12\" y2=\"12\"/></svg>" },
-    { kh: "បំបែកសំឡេង", en: "Split Stem", href: "/movai-new-songs.html", color: "#10b981", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" y1=\"21\" x2=\"4\" y2=\"14\"/><line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"3\"/><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"3\"/><line x1=\"20\" y1=\"21\" x2=\"20\" y2=\"16\"/><line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"3\"/><line x1=\"1\" y1=\"14\" x2=\"7\" y2=\"14\"/><line x1=\"9\" y1=\"8\" x2=\"15\" y2=\"8\"/><line x1=\"17\" y1=\"16\" x2=\"23\" y2=\"16\"/></svg>" },
-    { kh: "ទាញយក MP3", en: "Download MP3", href: "/movai-new-songs.html", color: "#0d9488", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg>" },
-    { kh: "AI Lyrics", en: "AI Lyrics", href: "/movai-new-chat.html", color: "#22c55e", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z\"/></svg>" },
-    { kh: "វីដេអូ", en: "Music Video", href: "/movai-new-chat.html", color: "#15803d", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"2.18\"/><line x1=\"7\" y1=\"2\" x2=\"7\" y2=\"22\"/><line x1=\"17\" y1=\"2\" x2=\"17\" y2=\"22\"/><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"/><line x1=\"2\" y1=\"7\" x2=\"7\" y2=\"7\"/><line x1=\"2\" y1=\"17\" x2=\"7\" y2=\"17\"/><line x1=\"17\" y1=\"17\" x2=\"22\" y2=\"17\"/><line x1=\"17\" y1=\"7\" x2=\"22\" y2=\"7\"/></svg>" },
-    { kh: "កែរូបភាព", en: "Photo Edit", href: "/movai-new-chat.html", color: "#14b8a6", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\"/><polyline points=\"21 15 16 10 5 21\"/></svg>" },
-    { kh: "ទាញយក MP3", en: "Download MP3", href: "/movai-new-download.html", color: "#0d9488", icon: "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg>" }
+    { kh: "បង្កើតចម្រៀង", en: "Create Song", href: "/Movai.MusicGenerate/kh" },
+    { kh: "ខូវើ", en: "Cover", href: "/Movai.MusicGenerate/kh" },
+    { kh: "My Voice", en: "My Voice", href: "/Movai.MusicGenerate/kh" },
+    { kh: "ទាញយក MP3", en: "Download MP3", href: "/movai-new-songs.html" },
+    { kh: "AI Lyrics", en: "AI Lyrics", href: "/movai-new-chat.html" },
+    { kh: "កែរូបភាព", en: "Photo Edit", href: "/movai-new-chat.html" },
+    { kh: "កាត់សំឡេង", en: "Vocal Remover", href: "/movai-new-songs.html", isNew: true },
+    { kh: "បំបែកសំឡេង", en: "Split Stem", href: "/movai-new-songs.html", isNew: true },
+    { kh: "វីដេអូ", en: "MV Video", href: "/movai-new-chat.html", isNew: true },
+    { kh: "បង្កើតវីដេអូ", en: "Video Generate", href: "/movai-new-chat.html", isNew: true },
+    { kh: "ទាញយកទាំងអស់", en: "All Downloader", href: "/movai-new-download.html", isNew: true }
   ];
   function renderDrawerFns(){
     var box = document.getElementById("menuFns");
@@ -2193,13 +1596,20 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     DRAWER_FNS.forEach(function(f){
       var a = document.createElement("a");
       a.href = f.href;
-      var ic = document.createElement("span"); ic.className = "nav-ic"; ic.style.color = f.color; ic.innerHTML = f.icon;
-      a.appendChild(ic);
-      a.appendChild(document.createTextNode(lang === "en" ? f.en : f.kh));
+      var nameEl = document.createElement("span");
+      nameEl.className = "row-name";
+      nameEl.textContent = lang === "en" ? f.en : f.kh;
+      a.appendChild(nameEl);
+      if (f.isNew) {
+        var tagEl = document.createElement("span");
+        tagEl.className = "tag";
+        tagEl.textContent = "New";
+        a.appendChild(tagEl);
+      }
       box.appendChild(a);
     });
     var lbl = document.getElementById("menuFnsLbl");
-    if (lbl) lbl.textContent = lang === "en" ? "Functions" : "មុខងារ";
+    if (lbl) lbl.textContent = lang === "en" ? "Features" : "មុខងារ";
   }
   function onLangChange(){
     renderAccount();
@@ -2478,6 +1888,20 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     syncStyleField();
   }
   styleAddBtn.addEventListener("click", function(){ addCustomStyles(); });
+  /* Mockup s3 "Custom style — delete" row: removes the selected custom
+     style (same as the ✕ on its chip / dropdown row). */
+  var styleDelBtn = document.getElementById("styleDelBtn");
+  if (styleDelBtn) styleDelBtn.addEventListener("click", function(){
+    if (!selectedCustom) return;
+    var name = selectedCustom;
+    customStyles = customStyles.filter(function(s){ return s !== name; });
+    selectedCustom = "";
+    if (styleText.value === name) styleText.value = "";
+    saveCustomStyles();
+    renderStyleRows();
+    syncStyleField();
+    saveDraftSoon();
+  });
   styleAddText.addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); addCustomStyles(); } });
 
   /* ---- model + voice ---- */
@@ -2505,6 +1929,11 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
   function syncVoiceRow(){
     var btns = voiceRow.querySelectorAll(".seg-btn");
     btns.forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-voice") === voice ? "true" : "false"); });
+    var mvBtn = document.getElementById("myVoiceBtn");
+    if (mvBtn) {
+      mvBtn.classList.toggle("on", voice === "myvoice");
+      mvBtn.setAttribute("aria-pressed", voice === "myvoice" ? "true" : "false");
+    }
     var mvBox = document.getElementById("myVoiceBox");
     if (mvBox) { mvBox.hidden = voice !== "myvoice"; if (voice === "myvoice") movaiSoftShow(mvBox); }
   }
@@ -2512,6 +1941,14 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     var btnEl = e.target && e.target.closest ? e.target.closest("[data-voice]") : null;
     if (!btnEl) return;
     voice = btnEl.getAttribute("data-voice");
+    syncVoiceRow();
+    saveDraftSoon();
+  });
+  /* Mockup s3: "My Voice" is its own ghost button under the voice seg;
+     tapping it selects the My Voice voice and opens the setup panel. */
+  var myVoiceBtn = document.getElementById("myVoiceBtn");
+  if (myVoiceBtn) myVoiceBtn.addEventListener("click", function(){
+    voice = "myvoice";
     syncVoiceRow();
     saveDraftSoon();
   });
@@ -2763,36 +2200,53 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
     resultTitle.textContent = isPreview ? "Your songs (preview — still finishing…)" : t("resultTitle");
     resultNote.hidden = true;
     songs.forEach(function(song, i){
+      /* Mockup s3 "Your songs": a .songrow with a 48px cover, title +
+         "Ready · 3:24", and Play / Download minibtns. Real live songs
+         only — never fake rows. The .play-btn / .res-* classes stay so
+         the player wiring (syncRowBtns / probeDuration) keeps working. */
       var rowEl = document.createElement("div");
-      rowEl.className = "res-row";
-      var pb = document.createElement("button");
-      pb.type = "button";
-      pb.className = "play-btn";
-      pb.textContent = "▶";
-      pb.setAttribute("aria-label", t("playSong") + (i + 1));
-      pb.addEventListener("click", function(){ togglePlay(i, pb); });
-      var textEl = document.createElement("span");
-      textEl.className = "res-text";
-      var titleEl = document.createElement("span");
-      titleEl.className = "res-title";
+      rowEl.className = "songrow res-row";
+      var coverEl = document.createElement("img");
+      coverEl.className = "res-cover";
+      coverEl.alt = "";
+      coverEl.src = song.image || COVER_FALLBACK;
+      coverEl.onerror = function(){ if (coverEl.src !== COVER_FALLBACK) coverEl.src = COVER_FALLBACK; };
+      var textEl = document.createElement("div");
+      textEl.style.flex = "1";
+      textEl.style.minWidth = "0";
+      var titleEl = document.createElement("div");
+      titleEl.className = "t res-title";
       titleEl.textContent = song.title || ("Song " + (i + 1));
-      var subEl = document.createElement("span");
-      subEl.className = "res-sub";
-      subEl.textContent = isPreview ? "Preview" : "Song " + (i + 1) + " of " + songs.length;
-      textEl.appendChild(titleEl);
-      textEl.appendChild(subEl);
+      var subEl = document.createElement("div");
+      subEl.className = "s";
+      var stateEl = document.createElement("span");
+      stateEl.className = "res-sub";
+      stateEl.textContent = isPreview ? "Preview" : "Ready";
       var durEl = document.createElement("span");
       durEl.className = "res-dur";
       durEl.textContent = "–:––";
+      subEl.appendChild(stateEl);
+      subEl.appendChild(document.createTextNode(" · "));
+      subEl.appendChild(durEl);
+      textEl.appendChild(titleEl);
+      textEl.appendChild(subEl);
+      var btnsEl = document.createElement("div");
+      var pb = document.createElement("button");
+      pb.type = "button";
+      pb.className = "minibtn play-btn";
+      pb.textContent = "▶";
+      pb.setAttribute("aria-label", t("playSong") + (i + 1));
+      pb.addEventListener("click", function(){ togglePlay(i, pb); });
       var dlEl = document.createElement("a");
-      dlEl.className = "res-dl";
+      dlEl.className = "minibtn res-dl";
       dlEl.href = playUrl(song.url);
       dlEl.textContent = t("download");
       dlEl.setAttribute("download", "");
-      rowEl.appendChild(pb);
+      btnsEl.appendChild(pb);
+      btnsEl.appendChild(dlEl);
+      rowEl.appendChild(coverEl);
       rowEl.appendChild(textEl);
-      rowEl.appendChild(durEl);
-      rowEl.appendChild(dlEl);
+      rowEl.appendChild(btnsEl);
       resultsEl.appendChild(rowEl);
       probeDuration(song, durEl);
     });
@@ -2977,19 +2431,30 @@ html[data-theme="light"] #resultTitle{color:#6b7280}
   var aiLyricsMsg = document.getElementById("aiLyricsMsg");
   var aiBusy = false;
   var aiTickTimer = null;
+  /* Mockup s3: the AI-lyrics language is a two-button seg (English /
+     Khmer). aiLangBtn is the English button; the Khmer button sits beside
+     it in #aiLangSeg. */
   function syncAiLangBtn(){
-    /* The language NAME follows the current UI language, never the other
-       one: Khmer UI shows «ខ្មែរ» / «អង់គ្លេស», English UI «Khmer» / «English». */
-    var khName = (lang === "en") ? "Khmer" : "ខ្មែរ";
-    var enName = (lang === "en") ? "English" : "អង់គ្លេស";
-    aiLangBtn.innerHTML = aiLang === "kh" ? "&#127472;&#127469; " + khName + " &#9662;" : "&#127468;&#127463; " + enName + " &#9662;";
-    aiLangBtn.setAttribute("aria-pressed", aiLang === "en" ? "true" : "false");
+    var seg = document.getElementById("aiLangSeg");
+    if (!seg) return;
+    var btns = seg.querySelectorAll("button[data-ai-lang]");
+    btns.forEach(function(b){
+      var on = b.getAttribute("data-ai-lang") === aiLang;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
-  aiLangBtn.addEventListener("click", function(){
-    aiLang = aiLang === "kh" ? "en" : "kh";
-    syncAiLangBtn();
-    saveDraftSoon();
-  });
+  (function(){
+    var seg = document.getElementById("aiLangSeg");
+    if (!seg) return;
+    seg.addEventListener("click", function(e){
+      var btnEl = e.target && e.target.closest ? e.target.closest("button[data-ai-lang]") : null;
+      if (!btnEl) return;
+      aiLang = btnEl.getAttribute("data-ai-lang");
+      syncAiLangBtn();
+      saveDraftSoon();
+    });
+  })();
   function aiLyricsSetMsg(text, isErr){
     aiLyricsMsg.textContent = text || "";
     aiLyricsMsg.style.color = isErr ? "#991b1b" : "#6b7280";
