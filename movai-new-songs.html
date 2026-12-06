@@ -1051,6 +1051,11 @@ html[data-theme="light"] .songrow .s{color:#6b7280}
 html[data-theme="light"] .songrow.playing{background:rgba(101,163,13,.12)}
 .songrow.playing .t{color:#a3e635}
 html[data-theme="light"] .songrow.playing .t{color:#65a30d}
+/* Recovered-by-robot mark: the robot's little picture + "Recovered",
+   under a song the robot brought back (owner order 2026-12-06). */
+.recovered-badge{display:inline-flex;align-items:center;gap:5px;margin-top:4px;font-size:11px;font-weight:700;color:#a3e635;border:1px solid rgba(163,230,53,.5);border-radius:999px;padding:2px 8px 2px 4px;width:fit-content}
+.recovered-badge svg{width:14px;height:14px;flex:none}
+html[data-theme="light"] .recovered-badge{color:#65a30d;border-color:rgba(101,163,13,.5)}
 .minibtn{background:transparent;border:1px solid rgba(255,255,255,.25);color:#f5f5f5;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;text-decoration:none}
 html[data-theme="light"] .minibtn{border-color:rgba(0,0,0,.25);color:#111827}
 .minibtn.danger{color:#fca5a5;border-color:rgba(252,165,165,.5)}
@@ -1944,6 +1949,11 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
         duration: Number(song.duration) || 0,
         ts: Date.now(), createdAt: new Date().toISOString(), origin: "created"
       };
+      /* A song the robot brought back carries the mark, so the owner can
+         SEE which songs were recovered (his order 2026-12-06). The
+         server keeps the whole item (it only strips `thumb`), so this
+         flag survives reloads and the badge renders in renderList. */
+      if (meta.recoveredByRobot === true) item.recoveredByRobot = true;
       return apiPost("/api/public/history", { email: meta.email, items: [item] }, 30000)
         .then(function(j){ return !!(j && j.ok !== false); })
         .catch(function(){ return false; });
@@ -2141,7 +2151,8 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
           /* Save now, but do NOT refresh the list yet — the song must
              POP UP right after the robot's final phrase, not before. */
           saveSongToHistory(s, { jobId: job.jobId, idx: idx, email: job.email,
-            title: job.title, model: job.model, style: job.style, lyrics: job.lyrics
+            title: job.title, model: job.model, style: job.style, lyrics: job.lyrics,
+            recoveredByRobot: true
           }).then(function(ok){ slot.saved = ok === true; });
           if (job.mode === "cover") coverVocalCheckFor(job, slot);
         });
@@ -2191,7 +2202,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
      The robot must ALSO find songs that went missing BEFORE it was
      watching — e.g. a generation from yesterday where only 1 of 2
      songs ever arrived. History items carry taskId, so after the list
-     loads we group by task: a task with only 1 song in the last 7 days
+     loads we group by task: a task with only 1 song in the last 30 days
      gets the same read-only recovery check as a fresh partial job.
      At most 2 tasks per scan, newest first; a task is not re-scanned
      within an hour (localStorage map). The robot TALKS through it like
@@ -2209,7 +2220,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
   function retroMarkChecked(taskId){
     try {
       var m = retroCheckedMap(); m[taskId] = Date.now();
-      var cut = Date.now() - 7 * 24 * 60 * 60 * 1000, k;
+      var cut = Date.now() - 30 * 24 * 60 * 60 * 1000, k;
       for (k in m) { if (m[k] < cut) delete m[k]; }
       localStorage.setItem(RETRO_CHECK_KEY, JSON.stringify(m));
     } catch (e) {}
@@ -2237,7 +2248,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
         if (!items || items.length !== 1) return;
         var it = items[0];
         var ts = Number(it.ts) || 0;
-        if (ts && (nowMs - ts > 7 * 24 * 60 * 60 * 1000)) return;
+        if (ts && (nowMs - ts > 30 * 24 * 60 * 60 * 1000)) return;
         var live = false;
         pendingJobs.forEach(function(j){ if (j.jobId === tid) live = true; });
         if (live) return;
@@ -2286,7 +2297,8 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
             else if (haveIdx1) idx = 0;
             else idx = p;
             saveSongToHistory(s, { jobId: t.taskId, idx: idx, email: email,
-              title: s.title || t.item.title || "", model: t.item.model || "", style: t.item.style || "", lyrics: t.item.lyrics || ""
+              title: s.title || t.item.title || "", model: t.item.model || "", style: t.item.style || "", lyrics: t.item.lyrics || "",
+              recoveredByRobot: true
             }).catch(function(){});
           });
           try { if (ar && ar.recordFix) ar.recordFix("Song recovered"); } catch (e) {}
@@ -2713,6 +2725,15 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
       var d = Number(song.duration) || 0;
       sub.textContent = [shortStyle(style) || model, d > 0 ? fmtTime(d) : "–:––"].filter(function(x){ return !!x; }).join(" · ") || t("song");
       text.appendChild(title); text.appendChild(sub);
+      /* Recovered-by-robot mark (owner order 2026-12-06): the robot's
+         own little picture + "Recovered" under the song, so he can SEE
+         at a glance which songs the robot brought back. */
+      if (song.recoveredByRobot) {
+        var rb = document.createElement("div");
+        rb.className = "recovered-badge";
+        rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="6" fill="#a3e635"/><circle cx="9" cy="11" r="1.6" fill="#050505"/><circle cx="15" cy="11" r="1.6" fill="#050505"/><path d="M9 14.5 Q12 16.5 15 14.5" stroke="#050505" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>Recovered</span>';
+        text.appendChild(rb);
+      }
 
       var acts = document.createElement("div");
       acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
