@@ -206,7 +206,17 @@
       wrap.appendChild(btn);
       wrap.appendChild(bub);
       document.body.appendChild(wrap);
-      btn.addEventListener('click', function () { try { robotShowStatus(); } catch (e) {} });
+      /* Tap = "check now". A page that knows how to check itself
+         (My Songs: missing-song scan) registers window.movaiRobotCheck
+         and the tap runs it; every other page shows the status bubble
+         as before. The robot is on standby — it also works without
+         being tapped (auto-scans, auto-retries, auto-reconnect). */
+      btn.addEventListener('click', function () {
+        try {
+          if (typeof window.movaiRobotCheck === 'function') { window.movaiRobotCheck(); return; }
+          robotShowStatus();
+        } catch (e) {}
+      });
       robotEl = wrap; robotBubble = bub;
       return wrap;
     } catch (e) { return null; }
@@ -259,6 +269,18 @@
     songRecovered: {
       kh: ['ខ្ញុំបានយកបទចម្រៀងដែលបាត់មកជូនអ្នកវិញហើយ។ សូមអរគុណសម្រាប់ការរង់ចាំ។'],
       en: ["I've brought the missing song back to you. Thank you for waiting."]
+    },
+    /* Tap-check answer: nothing is missing. */
+    allGood: {
+      kh: ['បទចម្រៀងរបស់អ្នកគ្រប់គ្រាន់ហើយ — អត់មានបទណាបាត់ទេ។'],
+      en: ['All your songs are here — nothing is missing.']
+    },
+    /* A user-action request (chat send, lyrics, …) just failed. The
+       robot must SAY so instead of staying silent; the page itself
+       still shows the detail. Throttled, never interrupts a fix. */
+    postProblem: {
+      kh: ['អូ មានបញ្ហាមួយ — ខ្ញុំបានកត់ត្រាហើយ កំពុងព្យាយាមជួសជុលឲ្យអ្នក។'],
+      en: ["Oh, there's a problem — I've logged it and I'm trying to fix it for you."]
     },
     serverDown: {
       kh: [
@@ -684,6 +706,22 @@
     try { return new URL(urlStr, location.href).pathname; } catch (e) { return ''; }
   }
 
+  /* A user-action POST that fails (chat send, lyrics, …) is a problem
+   * the user feels at once — the robot must SAY so instead of staying
+   * silent. Throttled: at most once per 2 minutes, and never while it
+   * is already talking through a fix. Observes only — the request
+   * itself passes through unchanged (never retried, never altered). */
+  var lastPostProblemAt = 0;
+  function notePostProblem(path, status) {
+    safe(function () {
+      if (speakActive) return;
+      if (now() - lastPostProblemAt < 120000) return;
+      lastPostProblemAt = now();
+      report('fetch-failed', 'POST ' + path + ' failed' + (status ? ' (' + status + ')' : ' (network)'));
+      robotSpeak('postProblem', { kind: 'info' });
+    });
+  }
+
   safe(function () {
     if (!originalFetch || !window.fetch) return;
     if (window.fetch.__movaiAutoRepairWrapped) return;
@@ -711,13 +749,22 @@
           }).catch(function (err) {
             if (err && err.name === 'AbortError') throw err;
             report('fetch-retry-failed', 'POST ' + path + ' failed after 1 retry');
+            notePostProblem(path, 0);
             throw err;
           });
         }
         // Every other POST is never retried. The denylist documents the
         // money/credit endpoints; anything unlisted is not retried either.
-        if (isNoRetryPost(path)) return originalFetch(input, init);
-        return originalFetch(input, init);
+        // A failure is still a problem the user feels at once (a chat
+        // send, a lyrics fetch, …), so the robot notes it — observe
+        // only, the request passes through unchanged.
+        return originalFetch(input, init).then(function (r) {
+          if (r && (r.status >= 500 || r.status === 429)) notePostProblem(path, r.status);
+          return r;
+        }, function (err) {
+          if (err && err.name !== 'AbortError') notePostProblem(path, 0);
+          throw err;
+        });
       }
       if (method !== 'GET') return originalFetch(input, init);
       // GET: up to 2 retries on network failure or 5xx, backoff 500/1500ms.
@@ -748,7 +795,7 @@
   safe(function () {
     window.MovaiAutoRepair = {
       report: report,
-      version: '1.3.0',
+      version: '1.4.0',
       checkVersion: checkVersion,
       healthCheck: healthCheck,
       showRepairToast: showRepairToast,

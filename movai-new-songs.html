@@ -2114,6 +2114,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
   function checkSongRecovery(job){
     if (!job || job.recoveryChecked) return;
     job.recoveryChecked = true;
+    job.recoveryCheckedAt = Date.now();
     savePendingGens(email, pendingJobs);
     var ar = arRobot();
     /* The robot TALKS while it works: the missing-song script, phrase
@@ -2186,6 +2187,157 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
       renderCreating();
     });
   }
+  /* ---- retro-scan: older generations with a missing song (Auto-Repair) ----
+     The robot must ALSO find songs that went missing BEFORE it was
+     watching — e.g. a generation from yesterday where only 1 of 2
+     songs ever arrived. History items carry taskId, so after the list
+     loads we group by task: a task with only 1 song in the last 7 days
+     gets the same read-only recovery check as a fresh partial job.
+     At most 2 tasks per scan, newest first; a task is not re-scanned
+     within an hour (localStorage map). The robot TALKS through it like
+     a fresh recovery; a recovered song pops into the list right after
+     the final phrase. When nothing is missing the scan stays silent —
+     except on a robot TAP, when it says so. */
+  var RETRO_CHECK_KEY = "movai-retro-checked";
+  function robotLangIsKh(){
+    try { return localStorage.getItem("movai-lang") === "kh"; } catch (e) { return false; }
+  }
+  function retroCheckedMap(){
+    try { var m = JSON.parse(localStorage.getItem(RETRO_CHECK_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
+    catch (e) { return {}; }
+  }
+  function retroMarkChecked(taskId){
+    try {
+      var m = retroCheckedMap(); m[taskId] = Date.now();
+      var cut = Date.now() - 7 * 24 * 60 * 60 * 1000, k;
+      for (k in m) { if (m[k] < cut) delete m[k]; }
+      localStorage.setItem(RETRO_CHECK_KEY, JSON.stringify(m));
+    } catch (e) {}
+  }
+  function robotSayAllGood(){
+    try {
+      var ar = arRobot();
+      if (ar && ar.robotSpeak) ar.robotSpeak("allGood", { kind: "done" });
+    } catch (e) {}
+  }
+  function retroScanMissingSongs(force){
+    try {
+      if (!email || !Array.isArray(songs) || !songs.length) { if (force) robotSayAllGood(); return; }
+      var byTask = {}, order = [];
+      songs.forEach(function(s){
+        var tid = (s && (s.taskId || "")) || "";
+        if (!tid) return;
+        if (!byTask[tid]) { byTask[tid] = []; order.push(tid); }
+        byTask[tid].push(s);
+      });
+      var checked = retroCheckedMap();
+      var nowMs = Date.now(), targets = [];
+      order.forEach(function(tid){
+        var items = byTask[tid];
+        if (!items || items.length !== 1) return;
+        var it = items[0];
+        var ts = Number(it.ts) || 0;
+        if (ts && (nowMs - ts > 7 * 24 * 60 * 60 * 1000)) return;
+        var live = false;
+        pendingJobs.forEach(function(j){ if (j.jobId === tid) live = true; });
+        if (live) return;
+        if (!force && checked[tid] && (nowMs - checked[tid] < 60 * 60 * 1000)) return;
+        targets.push({ taskId: tid, item: it });
+      });
+      targets.sort(function(a, b){ return (Number(b.item.ts) || 0) - (Number(a.item.ts) || 0); });
+      targets = targets.slice(0, 2);
+      if (!targets.length) { if (force) robotSayAllGood(); return; }
+      retroScanNext(targets, 0, force);
+    } catch (e) { if (force) robotSayAllGood(); }
+  }
+  function retroScanNext(targets, i, force){
+    if (!targets || i >= targets.length) return;
+    var t = targets[i];
+    retroMarkChecked(t.taskId);
+    var ar = arRobot();
+    var advanced = false;
+    function advance(){ if (advanced) return; advanced = true; retroScanNext(targets, i + 1, force); }
+    try {
+      if (ar && ar.robotSpeak) ar.robotSpeak("songRecovering", { kind: "working", loop: true });
+      else if (ar && ar.robotWorking) ar.robotWorking("Bringing your song back…");
+    } catch (e) {}
+    apiPost("/api/public/song-recovery-check", { taskId: t.taskId, email: email }, 30000).then(function(d){
+      if (d && d.ok !== false && d.recovered === true) {
+        var rec = [];
+        try { rec = Array.isArray(d.songs) ? normSongs({ songs: d.songs }) : []; } catch (e) {}
+        var existingPos = -1;
+        rec.forEach(function(s2, p){
+          if (s2 && s2.audioId && t.item.audioId && String(s2.audioId) === String(t.item.audioId)) existingPos = p;
+        });
+        var haveIdx0 = false, haveIdx1 = false;
+        try {
+          var idStr = String(t.item.id || "");
+          if (idStr.slice(-2) === "_0") haveIdx0 = true;
+          if (idStr.slice(-2) === "_1") haveIdx1 = true;
+        } catch (e) {}
+        var showRecovered = function(){
+          rec.forEach(function(s, p){
+            if (!s || !s.url) return;
+            if (p === existingPos) return;
+            if (s.audioId && t.item.audioId && String(s.audioId) === String(t.item.audioId)) return;
+            var idx;
+            if (existingPos >= 0) idx = p;
+            else if (haveIdx0) idx = 1;
+            else if (haveIdx1) idx = 0;
+            else idx = p;
+            saveSongToHistory(s, { jobId: t.taskId, idx: idx, email: email,
+              title: s.title || t.item.title || "", model: t.item.model || "", style: t.item.style || "", lyrics: t.item.lyrics || ""
+            }).catch(function(){});
+          });
+          try { if (ar && ar.recordFix) ar.recordFix("Song recovered"); } catch (e) {}
+          loadSongsQuiet();
+          advance();
+        };
+        if (ar && ar.robotSpeak) {
+          ar.robotSpeak("songRecovered", { kind: "done", onDone: showRecovered });
+        } else {
+          showRecovered();
+        }
+        setTimeout(advance, 20000);
+        return;
+      }
+      var reason = "";
+      try {
+        if (d && Array.isArray(d.missing) && d.missing.length && d.missing[0] && d.missing[0].reason) reason = String(d.missing[0].reason);
+        else if (d && typeof d.reason === "string" && d.reason) reason = d.reason;
+      } catch (e) {}
+      var line = robotLangIsKh() ?
+        "បទចម្រៀងនេះមិនអាចយកមកវិញបានទេ៖ " + (reason || "ក្រុមហ៊ុនមិនបានប្រាប់មូលហេតុ") :
+        "This song could not be brought back: " + (reason || "the provider gave no reason");
+      try {
+        if (ar && ar.robotSpeak) ar.robotSpeak([line], { kind: "info", onDone: advance });
+        else advance();
+      } catch (e) { advance(); }
+    }).catch(function(){ advance(); });
+  }
+  /* Tapping the robot runs a real check NOW: re-check stuck partial
+     jobs + scan older generations for missing songs — and the robot
+     SAYS the result (or that nothing is missing). The robot also
+     works without being tapped (auto-scan on every list load). */
+  window.movaiRobotCheck = function(){
+    try {
+      var ar = arRobot();
+      if (ar && ar.robotSpeak) ar.robotSpeak(robotLangIsKh() ? "កំពុងពិនិត្យបទចម្រៀងរបស់អ្នក…" : "Checking your songs…", { kind: "working" });
+    } catch (e) {}
+    try {
+      pendingJobs.forEach(function(job){
+        if (job && job.state === "partial") {
+          job.state = "creating";
+          job.recoveryChecked = false;
+          pollJob(job);
+        }
+      });
+    } catch (e) {}
+    /* If a partial job is already being re-checked, its own speech
+       takes over; the retro-scan still runs — its safety nets make
+       sure every recovered song appears even if its speech is cut. */
+    retroScanMissingSongs(true);
+  };
   function pollJob(job){
     if (job.state !== "creating") return;
     if (Date.now() - (job.startedAt || Date.now()) > 10 * 60 * 1000) {
@@ -3962,6 +4114,7 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
           songs = filterSongs(d.items, d.deletedIds, d.deletedUrls);
           renderList();
           crossMatchList(); /* a cross-page song may now match the fresh list */
+          retroScanMissingSongs(false); /* Auto-Repair: older generations with a missing song */
           return;
         }
         if (!quiet) loadFeedFallback();
@@ -4322,16 +4475,21 @@ html[data-theme="dark"] body{background:#050505 !important;background-image:none
     pendingJobs = loadPendingGens(email);
     pendingJobs.forEach(function(job){
       if (!job.slots || job.slots.length !== 2) job.slots = [{}, {}];
-      /* A "partial" job (1 of 2 songs, recovery already checked) stays
-         partial after a reload — it is shown, not re-polled. EXCEPT when
-         its note is still the "trying to recover…" line: the check was
-         still in flight when the page went away, so re-run it instead
-         of showing "trying…" forever. The check is read-only, so
-         re-running it never costs credits. */
-      if (job.state === "partial" && job.missingNote && job.missingNote.indexOf("trying to recover") >= 0) {
-        job.state = "creating";
-        job.recoveryChecked = false;
-      } else if (job.state !== "partial") {
+      /* A "partial" job (1 of 2 songs, recovery already checked) is
+         re-checked when its last check was over 30 minutes ago — the
+         provider's record may have arrived late, and the check is a
+         pure read that never costs credits. Within 30 minutes the
+         final note stands and the row is shown, not re-polled. A note
+         still saying "trying to recover…" means the check was in
+         flight when the page went away, so it always re-runs. */
+      if (job.state === "partial") {
+        var lastCheck = job.recoveryCheckedAt || 0;
+        if (!job.missingNote || job.missingNote.indexOf("trying to recover") >= 0 ||
+            (Date.now() - lastCheck > 30 * 60 * 1000)) {
+          job.state = "creating";
+          job.recoveryChecked = false;
+        }
+      } else {
         job.state = "creating";
       }
     });
