@@ -160,7 +160,18 @@
     '@keyframes ar-eyes{0%,100%{transform:translateX(0)}25%{transform:translateX(2px)}55%{transform:translateX(-2px)}75%{transform:translateX(1px)}}',
     '@keyframes ar-wrench-spin{to{transform:rotate(360deg)}}',
     '@keyframes ar-work-bounce{0%,100%{transform:scale(1.22) translateY(0)}50%{transform:scale(1.22) translateY(-4px)}}',
-    '@media (prefers-reduced-motion:reduce){#movai-ar-robot .ar-btn,#movai-ar-robot .ar-eyes,#movai-ar-robot.working .ar-wrench-spin,#movai-ar-robot.working .ar-bot{animation:none!important}}'
+    /* SPINNING WHEEL (owner order 2026-12-06 11:29): while a fix is
+       running the robot must VISIBLY show it is working — a big
+       rotating ring around the robot + a "Fixing…" pill above it.
+       The wrench spin alone was too small to notice. Both appear
+       only while .working is set, and vanish when the fix ends. */
+    '#movai-ar-robot .ar-btn{position:relative}',
+    '#movai-ar-robot .ar-spin{display:none;position:absolute;left:-7px;top:-7px;width:70px;height:70px;border-radius:50%;border:4px solid rgba(163,230,53,.22);border-top-color:#a3e635;border-right-color:#a3e635;pointer-events:none;z-index:1}',
+    '#movai-ar-robot.working .ar-spin{display:block;animation:ar-spin-ring .8s linear infinite}',
+    '@keyframes ar-spin-ring{to{transform:rotate(360deg)}}',
+    '#movai-ar-robot .ar-work-label{display:none;position:absolute;left:0;bottom:64px;background:#a3e635;color:#050505;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.4);z-index:2}',
+    '#movai-ar-robot.working .ar-work-label{display:block}',
+    '@media (prefers-reduced-motion:reduce){#movai-ar-robot .ar-btn,#movai-ar-robot .ar-eyes,#movai-ar-robot.working .ar-wrench-spin,#movai-ar-robot.working .ar-bot,#movai-ar-robot.working .ar-spin{animation:none!important}}'
   ].join('\n');
   /* Round head, smiling face, small body, one arm holding a wrench.
    * Colours: D4 lime #a3e635 on near-black #050505 / #141416. */
@@ -200,11 +211,18 @@
       bot.className = 'ar-bot';
       bot.innerHTML = ROBOT_SVG;
       btn.appendChild(bot);
+      var spin = document.createElement('span');
+      spin.className = 'ar-spin';
+      btn.appendChild(spin);
       var bub = document.createElement('div');
       bub.className = 'ar-bubble';
       bub.setAttribute('role', 'status');
       wrap.appendChild(btn);
       wrap.appendChild(bub);
+      var wlbl = document.createElement('div');
+      wlbl.className = 'ar-work-label';
+      try { wlbl.textContent = (robotLang() === 'kh') ? 'កំពុងជួសជុល…' : 'Fixing…'; } catch (e) { wlbl.textContent = 'Fixing…'; }
+      wrap.appendChild(wlbl);
       document.body.appendChild(wrap);
       /* Tap = "check now". A page that knows how to check itself
          (My Songs: missing-song scan) registers window.movaiRobotCheck
@@ -795,7 +813,7 @@
   safe(function () {
     window.MovaiAutoRepair = {
       report: report,
-      version: '1.4.0',
+      version: '1.5.0',
       checkVersion: checkVersion,
       healthCheck: healthCheck,
       showRepairToast: showRepairToast,

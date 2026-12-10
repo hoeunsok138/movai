@@ -2523,13 +2523,13 @@ html[data-theme="light"] .speak-btn{border-color:rgba(0,0,0,.25);color:#6b7280}
     var voice = "male";
     try { var v = localStorage.getItem(VOICE_KEY) || ""; if (v === "female" || v === "male") voice = v; } catch (e) {}
     fetch(API_BASE + "/api/chat/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: String(text || "").slice(0, 2000), voice: voice }) })
-      .then(function(r){ if (!r.ok) throw new Error("tts"); return r.blob(); })
+      .then(function(r){ if (!r.ok) throw new Error("tts"); var ct = ""; try { ct = r.headers.get("content-type") || ""; } catch (e) {} if (ct.indexOf("application/json") !== -1) throw new Error("tts-json"); return r.blob(); })
       .then(function(b){
         var url = URL.createObjectURL(b);
         var a = new Audio(url);
         ttsAudio = a;
         a.addEventListener("ended", function(){ stopTts(); try { URL.revokeObjectURL(url); } catch (e) {} });
-        a.addEventListener("error", function(){ stopTts(); try { URL.revokeObjectURL(url); } catch (e) {} });
+        a.addEventListener("error", function(){ stopTts(); try { URL.revokeObjectURL(url); } catch (e) {} fallbackSpeak(text); });
         a.play().catch(function(){ stopTts(); fallbackSpeak(text); });
       })
       .catch(function(){ stopTts(); fallbackSpeak(text); });
