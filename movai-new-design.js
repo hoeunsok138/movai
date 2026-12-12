@@ -424,7 +424,10 @@
     settings: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>'),
     help: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 1 1 3.9 2.3c-.9.4-1.4 1-1.4 2.2"/><path d="M12 17h.01"/>'),
     signout: svgIcon('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h11"/>'),
-    plus: svgIcon('<path d="M12 5v14M5 12h14"/>')
+    plus: svgIcon('<path d="M12 5v14M5 12h14"/>'),
+    sun: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    moon: svgIcon('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>'),
+    auto: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/>')
   };
 
   function readAccount() {
@@ -642,7 +645,7 @@
       closeDrawer(); openUpgrade();
     }));
     card.appendChild(makeMenuRow(ICONS.settings, 'mnd-tone-blue', 'Settings', 'Account, notifications, privacy', function () {
-      var target = document.getElementById('themeSeg') || document.getElementById('langSeg') ||
+      var target = document.querySelector('.mnd-theme-block') || document.getElementById('themeSeg') || document.getElementById('langSeg') ||
         document.getElementById('mndSettings');
       if (target && menu.contains(target)) {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -874,18 +877,200 @@
     safe(function () {
       var sub = document.querySelector('.mnd-sub-left .hdr-sec-name, .mnd-sub-left .hdr-sec');
       var main = document.querySelector('main');
-      if (!sub || !main) return;
-      var subText = normalizeTitleText(sub.textContent);
-      if (!subText) return;
+      if (!main) return;
+      var path = window.location.pathname;
+      var subText = sub ? normalizeTitleText(sub.textContent) : '';
       var headings = main.querySelectorAll('h1, .page-title, .title');
       for (var i = 0; i < headings.length; i++) {
         var headText = normalizeTitleText(headings[i].textContent);
-        if (headText && (headText === subText ||
-            headText.indexOf(subText) === 0 || subText.indexOf(headText) === 0)) {
-          sub.classList.add('mnd-duplicate-title');
-          return;
+        if (!headText) continue;
+        var dup = subText && (headText === subText ||
+          headText.indexOf(subText) === 0 || subText.indexOf(headText) === 0);
+        /* API: sub-row title ("MovAi API \u00b7 API Key") is the identity;
+           the in-page H1 would repeat it, so it yields. */
+        if (!dup && subText && /movai-new-api/.test(path) &&
+            headings[i].tagName === 'H1') dup = true;
+        if (dup) { headings[i].classList.add('mnd-duplicate-heading'); return; }
+      }
+    });
+  }
+
+  /* Round 3 sub-row: back + title | actions, never an orphan back in
+     an empty bar. MV's back button lives in main; move it (handler
+     intact) into the sub-row with the page title. Pages whose extra
+     row has actions but no title get the title injected. */
+  function initSubRow() {
+    safe(function () {
+      var header = document.querySelector('header.mnd-app-header');
+      if (!header) return;
+      var extra = header.querySelector('.mnd-header-extra');
+      if (!extra) return;
+      var left = extra.querySelector('.mnd-sub-left');
+      var right = extra.querySelector('.mnd-sub-right');
+      function ensureLeft() {
+        if (!left) {
+          left = document.createElement('div');
+          left.className = 'mnd-sub-left';
+          extra.insertBefore(left, extra.firstChild);
+        }
+        return left;
+      }
+      var mvBack = document.getElementById('mvBackBtn');
+      if (mvBack && !extra.contains(mvBack)) ensureLeft().appendChild(mvBack);
+      var hasBack = !!extra.querySelector('.hdr-back, #mvBackBtn');
+      var titleEl = extra.querySelector('.hdr-sec-name, .hdr-sec, .mnd-sub-title');
+      var hasAction = !!(right && right.querySelector('a, button'));
+      if ((hasBack || hasAction) && !titleEl) {
+        var h1 = document.querySelector('main h1, main .title, main .d4-title');
+        var text = h1 ? (h1.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        if (!text) {
+          text = (document.title || '').replace(/^MovAi\s*[\u2014-]\s*/, '').trim();
+        }
+        if (text) {
+          var span = document.createElement('span');
+          span.className = 'mnd-sub-title';
+          span.textContent = text;
+          ensureLeft().appendChild(span);
+          if (h1) h1.classList.add('mnd-duplicate-heading');
         }
       }
+      if (extra.querySelector('.mnd-sub-left > *, .mnd-sub-right > *')) {
+        extra.classList.remove('mnd-extra-empty');
+      }
+    });
+  }
+
+  /* ================= Day / Night / Auto theme =================
+     One clear toggle on every page: header pill (icon + label, tap
+     cycles) + segmented Day/Night/Auto at the TOP of the drawer.
+     Persists in the existing "movai-theme" key (day/night/auto);
+     Auto follows the system and updates live. Existing page theme
+     segments are clicked through so page logic/i18n still runs, and
+     kept in sync; their duplicate drawer block is hidden. */
+  var THEME_MODES = [
+    { val: 'day', label: 'Day', icon: 'sun' },
+    { val: 'night', label: 'Night', icon: 'moon' },
+    { val: 'auto', label: 'Auto', icon: 'auto' }
+  ];
+  function themeMode() {
+    var v = '';
+    try { v = localStorage.getItem('movai-theme') || ''; } catch (e) {}
+    return (v === 'day' || v === 'night' || v === 'auto') ? v : 'night';
+  }
+  function applyThemeMode(mode, persist) {
+    if (persist) { try { localStorage.setItem('movai-theme', mode); } catch (e) {} }
+    var dark = mode === 'night' ||
+      (mode === 'auto' && window.matchMedia &&
+       window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    syncThemeUI(mode);
+  }
+  function setThemeMode(mode) {
+    var segBtn = document.querySelector(
+      '#themeSeg button[data-theme-val="' + mode + '"]');
+    if (segBtn) {
+      segBtn.click(); /* page setTheme: storage + data-theme + i18n */
+      window.setTimeout(function () { syncThemeUI(themeMode()); }, 60);
+    } else {
+      applyThemeMode(mode, true);
+    }
+  }
+  function syncThemeUI(mode) {
+    mode = mode || themeMode();
+    var meta = THEME_MODES.filter(function (m) { return m.val === mode; })[0] || THEME_MODES[1];
+    document.querySelectorAll('.mnd-theme-btn').forEach(function (btn) {
+      btn.innerHTML = ICONS[meta.icon] +
+        '<span class="mnd-theme-label">' + meta.label + '</span>';
+      btn.setAttribute('aria-label', 'Theme: ' + meta.label + '. Tap to change');
+      btn.setAttribute('title', 'Theme: ' + meta.label);
+    });
+    document.querySelectorAll('.mnd-theme-seg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-mnd-theme') === mode;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#themeSeg button[data-theme-val]').forEach(function (btn) {
+      btn.classList.toggle('on', btn.getAttribute('data-theme-val') === mode);
+    });
+  }
+  function initTheme() {
+    safe(function () {
+      /* Header pill, before the menu button. */
+      var mainRow = document.querySelector('.mnd-header-main');
+      if (mainRow && !mainRow.querySelector('.mnd-theme-btn')) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mnd-theme-btn';
+        btn.addEventListener('click', function () {
+          var order = ['day', 'night', 'auto'];
+          var next = order[(order.indexOf(themeMode()) + 1) % order.length];
+          setThemeMode(next);
+        });
+        var menuFab = mainRow.querySelector('#menuFab');
+        if (menuFab) mainRow.insertBefore(btn, menuFab);
+        else mainRow.appendChild(btn);
+      }
+      /* Segmented control at the top of the drawer. */
+      var menu = document.getElementById('menu');
+      if (menu && !menu.querySelector('.mnd-theme-block')) {
+        var block = document.createElement('div');
+        block.className = 'mnd-theme-block';
+        block.innerHTML = '<div class="mnd-theme-lbl">Theme</div>';
+        var seg = document.createElement('div');
+        seg.className = 'mnd-theme-seg';
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', 'Theme');
+        THEME_MODES.forEach(function (m) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.setAttribute('data-mnd-theme', m.val);
+          b.innerHTML = ICONS[m.icon] + '<span>' + m.label + '</span>';
+          b.addEventListener('click', function () { setThemeMode(m.val); });
+          seg.appendChild(b);
+        });
+        block.appendChild(seg);
+        var head = menu.querySelector('.mnd-drawer-head');
+        if (head && head.nextSibling) menu.insertBefore(block, head.nextSibling);
+        else menu.insertBefore(block, menu.firstChild);
+      }
+      /* Hide the duplicate legacy theme block in drawer settings
+         (nodes/handlers stay; our seg clicks through to them). */
+      document.querySelectorAll('.mnd-drawer-setting').forEach(function (blk) {
+        if (blk.querySelector('#themeSeg')) blk.classList.add('mnd-legacy-theme-block');
+      });
+      syncThemeUI(themeMode());
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+        var onChange = function () {
+          if (themeMode() === 'auto') applyThemeMode('auto', false);
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onChange);
+        else if (mq.addListener) mq.addListener(onChange);
+      }
+      window.addEventListener('storage', function (ev) {
+        if (ev.key === 'movai-theme') applyThemeMode(themeMode(), false);
+      });
+    });
+  }
+
+  /* Composed footer: settles at the bottom of short pages instead of
+     a dead dark half; real navigation, no invented content. */
+  function initPageFooter() {
+    safe(function () {
+      var main = document.querySelector('main');
+      if (!main || main.querySelector('.mnd-page-footer')) return;
+      var host = document.getElementById('listView') || main;
+      var foot = document.createElement('footer');
+      foot.className = 'mnd-page-footer';
+      foot.innerHTML =
+        '<span class="mnd-foot-brand">Mov<span class="mnd-grad-text">Ai</span></span>' +
+        '<a href="' + pageHref('index.html') + '">Home</a>' +
+        '<a href="' + pageHref('Movai.MusicGenerate/kh/index.html') + '">Create</a>' +
+        '<a href="' + pageHref('movai-new-songs.html') + '">My Songs</a>' +
+        '<a href="' + pageHref('movai-new-chat.html') + '">AI Chat</a>' +
+        '<a href="' + pageHref('movai-new-profile.html') + '">Profile</a>' +
+        '<span class="mnd-foot-note">MovAi AI Music Studio \u2014 turn an idea into a finished song.</span>';
+      host.appendChild(foot);
     });
   }
 
@@ -920,7 +1105,10 @@
     initDrawer();
     initHeader();
     initTabBar();
+    initSubRow();
     dedupePageTitle();
+    initTheme();
+    initPageFooter();
     ensureChatFab();
     refreshShellAccount();
     safe(function () {
