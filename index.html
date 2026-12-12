@@ -1386,7 +1386,7 @@ html[data-theme="light"] .songrow{background:rgba(255,255,255,.55);border:1px so
 #d4Tabbar.tabbar{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] #d4Tabbar.tabbar{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261212f">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261212g">
 
 <style id="mnd-home">
 /* ===== Home main content — approved new-design mockup (2026-12-12) =====
@@ -1657,16 +1657,13 @@ html[data-theme="light"] main .mnd-section-title,html[data-theme="dark"] main .m
           <input class="nh-input field" id="nhPrompt" type="text" autocomplete="off" placeholder="Describe a song&hellip;" aria-label="Describe your song idea">
           <div class="d4-pickers">
             <div class="d4-pick">
-              <button class="nh-hot btn-ghost" id="nhStyleBtn" type="button" data-act="pick-style" aria-label="Select Style">Style</button>
-              <span class="nh-pick" id="nhStylePick" hidden><span></span></span>
+              <button class="nh-hot btn-ghost" id="nhStyleBtn" type="button" data-act="pick-style" aria-label="Select Style"><span class="d4-pick-label">Style</span><span class="nh-pick" id="nhStylePick"><span>Any</span></span></button>
             </div>
             <div class="d4-pick">
-              <button class="nh-hot btn-ghost" id="nhLangBtn" type="button" data-act="pick-lang" aria-label="Language">Language</button>
-              <span class="nh-pick" id="nhLangPick"><span>Khmer</span></span>
+              <button class="nh-hot btn-ghost" id="nhLangBtn" type="button" data-act="pick-lang" aria-label="Language"><span class="d4-pick-label">Language</span><span class="nh-pick" id="nhLangPick"><span>Khmer</span></span></button>
             </div>
             <div class="d4-pick">
-              <button class="nh-hot btn-ghost" id="nhQualityBtn" type="button" data-act="pick-quality" aria-label="Quality">Quality</button>
-              <span class="nh-pick" id="nhQualityPick"><span>V6 Ultra</span></span>
+              <button class="nh-hot btn-ghost" id="nhQualityBtn" type="button" data-act="pick-quality" aria-label="Quality"><span class="d4-pick-label">Quality</span><span class="nh-pick" id="nhQualityPick"><span>V6 Ultra</span></span></button>
             </div>
           </div>
           <button class="nh-hot d4-generate btn-lime" id="nhGenerate" type="button" data-act="generate" aria-label="Generate">Generate</button>
@@ -1742,10 +1739,10 @@ html[data-theme="light"] main .mnd-section-title,html[data-theme="dark"] main .m
       </div>
     </div>
     <div class="mnd-how-steps">
-      <div class="mnd-how-step"><b>1</b>Describe</div>
-      <div class="mnd-how-step"><b>2</b>Create</div>
-      <div class="mnd-how-step"><b>3</b>Listen</div>
-      <div class="mnd-how-step"><b>4</b>Download</div>
+      <div class="mnd-how-step"><b>1</b><span class="mnd-how-name">Describe</span><span class="mnd-how-desc">Type an idea or paste your own lyrics.</span></div>
+      <div class="mnd-how-step"><b>2</b><span class="mnd-how-name">Create</span><span class="mnd-how-desc">Pick a style, language and model — MovAi composes it.</span></div>
+      <div class="mnd-how-step"><b>3</b><span class="mnd-how-name">Listen</span><span class="mnd-how-desc">Play both versions and keep the one you love.</span></div>
+      <div class="mnd-how-step"><b>4</b><span class="mnd-how-name">Download</span><span class="mnd-how-desc">Save your song as an MP3, ready to share.</span></div>
     </div>
     <div class="hero-sys" id="heroSys"></div>
   </section>
@@ -3212,7 +3209,12 @@ document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeP
     feedEl.innerHTML = "";
     var feedLbl = document.querySelector(".d4-feed-lbl");
     if (feedLbl) feedLbl.hidden = false;
-    if (!songs.length) { showHero(false); statusEl.textContent = ""; var em = document.createElement("div"); em.className = "note mnd-empty"; em.textContent = t("noSongs"); feedEl.appendChild(em); return; }
+    if (!songs.length) { showHero(false); statusEl.textContent = ""; var em = document.createElement("div"); em.className = "note mnd-empty mnd-empty-composed";
+      em.innerHTML = "<span class=\"mnd-empty-art\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/></svg></span>";
+      var emT = document.createElement("span"); emT.className = "mnd-empty-title"; emT.textContent = t("noSongs"); em.appendChild(emT);
+      if (lang === "en") { var emS = document.createElement("span"); emS.className = "mnd-empty-sub"; emS.textContent = "Songs shared by the MovAi community will appear here. Be the first to share one."; em.appendChild(emS); }
+      var emA = document.createElement("a"); emA.className = "mnd-empty-action"; emA.href = "/Movai.MusicGenerate/kh"; emA.textContent = "Create a song"; em.appendChild(emA);
+      feedEl.appendChild(em); return; }
     statusEl.textContent = "";
     showHero(false);
     songs.forEach(function(song, i){
@@ -3317,8 +3319,10 @@ document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeP
       var t = document.createElement("div"); t.className = "sys-tile c" + i;
       var ic = document.createElement("span"); ic.className = "sys-ic"; ic.innerHTML = HERO_SYS_ICONS[i] || "";
       var nm = document.createElement("span"); nm.className = "sys-nm";
-      nm.textContent = mdFeat(f).split(" — ")[0];
+      var parts = mdFeat(f).split(" — ");
+      nm.textContent = parts[0];
       t.appendChild(ic); t.appendChild(nm);
+      if (parts[1]) { var ds = document.createElement("span"); ds.className = "sys-desc"; ds.textContent = parts[1]; t.appendChild(ds); }
       box.appendChild(t);
     });
   }
@@ -4133,6 +4137,56 @@ document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeP
   });
 })();
 </script>
-<script src="/movai-new-design.js?v=20261212f" defer></script>
+<script src="/movai-new-design.js?v=20261212g" defer></script>
+<style class="mnd-home-pagefix2">
+/* ===== Home page-local fix 2 (2026-12-12): picker pills, public grid,
+   how-it-works fill, footer Upgrade, robot clearance. ===== */
+/* Robot speech bubble is shared; page-locally keep hero/cards out of
+   z-index traps and leave bottom clearance so the bubble + tab pill
+   never sit on the footer Upgrade button. */
+main{padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))!important}
+.mnd-hero,.mnd-section,.site-footer.d4-foot{position:relative;z-index:auto;overflow:visible}
+/* Style/Language/Quality: label + value inside ONE pill. */
+.mnd-create .d4-pickers{align-items:stretch}
+.mnd-create .d4-pick{display:flex}
+.mnd-create .d4-pick .btn-ghost{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  width:100%;min-height:60px;margin:0;padding:8px 6px!important;border-radius:16px!important;
+  background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.24)!important;color:#ffffff!important;opacity:1!important;filter:none!important}
+.mnd-create .d4-pick-label{display:block;font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#b9c1e8;line-height:1.2}
+.mnd-create .nh-pick{display:block;margin:0!important;text-align:center;font-size:14.5px;font-weight:800;color:#ffffff!important;
+  line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mnd-create .nh-pick[hidden]{display:none!important}
+/* Public songs: a lone / last-odd card spans the row (no empty cell),
+   with a wide cover so it does not become a giant square. */
+@media (max-width:767px){
+  #feed.mnd-public-grid>*:last-child:nth-child(odd){grid-column:1/-1}
+  #feed.mnd-public-grid>*:last-child:nth-child(odd) .mnd-cover{aspect-ratio:16/8}
+}
+#feed .mnd-empty-composed{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  grid-column:1/-1;min-height:240px;padding:34px 22px!important;text-align:center}
+.mnd-empty-art{display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:22px;
+  background:linear-gradient(140deg,#8b5cf6,#ec4899 58%,#22d3ee);box-shadow:0 14px 32px rgba(192,38,211,.38)}
+.mnd-empty-art svg{width:34px;height:34px;stroke:#ffffff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mnd-empty-title{font-size:17px;font-weight:800;color:#ffffff}
+.mnd-empty-sub{font-size:14px;line-height:1.55;color:#c3caf0;max-width:26em}
+.mnd-empty-action{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;margin-top:8px;
+  border-radius:999px;text-decoration:none!important;color:#ffffff!important;font-weight:800;font-size:15px;
+  background:linear-gradient(92deg,#7c3aed,#ec4899 55%,#22d3ee);box-shadow:0 10px 26px rgba(192,38,211,.40)}
+#status:empty{display:none!important}
+/* How it works: filled steps + feature tiles, compact equal heights. */
+.mnd-how-steps{align-items:stretch}
+.mnd-how-step{justify-content:flex-start!important;min-height:0!important;padding:18px 12px!important;gap:5px}
+.mnd-how-name{display:block;font-size:15px;font-weight:850;color:#ffffff}
+.mnd-how-desc{display:block;font-size:12.5px;font-weight:600;line-height:1.5;color:#c3caf0}
+.mnd-how .sys-tile{justify-content:flex-start!important;min-height:0!important;padding:18px 10px!important}
+.mnd-how .sys-desc{display:block;font-size:12.5px;font-weight:600;line-height:1.5;color:#c3caf0}
+@media (max-width:520px){.mnd-how-steps{grid-template-columns:1fr 1fr}}
+/* Footer Upgrade: vivid gradient, white label (never ghost/grey). */
+.site-footer.d4-foot #footerUpgradeBtn{display:inline-flex!important;align-items:center;justify-content:center;
+  min-height:52px;padding:0 34px!important;border:0!important;border-radius:999px!important;
+  background:linear-gradient(92deg,#7c3aed,#ec4899 55%,#22d3ee)!important;
+  color:#ffffff!important;-webkit-text-fill-color:#ffffff;opacity:1!important;filter:none!important;
+  font-size:16px!important;font-weight:850!important;box-shadow:0 12px 30px rgba(192,38,211,.42)!important}
+</style>
 </body>
 </html>

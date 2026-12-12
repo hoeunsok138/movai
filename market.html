@@ -591,7 +591,7 @@ html[data-theme="light"] .listing:active{background:rgba(139,92,246,.12)}
   #market,#tiers{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:start}
 }
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261212f">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261212g">
 <style>
 /* ===== PAGE CLEANUP 2026-12-12 (Marketplace) — page-specific only, loaded after
    shared /movai-new-design.css. Single header (old back/language/theme
@@ -1493,16 +1493,22 @@ main>.note{margin:0 2px 10px}
       });
     });
   }
+  var marketLoadSeq = 0;
   function loadMarket(){
+    var seq = ++marketLoadSeq;
     setStatus(t("loadingMarket"));
     marketEl.innerHTML = "";
-    fetch(MARKET_URL, { cache: "no-store" })
+    var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 12000) : null;
+    fetch(MARKET_URL, { cache: "no-store", signal: ctl ? ctl.signal : undefined })
       .then(function(r){ return r.json(); })
       .then(function(d){
+        if (timer) clearTimeout(timer);
+        if (seq !== marketLoadSeq) return;
         if (!d || d.ok !== true || !Array.isArray(d.sellers)) { showError(); return; }
-        renderMarket(d.sellers);
+        renderMarket(d.sellers); /* empty sellers -> "No bundles for sale yet." */
       })
-      .catch(function(){ showError(); });
+      .catch(function(){ if (timer) clearTimeout(timer); if (seq === marketLoadSeq) showError(); });
   }
 
   /* ---- buy flow ---- */
@@ -1767,9 +1773,9 @@ main>.note{margin:0 2px 10px}
 
   loadSettings();
   applyLang();
-  var snapOk = snapRestore();
+  var snapOk = snapRestore(); /* instant paint only; never suppress the fetch */
   snapHoldFetch = false;
-  if (!snapOk) { loadMarket(); loadTiers(); loadMyPurchases(); }
+  loadMarket(); loadTiers(); loadMyPurchases();
 })();
 </script>
 <script>
@@ -1825,6 +1831,21 @@ main>.note{margin:0 2px 10px}
 /* Design 4 — smooth blur transition helper (shared system, all pages). */
 function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');void el.offsetWidth;el.classList.add('movai-fade-blur');}
 </script>
-<script src="/movai-new-design.js?v=20261212f" defer></script>
+<script src="/movai-new-design.js?v=20261212g" defer></script>
+
+<style id="page-fix2-market-20261212">
+/* PAGE FIX2 2026-12-12 (market): end-of-body page-local overrides; shared CSS/JS untouched. */
+.movai-fade-blur,html.mnd-enter main,html.mnd-enter .wrap{animation:none!important;opacity:1!important;filter:none!important;transform:none!important}
+.mnd-sub-left .hdr-sec-name,.mnd-header-extra .hdr-sec-name{display:none!important}/* title once: H1 in main; back stays */
+main{padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))!important}main>*{box-sizing:border-box;min-width:0}
+@media(min-width:1100px){main{padding-bottom:88px!important}}
+
+main>.info,main>#market,main>#status,main>#sellBtn,main>#tiers{width:100%!important;box-sizing:border-box;margin-left:0!important;margin-right:0!important}
+.info{background:linear-gradient(155deg,rgba(255,255,255,.105),rgba(255,255,255,.045) 52%,rgba(139,92,246,.10))!important;border:1px solid rgba(196,181,253,.26)!important;border-radius:24px!important;color:#ffffff!important;box-shadow:0 14px 34px rgba(5,2,26,.34);-webkit-backdrop-filter:blur(18px) saturate(155%);backdrop-filter:blur(18px) saturate(155%);padding:20px}
+.info .rowline{padding:12px 2px}
+#sellBtn{display:flex!important;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:16px!important;border-radius:999px!important;background:linear-gradient(90deg,#7c3aed 0%,#c026d3 38%,#ec4899 68%,#0891b2 100%)!important;color:#ffffff!important;border:0!important;font-weight:840;box-shadow:0 12px 30px rgba(192,38,211,.35)}
+#status .retry{border:0!important;cursor:pointer}
+
+</style>
 </body>
 </html>

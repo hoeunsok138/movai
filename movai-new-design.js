@@ -351,14 +351,9 @@
       if (ev && ev.animationName === 'mndEnter') clearTransitions();
     });
     window.addEventListener('pageshow', clearTransitions);
-    if (!reducedMotion) {
-      safe(function () {
-        root.classList.add('mnd-enter');
-        window.setTimeout(clearTransitions, 380);
-      });
-    } else {
-      clearTransitions();
-    }
+    /* Round 2: text is sharp immediately — no enter fade/blur at all.
+       Leaving keeps only a very subtle blur and always clears. */
+    clearTransitions();
 
     document.addEventListener('click', function (ev) {
       safe(function () {
@@ -463,8 +458,11 @@
      same refresh tick as the account pill. */
   function sweepEmptyPills() {
     safe(function () {
-      document.querySelectorAll('.pill, .badge, .tag, .chip, .hdr-sec').forEach(function (el) {
-        var empty = !(el.textContent || '').trim() && !el.querySelector('svg, img');
+      document.querySelectorAll(
+        '.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"]'
+      ).forEach(function (el) {
+        var empty = !(el.textContent || '').trim() &&
+          !el.querySelector('svg, img, input, select, textarea');
         el.classList.toggle('mnd-empty-hide', empty);
       });
     });
@@ -864,6 +862,56 @@
     });
   }
 
+  function normalizeTitleText(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase()
+      .replace(/^[‹<]\s*/, '').replace(/\s*[›>]$/, '');
+  }
+
+  /* Title once: if the sub-header repeats the page H1/title, keep the
+     in-page title (and the back button) and hide only the duplicate
+     sub-header label. Nodes stay in the DOM; IDs/handlers untouched. */
+  function dedupePageTitle() {
+    safe(function () {
+      var sub = document.querySelector('.mnd-sub-left .hdr-sec-name, .mnd-sub-left .hdr-sec');
+      var main = document.querySelector('main');
+      if (!sub || !main) return;
+      var subText = normalizeTitleText(sub.textContent);
+      if (!subText) return;
+      var headings = main.querySelectorAll('h1, .page-title, .title');
+      for (var i = 0; i < headings.length; i++) {
+        var headText = normalizeTitleText(headings[i].textContent);
+        if (headText && (headText === subText ||
+            headText.indexOf(subText) === 0 || subText.indexOf(headText) === 0)) {
+          sub.classList.add('mnd-duplicate-title');
+          return;
+        }
+      }
+    });
+  }
+
+  /* Same chat FAB placement on every page. Pages that already ship one
+     keep their node/handler; missing pages (API/MV/Chat) get the same
+     button wired to Chat. Shared CSS owns position/visibility. */
+  function ensureChatFab() {
+    safe(function () {
+      var fab = document.getElementById('chatFab') || document.querySelector('.chat-fab');
+      if (!fab) {
+        fab = document.createElement('button');
+        fab.type = 'button';
+        fab.id = 'chatFab';
+        fab.className = 'chat-fab';
+        fab.setAttribute('aria-label', 'AI Chat');
+        fab.innerHTML = svgIcon('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>');
+        fab.addEventListener('click', function () {
+          window.location.href = pageHref('movai-new-chat.html');
+        });
+        document.body.appendChild(fab);
+      }
+      fab.classList.add('in');
+      fab.classList.remove('out');
+    });
+  }
+
   function initShell() {
     /* Repair the known broken Marketplace target everywhere it appears. */
     document.querySelectorAll('a[href$="movai-new-market.html"]').forEach(function (a) {
@@ -872,6 +920,8 @@
     initDrawer();
     initHeader();
     initTabBar();
+    dedupePageTitle();
+    ensureChatFab();
     refreshShellAccount();
     safe(function () {
       if (!window.MutationObserver || !document.body) return;
@@ -880,7 +930,7 @@
         var relevant = muts.some(function (m) {
           var t = m.target;
           return t && t.nodeType === 1 && t.closest &&
-            t.closest('.pill, .badge, .tag, .chip, .hdr-sec');
+            t.closest('.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"]');
         });
         if (!relevant || pending) return;
         pending = true;

@@ -602,7 +602,7 @@ body{padding-bottom:205px!important}
 .chips .chip,.mv-cbtn{border-radius:999px!important;border:1px solid var(--nd-line)!important;background:var(--nd-glass)!important}
 @media(min-width:1024px){body{padding-bottom:150px!important}.d4-wrap{max-width:1120px;margin:0 auto}}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261212f">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261212g">
 <style>
 /* ===== PAGE CLEANUP 2026-12-12 (MV) — page-specific only, loaded after
    shared /movai-new-design.css. Single header (old back/language/theme
@@ -701,7 +701,7 @@ div:has(>#mvQuotaBadge:empty){display:none!important}
   <h1 class="title" data-i18n="mvPageTitle">MV Maker</h1>
   <div class="lbl" data-i18n="mvPickSong">Pick a song</div>
   <div id="mvPicker">
-    <div id="mvSongList"></div>
+    <div id="mvSongList"><p class="mv-empty">Loading your songs…</p></div>
     <div class="lbl" data-i18n="mvPasteUrl">Or paste a song URL</div>
     <input class="field" id="mvPasteUrl" data-i18n-ph="mvPasteUrlPh" placeholder="https://…/song.mp3" inputmode="url">
     <input class="field" id="mvPasteTitle" data-i18n-ph="mvPasteTitlePh" placeholder="Song title (optional)">
@@ -840,7 +840,7 @@ function tx(k){var d=I18N[LANG]||I18N.km;return k in d?d[k]:I18N.km[k]||k}
 function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');void el.offsetWidth;el.classList.add('movai-fade-blur');}
 function escHtml(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function playUrl(url){var u=String(url||"");if(u.indexOf("fl_attachment")<0)return u;u=u.replace(/,fl_attachment(:[^,\/]*)?/g,"");u=u.replace(/\/fl_attachment(:[^\/]*)?(?=\/)/g,"");u=u.replace(/fl_attachment(:[^,\/]*)?,/g,"");return u}
-function genUserEmail(){var em="";try{em=localStorage.getItem("movai-session")||""}catch(e){}return String(em||"").trim()}
+function genUserEmail(){var em="";try{em=localStorage.getItem("movai-session")||""}catch(e){}if(!String(em).trim()){try{var raw=localStorage.getItem("movai_saved_account");if(raw){var o=JSON.parse(raw);if(o&&o.email)em=o.email}}catch(e){}}return String(em||"").trim().toLowerCase()}
 /* ---- sheet animations (ported) ---- */
 var SHEET_ANIM_TIMERS={};
 function sheetAnimReduced(){try{return window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}}
@@ -1416,11 +1416,10 @@ function mvPageInit(){
   var back=document.getElementById("mvBackBtn");if(back)back.textContent=tx("mvBack");
   var up=document.getElementById("mvOutUpgrade");if(up)up.addEventListener("click",function(){location.href="/index.html"});
   var pasteGo=document.getElementById("mvPasteGo");if(pasteGo)pasteGo.addEventListener("click",function(){var u=document.getElementById("mvPasteUrl");var ti=document.getElementById("mvPasteTitle");var url=u?u.value.trim():"";if(!url)return;mvOpenGated({url:url,title:ti?ti.value.trim():"",lyrics:"",image:""})});
-  fetch(API_BASE+"/api/public/feature-settings",{cache:"no-store"}).then(function(r){return r.json().catch(function(){return null})}).then(function(j){if(j&&j.ok){mvFeatureSettings.mvLocked=j.mvLocked===true;mvFeatureSettings.videoGenLocked=j.videoGenLocked!==false}if(mvFeatureSettings.mvLocked){showView("mvLockedView");return}mvAfterGate()}).catch(function(){mvAfterGate()});
+  mvLoadSongs();var gateCtl=(typeof AbortController!=="undefined")?new AbortController():null;var gateTimer=gateCtl?setTimeout(function(){try{gateCtl.abort()}catch(e){}},6000):null;fetch(API_BASE+"/api/public/feature-settings",{cache:"no-store",signal:gateCtl?gateCtl.signal:undefined}).then(function(r){return r.json().catch(function(){return null})}).then(function(j){if(gateTimer)clearTimeout(gateTimer);if(j&&j.ok){mvFeatureSettings.mvLocked=j.mvLocked===true;mvFeatureSettings.videoGenLocked=j.videoGenLocked!==false}if(mvFeatureSettings.mvLocked){showView("mvLockedView");return}mvAfterGate()}).catch(function(){if(gateTimer)clearTimeout(gateTimer);mvAfterGate()});
 }
 function mvAfterGate(){
   featLimitsFetch();
-  mvLoadSongs();
   // URL-param song (?url=&title=&image=&lyrics=) — deep link from other pages.
   try{var q=new URLSearchParams(location.search);var u=q.get("url");if(u){mvOpenGated({url:u,title:q.get("title")||"",lyrics:q.get("lyrics")||"",image:q.get("image")||""})}}catch(e){}
 }
@@ -1742,6 +1741,26 @@ mvD4ChipsBuild();mvExpQRender();mvLyrOffsetUI();mvAutoCutUI();mvStyleUI();mvFxUI
     <a class="d4-tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Profile</span></a>
   </div>
 </nav>
-<script src="/movai-new-design.js?v=20261212f" defer></script>
+<script src="/movai-new-design.js?v=20261212g" defer></script>
+
+<style id="page-fix2-mv-20261212">
+/* PAGE FIX2 2026-12-12 (mv): end-of-body page-local overrides; shared CSS/JS untouched. */
+.movai-fade-blur,html.mnd-enter main,html.mnd-enter .wrap{animation:none!important;opacity:1!important;filter:none!important;transform:none!important}
+main{padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))!important}main>*{box-sizing:border-box;min-width:0}
+@media(min-width:1100px){main{padding-bottom:88px!important}}
+
+main.d4-wrap{width:100%!important;max-width:560px;margin:0 auto!important;box-sizing:border-box}
+@media(min-width:768px){main.d4-wrap{max-width:880px!important}}
+@media(min-width:1100px){main.d4-wrap{max-width:1120px!important}}
+#mvPicker{width:100%;box-sizing:border-box}
+#mvSongList{width:100%;box-sizing:border-box}
+.mv-signin-card{background:linear-gradient(155deg,rgba(255,255,255,.105),rgba(255,255,255,.045) 52%,rgba(139,92,246,.10))!important;border:1px solid rgba(196,181,253,.26)!important;border-radius:24px!important;color:#ffffff!important;box-shadow:0 14px 34px rgba(5,2,26,.34);-webkit-backdrop-filter:blur(18px) saturate(155%);backdrop-filter:blur(18px) saturate(155%);padding:26px 20px;text-align:center;box-sizing:border-box}
+.mv-signin-card a{display:flex!important;width:100%;box-sizing:border-box;align-items:center;justify-content:center;min-height:54px;border-radius:16px!important;background:linear-gradient(90deg,#7c3aed 0%,#c026d3 38%,#ec4899 68%,#0891b2 100%)!important;color:#ffffff!important;font-weight:840;text-decoration:none!important;box-shadow:0 12px 30px rgba(192,38,211,.35)}
+.mv-empty{box-sizing:border-box}
+#mvPasteGo,.mv-center .btn-lime{background:linear-gradient(90deg,#7c3aed 0%,#c026d3 38%,#ec4899 68%,#0891b2 100%)!important;color:#ffffff!important;border:0!important;box-shadow:0 12px 30px rgba(192,38,211,.35);font-weight:840}
+#mvPasteGo{display:flex!important;width:100%;box-sizing:border-box;align-items:center;justify-content:center;min-height:56px;border-radius:16px!important}
+#mvSheet .btn-create,#mvExpSheet .btn-create{background:linear-gradient(90deg,#7c3aed 0%,#c026d3 38%,#ec4899 68%,#0891b2 100%)!important;color:#ffffff!important;border:0!important}
+
+</style>
 </body>
 </html>
