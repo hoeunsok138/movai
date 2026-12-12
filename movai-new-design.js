@@ -381,8 +381,413 @@
     });
   }
 
+  /* ======================================================================
+     Mockup shell: app header + right drawer + raised-center tab bar.
+     Existing controls are MOVED, never replaced, so IDs and page handlers
+     (menu toggle, Upgrade, chat created menu, sign out, language/theme)
+     keep working. Account values come only from the existing session/user
+     cache; unknown values render as an em dash, never mockup samples.
+     ====================================================================== */
+  var shellRefs = { creditValues: [], avatarInitials: [], drawerName: null,
+    drawerSub: null, drawerAvatar: null, authRow: null };
+
+  function pagePrefix() {
+    return /\/Movai\.MusicGenerate\//.test(window.location.pathname) ? '../../' : '';
+  }
+  function pageHref(path) { return pagePrefix() + path; }
+  function svgIcon(paths, viewBox) {
+    return '<svg viewBox="' + (viewBox || '0 0 24 24') + '" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      paths + '</svg>';
+  }
+  var ICONS = {
+    wave: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>',
+    coin: '<svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15.2 8.2c-.7-1-1.8-1.5-3.2-1.5-1.9 0-3.2 1-3.2 2.5 0 3.4 6.6 1.8 6.6 4.8 0 1.5-1.5 2.5-3.4 2.5-1.5 0-2.7-.6-3.4-1.7"/></svg>',
+    menu: svgIcon('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+    close: svgIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
+    user: svgIcon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'),
+    mv: svgIcon('<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>'),
+    download: svgIcon('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'),
+    api: svgIcon('<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'),
+    market: svgIcon('<path d="M4 10v10h16V10M3 6l1.5-3h15L21 6c0 2-1.5 3.5-3.5 3.5S14 8 14 6c0 2-1 3.5-2 3.5S10 8 10 6c0 2-1.5 3.5-3.5 3.5S3 8 3 6Z"/><path d="M9 20v-6h6v6"/>'),
+    crown: svgIcon('<path d="m3 8 4 4 5-7 5 7 4-4-2 11H5L3 8Z"/><path d="M5 22h14"/>'),
+    settings: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>'),
+    help: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 1 1 3.9 2.3c-.9.4-1.4 1-1.4 2.2"/><path d="M12 17h.01"/>'),
+    signout: svgIcon('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h11"/>'),
+    plus: svgIcon('<path d="M12 5v14M5 12h14"/>')
+  };
+
+  function readAccount() {
+    var email = '', user = null;
+    try { email = (localStorage.getItem('movai-session') || '').trim(); } catch (e) {}
+    try {
+      var all = JSON.parse(localStorage.getItem('movai-users') || '{}') || {};
+      if (email && all[email.toLowerCase()]) user = all[email.toLowerCase()];
+    } catch (e) {}
+    if (!user) {
+      try {
+        var one = JSON.parse(localStorage.getItem('movai-user') || 'null');
+        if (one && (!email || !one.email || String(one.email).toLowerCase() === email.toLowerCase())) user = one;
+      } catch (e) {}
+    }
+    if (user && user.email) email = String(user.email);
+    var name = '';
+    if (user) {
+      name = String(user.name || '').trim() ||
+        [user.firstName || '', user.lastName || ''].join(' ').trim();
+    }
+    if (!name && email) name = email.split('@')[0];
+    var credits = user && isFinite(Number(user.songCredits)) ? Math.floor(Number(user.songCredits)) : null;
+    var plan = user && user.songPlan ? String(user.songPlan) : '';
+    plan = plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : '';
+    return { email: email, user: user, name: name, credits: credits, plan: plan };
+  }
+
+  function refreshShellAccount() {
+    safe(function () {
+      var a = readAccount();
+      var creditText = a.credits === null ? '—' : a.credits.toLocaleString('en-US');
+      shellRefs.creditValues.forEach(function (el) { el.textContent = creditText; });
+      var initial = a.name ? a.name.trim().charAt(0).toUpperCase() : '';
+      shellRefs.avatarInitials.forEach(function (el) {
+        el.innerHTML = initial ? '' : ICONS.user;
+        if (initial) el.textContent = initial;
+      });
+      if (shellRefs.drawerName) shellRefs.drawerName.textContent = a.email ? (a.name || a.email) : 'Sign in';
+      if (shellRefs.drawerSub) {
+        shellRefs.drawerSub.textContent = a.email
+          ? ((a.plan ? a.plan + ' · ' : '') + (a.credits === null ? 'Credits —' : creditText + ' credits'))
+          : 'Your songs, credits and studio tools';
+      }
+      if (shellRefs.authRow) {
+        var title = shellRefs.authRow.querySelector('.mnd-menu-title');
+        var sub = shellRefs.authRow.querySelector('.mnd-menu-sub');
+        if (title) title.textContent = a.email ? 'Sign Out' : 'Sign In';
+        if (sub) sub.textContent = a.email ? ('Signed in as ' + (a.name || a.email)) : 'Sign in to your MovAi account';
+        shellRefs.authRow.classList.toggle('is-danger', !!a.email);
+      }
+    });
+  }
+
+  function closeDrawer() {
+    safe(function () {
+      var menu = document.getElementById('menu');
+      var veil = document.getElementById('menuVeil');
+      var fab = document.getElementById('menuFab');
+      if (menu) menu.classList.remove('open');
+      if (veil) veil.classList.remove('open');
+      if (document.body) document.body.classList.remove('drawer-open');
+      if (fab) fab.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function toggleDrawer() {
+    safe(function () {
+      var menu = document.getElementById('menu');
+      if (!menu) return;
+      var open = !menu.classList.contains('open');
+      menu.classList.toggle('open', open);
+      var veil = document.getElementById('menuVeil');
+      if (veil) veil.classList.toggle('open', open);
+      if (document.body) document.body.classList.toggle('drawer-open', open);
+      var fab = document.getElementById('menuFab');
+      if (fab) fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+      refreshShellAccount();
+    });
+  }
+
+  function openUpgrade(pkg) {
+    var pane = document.getElementById('mndUpgradePane');
+    if (pane) {
+      pane.hidden = false;
+      if (pane.tagName === 'DETAILS') pane.open = true;
+      pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (pkg && pkg !== '1') {
+      var pkgBtn = document.querySelector('.pkg-buy-btn[data-pkg="' + pkg + '"]');
+      if (pkgBtn) { pkgBtn.click(); return; }
+    }
+    var btn = document.getElementById('upgradeBtn') || document.getElementById('nhCredit') ||
+      document.getElementById('footerUpgradeBtn');
+    if (btn) { btn.click(); return; }
+    window.location.href = pageHref('index.html?upgrade=1');
+  }
+
+  function makeMenuRow(icon, tone, title, sub, action) {
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'mnd-menu-row';
+    row.innerHTML = '<span class="mnd-menu-icon ' + (tone || '') + '">' + icon + '</span>' +
+      '<span class="mnd-menu-copy"><span class="mnd-menu-title"></span>' +
+      '<span class="mnd-menu-sub"></span></span><span class="mnd-chevron" aria-hidden="true">›</span>';
+    row.querySelector('.mnd-menu-title').textContent = title;
+    row.querySelector('.mnd-menu-sub').textContent = sub;
+    row.addEventListener('click', function () { safe(action); });
+    return row;
+  }
+
+  function initDrawer() {
+    var menu = document.getElementById('menu');
+    var veil = document.getElementById('menuVeil');
+    if (!menu) {
+      veil = document.createElement('div');
+      veil.className = 'menu-veil';
+      veil.id = 'menuVeil';
+      menu = document.createElement('nav');
+      menu.className = 'menu';
+      menu.id = 'menu';
+      menu.setAttribute('aria-label', 'Menu');
+      document.body.appendChild(veil);
+      document.body.appendChild(menu);
+      veil.addEventListener('click', closeDrawer);
+    }
+    if (menu.querySelector('.mnd-drawer-head')) return;
+    menu.classList.add('mnd-drawer');
+
+    var contentRoot = menu;
+    var existing = Array.prototype.slice.call(contentRoot.childNodes);
+    var more = document.createElement('div');
+    more.className = 'mnd-drawer-more';
+    existing.forEach(function (node) {
+      if (node.nodeType === 1 && node.classList.contains('rowline') &&
+          node.querySelector('.wordmark')) {
+        node.classList.add('mnd-legacy-drawer-head');
+      }
+      if (node.nodeType === 1 && (node.id === 'menuUser' || node.id === 'menuSignIn' ||
+          node.id === 'menuSignOut')) {
+        node.classList.add('mnd-legacy-hidden');
+      }
+      more.appendChild(node);
+    });
+    more.querySelectorAll('.rowline').forEach(function (node) {
+      if (node.querySelector('.wordmark')) node.classList.add('mnd-legacy-drawer-head');
+    });
+    ['menuUser', 'menuSignIn', 'menuSignOut'].forEach(function (id) {
+      var node = more.querySelector('#' + id);
+      if (node) node.classList.add('mnd-legacy-hidden');
+    });
+
+    var head = document.createElement('div');
+    head.className = 'mnd-drawer-head';
+    head.innerHTML = '<span class="mnd-drawer-brand">Mov<span class="mnd-grad-text">Ai</span></span>';
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'mnd-drawer-close';
+    closeBtn.setAttribute('aria-label', 'Close menu');
+    closeBtn.innerHTML = ICONS.close;
+    closeBtn.addEventListener('click', closeDrawer);
+    head.appendChild(closeBtn);
+
+    var profile = document.createElement('a');
+    profile.className = 'mnd-profile-card';
+    profile.href = pageHref('movai-new-profile.html');
+    profile.innerHTML = '<span class="mnd-avatar-ring" aria-hidden="true"><span class="mnd-avatar-initial"></span></span>' +
+      '<span><span class="mnd-profile-name"></span><span class="mnd-profile-sub"></span></span>';
+    shellRefs.drawerName = profile.querySelector('.mnd-profile-name');
+    shellRefs.drawerSub = profile.querySelector('.mnd-profile-sub');
+    shellRefs.avatarInitials.push(profile.querySelector('.mnd-avatar-initial'));
+
+    var card = document.createElement('div');
+    card.className = 'mnd-menu-card';
+    card.appendChild(makeMenuRow(ICONS.mv, '', 'MV Maker', 'Karaoke videos from your songs', function () {
+      var existingMv = menu.querySelector('[data-mv]');
+      closeDrawer();
+      if (existingMv) existingMv.click();
+      else window.location.href = pageHref('movai-new-mv.html');
+    }));
+    card.appendChild(makeMenuRow(ICONS.download, 'mnd-tone-blue', 'Download', 'MP3s and stems, offline', function () {
+      closeDrawer(); window.location.href = pageHref('movai-new-download.html');
+    }));
+    card.appendChild(makeMenuRow(ICONS.api, 'mnd-tone-coral', 'API', 'MovAi in your own app', function () {
+      closeDrawer(); window.location.href = pageHref('movai-new-api.html');
+    }));
+    card.appendChild(makeMenuRow(ICONS.market, 'mnd-tone-teal', 'Marketplace', 'Buy and sell creator songs', function () {
+      closeDrawer(); window.location.href = pageHref('market.html');
+    }));
+    card.appendChild(makeMenuRow(ICONS.crown, '', 'Upgrade', 'Plans and Song Credits', function () {
+      closeDrawer(); openUpgrade();
+    }));
+    card.appendChild(makeMenuRow(ICONS.settings, 'mnd-tone-blue', 'Settings', 'Account, notifications, privacy', function () {
+      var target = document.getElementById('themeSeg') || document.getElementById('langSeg') ||
+        document.getElementById('mndSettings');
+      if (target && menu.contains(target)) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        closeDrawer(); window.location.href = pageHref('movai-new-profile.html#mndSettings');
+      }
+    }));
+    card.appendChild(makeMenuRow(ICONS.help, 'mnd-tone-coral', 'Help & Support', 'Chat with the MovAi team', function () {
+      closeDrawer(); window.location.href = pageHref('movai-new-chat.html');
+    }));
+    var authRow = makeMenuRow(ICONS.signout, 'mnd-tone-pink', 'Sign Out', '', function () {
+      var a = readAccount();
+      closeDrawer();
+      if (!a.email) { window.location.href = pageHref('movai-new-profile.html'); return; }
+      var out = document.getElementById('menuSignOut') || document.getElementById('signOutBtn');
+      if (out) { out.click(); return; }
+      try {
+        localStorage.removeItem('movai-session');
+        localStorage.removeItem('movai-session-at');
+        localStorage.removeItem('movai-user');
+      } catch (e) {}
+      window.location.href = pageHref('movai-new-profile.html');
+    });
+    shellRefs.authRow = authRow;
+    card.appendChild(authRow);
+
+    contentRoot.appendChild(head);
+    contentRoot.appendChild(profile);
+    contentRoot.appendChild(card);
+    contentRoot.appendChild(more);
+  }
+
+  function initHeader() {
+    var header = document.getElementById('hdr') || document.querySelector('header');
+    if (!header) {
+      header = document.createElement('header');
+      header.id = 'hdr';
+      var main = document.querySelector('main');
+      if (main && main.parentNode) main.parentNode.insertBefore(header, main);
+      else document.body.insertBefore(header, document.body.firstChild);
+    }
+    if (header.querySelector('.mnd-header-main')) return;
+    header.classList.add('mnd-app-header');
+
+    var menuFab = document.getElementById('menuFab');
+    var preserved = [];
+    Array.prototype.slice.call(header.childNodes).forEach(function (node) {
+      if (node.nodeType !== 1) return;
+      if (node.classList.contains('hdr-logo') || node.classList.contains('chat-logo')) {
+        node.classList.add('mnd-legacy-hidden');
+        preserved.push(node);
+      } else {
+        preserved.push(node);
+      }
+    });
+
+    var mainRow = document.createElement('div');
+    mainRow.className = 'mnd-header-main';
+    var brand = document.createElement('a');
+    brand.className = 'mnd-brand';
+    brand.href = pageHref('index.html');
+    brand.setAttribute('aria-label', 'MovAi home');
+    brand.innerHTML = '<span class="mnd-logo-tile" aria-hidden="true">' + ICONS.wave + '</span>' +
+      '<span class="mnd-brand-text"><span class="mnd-wordmark">Mov<span class="mnd-ai">Ai</span></span>' +
+      '<span class="mnd-brand-sub">AI MUSIC STUDIO</span></span>';
+
+    var credit = document.createElement('button');
+    credit.type = 'button';
+    credit.className = 'mnd-credit-pill';
+    credit.setAttribute('aria-label', 'Song Credits and Upgrade');
+    credit.innerHTML = ICONS.coin + '<span class="mnd-credit-value">—</span>';
+    shellRefs.creditValues.push(credit.querySelector('.mnd-credit-value'));
+    credit.addEventListener('click', function () { openUpgrade(); });
+
+    if (!menuFab) {
+      menuFab = document.createElement('button');
+      menuFab.type = 'button';
+      menuFab.id = 'menuFab';
+      menuFab.setAttribute('aria-label', 'Menu');
+      menuFab.setAttribute('aria-expanded', 'false');
+      menuFab.addEventListener('click', function (ev) { ev.stopPropagation(); toggleDrawer(); });
+    }
+    menuFab.classList.add('mnd-icon-btn');
+    menuFab.innerHTML = ICONS.menu;
+    menuFab.setAttribute('aria-label', 'Menu');
+
+    var avatar = document.createElement('button');
+    avatar.type = 'button';
+    avatar.className = 'mnd-avatar-ring';
+    avatar.setAttribute('aria-label', 'Profile');
+    avatar.innerHTML = '<span class="mnd-avatar-initial"></span>';
+    shellRefs.avatarInitials.push(avatar.querySelector('.mnd-avatar-initial'));
+    avatar.addEventListener('click', function () {
+      window.location.href = pageHref('movai-new-profile.html');
+    });
+
+    mainRow.appendChild(brand);
+    mainRow.appendChild(credit);
+    mainRow.appendChild(menuFab);
+    mainRow.appendChild(avatar);
+
+    var extra = document.createElement('div');
+    extra.className = 'mnd-header-extra';
+    preserved.forEach(function (node) {
+      if (node === menuFab) return;
+      if (node.id === 'upgradeBtn') node.classList.add('mnd-legacy-hidden');
+      extra.appendChild(node);
+    });
+    /* Chat's created-items button and API language/theme controls may live
+       outside the old header rows; keep them reachable in the extra strip. */
+    ['createdBtn'].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node && !header.contains(node)) extra.appendChild(node);
+    });
+
+    header.appendChild(mainRow);
+    header.appendChild(extra);
+  }
+
+  function initTabBar() {
+    var links = document.querySelectorAll(
+      '.d4-tabbar a, .movai-tabbar a, .tabbar a, nav.tabbar a');
+    links.forEach(function (link) {
+      var href = (link.getAttribute('href') || '').toLowerCase();
+      var label = (link.textContent || '').trim().toLowerCase();
+      var kind = '';
+      if (href.indexOf('musicgenerate') >= 0 || label === 'create') kind = 'create';
+      else if (href.indexOf('movai-new-songs') >= 0 || label === 'songs') kind = 'songs';
+      else if (href.indexOf('movai-new-chat') >= 0 || label === 'chat') kind = 'chat';
+      else if (href.indexOf('movai-new-profile') >= 0 || label === 'profile') kind = 'profile';
+      else if (href.indexOf('index.html') >= 0 || href === '/' || label === 'home') kind = 'home';
+      if (!kind) return;
+      link.classList.add('mnd-tab-' + kind);
+      if (kind === 'create') {
+        var labelEl = link.querySelector('span');
+        link.innerHTML = ICONS.plus + '<span>' + (labelEl ? labelEl.textContent : 'Create') + '</span>';
+        link.setAttribute('aria-label', 'Create');
+      }
+    });
+  }
+
+  function initShell() {
+    /* Repair the known broken Marketplace target everywhere it appears. */
+    document.querySelectorAll('a[href$="movai-new-market.html"]').forEach(function (a) {
+      a.setAttribute('href', pageHref('market.html'));
+    });
+    initDrawer();
+    initHeader();
+    initTabBar();
+    refreshShellAccount();
+    window.addEventListener('storage', refreshShellAccount);
+    window.addEventListener('focus', refreshShellAccount);
+    window.setInterval(refreshShellAccount, 2500);
+
+    /* Profile Buy Credits card uses the real KHQR/USDT package flow on Home. */
+    document.addEventListener('click', function (ev) {
+      var buy = ev.target && ev.target.closest ? ev.target.closest('#buyCreditBtn.mnd-action-card') : null;
+      var choose = ev.target && ev.target.closest ? ev.target.closest('.pkg-buy') : null;
+      if (!buy && !choose) return;
+      var pkg = '1';
+      if (choose) {
+        var card = choose.closest('.pkg-card');
+        var name = card && card.querySelector('.pkg-name');
+        if (name) pkg = name.textContent.trim().toLowerCase();
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.location.href = pageHref('index.html?upgrade=' + encodeURIComponent(pkg));
+    }, true);
+
+    var upgradeMatch = window.location.search.match(/[?&]upgrade=([a-z]+|1)(?:&|$)/);
+    if (upgradeMatch) {
+      window.setTimeout(function () { openUpgrade(upgradeMatch[1]); }, 650);
+    }
+  }
+
   /* ---------------- boot (idempotent, DOM-ready safe) ---------------- */
   function boot() {
+    safe(initShell);
     safe(initTransitions);
     safe(function () {
       if (!initExistingPlayer()) initMiniPlayer();
