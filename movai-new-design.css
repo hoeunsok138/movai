@@ -1430,3 +1430,32 @@ html[data-theme] .chat-fab, html[data-theme] .dl-fab {
 }
 .mnd-chip-row { flex-direction: column; align-items: flex-start; }
 @media (min-width: 900px) { .mnd-chip-row { flex-direction: row; flex-wrap: wrap; } }
+
+/* --------------------------------------------------------------------------
+   16. STUCK-BLUR FIX (2026-12-12, owner screenshot: API page fully blurred,
+   Create API Key unreachable).
+   Root cause: pages without their own drawer markup (API, MV) get the
+   veil created by movai-new-design.js, but section 15c styled that veil
+   as a fixed full-screen backdrop-blur layer with NO closed state, and
+   those pages have no ".menu-veil{display:none}" base rule. Result: a
+   permanent blurred overlay (z-index 70) over the whole page, swallowing
+   every tap. The veil must be invisible + non-interactive unless .open.
+   -------------------------------------------------------------------------- */
+[hidden] { display: none !important; }
+html[data-theme] .menu-veil, html[data-theme] #menuVeil,
+.menu-veil, #menuVeil {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+html[data-theme] .menu-veil.open, html[data-theme] #menuVeil.open,
+.menu-veil.open, #menuVeil.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-veil, #menuVeil { transition: none !important; }
+}

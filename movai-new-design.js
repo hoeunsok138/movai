@@ -340,11 +340,24 @@
      ====================================================================== */
   function initTransitions() {
     var root = document.documentElement;
+    /* Transitions must ALWAYS end clear: clear on animationend, on a
+       timeout fallback, and on pageshow (bfcache back-restore would
+       otherwise resurrect the mnd-leaving blur forever). */
+    var clearTransitions = function () {
+      root.classList.remove('mnd-enter');
+      root.classList.remove('mnd-leaving');
+    };
+    document.addEventListener('animationend', function (ev) {
+      if (ev && ev.animationName === 'mndEnter') clearTransitions();
+    });
+    window.addEventListener('pageshow', clearTransitions);
     if (!reducedMotion) {
       safe(function () {
         root.classList.add('mnd-enter');
-        window.setTimeout(function () { root.classList.remove('mnd-enter'); }, 550);
+        window.setTimeout(clearTransitions, 550);
       });
+    } else {
+      clearTransitions();
     }
 
     document.addEventListener('click', function (ev) {
@@ -377,6 +390,8 @@
         window.setTimeout(function () {
           window.location.href = url.href;
         }, 220);
+        /* If navigation is cancelled/blocked, never stay blurred. */
+        window.setTimeout(clearTransitions, 1500);
       });
     });
   }
