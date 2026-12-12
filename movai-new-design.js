@@ -1005,10 +1005,13 @@
       if (mvBack && !extra.contains(mvBack)) ensureLeft().appendChild(mvBack);
       var hasBack = !!extra.querySelector('.hdr-back, #mvBackBtn');
       var titleEl = extra.querySelector('.hdr-sec-name, .hdr-sec, .mnd-sub-title');
-      /* Hidden actions (Home renew pill, Chat Created) are not actions:
-         counting them built a mostly-empty tagline pill bar. */
-      var hasAction = !!(right &&
-        right.querySelector('a:not([hidden]), button:not([hidden])'));
+      /* Hidden/duplicate actions are not actions: Home's hidden renew
+         pill and Chat's duplicate Created button (hidden by page CSS,
+         with the real Created card in main) must not build a mostly
+         empty tagline/small pill bar or steal the in-page title. */
+      var hasAction = !!(right && right.querySelector(
+        'a:not([hidden]):not(#createdBtn), ' +
+        'button:not([hidden]):not(#createdBtn)'));
       if ((hasBack || hasAction) && !titleEl) {
         var h1 = document.querySelector('main h1, main .title, main .d4-title');
         /* Never steal the hero headline into the sub-row (Home). */
@@ -1027,7 +1030,7 @@
       }
       var visibleKids = extra.querySelectorAll(
         '.mnd-sub-left > *:not([hidden]):not(.mnd-legacy-hidden), ' +
-        '.mnd-sub-right > *:not([hidden]):not(.mnd-legacy-hidden)');
+        '.mnd-sub-right > *:not([hidden]):not(.mnd-legacy-hidden):not(#createdBtn)');
       if (visibleKids.length) extra.classList.remove('mnd-extra-empty');
       else extra.classList.add('mnd-extra-empty');
     });
@@ -1191,6 +1194,73 @@
     });
   }
 
+  /* Round 5 column geometry: measure the ACTUAL main column (its width
+     and side padding differ by page/device) and publish the gutter
+     positions shared CSS uses for robot/FAB/player/composer/sub-bar.
+     Fixed controls therefore sit fully inside the column gutter on
+     tablet/computer and never cover card text or thumbnails, instead
+     of floating in the margins from a fixed assumed column width. */
+  function updateColumnGeometry() {
+    safe(function () {
+      var main = document.querySelector('main');
+      if (!main || !document.documentElement) return;
+      var rect = main.getBoundingClientRect();
+      var style = window.getComputedStyle ? window.getComputedStyle(main) : null;
+      var padLeft = style ? (parseFloat(style.paddingLeft) || 0) : 0;
+      var padRight = style ? (parseFloat(style.paddingRight) || 0) : 0;
+      var vw = Math.round((window.visualViewport && window.visualViewport.width) ||
+        window.innerWidth || document.documentElement.clientWidth || rect.width);
+      var header = document.querySelector('header.mnd-app-header');
+      var headerStyle = header && window.getComputedStyle ?
+        window.getComputedStyle(header) : null;
+      var headerPadLeft = headerStyle ?
+        (parseFloat(headerStyle.paddingLeft) || 0) : 0;
+      var inset = vw >= 1100 ? 20 : 16;
+      var innerLeft = rect.left + padLeft;
+      var innerRight = vw - (rect.right - padRight);
+      var rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--mnd-col-left', Math.round(rect.left) + 'px');
+      rootStyle.setProperty('--mnd-col-right', Math.round(vw - rect.right) + 'px');
+      rootStyle.setProperty('--mnd-col-inner-left', Math.round(innerLeft) + 'px');
+      rootStyle.setProperty('--mnd-col-inner-right', Math.round(innerRight) + 'px');
+      rootStyle.setProperty('--mnd-robot-left', Math.round(rect.left + inset) + 'px');
+      rootStyle.setProperty('--mnd-fab-right', Math.round((vw - rect.right) + inset) + 'px');
+      rootStyle.setProperty('--mnd-sub-offset',
+        Math.max(0, Math.round(innerLeft - headerPadLeft)) + 'px');
+      if (document.body) document.body.classList.add('mnd-geometry-ready');
+    });
+  }
+  function initColumnGeometry() {
+    safe(function () {
+      var raf = 0;
+      function schedule() {
+        if (raf) return;
+        raf = window.requestAnimationFrame(function () {
+          raf = 0;
+          updateColumnGeometry();
+        });
+      }
+      updateColumnGeometry();
+      window.addEventListener('resize', schedule);
+      window.addEventListener('orientationchange', function () {
+        schedule();
+        window.setTimeout(updateColumnGeometry, 160);
+        window.setTimeout(updateColumnGeometry, 450);
+      });
+      window.addEventListener('movai:devicechange', schedule);
+      window.addEventListener('load', schedule);
+      if (window.visualViewport && window.visualViewport.addEventListener) {
+        window.visualViewport.addEventListener('resize', schedule);
+      }
+      if (window.ResizeObserver) {
+        var main = document.querySelector('main');
+        if (main) new ResizeObserver(schedule).observe(main);
+      }
+      window.setTimeout(updateColumnGeometry, 0);
+      window.setTimeout(updateColumnGeometry, 350);
+    });
+  }
+
   function initShell() {
     /* Repair the known broken Marketplace target everywhere it appears. */
     document.querySelectorAll('a[href$="movai-new-market.html"]').forEach(function (a) {
@@ -1204,6 +1274,7 @@
     initTheme();
     initPageFooter();
     ensureChatFab();
+    initColumnGeometry();
     refreshShellAccount();
     safe(function () {
       if (!window.MutationObserver || !document.body) return;
