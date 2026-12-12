@@ -548,7 +548,9 @@
   function sweepEmptyPills() {
     safe(function () {
       document.querySelectorAll(
-        '.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"]'
+        '.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"], ' +
+        '.note, .hint, .status, .count, .chips, .menu-user, .buy-hint, ' +
+        '.dl-note, .dl-status, .dl-err, #modeHint, #keyEmailLine, #buySummary'
       ).forEach(function (el) {
         var empty = !(el.textContent || '').trim() &&
           !el.querySelector('svg, img, input, select, textarea');
@@ -557,8 +559,24 @@
     });
   }
 
+  function refreshSubRowVisibility() {
+    safe(function () {
+      var extra = document.querySelector('.mnd-header-extra');
+      if (!extra) return;
+      var visible = extra.querySelectorAll(
+        '.mnd-sub-left > *:not([hidden]):not(.mnd-legacy-hidden), ' +
+        '.mnd-sub-right > *:not([hidden]):not(.mnd-legacy-hidden):not(#createdBtn)');
+      var hasText = false;
+      visible.forEach(function (el) {
+        if ((el.textContent || '').trim() || el.querySelector('svg, img')) hasText = true;
+      });
+      extra.classList.toggle('mnd-extra-empty', !visible.length || !hasText);
+    });
+  }
+
   function refreshShellAccount() {
     safe(function () {
+      refreshSubRowVisibility();
       var a = readAccount();
       /* Real balance when known; signed out = coin + Sign in (tap goes to
          Profile/sign-in); signed in but balance not cached yet = coin +
@@ -1283,11 +1301,11 @@
         var relevant = muts.some(function (m) {
           var t = m.target;
           return t && t.nodeType === 1 && t.closest &&
-            t.closest('.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"]');
+            t.closest('.pill, .badge, .tag, .chip, .hdr-sec, [class*="pill"], [class*="badge"], .note, .hint, .status, .count, .chips, #renewBob, #signOutBtn');
         });
         if (!relevant || pending) return;
         pending = true;
-        window.setTimeout(function () { pending = false; sweepEmptyPills(); }, 120);
+        window.setTimeout(function () { pending = false; sweepEmptyPills(); refreshSubRowVisibility(); }, 120);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     window.addEventListener('storage', refreshShellAccount);
