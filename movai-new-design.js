@@ -36,6 +36,92 @@
 
   function safe(fn) { try { fn(); } catch (e) { /* never break the page */ } }
 
+  /* ================= Device recognition (owner's model) =================
+     The device logs in; the website RECOGNIZES the device — small
+     screen or big screen — and sends out that device's format, so the
+     format never comes out wrong. The same classification runs inline
+     in <head> before first paint (no flash of wrong format); this
+     module keeps it live: rotate/resize re-arranges immediately.
+     Classes mirror the CSS breakpoints exactly:
+       small-phone <=430px (iPhone 8 = 375) | phone 431-767px
+       tablet 768-1099px | computer >=1100px
+     Width is the CSS viewport width (device pixels / DPR), so a
+     retina phone and a desktop window of the same CSS width get the
+     same format; DPR/orientation/touch are recorded alongside. */
+  function deviceClass(width) {
+    if (width <= 430) return 'small-phone';
+    if (width <= 767) return 'phone';
+    if (width <= 1099) return 'tablet';
+    return 'computer';
+  }
+  function detectDevice() {
+    var vv = window.visualViewport;
+    var width = Math.round((vv && vv.width) || window.innerWidth ||
+      document.documentElement.clientWidth || 0);
+    var height = Math.round((vv && vv.height) || window.innerHeight ||
+      document.documentElement.clientHeight || 0);
+    var info = {
+      'class': deviceClass(width),
+      width: width,
+      height: height,
+      dpr: window.devicePixelRatio || 1,
+      orientation: width >= height ? 'landscape' : 'portrait',
+      touch: !!((window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches) ||
+        'ontouchstart' in window)
+    };
+    var root = document.documentElement;
+    var changed = root.getAttribute('data-device') !== info['class'] ||
+      root.getAttribute('data-orientation') !== info.orientation;
+    root.setAttribute('data-device', info['class']);
+    root.setAttribute('data-orientation', info.orientation);
+    root.setAttribute('data-touch', info.touch ? '1' : '0');
+    root.classList.remove('mnd-dev-small-phone', 'mnd-dev-phone',
+      'mnd-dev-tablet', 'mnd-dev-computer');
+    root.classList.add('mnd-dev-' + info['class']);
+    try { root.style.setProperty('--mnd-vw', width + 'px'); } catch (e) {}
+    window.MovAiDevice = info;
+    if (changed) {
+      try {
+        window.dispatchEvent(new CustomEvent('movai:devicechange',
+          { detail: info }));
+      } catch (e) {}
+    }
+    return info;
+  }
+  function initDevice() {
+    safe(function () {
+      detectDevice();
+      var raf = 0;
+      function onResize() {
+        if (raf) return;
+        raf = window.requestAnimationFrame(function () {
+          raf = 0; detectDevice();
+        });
+      }
+      window.addEventListener('resize', onResize);
+      window.addEventListener('orientationchange', function () {
+        detectDevice();
+        window.setTimeout(detectDevice, 120);
+        window.setTimeout(detectDevice, 400);
+      });
+      if (window.visualViewport &&
+          window.visualViewport.addEventListener) {
+        window.visualViewport.addEventListener('resize', onResize);
+      }
+      if (window.matchMedia) {
+        ['(max-width: 430px)', '(max-width: 767px)',
+         '(max-width: 1099px)', '(orientation: portrait)']
+          .forEach(function (q) {
+            var mq = window.matchMedia(q);
+            if (mq.addEventListener) mq.addEventListener('change', detectDevice);
+            else if (mq.addListener) mq.addListener(detectDevice);
+          });
+      }
+    });
+  }
+  initDevice();
+
   /* ---------------- SVG artwork (no raster, no emoji) ---------------- */
   /* MP3 logo badge: gradient rounded square, music note, MP3 wordmark. */
   var MP3_BADGE_SVG =
@@ -919,9 +1005,14 @@
       if (mvBack && !extra.contains(mvBack)) ensureLeft().appendChild(mvBack);
       var hasBack = !!extra.querySelector('.hdr-back, #mvBackBtn');
       var titleEl = extra.querySelector('.hdr-sec-name, .hdr-sec, .mnd-sub-title');
-      var hasAction = !!(right && right.querySelector('a, button'));
+      /* Hidden actions (Home renew pill, Chat Created) are not actions:
+         counting them built a mostly-empty tagline pill bar. */
+      var hasAction = !!(right &&
+        right.querySelector('a:not([hidden]), button:not([hidden])'));
       if ((hasBack || hasAction) && !titleEl) {
         var h1 = document.querySelector('main h1, main .title, main .d4-title');
+        /* Never steal the hero headline into the sub-row (Home). */
+        if (h1 && h1.closest && h1.closest('.mnd-hero')) h1 = null;
         var text = h1 ? (h1.textContent || '').replace(/\s+/g, ' ').trim() : '';
         if (!text) {
           text = (document.title || '').replace(/^MovAi\s*[\u2014-]\s*/, '').trim();
@@ -934,9 +1025,11 @@
           if (h1) h1.classList.add('mnd-duplicate-heading');
         }
       }
-      if (extra.querySelector('.mnd-sub-left > *, .mnd-sub-right > *')) {
-        extra.classList.remove('mnd-extra-empty');
-      }
+      var visibleKids = extra.querySelectorAll(
+        '.mnd-sub-left > *:not([hidden]):not(.mnd-legacy-hidden), ' +
+        '.mnd-sub-right > *:not([hidden]):not(.mnd-legacy-hidden)');
+      if (visibleKids.length) extra.classList.remove('mnd-extra-empty');
+      else extra.classList.add('mnd-extra-empty');
     });
   }
 
@@ -1059,7 +1152,8 @@
     safe(function () {
       var main = document.querySelector('main');
       if (!main || main.querySelector('.mnd-page-footer')) return;
-      var host = document.getElementById('listView') || main;
+      if (main.querySelector('#siteFooter')) return; /* Home has its own */
+      var host = main;
       var foot = document.createElement('footer');
       foot.className = 'mnd-page-footer';
       foot.innerHTML =
