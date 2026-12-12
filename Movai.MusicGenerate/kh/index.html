@@ -369,14 +369,56 @@ html[data-theme="light"] .songrow,html[data-theme="light"] .res-row{background:r
 nav.tabbar{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261212e">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261212f">
+<style id="mnd-create-fix">
+/* ===== Create cleanup (2026-12-12 owner defects) ===== */
+/* Duplicate mode pill under the title (the Simple/Custom tabs above
+   already say it) and the stray maker badge line: removed. */
+.create-view > div:has(> .badge){display:none!important}
+[data-i18n="genBadge"]{display:none!important}
+.create-view .title{color:#ffffff!important;margin-bottom:18px}
+/* Style chips: one horizontal scroll row, fade hint at the right edge
+   (shared layer), snap so no chip sits clipped at rest. */
+.chips{scroll-snap-type:x proximity;padding-bottom:6px!important}
+.chip{scroll-snap-align:start;min-height:44px;padding:10px 16px!important;font-size:14px!important;color:#ffffff!important}
+.addrow{display:flex;gap:8px}
+.addrow .field{flex:1 1 auto;min-width:0}
+.addrow .minibtn{flex:none}
+/* Cover-art box: compact, does not dominate the form. */
+.dropbox{padding:14px 16px!important;border-radius:20px!important;
+  background:rgba(255,255,255,.05)!important;border:1px dashed rgba(196,181,253,.40)!important}
+.dropbox .note{color:#ddd8ff!important;font-size:14.5px;line-height:1.5}
+/* Balance line: clean glass pill, real balance or sign-in state. */
+.bal-note{display:block;text-align:center;margin:18px 0 0!important;padding:12px 16px;
+  border-radius:999px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(196,181,253,.30);color:#ffffff!important;
+  font-size:15px;font-weight:740}
+/* Create Song: full-width gradient pill, white label. */
+.btn-create{display:block!important;width:100%!important;min-height:60px!important;
+  margin:14px 0 0!important;border:0!important;border-radius:999px!important;
+  background:linear-gradient(92deg,#7c3aed,#ec4899 55%,#22d3ee)!important;
+  color:#ffffff!important;-webkit-text-fill-color:#ffffff;
+  font-size:19px!important;font-weight:850!important;cursor:pointer;
+  box-shadow:0 14px 34px rgba(192,38,211,.42),inset 0 1px 0 rgba(255,255,255,.35)!important}
+.btn-create .btn-label{color:#ffffff!important;position:relative;z-index:2}
+.btn-create:disabled{opacity:.55;cursor:not-allowed}
+#genHint:empty{display:none!important}
+/* Phone: form card full width. Tablet/desktop: comfortable form column
+   centred in the wide content area; chips wrap so all are visible. */
+.create-tabs,.create-view{width:100%;box-sizing:border-box}
+@media (min-width:768px){
+  .create-tabs,.create-view{max-width:860px;margin-left:auto;margin-right:auto}
+  .chips{flex-wrap:wrap!important;overflow-x:visible!important;
+    -webkit-mask-image:none!important;mask-image:none!important;padding-right:0!important}
+}
+</style>
 </head>
 <body>
 <div id="bgVeil" aria-hidden="true"></div>
 <div class="wrap">
   <header id="hdr">
     <a class="hdr-logo" href="/index.html">
-      <img src="/movai-logo-mark.svg?v=20261212e" width="26" height="26" alt="MovAi logo">
+      <img src="/movai-logo-mark.svg?v=20261212f" width="26" height="26" alt="MovAi logo">
       <b>MovAi</b>
     </a>
       <button class="menu-btn" id="menuFab" type="button" aria-label="Menu" data-i18n-aria="menuAria" aria-expanded="false">&#9776;</button>
@@ -477,7 +519,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         <div class="cover-msg" id="sCoverMsg"></div>
       </div>
 
-      <div class="note bal-note" id="balLine" style="margin:16px 0">12 Credits / song · Balance: 12 Credit</div>
+      <div class="note bal-note" id="balLine" style="margin:16px 0">12 credits per creation · 2 songs</div>
       <button class="btn-create" id="sGenBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
       <div class="note" style="margin-top:12px" data-i18n="genBadge">AI Song Maker: MovAi</div>
     </section>
@@ -586,7 +628,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         </div>
       </div>
 
-      <div class="note bal-note" style="margin:16px 0">12 Credits / song · Balance: 12 Credit</div>
+      <div class="note bal-note" style="margin:16px 0">12 credits per creation · 2 songs</div>
       <button class="btn-create" id="genBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
 
       <div id="resultBox" hidden>
@@ -881,7 +923,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       mvDelete: "Delete voice",
       mvReadPhrase: "Read this out loud, in English:",
       instrumental: "Instrumental (no singing)",
-      balNote: "12 Credits / song · Balance: {n} Credit",
+      balNote: "12 credits per creation · Balance: {n} {unit}",
       costHint: "One creation costs 12 credits and makes 2 songs.",
       genBtn: "Create Song",
       genHint: "Sign in to create a song.",
@@ -1592,8 +1634,16 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
 
   /* ---- account ---- */
   function showBalance(){
-    var c = user ? Math.floor(Number(user.songCredits) || 0) : "—";
-    var txt = t("balNote").replace("{n}", String(c));
+    /* Real balance when signed in; signed out = clean sign-in state,
+       never a dash placeholder or a fake number. */
+    var txt;
+    if (user) {
+      var c = Math.floor(Number(user.songCredits) || 0);
+      txt = t("balNote").replace("{n}", String(c))
+        .replace("{unit}", c === 1 ? "credit" : "credits");
+    } else {
+      txt = t("costHint") + " " + t("genHint");
+    }
     /* Mockup s2/s3 credits note ("12 Credits / song · Balance: …") sits
        above each Create button; both views carry a .bal-note twin so the
        balance stays live whichever tab is open. */
@@ -3409,6 +3459,6 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   });
 })();
 </script>
-<script src="/movai-new-design.js?v=20261212e" defer></script>
+<script src="/movai-new-design.js?v=20261212f" defer></script>
 </body>
 </html>

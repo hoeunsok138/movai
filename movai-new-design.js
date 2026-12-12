@@ -354,7 +354,7 @@
     if (!reducedMotion) {
       safe(function () {
         root.classList.add('mnd-enter');
-        window.setTimeout(clearTransitions, 550);
+        window.setTimeout(clearTransitions, 380);
       });
     } else {
       clearTransitions();
@@ -458,11 +458,32 @@
     return { email: email, user: user, name: name, credits: credits, plan: plan };
   }
 
+  /* Empty pill/badge/tag/chip elements (no text, no artwork) are hidden;
+     the moment page JS fills one with real text it reappears. Runs on the
+     same refresh tick as the account pill. */
+  function sweepEmptyPills() {
+    safe(function () {
+      document.querySelectorAll('.pill, .badge, .tag, .chip, .hdr-sec').forEach(function (el) {
+        var empty = !(el.textContent || '').trim() && !el.querySelector('svg, img');
+        el.classList.toggle('mnd-empty-hide', empty);
+      });
+    });
+  }
+
   function refreshShellAccount() {
     safe(function () {
       var a = readAccount();
-      var creditText = a.credits === null ? '—' : a.credits.toLocaleString('en-US');
+      /* Real balance when known; signed out = coin + Sign in (tap goes to
+         Profile/sign-in); signed in but balance not cached yet = coin +
+         Credits (tap opens Upgrade). Never a bare dash placeholder. */
+      var creditText = a.credits !== null ? a.credits.toLocaleString('en-US')
+        : (a.email ? 'Credits' : 'Sign in');
       shellRefs.creditValues.forEach(function (el) { el.textContent = creditText; });
+      document.querySelectorAll('.mnd-credit-pill').forEach(function (el) {
+        el.classList.toggle('is-signin', !a.email);
+        el.setAttribute('aria-label', a.email ? 'Song Credits and Upgrade' : 'Sign in');
+      });
+      sweepEmptyPills();
       var initial = a.name ? a.name.trim().charAt(0).toUpperCase() : '';
       shellRefs.avatarInitials.forEach(function (el) {
         el.innerHTML = initial ? '' : ICONS.user;
@@ -471,7 +492,7 @@
       if (shellRefs.drawerName) shellRefs.drawerName.textContent = a.email ? (a.name || a.email) : 'Sign in';
       if (shellRefs.drawerSub) {
         shellRefs.drawerSub.textContent = a.email
-          ? ((a.plan ? a.plan + ' · ' : '') + (a.credits === null ? 'Credits —' : creditText + ' credits'))
+          ? ((a.plan ? a.plan + ' · ' : '') + (a.credits === null ? 'Song Credits' : creditText + ' credits'))
           : 'Your songs, credits and studio tools';
       }
       if (shellRefs.authRow) {
@@ -669,15 +690,64 @@
     header.classList.add('mnd-app-header');
 
     var menuFab = document.getElementById('menuFab');
-    var preserved = [];
-    Array.prototype.slice.call(header.childNodes).forEach(function (node) {
-      if (node.nodeType !== 1) return;
+    /* DOUBLE-HEADER FIX: the old page header rows are dismantled, not
+       stacked under the mockup header. Logo rows are hidden (the mockup
+       brand replaces them); every real control is MOVED, never cloned,
+       so IDs, i18n text updates and page handlers keep working:
+         - back link + section title  -> one clean sub-row
+         - Sign Out / header action links / created-items button /
+           renewal pill (when the page unhides it) -> sub-row right
+         - language / theme segments  -> drawer settings block
+         - Upgrade button             -> hidden (credit pill opens it)
+       Anything unrecognised that is interactive is kept in the sub-row;
+       unrecognised non-interactive rows are hidden, not duplicated. */
+    var subLeft = [], subRight = [], drawerSettings = [], legacyHidden = [];
+    function classify(node) {
+      if (!node || node.nodeType !== 1) return;
+      if (node === menuFab) return;
       if (node.classList.contains('hdr-logo') || node.classList.contains('chat-logo')) {
-        node.classList.add('mnd-legacy-hidden');
-        preserved.push(node);
-      } else {
-        preserved.push(node);
+        node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node); return;
       }
+      if (node.id === 'upgradeBtn') {
+        node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node); return;
+      }
+      if (node.id === 'langSeg' || node.id === 'themeSeg') { drawerSettings.push(node); return; }
+      if (node.id === 'signOutBtn' || node.id === 'createdBtn' || node.id === 'renewBob') {
+        subRight.push(node); return;
+      }
+      if (node.classList.contains('hdr-back')) { subLeft.push(node); return; }
+      if (node.classList.contains('hdr-sec-name')) { subLeft.push(node); return; }
+      if (node.classList.contains('hdr-sec')) {
+        var name = node.querySelector('.hdr-sec-name');
+        if (name) subLeft.push(name);
+        else if ((node.textContent || '').trim()) subLeft.push(node);
+        else { node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node); }
+        return;
+      }
+      if (node.classList.contains('hdr-row') || node.classList.contains('chat-hdr') ||
+          node.classList.contains('hdr-right')) {
+        Array.prototype.slice.call(node.childNodes).forEach(classify);
+        node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node);
+        return;
+      }
+      if (/^(A|BUTTON|SELECT|INPUT)$/.test(node.tagName)) { subRight.push(node); return; }
+      if (node.querySelector && node.querySelector('button, a, select, input')) {
+        var inner = node.querySelectorAll('#langSeg, #themeSeg, #signOutBtn, #createdBtn, #renewBob, .hdr-back, .hdr-sec-name');
+        if (inner.length) {
+          inner.forEach(classify);
+          node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node);
+        } else {
+          subRight.push(node);
+        }
+        return;
+      }
+      node.classList.add('mnd-legacy-hidden'); legacyHidden.push(node);
+    }
+    Array.prototype.slice.call(header.childNodes).forEach(classify);
+    /* Chat's created-items button may live outside the old header rows. */
+    ['createdBtn'].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node && !header.contains(node) && subRight.indexOf(node) < 0) subRight.push(node);
     });
 
     var mainRow = document.createElement('div');
@@ -694,9 +764,12 @@
     credit.type = 'button';
     credit.className = 'mnd-credit-pill';
     credit.setAttribute('aria-label', 'Song Credits and Upgrade');
-    credit.innerHTML = ICONS.coin + '<span class="mnd-credit-value">—</span>';
+    credit.innerHTML = ICONS.coin + '<span class="mnd-credit-value">Sign in</span>';
     shellRefs.creditValues.push(credit.querySelector('.mnd-credit-value'));
-    credit.addEventListener('click', function () { openUpgrade(); });
+    credit.addEventListener('click', function () {
+      if (!readAccount().email) { window.location.href = pageHref('movai-new-profile.html'); return; }
+      openUpgrade();
+    });
 
     if (!menuFab) {
       menuFab = document.createElement('button');
@@ -725,19 +798,45 @@
     mainRow.appendChild(menuFab);
     mainRow.appendChild(avatar);
 
+    /* Clean sub-row: back + page title left, page actions right.
+       Only rendered when the page actually has such controls. */
     var extra = document.createElement('div');
     extra.className = 'mnd-header-extra';
-    preserved.forEach(function (node) {
-      if (node === menuFab) return;
-      if (node.id === 'upgradeBtn') node.classList.add('mnd-legacy-hidden');
-      extra.appendChild(node);
-    });
-    /* Chat's created-items button and API language/theme controls may live
-       outside the old header rows; keep them reachable in the extra strip. */
-    ['createdBtn'].forEach(function (id) {
-      var node = document.getElementById(id);
-      if (node && !header.contains(node)) extra.appendChild(node);
-    });
+    if (subLeft.length || subRight.length) {
+      var left = document.createElement('div');
+      left.className = 'mnd-sub-left';
+      subLeft.forEach(function (node) { left.appendChild(node); });
+      var right = document.createElement('div');
+      right.className = 'mnd-sub-right';
+      subRight.forEach(function (node) { right.appendChild(node); });
+      extra.appendChild(left);
+      extra.appendChild(right);
+    }
+    /* Hidden legacy nodes stay in the DOM (IDs/handlers intact). */
+    legacyHidden.forEach(function (node) { extra.appendChild(node); });
+    if (!subLeft.length && !subRight.length) extra.classList.add('mnd-extra-empty');
+
+    /* Language / Day-Night-Auto segments move into the drawer, labelled,
+       so they stay reachable without a second header row. */
+    if (drawerSettings.length) {
+      var menu = document.getElementById('menu');
+      var more = menu && menu.querySelector('.mnd-drawer-more');
+      if (more) {
+        drawerSettings.forEach(function (seg) {
+          var block = document.createElement('div');
+          block.className = 'menu-set mnd-drawer-setting';
+          var lbl = document.createElement('div');
+          lbl.className = 'lbl';
+          lbl.textContent = seg.id === 'langSeg' ? 'Language' : 'Theme';
+          block.appendChild(lbl);
+          block.appendChild(seg);
+          more.appendChild(block);
+        });
+      } else {
+        drawerSettings.forEach(function (seg) { extra.appendChild(seg); });
+        extra.classList.remove('mnd-extra-empty');
+      }
+    }
 
     header.appendChild(mainRow);
     header.appendChild(extra);
@@ -774,6 +873,20 @@
     initHeader();
     initTabBar();
     refreshShellAccount();
+    safe(function () {
+      if (!window.MutationObserver || !document.body) return;
+      var pending = false;
+      new MutationObserver(function (muts) {
+        var relevant = muts.some(function (m) {
+          var t = m.target;
+          return t && t.nodeType === 1 && t.closest &&
+            t.closest('.pill, .badge, .tag, .chip, .hdr-sec');
+        });
+        if (!relevant || pending) return;
+        pending = true;
+        window.setTimeout(function () { pending = false; sweepEmptyPills(); }, 120);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     window.addEventListener('storage', refreshShellAccount);
     window.addEventListener('focus', refreshShellAccount);
     window.setInterval(refreshShellAccount, 2500);
