@@ -138,7 +138,7 @@
   var ROBOT_CSS = [
     '#movai-ar-robot{position:fixed;left:14px;bottom:calc(var(--d4-tabh,74px) + 12px);z-index:55;pointer-events:none;font-family:inherit}',
     '#movai-ar-robot .ar-btn{pointer-events:auto;display:block;width:56px;height:56px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:ar-bob 3s ease-in-out infinite}',
-    '#movai-ar-robot .ar-btn:focus-visible{outline:2px solid #a3e635;outline-offset:2px;border-radius:50%}',
+    '#movai-ar-robot .ar-btn:focus-visible{outline:2px solid #22d3ee;outline-offset:2px;border-radius:50%}',
     '#movai-ar-robot .ar-btn svg{display:block;width:56px;height:56px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}',
     '#movai-ar-robot .ar-bot{display:block;transition:transform .3s ease}',
     '#movai-ar-robot.working .ar-bot{animation:ar-work-bounce .6s ease-in-out infinite}',
@@ -152,9 +152,9 @@
     '#movai-ar-robot.done .ar-smile{display:none}',
     '#movai-ar-robot .ar-wrench-spin{transform-box:fill-box;transform-origin:center}',
     '#movai-ar-robot.working .ar-wrench-spin{animation:ar-wrench-spin .7s linear infinite}',
-    '#movai-ar-robot .ar-bubble{position:absolute;left:64px;bottom:10px;max-width:min(64vw,260px);background:#0b0f0b;color:#e8f5d6;border:1px solid #a3e635;border-radius:14px;padding:9px 13px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.45);opacity:0;transform:translateY(4px);transition:opacity .3s ease,transform .3s ease;pointer-events:none}',
+    '#movai-ar-robot .ar-bubble{position:absolute;left:64px;bottom:10px;max-width:min(64vw,260px);background:rgba(18,24,54,.86);color:#eef0ff;border:1px solid rgba(167,139,250,.55);border-radius:16px;backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);padding:9px 13px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.45);opacity:0;transform:translateY(4px);transition:opacity .3s ease,transform .3s ease;pointer-events:none}',
     '#movai-ar-robot .ar-bubble.show{opacity:1;transform:translateY(0)}',
-    '#movai-ar-robot .ar-bubble::after{content:"";position:absolute;left:-7px;bottom:16px;border:7px solid transparent;border-right-color:#a3e635;border-left:0}',
+    '#movai-ar-robot .ar-bubble::after{content:"";position:absolute;left:-7px;bottom:16px;border:7px solid transparent;border-right-color:rgba(167,139,250,.55);border-left:0}',
     'body.drawer-open #movai-ar-robot{opacity:0;pointer-events:none}',
     '@keyframes ar-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}',
     '@keyframes ar-eyes{0%,100%{transform:translateX(0)}25%{transform:translateX(2px)}55%{transform:translateX(-2px)}75%{transform:translateX(1px)}}',
@@ -166,29 +166,31 @@
        The wrench spin alone was too small to notice. Both appear
        only while .working is set, and vanish when the fix ends. */
     '#movai-ar-robot .ar-btn{position:relative}',
-    '#movai-ar-robot .ar-spin{display:none;position:absolute;left:-7px;top:-7px;width:70px;height:70px;border-radius:50%;border:4px solid rgba(163,230,53,.22);border-top-color:#a3e635;border-right-color:#a3e635;pointer-events:none;z-index:1}',
+    '#movai-ar-robot .ar-spin{display:none;position:absolute;left:-7px;top:-7px;width:70px;height:70px;border-radius:50%;border:4px solid rgba(139,92,246,.25);border-top-color:#ec4899;border-right-color:#22d3ee;border-bottom-color:#8b5cf6;pointer-events:none;z-index:1}',
     '#movai-ar-robot.working .ar-spin{display:block;animation:ar-spin-ring .8s linear infinite}',
     '@keyframes ar-spin-ring{to{transform:rotate(360deg)}}',
-    '#movai-ar-robot .ar-work-label{display:none;position:absolute;left:0;bottom:64px;background:#a3e635;color:#050505;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.4);z-index:2}',
+    '#movai-ar-robot .ar-work-label{display:none;position:absolute;left:0;bottom:64px;background:linear-gradient(90deg,#8b5cf6,#ec4899 55%,#22d3ee);color:#ffffff;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.4);z-index:2}',
     '#movai-ar-robot.working .ar-work-label{display:block}',
     '@media (prefers-reduced-motion:reduce){#movai-ar-robot .ar-btn,#movai-ar-robot .ar-eyes,#movai-ar-robot.working .ar-wrench-spin,#movai-ar-robot.working .ar-bot,#movai-ar-robot.working .ar-spin{animation:none!important}}'
   ].join('\n');
   /* Round head, smiling face, small body, one arm holding a wrench.
-   * Colours: D4 lime #a3e635 on near-black #050505 / #141416. */
+   * Colours: new MovAi design (2026-12-12) — violet->pink->cyan gradient
+   head on deep indigo navy #1b2150 body, glass speech bubble. */
   var ROBOT_SVG = '<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">'
-    + '<line x1="32" y1="10" x2="32" y2="5" stroke="#a3e635" stroke-width="2" stroke-linecap="round"/>'
-    + '<circle cx="32" cy="4" r="2.2" fill="#a3e635"/>'
-    + '<rect x="14" y="10" width="36" height="26" rx="12" fill="#a3e635"/>'
-    + '<g class="ar-eyes"><circle cx="26" cy="21" r="2.8" fill="#050505"/><circle cx="38" cy="21" r="2.8" fill="#050505"/></g>'
-    + '<g class="ar-eyes-happy"><path d="M23 22 Q26 18.5 29 22" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M35 22 Q38 18.5 41 22" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/></g>'
-    + '<path class="ar-smile" d="M26 28 Q32 33 38 28" stroke="#050505" stroke-width="2" fill="none" stroke-linecap="round"/>'
-    + '<path class="ar-smile-big" d="M25 27 Q32 36 39 27" stroke="#050505" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
-    + '<rect x="21" y="38" width="22" height="15" rx="7" fill="#141416" stroke="#a3e635" stroke-width="1.5"/>'
-    + '<circle cx="32" cy="45.5" r="2" fill="#a3e635"/>'
-    + '<path d="M42 44 L49 39" stroke="#a3e635" stroke-width="3" stroke-linecap="round"/>'
+    + '<defs><linearGradient id="ar-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#ec4899"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>'
+    + '<line x1="32" y1="10" x2="32" y2="5" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>'
+    + '<circle cx="32" cy="4" r="2.2" fill="#ec4899"/>'
+    + '<rect x="14" y="10" width="36" height="26" rx="12" fill="url(#ar-grad)"/>'
+    + '<g class="ar-eyes"><circle cx="26" cy="21" r="2.8" fill="#0a0e27"/><circle cx="38" cy="21" r="2.8" fill="#0a0e27"/></g>'
+    + '<g class="ar-eyes-happy"><path d="M23 22 Q26 18.5 29 22" stroke="#0a0e27" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M35 22 Q38 18.5 41 22" stroke="#0a0e27" stroke-width="2" fill="none" stroke-linecap="round"/></g>'
+    + '<path class="ar-smile" d="M26 28 Q32 33 38 28" stroke="#0a0e27" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<path class="ar-smile-big" d="M25 27 Q32 36 39 27" stroke="#0a0e27" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    + '<rect x="21" y="38" width="22" height="15" rx="7" fill="#1b2150" stroke="#8b5cf6" stroke-width="1.5"/>'
+    + '<circle cx="32" cy="45.5" r="2" fill="#ec4899"/>'
+    + '<path d="M42 44 L49 39" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>'
     + '<g transform="translate(51 36) rotate(35)"><g class="ar-wrench-spin">'
-    + '<path d="M-4.6 -5.5 A5.6 5.6 0 1 0 4.6 -5.5 L2.3 -9.3 L0 -6.2 L-2.3 -9.3 Z" fill="#e8f5d6"/>'
-    + '<rect x="-1.8" y="-2" width="3.6" height="13" rx="1.8" fill="#e8f5d6"/>'
+    + '<path d="M-4.6 -5.5 A5.6 5.6 0 1 0 4.6 -5.5 L2.3 -9.3 L0 -6.2 L-2.3 -9.3 Z" fill="#e0e7ff"/>'
+    + '<rect x="-1.8" y="-2" width="3.6" height="13" rx="1.8" fill="#e0e7ff"/>'
     + '</g></g></svg>';
   var robotEl = null, robotBubble = null;
   function ensureRobot() {
@@ -813,7 +815,7 @@
   safe(function () {
     window.MovaiAutoRepair = {
       report: report,
-      version: '1.5.0',
+      version: '1.6.0',
       checkVersion: checkVersion,
       healthCheck: healthCheck,
       showRepairToast: showRepairToast,
