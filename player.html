@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MovAi Player">
+<link rel="manifest" href="manifest-player.json">
+<link rel="icon" type="image/svg+xml" href="player-icon.svg">
+<link rel="apple-touch-icon" href="player-icon.svg">
+<title>MovAi Player — MP3 Player</title>
+<script>try{var _t=localStorage.getItem("movai-player-theme")||"night";var _d=_t==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_t==="night";document.documentElement.setAttribute("data-theme",_d?"dark":"light");var _l=localStorage.getItem("movai-player-lang")||localStorage.getItem("movai-lang")||"en";document.documentElement.setAttribute("lang",_l==="kh"?"km":"en");}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;overflow-x:clip}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;min-height:100vh;color:#f7f5ff;background:radial-gradient(120% 70% at 85% -10%,rgba(236,72,153,.35),transparent 55%),radial-gradient(120% 80% at -10% 10%,rgba(34,211,238,.28),transparent 55%),linear-gradient(180deg,#0b1030 0%,#070b1f 60%,#05071a 100%);background-attachment:fixed;-webkit-text-size-adjust:100%}
+html[data-theme="light"] body{color:#1e2450;background:radial-gradient(120% 70% at 85% -10%,rgba(236,72,153,.22),transparent 55%),radial-gradient(120% 80% at -10% 10%,rgba(34,211,238,.22),transparent 55%),linear-gradient(180deg,#eef0ff 0%,#f5f3ff 55%,#ffffff 100%);background-attachment:fixed}
+button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;padding:0}
+.wrap{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand img{width:44px;height:44px;border-radius:12px;flex:none}
+.brand b{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.brand small{display:block;font-size:.78rem;font-weight:600;opacity:.75;letter-spacing:.08em;text-transform:uppercase}
+.seg{display:flex;gap:3px;padding:3px;border-radius:999px;border:1px solid rgba(196,181,253,.35);background:rgba(255,255,255,.07);flex:none}
+html[data-theme="light"] .seg{background:rgba(255,255,255,.65);border-color:rgba(124,58,237,.25)}
+.seg button{min-height:36px;padding:6px 11px;border-radius:999px;font-weight:700;font-size:.85rem;opacity:.75}
+.seg button.on{background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;opacity:1}
+.card{margin-top:18px;border-radius:26px;padding:22px 18px;background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 52%,rgba(139,92,246,.12));border:1px solid rgba(196,181,253,.28);box-shadow:0 18px 44px rgba(5,2,26,.35);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+html[data-theme="light"] .card{background:rgba(255,255,255,.72);border-color:rgba(124,58,237,.20);box-shadow:0 16px 38px rgba(76,29,149,.14)}
+.art{width:168px;height:168px;margin:2px auto 16px;border-radius:28px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#7c3aed,#ec4899 55%,#22d3ee);box-shadow:0 18px 40px rgba(236,72,153,.35)}
+.art svg{width:84px;height:84px;color:#fff}
+.art.spin svg{animation:spin 9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.now-title{text-align:center;font-size:1.12rem;font-weight:800;line-height:1.35;overflow-wrap:break-word;min-height:1.5em}
+.now-sub{text-align:center;font-size:.88rem;opacity:.75;margin-top:4px;min-height:1.3em}
+.seekrow{display:flex;align-items:center;gap:10px;margin-top:18px;font-variant-numeric:tabular-nums;font-size:.85rem;font-weight:700}
+input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:8px;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#ec4899 var(--fill,0%),rgba(196,181,253,.30) var(--fill,0%));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #ec4899;box-shadow:0 4px 14px rgba(236,72,153,.45)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #ec4899}
+.controls{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:20px}
+.ctl{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(196,181,253,.35);background:rgba(255,255,255,.07)}
+html[data-theme="light"] .ctl{background:rgba(255,255,255,.8)}
+.ctl svg{width:24px;height:24px}
+.ctl.main{width:76px;height:76px;border:0;color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899 60%,#22d3ee);box-shadow:0 14px 34px rgba(236,72,153,.45)}
+.ctl.main svg{width:34px;height:34px}
+.ctl:active{transform:scale(.96)}
+.modes{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.mode{min-height:42px;padding:8px 16px;border-radius:999px;border:1px solid rgba(196,181,253,.35);font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.06)}
+html[data-theme="light"] .mode{background:rgba(255,255,255,.8)}
+.mode svg{width:17px;height:17px}
+.mode.on{background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;border-color:transparent}
+.volrow{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:.85rem;font-weight:700}
+.volrow svg{width:20px;height:20px;flex:none}
+.addbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:56px;margin-top:18px;border-radius:18px;color:#fff;font-weight:800;font-size:1rem;background:linear-gradient(90deg,#8b5cf6,#ec4899 55%,#22d3ee);box-shadow:0 12px 30px rgba(139,92,246,.40)}
+.addbtn svg{width:22px;height:22px}
+.note{margin-top:10px;text-align:center;font-size:.85rem;opacity:.78;line-height:1.55}
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 2px 10px}
+.listhead h2{margin:0;font-size:1.05rem;font-weight:800}
+.clearbtn{font-weight:700;font-size:.88rem;color:#fda4af;min-height:40px;padding:6px 10px}
+html[data-theme="light"] .clearbtn{color:#be123c}
+.row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:18px;border:1px solid rgba(196,181,253,.22);background:rgba(255,255,255,.055);margin-bottom:9px}
+html[data-theme="light"] .row{background:rgba(255,255,255,.75);border-color:rgba(124,58,237,.16)}
+.row.playing{border-color:rgba(236,72,153,.65);background:linear-gradient(120deg,rgba(139,92,246,.25),rgba(236,72,153,.18))}
+.row .thumb{width:44px;height:44px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#7c3aed,#ec4899)}
+.row .thumb svg{width:21px;height:21px}
+.row .meta{flex:1;min-width:0;text-align:left}
+.row .t{font-weight:750;line-height:1.35;overflow-wrap:break-word}
+.row .d{font-size:.82rem;opacity:.72;margin-top:2px;font-variant-numeric:tabular-nums}
+.row .del{flex:none;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:.75}
+.row .del svg{width:19px;height:19px}
+.empty{padding:28px 18px;text-align:center;border:1.5px dashed rgba(196,181,253,.45);border-radius:20px;line-height:1.65;opacity:.9}
+.install{margin-top:18px;border-radius:20px;padding:16px 18px;border:1px solid rgba(196,181,253,.28);background:rgba(255,255,255,.055);line-height:1.65;font-size:.92rem}
+html[data-theme="light"] .install{background:rgba(255,255,255,.75)}
+.install b{display:block;margin-bottom:4px}
+footer{margin-top:26px;text-align:center;font-size:.8rem;opacity:.6}
+footer a{color:inherit}
+.status{min-height:1.4em;text-align:center;font-size:.88rem;font-weight:650;margin-top:12px;opacity:.9}
+@media(max-width:360px){.art{width:140px;height:140px}.controls{gap:10px}.ctl{width:50px;height:50px}.ctl.main{width:68px;height:68px}.brand b{font-size:1.1rem}}
+@media(min-width:768px){.wrap{max-width:640px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="player-icon.svg" alt="">
+      <div><b>MovAi Player</b><small data-i18n="tagline">MP3 Player</small></div>
+    </div>
+    <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+      <button type="button" data-theme-val="day" data-i18n="day">Day</button>
+      <button type="button" data-theme-val="night" data-i18n="night">Night</button>
+      <button type="button" data-theme-val="auto" data-i18n="auto">Auto</button>
+    </div>
+  </header>
+
+  <section class="card" aria-label="Player">
+    <div class="art" id="art">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
+    </div>
+    <div class="now-title" id="nowTitle" data-i18n="noSong">No song yet</div>
+    <div class="now-sub" id="nowSub" data-i18n="addHint">Add MP3 files from your phone to start</div>
+
+    <div class="seekrow">
+      <span id="curTime">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+      <span id="durTime">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button class="ctl" id="prevBtn" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+      <button class="ctl main" id="playBtn" type="button" aria-label="Play"><svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+      <button class="ctl" id="nextBtn" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+    </div>
+
+    <div class="modes">
+      <button class="mode" id="shuffleBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg><span data-i18n="shuffle">Shuffle</span></button>
+      <button class="mode" id="repeatBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span id="repeatLabel" data-i18n="repeatOff">Repeat off</span></button>
+    </div>
+
+    <div class="volrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
+    </div>
+
+    <button class="addbtn" id="addBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span data-i18n="addSongs">Add songs</span>
+    </button>
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" multiple hidden>
+    <div class="note" data-i18n="stayNote">Songs stay on your phone — nothing is uploaded.</div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <div class="listhead">
+    <h2><span data-i18n="playlist">Playlist</span> · <span id="count">0</span></h2>
+    <button class="clearbtn" id="clearBtn" type="button" data-i18n="clearAll">Clear all</button>
+  </div>
+  <div id="list"></div>
+  <div class="empty" id="empty" data-i18n="empty">No songs yet. Tap “Add songs” and choose MP3 files from your phone.</div>
+
+  <div class="install">
+    <b data-i18n="installTitle">Install as its own app</b>
+    <span data-i18n="installBody">In Safari, tap Share, then “Add to Home Screen”. MovAi Player will open full-screen like a separate app.</span>
+  </div>
+
+  <footer>MovAi Player · <a href="index.html">MovAi</a></footer>
+</div>
+
+<audio id="player" preload="auto"></audio>
+
+<script>
+(function(){
+"use strict";
+var I18N={
+ en:{tagline:"MP3 Player",day:"Day",night:"Night",auto:"Auto",noSong:"No song yet",addHint:"Add MP3 files from your phone to start",shuffle:"Shuffle",repeatOff:"Repeat off",repeatAll:"Repeat all",repeatOne:"Repeat one",addSongs:"Add songs",stayNote:"Songs stay on your phone — nothing is uploaded.",playlist:"Playlist",clearAll:"Clear all",empty:"No songs yet. Tap “Add songs” and choose MP3 files from your phone.",installTitle:"Install as its own app",installBody:"In Safari, tap Share, then “Add to Home Screen”. MovAi Player will open full-screen like a separate app.",added:" songs added",saved:"Saved on this phone",removed:"Song removed",cleared:"Playlist cleared",cantPlay:"Could not play this file",nowPlaying:"Now playing"},
+ kh:{tagline:"កម្មវិធីចាក់ MP3",day:"ថ្ងៃ",night:"យប់",auto:"ស្វ័យប្រវត្តិ",noSong:"មិនទាន់មានបទ",addHint:"បន្ថែមឯកសារ MP3 ពីទូរស័ព្ទដើម្បីចាប់ផ្តើម",shuffle:"ចាក់ច្របូកច្របល់",repeatOff:"បិទចាក់ឡើងវិញ",repeatAll:"ចាក់ឡើងវិញទាំងអស់",repeatOne:"ចាក់ឡើងវិញមួយបទ",addSongs:"បន្ថែមបទ",stayNote:"បទនៅលើទូរស័ព្ទរបស់អ្នក — មិនមានអ្វីផ្ទុកឡើងទេ។",playlist:"បញ្ជីបទ",clearAll:"លុបទាំងអស់",empty:"មិនទាន់មានបទ។ ចុច “បន្ថែមបទ” ហើយជ្រើសឯកសារ MP3 ពីទូរស័ព្ទ។",installTitle:"ដំឡើងជាកម្មវិធីដាច់ដោយឡែក",installBody:"ក្នុង Safari ចុច Share រួច “Add to Home Screen”។ MovAi Player នឹងបើកពេញអេក្រង់ដូចកម្មវិធីដាច់ដោយឡែក។",added:" បទបានបន្ថែម",saved:"បានរក្សាទុកលើទូរស័ព្ទនេះ",removed:"បានលុបបទ",cleared:"បានលុបបញ្ជីបទ",cantPlay:"ចាក់ឯកសារនេះមិនបាន",nowPlaying:"កំពុងចាក់"}
+};
+var lang="en";
+try{lang=(localStorage.getItem("movai-player-lang")||localStorage.getItem("movai-lang")||"en")==="kh"?"kh":"en";}catch(e){}
+function t(k){return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k;}
+function applyLang(){
+  document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.getAttribute("data-i18n"));});
+  updateRepeatLabel();
+}
+function $(id){return document.getElementById(id);}
+var audio=$("player"),listEl=$("list"),emptyEl=$("empty"),countEl=$("count"),
+    nowTitle=$("nowTitle"),nowSub=$("nowSub"),art=$("art"),seek=$("seek"),
+    curTime=$("curTime"),durTime=$("durTime"),playBtn=$("playBtn"),playIcon=$("playIcon"),
+    statusEl=$("status");
+var tracks=[]; /* {id,name,blob,url,duration} */
+var cur=-1,shuffle=false,repeat=0; /* 0 off,1 all,2 one */
+var wantPlay=false,playGen=0,abortRetries=0,seeking=false;
+
+function fmt(s){if(!isFinite(s)||s<0)return"0:00";s=Math.floor(s);var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r;}
+function setStatus(msg){statusEl.textContent=msg||"";}
+function cleanName(n){return String(n||"Song").replace(/\.[a-z0-9]{2,5}$/i,"").replace(/[_-]+/g," ").trim()||"Song";}
+
+/* ---------- IndexedDB persistence (files stay on device) ---------- */
+var db=null;
+function openDb(){
+  return new Promise(function(resolve){
+    if(!window.indexedDB)return resolve(null);
+    var req=indexedDB.open("movai-player",1);
+    req.onupgradeneeded=function(){req.result.createObjectStore("tracks",{keyPath:"id"});};
+    req.onsuccess=function(){db=req.result;resolve(db);};
+    req.onerror=function(){resolve(null);};
+  });
+}
+function dbTx(mode,fn){
+  return new Promise(function(resolve){
+    if(!db)return resolve(null);
+    try{
+      var tx=db.transaction("tracks",mode),store=tx.objectStore("tracks"),out=fn(store);
+      tx.oncomplete=function(){resolve(out&&out.result!==undefined?out.result:true);};
+      tx.onerror=function(){resolve(null);};
+    }catch(e){resolve(null);}
+  });
+}
+function dbAll(){return dbTx("readonly",function(s){return s.getAll();});}
+function dbPut(rec){return dbTx("readwrite",function(s){s.put(rec);});}
+function dbDel(id){return dbTx("readwrite",function(s){s.delete(id);});}
+function dbClear(){return dbTx("readwrite",function(s){s.clear();});}
+
+/* ---------- playlist UI ---------- */
+var NOTE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>';
+var TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+function render(){
+  countEl.textContent=String(tracks.length);
+  emptyEl.hidden=tracks.length>0;
+  listEl.innerHTML="";
+  tracks.forEach(function(tr,i){
+    var row=document.createElement("div");
+    row.className="row"+(i===cur?" playing":"");
+    var thumb=document.createElement("div");thumb.className="thumb";thumb.innerHTML=NOTE_SVG;
+    var meta=document.createElement("button");meta.type="button";meta.className="meta";
+    var tt=document.createElement("div");tt.className="t";tt.textContent=tr.name;
+    var dd=document.createElement("div");dd.className="d";
+    dd.textContent=(tr.duration?fmt(tr.duration):"--:--")+(i===cur&&!audio.paused?" · "+t("nowPlaying"):"");
+    meta.appendChild(tt);meta.appendChild(dd);
+    meta.addEventListener("click",function(){playAt(i,true);});
+    var del=document.createElement("button");del.type="button";del.className="del";
+    del.setAttribute("aria-label","Remove");del.innerHTML=TRASH_SVG;
+    del.addEventListener("click",function(ev){ev.stopPropagation();removeAt(i);});
+    row.appendChild(thumb);row.appendChild(meta);row.appendChild(del);
+    listEl.appendChild(row);
+  });
+}
+function updateNow(){
+  var tr=tracks[cur];
+  nowTitle.textContent=tr?tr.name:t("noSong");
+  nowSub.textContent=tr?(fmt(audio.duration||tr.duration||0)+" · MovAi Player"):t("addHint");
+  durTime.textContent=fmt(audio.duration||(tr&&tr.duration)||0);
+  document.title=tr?(tr.name+" — MovAi Player"):"MovAi Player — MP3 Player";
+}
+function updatePlayIcon(){
+  playIcon.innerHTML=audio.paused?'<path d="M8 5.5v13l11-6.5z"/>':'<rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/>';
+  playBtn.setAttribute("aria-label",audio.paused?"Play":"Pause");
+  art.classList.toggle("spin",!audio.paused);
+  if("mediaSession" in navigator){try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing";}catch(e){}}
+}
+
+/* ---------- playback (single audio, abort-safe) ---------- */
+function tryPlay(gen){
+  var p;
+  try{p=audio.play();}catch(e){p=null;}
+  if(p&&typeof p.catch==="function"){
+    p.catch(function(err){
+      if(gen!==playGen)return; /* stale load interrupted by newer one: ignore */
+      if(err&&err.name==="AbortError"){
+        if(wantPlay&&audio.paused&&abortRetries<4){
+          abortRetries++;
+          setTimeout(function(){if(gen===playGen&&wantPlay&&audio.paused)tryPlay(gen);},350);
+        }
+        return; /* never surface aborted */
+      }
+      if(err&&err.name==="NotAllowedError")return; /* needs a tap */
+      setStatus(t("cantPlay"));
+    });
+  }
+}
+function playAt(i,autoplay){
+  if(i<0||i>=tracks.length)return;
+  var tr=tracks[i];
+  if(!tr.url)tr.url=URL.createObjectURL(tr.blob);
+  cur=i;wantPlay=!!autoplay;abortRetries=0;
+  var gen=++playGen;
+  audio.src=tr.url;
+  updateNow();render();setMediaSession(tr);
+  if(autoplay)tryPlay(gen);
+  updatePlayIcon();
+}
+function togglePlay(){
+  if(cur<0){if(tracks.length)playAt(0,true);return;}
+  if(audio.paused){wantPlay=true;abortRetries=0;tryPlay(playGen);}
+  else{wantPlay=false;audio.pause();}
+}
+function nextIndex(auto){
+  if(!tracks.length)return -1;
+  if(auto&&repeat===2)return cur;
+  if(shuffle&&tracks.length>1){
+    var n=cur;while(n===cur)n=Math.floor(Math.random()*tracks.length);return n;
+  }
+  var nx=cur+1;
+  if(nx>=tracks.length){
+    if(auto&&repeat===0)return -1;
+    nx=0;
+  }
+  return nx;
+}
+function prevIndex(){
+  if(!tracks.length)return -1;
+  if(audio.currentTime>3)return cur;
+  return (cur-1+tracks.length)%tracks.length;
+}
+function removeAt(i){
+  var tr=tracks[i];if(!tr)return;
+  var wasCur=i===cur;
+  tracks.splice(i,1);
+  if(tr.url){try{URL.revokeObjectURL(tr.url);}catch(e){}}
+  dbDel(tr.id);
+  if(wasCur){
+    wantPlay=false;playGen++;audio.pause();audio.removeAttribute("src");audio.load();
+    cur=-1;seek.value=0;seek.style.setProperty("--fill","0%");curTime.textContent="0:00";
+    if(tracks.length)playAt(Math.min(i,tracks.length-1),false);
+  }else if(i<cur){cur--;}
+  updateNow();render();updatePlayIcon();setStatus(t("removed"));
+}
+
+/* ---------- media session (lock screen) ---------- */
+function setMediaSession(tr){
+  if(!("mediaSession" in navigator))return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:tr.name,artist:"MovAi Player",album:"MovAi Player",
+      artwork:[{src:"player-icon.svg",sizes:"512x512",type:"image/svg+xml"}]
+    });
+  }catch(e){}
+}
+if("mediaSession" in navigator){
+  try{
+    navigator.mediaSession.setActionHandler("play",function(){wantPlay=true;tryPlay(playGen);});
+    navigator.mediaSession.setActionHandler("pause",function(){wantPlay=false;audio.pause();});
+    navigator.mediaSession.setActionHandler("nexttrack",function(){var n=nextIndex(false);if(n>=0)playAt(n,true);});
+    navigator.mediaSession.setActionHandler("previoustrack",function(){var n=prevIndex();if(n>=0)playAt(n,true);});
+    navigator.mediaSession.setActionHandler("seekto",function(d){if(d&&typeof d.seekTime==="number")audio.currentTime=d.seekTime;});
+  }catch(e){}
+}
+
+/* ---------- controls ---------- */
+playBtn.addEventListener("click",togglePlay);
+$("nextBtn").addEventListener("click",function(){var n=nextIndex(false);if(n>=0)playAt(n,true);});
+$("prevBtn").addEventListener("click",function(){
+  if(cur>=0&&audio.currentTime>3){audio.currentTime=0;return;}
+  var n=prevIndex();if(n>=0)playAt(n,true);
+});
+$("shuffleBtn").addEventListener("click",function(){
+  shuffle=!shuffle;
+  this.classList.toggle("on",shuffle);
+  this.setAttribute("aria-pressed",shuffle?"true":"false");
+});
+function updateRepeatLabel(){
+  $("repeatLabel").textContent=repeat===0?t("repeatOff"):repeat===1?t("repeatAll"):t("repeatOne");
+  $("repeatBtn").classList.toggle("on",repeat!==0);
+  $("repeatBtn").setAttribute("aria-pressed",repeat!==0?"true":"false");
+}
+$("repeatBtn").addEventListener("click",function(){repeat=(repeat+1)%3;updateRepeatLabel();});
+seek.addEventListener("input",function(){
+  seeking=true;
+  var d=audio.duration||0;
+  seek.style.setProperty("--fill",(seek.value/10)+"%");
+  curTime.textContent=fmt(d*seek.value/1000);
+});
+seek.addEventListener("change",function(){
+  var d=audio.duration||0;
+  if(d)audio.currentTime=d*seek.value/1000;
+  seeking=false;
+});
+var vol=$("volume");
+vol.addEventListener("input",function(){
+  audio.volume=vol.value/100;
+  vol.style.setProperty("--fill",vol.value+"%");
+});
+vol.style.setProperty("--fill","100%");
+audio.addEventListener("timeupdate",function(){
+  if(seeking)return;
+  var d=audio.duration||0;
+  var pct=d?(audio.currentTime/d*1000):0;
+  seek.value=pct;seek.style.setProperty("--fill",(pct/10)+"%");
+  curTime.textContent=fmt(audio.currentTime);
+  if("mediaSession" in navigator&&navigator.mediaSession.setPositionState&&d){
+    try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(audio.currentTime,d),playbackRate:audio.playbackRate||1});}catch(e){}
+  }
+});
+audio.addEventListener("loadedmetadata",function(){
+  var tr=tracks[cur];
+  if(tr&&audio.duration&&!tr.duration){
+    tr.duration=audio.duration;
+    dbPut({id:tr.id,name:tr.name,blob:tr.blob,duration:tr.duration,addedAt:tr.addedAt});
+    render();
+  }
+  updateNow();
+});
+audio.addEventListener("play",function(){updatePlayIcon();render();});
+audio.addEventListener("pause",function(){updatePlayIcon();render();});
+audio.addEventListener("ended",function(){
+  var n=nextIndex(true);
+  if(n>=0)playAt(n,true);
+  else{wantPlay=false;updatePlayIcon();render();}
+});
+audio.addEventListener("error",function(){
+  var err=audio.error;
+  if(err&&err.code===1)return; /* MEDIA_ERR_ABORTED: our own src change, never surface */
+  if(cur>=0)setStatus(t("cantPlay"));
+});
+
+/* ---------- add files ---------- */
+var fileInput=$("fileInput");
+$("addBtn").addEventListener("click",function(){fileInput.click();});
+function probeDuration(blob){
+  return new Promise(function(resolve){
+    var a=document.createElement("audio"),url=URL.createObjectURL(blob),done=false;
+    function fin(v){if(done)return;done=true;try{URL.revokeObjectURL(url);}catch(e){}resolve(v||0);}
+    a.preload="metadata";
+    a.onloadedmetadata=function(){fin(a.duration);};
+    a.onerror=function(){fin(0);};
+    setTimeout(function(){fin(0);},4000);
+    a.src=url;
+  });
+}
+fileInput.addEventListener("change",function(){
+  var files=Array.prototype.slice.call(fileInput.files||[]);
+  fileInput.value="";
+  if(!files.length)return;
+  var startAt=tracks.length,added=0;
+  files.reduce(function(chain,file){
+    return chain.then(function(){
+      return probeDuration(file).then(function(dur){
+        var rec={
+          id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+          name:cleanName(file.name),blob:file,duration:dur||0,addedAt:Date.now()
+        };
+        tracks.push({id:rec.id,name:rec.name,blob:file,url:null,duration:rec.duration,addedAt:rec.addedAt});
+        added++;
+        return dbPut(rec);
+      });
+    });
+  },Promise.resolve()).then(function(){
+    render();
+    setStatus(added+t("added")+" · "+t("saved"));
+    if(cur<0&&tracks.length)playAt(startAt,true);
+  });
+});
+$("clearBtn").addEventListener("click",function(){
+  if(!tracks.length)return;
+  wantPlay=false;playGen++;audio.pause();audio.removeAttribute("src");audio.load();
+  tracks.forEach(function(tr){if(tr.url){try{URL.revokeObjectURL(tr.url);}catch(e){}}});
+  tracks=[];cur=-1;
+  seek.value=0;seek.style.setProperty("--fill","0%");
+  curTime.textContent="0:00";durTime.textContent="0:00";
+  dbClear();
+  updateNow();render();updatePlayIcon();setStatus(t("cleared"));
+});
+
+/* ---------- theme ---------- */
+function applyTheme(v){
+  try{localStorage.setItem("movai-player-theme",v);}catch(e){}
+  var dark=v==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:v==="night";
+  document.documentElement.setAttribute("data-theme",dark?"dark":"light");
+  document.querySelectorAll("#themeSeg button").forEach(function(b){
+    b.classList.toggle("on",b.getAttribute("data-theme-val")===v);
+  });
+}
+document.querySelectorAll("#themeSeg button").forEach(function(b){
+  b.addEventListener("click",function(){applyTheme(b.getAttribute("data-theme-val"));});
+});
+var savedTheme="night";
+try{savedTheme=localStorage.getItem("movai-player-theme")||"night";}catch(e){}
+applyTheme(savedTheme);
+applyLang();
+updateNow();render();updatePlayIcon();
+
+/* ---------- restore saved playlist ---------- */
+openDb().then(dbAll).then(function(rows){
+  if(!rows||!rows.length)return;
+  rows.sort(function(a,b){return (a.addedAt||0)-(b.addedAt||0);});
+  rows.forEach(function(r){
+    if(r&&r.blob)tracks.push({id:r.id,name:r.name,blob:r.blob,url:null,duration:r.duration||0,addedAt:r.addedAt});
+  });
+  render();
+  if(cur<0&&tracks.length)playAt(0,false);
+});
+})();
+</script>
+</body>
+</html>
