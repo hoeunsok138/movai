@@ -95,6 +95,22 @@ html[data-theme="light"] .install{background:rgba(255,255,255,.75)}
 .install b{display:block;margin-bottom:4px}
 footer{margin-top:26px;text-align:center;font-size:.8rem;opacity:.6}
 footer a{color:inherit}
+.vrpanel{margin-top:16px;border-radius:18px;padding:14px 16px;border:1px solid rgba(196,181,253,.35);background:rgba(255,255,255,.06)}
+html[data-theme="light"] .vrpanel{background:rgba(255,255,255,.85);border-color:rgba(124,58,237,.25)}
+.vrpanel .vrhead{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:800}
+.vrpanel .vrpct{font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;border-radius:999px;padding:3px 11px;font-size:.88rem}
+.vrrow{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:.82rem;font-weight:700}
+.vrquota{margin-top:10px;font-size:.86rem;opacity:.85;line-height:1.55}
+.upbtn{margin-top:10px;width:100%;min-height:48px;border-radius:14px;color:#fff;font-weight:800;background:linear-gradient(90deg,#8b5cf6,#ec4899)}
+.sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,2,26,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sheet[hidden]{display:none}
+.sheetcard{width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));background:#121736;color:#f7f5ff;border:1px solid rgba(196,181,253,.35)}
+html[data-theme="light"] .sheetcard{background:#fff;color:#1e2450}
+.sheetcard h3{margin:0 0 8px;font-size:1.15rem}
+.sheetcard p{line-height:1.6;opacity:.9}
+.sheetcard input[type=email]{width:100%;min-height:50px;border-radius:14px;border:1px solid rgba(196,181,253,.5);padding:10px 14px;font:inherit;background:transparent;color:inherit;margin:8px 0}
+.sheetcard input[type=file]{width:100%;margin:8px 0;font:inherit}
+.khqrlink{display:block;text-align:center;min-height:52px;line-height:52px;border-radius:14px;font-weight:800;color:#fff;background:linear-gradient(90deg,#059669,#22d3ee);text-decoration:none;margin:10px 0}
 .status{min-height:1.4em;text-align:center;font-size:.88rem;font-weight:650;margin-top:12px;opacity:.9}
 @media(max-width:360px){.art{width:140px;height:140px}.controls{gap:10px}.ctl{width:50px;height:50px}.ctl.main{width:68px;height:68px}.brand b{font-size:1.1rem}}
 @media(min-width:768px){.wrap{max-width:640px}}
@@ -140,7 +156,15 @@ footer a{color:inherit}
 
     <div class="modes">
       <button class="mode" id="shuffleBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg><span data-i18n="shuffle">Shuffle</span></button>
+      <button class="mode" id="vrBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="m4 4 16 16"/></svg><span data-i18n="vocalRemover">Vocal Remover</span></button>
       <button class="mode" id="repeatBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span id="repeatLabel" data-i18n="repeatOff">Repeat off</span></button>
+    </div>
+
+    <div class="vrpanel" id="vrPanel" hidden>
+      <div class="vrhead"><span data-i18n="vocalRemover">Vocal Remover</span><span class="vrpct" id="vrPct">0%</span></div>
+      <div class="vrrow"><span data-i18n="vrFull">Vocals</span><input type="range" id="vrSlider" min="0" max="100" value="0" aria-label="Vocal remover"><span data-i18n="vrNone">Music only</span></div>
+      <div class="vrquota" id="vrQuota"></div>
+      <button class="upbtn" id="vrUpgradeBtn" type="button" hidden></button>
     </div>
 
     <div class="volrow">
@@ -172,14 +196,29 @@ footer a{color:inherit}
   <footer>MovAi Player · <a href="index.html">MovAi</a></footer>
 </div>
 
+<div class="sheet" id="upgradeSheet" hidden>
+  <div class="sheetcard">
+    <h3 data-i18n="upTitle">Upgrade Vocal Remover</h3>
+    <p data-i18n="upBody">Unlimited vocal remover for 15 days on this device — $4.99. Pay with KHQR (type 4.99), then upload your receipt. The admin approves and your upgrade starts.</p>
+    <a class="khqrlink" href="https://pay.canadiabank.com.kh/K6EkJR30W0BM3VVK" target="_blank" rel="noopener" data-i18n="upKhqr">Open KHQR payment link · $4.99</a>
+    <input type="email" id="upEmail" placeholder="Gmail" autocomplete="email">
+    <input type="file" id="upReceipt" accept="image/*">
+    <button class="upbtn" id="upSend" type="button" data-i18n="upSend">I've paid — send receipt for approval</button>
+    <button class="mode" id="upClose" type="button" style="width:100%;justify-content:center;margin-top:10px" data-i18n="close">Close</button>
+    <div class="status" id="upStatus" role="status"></div>
+  </div>
+</div>
+
 <audio id="player" preload="auto" playsinline></audio>
+<audio id="stemMusic" preload="auto" playsinline></audio>
+<audio id="stemVocal" preload="auto" playsinline></audio>
 
 <script>
 (function(){
 "use strict";
 var I18N={
- en:{tagline:"MP3 Player",day:"Day",night:"Night",auto:"Auto",noSong:"No song yet",addHint:"Add MP3 files from your phone to start",shuffle:"Shuffle",repeatOff:"Repeat off",repeatAll:"Repeat all",repeatOne:"Repeat one",addSongs:"Add songs",stayNote:"Songs stay on your phone — nothing is uploaded.",playlist:"Playlist",clearAll:"Clear all",empty:"No songs yet. Tap “Add songs” and choose MP3 files from your phone.",installTitle:"Install as its own app",installBody:"In Safari, tap Share, then “Add to Home Screen”. MovAi Player will open full-screen like a separate app.",added:" songs added",saved:"Saved on this phone",removed:"Song removed",cleared:"Playlist cleared",cantPlay:"Could not play this file",nowPlaying:"Now playing",vizStyle:"Visual style"},
- kh:{tagline:"កម្មវិធីចាក់ MP3",day:"ថ្ងៃ",night:"យប់",auto:"ស្វ័យប្រវត្តិ",noSong:"មិនទាន់មានបទ",addHint:"បន្ថែមឯកសារ MP3 ពីទូរស័ព្ទដើម្បីចាប់ផ្តើម",shuffle:"ចាក់ច្របូកច្របល់",repeatOff:"បិទចាក់ឡើងវិញ",repeatAll:"ចាក់ឡើងវិញទាំងអស់",repeatOne:"ចាក់ឡើងវិញមួយបទ",addSongs:"បន្ថែមបទ",stayNote:"បទនៅលើទូរស័ព្ទរបស់អ្នក — មិនមានអ្វីផ្ទុកឡើងទេ។",playlist:"បញ្ជីបទ",clearAll:"លុបទាំងអស់",empty:"មិនទាន់មានបទ។ ចុច “បន្ថែមបទ” ហើយជ្រើសឯកសារ MP3 ពីទូរស័ព្ទ។",installTitle:"ដំឡើងជាកម្មវិធីដាច់ដោយឡែក",installBody:"ក្នុង Safari ចុច Share រួច “Add to Home Screen”។ MovAi Player នឹងបើកពេញអេក្រង់ដូចកម្មវិធីដាច់ដោយឡែក។",added:" បទបានបន្ថែម",saved:"បានរក្សាទុកលើទូរស័ព្ទនេះ",removed:"បានលុបបទ",cleared:"បានលុបបញ្ជីបទ",cantPlay:"ចាក់ឯកសារនេះមិនបាន",nowPlaying:"កំពុងចាក់",vizStyle:"ស្ទាយរូបភាព"}
+ en:{tagline:"MP3 Player",day:"Day",night:"Night",auto:"Auto",noSong:"No song yet",addHint:"Add MP3 files from your phone to start",shuffle:"Shuffle",repeatOff:"Repeat off",repeatAll:"Repeat all",repeatOne:"Repeat one",addSongs:"Add songs",stayNote:"Songs stay on your phone — nothing is uploaded.",playlist:"Playlist",clearAll:"Clear all",empty:"No songs yet. Tap “Add songs” and choose MP3 files from your phone.",installTitle:"Install as its own app",installBody:"In Safari, tap Share, then “Add to Home Screen”. MovAi Player will open full-screen like a separate app.",added:" songs added",saved:"Saved on this phone",removed:"Song removed",cleared:"Playlist cleared",cantPlay:"Could not play this file",nowPlaying:"Now playing",vizStyle:"Visual style",vocalRemover:"Vocal Remover",vrFull:"Vocals",vrNone:"Music only",vrFree:"Free: {left} of 5 uses left (7 days)",vrUpgraded:"Upgraded — unlimited until {date}",vrWorking:"Separating vocals… please wait",vrReady:"Vocal remover ready — slide to fade vocals",vrQuotaOut:"Free uses finished. Upgrade for unlimited 15 days.",vrUpgrade:"Upgrade $4.99 · 15 days unlimited",upTitle:"Upgrade Vocal Remover",upBody:"Unlimited vocal remover for 15 days on this device — $4.99. Pay with KHQR (type 4.99), then upload your receipt. The admin approves and your upgrade starts.",upKhqr:"Open KHQR payment link · $4.99",upSend:"I've paid — send receipt for approval",close:"Close",upSent:"Receipt sent — waiting for admin approval",upNeed:"Enter Gmail and choose receipt photo first",vrFail:"Vocal separation failed — please try again",vrPick:"Play a song first, then tap Vocal Remover"},
+ kh:{tagline:"កម្មវិធីចាក់ MP3",day:"ថ្ងៃ",night:"យប់",auto:"ស្វ័យប្រវត្តិ",noSong:"មិនទាន់មានបទ",addHint:"បន្ថែមឯកសារ MP3 ពីទូរស័ព្ទដើម្បីចាប់ផ្តើម",shuffle:"ចាក់ច្របូកច្របល់",repeatOff:"បិទចាក់ឡើងវិញ",repeatAll:"ចាក់ឡើងវិញទាំងអស់",repeatOne:"ចាក់ឡើងវិញមួយបទ",addSongs:"បន្ថែមបទ",stayNote:"បទនៅលើទូរស័ព្ទរបស់អ្នក — មិនមានអ្វីផ្ទុកឡើងទេ។",playlist:"បញ្ជីបទ",clearAll:"លុបទាំងអស់",empty:"មិនទាន់មានបទ។ ចុច “បន្ថែមបទ” ហើយជ្រើសឯកសារ MP3 ពីទូរស័ព្ទ។",installTitle:"ដំឡើងជាកម្មវិធីដាច់ដោយឡែក",installBody:"ក្នុង Safari ចុច Share រួច “Add to Home Screen”។ MovAi Player នឹងបើកពេញអេក្រង់ដូចកម្មវិធីដាច់ដោយឡែក។",added:" បទបានបន្ថែម",saved:"បានរក្សាទុកលើទូរស័ព្ទនេះ",removed:"បានលុបបទ",cleared:"បានលុបបញ្ជីបទ",cantPlay:"ចាក់ឯកសារនេះមិនបាន",nowPlaying:"កំពុងចាក់",vizStyle:"ស្ទាយរូបភាព",vocalRemover:"លុបសំឡេងច្រៀង",vrFull:"សំឡេងច្រៀង",vrNone:"ភ្លេងសុទ្ធ",vrFree:"ឥតគិតថ្លៃ៖ នៅសល់ {left} ក្នុង 5 ដង (7 ថ្ងៃ)",vrUpgraded:"បាន Upgrade — គ្មានកំណត់ដល់ {date}",vrWorking:"កំពុងបំបែកសំឡេង… សូមរង់ចាំ",vrReady:"រួចរាល់ — អូសដើម្បីបន្ថយសំឡេងច្រៀង",vrQuotaOut:"ប្រើឥតគិតថ្លៃអស់ហើយ។ Upgrade ដើម្បីប្រើគ្មានកំណត់ 15 ថ្ងៃ។",vrUpgrade:"Upgrade $4.99 · 15 ថ្ងៃគ្មានកំណត់",upTitle:"Upgrade លុបសំឡេងច្រៀង",upBody:"ប្រើលុបសំឡេងច្រៀងគ្មានកំណត់ 15 ថ្ងៃលើឧបករណ៍នេះ — $4.99។ បង់តាម KHQR (វាយ 4.99) រួចផ្ទុកវិក្កយបត្រ។ Admin អនុម័តហើយ Upgrade ចាប់ផ្តើម។",upKhqr:"បើកលីងបង់ KHQR · $4.99",upSend:"ខ្ញុំបង់ហើយ — ផ្ញើវិក្កយបត្រសុំអនុម័ត",close:"បិទ",upSent:"បានផ្ញើវិក្កយបត្រ — កំពុងរង់ចាំ Admin អនុម័ត",upNeed:"ដាក់ Gmail និងជ្រើសរូបវិក្កយបត្រជាមុនសិន",vrFail:"បំបែកសំឡេងមិនបាន — សូមសាកម្តងទៀត",vrPick:"ចាក់បទមួយជាមុនសិន រួចចុចលុបសំឡេងច្រៀង"}
 };
 var lang="en";
 try{lang=(localStorage.getItem("movai-player-lang")||localStorage.getItem("movai-lang")||"en")==="kh"?"kh":"en";}catch(e){}
@@ -207,8 +246,8 @@ var db=null;
 function openDb(){
   return new Promise(function(resolve){
     if(!window.indexedDB)return resolve(null);
-    var req=indexedDB.open("movai-player",1);
-    req.onupgradeneeded=function(){req.result.createObjectStore("tracks",{keyPath:"id"});};
+    var req=indexedDB.open("movai-player",2);
+    req.onupgradeneeded=function(){var d=req.result;if(!d.objectStoreNames.contains("tracks"))d.createObjectStore("tracks",{keyPath:"id"});if(!d.objectStoreNames.contains("stems"))d.createObjectStore("stems",{keyPath:"hash"});};
     req.onsuccess=function(){db=req.result;resolve(db);};
     req.onerror=function(){resolve(null);};
   });
@@ -260,10 +299,11 @@ function updateNow(){
   document.title=tr?(tr.name+" — MovAi Player"):"MovAi Player — MP3 Player";
 }
 function updatePlayIcon(){
-  playIcon.innerHTML=audio.paused?'<path d="M8 5.5v13l11-6.5z"/>':'<rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/>';
-  playBtn.setAttribute("aria-label",audio.paused?"Play":"Pause");
-  art.classList.toggle("spin",!audio.paused);
-  if("mediaSession" in navigator){try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing";}catch(e){}}
+  var _paused=(typeof vrActive!=="undefined"&&vrActive)?stemMusic.paused:audio.paused;
+  playIcon.innerHTML=_paused?'<path d="M8 5.5v13l11-6.5z"/>':'<rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/>';
+  playBtn.setAttribute("aria-label",_paused?"Play":"Pause");
+  art.classList.toggle("spin",!_paused);
+  if("mediaSession" in navigator){try{navigator.mediaSession.playbackState=_paused?"paused":"playing";}catch(e){}}
 }
 
 /* ---------- playback (single audio, abort-safe) ---------- */
@@ -287,6 +327,7 @@ function tryPlay(gen){
 }
 function playAt(i,autoplay){
   if(i<0||i>=tracks.length)return;
+  if(vrActive)vrExit(false);
   var tr=tracks[i];
   if(!tr.url)tr.url=URL.createObjectURL(tr.blob);
   cur=i;wantPlay=!!autoplay;abortRetries=0;
@@ -298,6 +339,11 @@ function playAt(i,autoplay){
 }
 function togglePlay(){
   ensureAnalyser();resumeCtx();
+  if(vrActive){
+    if(stemMusic.paused){wantPlay=true;[stemMusic,stemVocal].concat(stemExtra).forEach(function(a){var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});});}
+    else{wantPlay=false;vrStopStems();}
+    updatePlayIcon();return;
+  }
   if(cur<0){if(tracks.length)playAt(0,true);return;}
   if(audio.paused){wantPlay=true;abortRetries=0;tryPlay(playGen);}
   else{wantPlay=false;audio.pause();}
@@ -611,8 +657,8 @@ function setMediaSession(tr){
 }
 if("mediaSession" in navigator){
   try{
-    navigator.mediaSession.setActionHandler("play",function(){ensureAnalyser();resumeCtx();wantPlay=true;tryPlay(playGen);});
-    navigator.mediaSession.setActionHandler("pause",function(){wantPlay=false;audio.pause();});
+    navigator.mediaSession.setActionHandler("play",function(){ensureAnalyser();resumeCtx();wantPlay=true;if(typeof vrActive!=="undefined"&&vrActive){[stemMusic,stemVocal].concat(stemExtra).forEach(function(a){var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});});}else tryPlay(playGen);});
+    navigator.mediaSession.setActionHandler("pause",function(){wantPlay=false;if(typeof vrActive!=="undefined"&&vrActive)vrStopStems();else audio.pause();});
     navigator.mediaSession.setActionHandler("nexttrack",function(){var n=nextIndex(false);if(n>=0)playAt(n,true);});
     navigator.mediaSession.setActionHandler("previoustrack",function(){var n=prevIndex();if(n>=0)playAt(n,true);});
     navigator.mediaSession.setActionHandler("seekto",function(d){if(d&&typeof d.seekTime==="number")audio.currentTime=d.seekTime;});
@@ -647,6 +693,11 @@ seek.addEventListener("input",function(){
   curTime.textContent=fmt(d*seek.value/1000);
 });
 seek.addEventListener("change",function(){
+  if(vrActive){
+    var sd=stemMusic.duration||0;
+    if(sd){var pos2=sd*seek.value/1000;[stemMusic,stemVocal].concat(stemExtra).forEach(function(a){try{a.currentTime=pos2;}catch(e){}});}
+    seeking=false;return;
+  }
   var d=audio.duration||0;
   if(d)audio.currentTime=d*seek.value/1000;
   seeking=false;
@@ -661,6 +712,7 @@ vol.addEventListener("input",function(){
   try{localStorage.setItem("movai-player-volume",String(volumeVal));}catch(e){}
   ensureAnalyser();resumeCtx(); /* slider tap is the gesture that builds the gain graph */
   applyVolume();
+  if(typeof vrApplyGains==="function")vrApplyGains();
 });
 audio.addEventListener("timeupdate",function(){
   if(seeking)return;
@@ -733,6 +785,7 @@ fileInput.addEventListener("change",function(){
 });
 $("clearBtn").addEventListener("click",function(){
   if(!tracks.length)return;
+  if(typeof vrActive!=="undefined"&&vrActive)vrExit(false);
   wantPlay=false;playGen++;audio.pause();audio.removeAttribute("src");audio.load();
   tracks.forEach(function(tr){if(tr.url){try{URL.revokeObjectURL(tr.url);}catch(e){}}});
   tracks=[];cur=-1;
@@ -741,6 +794,242 @@ $("clearBtn").addEventListener("click",function(){
   dbClear();
   updateNow();render();updatePlayIcon();setStatus(t("cleared"));
 });
+
+
+/* ---------- Vocal Remover (device quota, stem mixer) ---------- */
+var API_BASE="https://movai-proxy-wasr.onrender.com";
+var deviceId="";
+try{
+  deviceId=localStorage.getItem("movai-player-device-id")||"";
+  if(!deviceId){deviceId="dev-"+Date.now().toString(36)+Math.random().toString(36).slice(2,12);localStorage.setItem("movai-player-device-id",deviceId);}
+}catch(e){deviceId="dev-session-"+Math.random().toString(36).slice(2,12);}
+var vrActive=false,vrBusy=false,vrTrackId=null,vrQuota=null,vrSyncTimer=0;
+var stemMusic=$("stemMusic"),stemVocal=$("stemVocal"),stemExtra=[];
+var vrMusicGain=null,vrVocalGain=null,vrGraphBuilt=false;
+function apiPost(path,body,timeoutMs){
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort();},timeoutMs||60000):0;
+  return fetch(API_BASE+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json();})
+    .then(function(j){if(timer)clearTimeout(timer);return j;})
+    .catch(function(e){if(timer)clearTimeout(timer);throw e;});
+}
+function vrQuotaText(){
+  var el=$("vrQuota"),btn=$("vrUpgradeBtn");
+  if(!vrQuota){el.textContent="";btn.hidden=true;return;}
+  if(vrQuota.upgraded){
+    el.textContent=t("vrUpgraded").replace("{date}",new Date(vrQuota.upgradeUntil).toLocaleDateString());
+    btn.hidden=true;
+  }else{
+    el.textContent=t("vrFree").replace("{left}",String(vrQuota.freeLeft));
+    btn.hidden=vrQuota.freeLeft>0;
+    btn.textContent=t("vrUpgrade");
+  }
+}
+function vrRefreshQuota(){
+  return apiPost("/api/player/vr/status",{deviceId:deviceId},30000)
+    .then(function(j){if(j&&j.ok){vrQuota=j.quota;vrQuotaText();}})
+    .catch(function(){});
+}
+function stemsDbGet(hash){
+  return new Promise(function(resolve){
+    if(!db||!db.objectStoreNames.contains("stems"))return resolve(null);
+    try{
+      var rq=db.transaction("stems","readonly").objectStore("stems").get(hash);
+      rq.onsuccess=function(){resolve(rq.result||null);};
+      rq.onerror=function(){resolve(null);};
+    }catch(e){resolve(null);}
+  });
+}
+function stemsDbPut(rec){
+  return new Promise(function(resolve){
+    if(!db||!db.objectStoreNames.contains("stems"))return resolve(false);
+    try{
+      var tx=db.transaction("stems","readwrite");
+      tx.objectStore("stems").put(rec);
+      tx.oncomplete=function(){resolve(true);};
+      tx.onerror=function(){resolve(false);};
+    }catch(e){resolve(false);}
+  });
+}
+function fileHash(blob){
+  return blob.arrayBuffer().then(function(buf){
+    if(window.crypto&&crypto.subtle&&crypto.subtle.digest){
+      return crypto.subtle.digest("SHA-256",buf).then(function(h){
+        return Array.prototype.map.call(new Uint8Array(h),function(b){return (b<16?"0":"")+b.toString(16);}).join("");
+      });
+    }
+    return "sz"+blob.size+"-"+blob.type.replace(/[^a-z0-9]/gi,"");
+  });
+}
+function blobToB64(blob){
+  return new Promise(function(resolve,reject){
+    var r=new FileReader();
+    r.onload=function(){resolve(String(r.result).split(",")[1]||"");};
+    r.onerror=reject;
+    r.readAsDataURL(blob);
+  });
+}
+function fetchBlob(url){
+  return fetch(url).then(function(r){if(!r.ok)throw new Error("stem fetch "+r.status);return r.blob();});
+}
+function vrEnsureGraph(){
+  ensureAnalyser();resumeCtx();
+  if(vrGraphBuilt||!actx)return;
+  try{
+    vrMusicGain=actx.createGain();vrVocalGain=actx.createGain();
+    actx.createMediaElementSource(stemMusic).connect(vrMusicGain);
+    actx.createMediaElementSource(stemVocal).connect(vrVocalGain);
+    vrMusicGain.connect(actx.destination);vrVocalGain.connect(actx.destination);
+    vrGraphBuilt=true;
+  }catch(e){}
+  vrApplyGains();
+}
+function vrApplyGains(){
+  var pct=parseInt($("vrSlider").value,10)||0;
+  $("vrPct").textContent=pct+"%";
+  $("vrSlider").style.setProperty("--fill",pct+"%");
+  var vol=volumeVal/100;
+  if(vrMusicGain)vrMusicGain.gain.value=vol*vol;
+  if(vrVocalGain)vrVocalGain.gain.value=(1-pct/100)*vol*vol;
+  stemMusic.volume=vol;stemVocal.volume=(1-pct/100)*vol;
+  stemExtra.forEach(function(a){a.volume=vol;});
+}
+function vrStopStems(){
+  [stemMusic,stemVocal].concat(stemExtra).forEach(function(a){try{a.pause();}catch(e){}});
+  if(vrSyncTimer){clearInterval(vrSyncTimer);vrSyncTimer=0;}
+}
+function vrExit(restoreMain){
+  if(!vrActive)return;
+  var pos=stemMusic.currentTime||audio.currentTime||0;
+  var wasPlaying=wantPlay&&!stemMusic.paused;
+  vrActive=false;vrTrackId=null;
+  vrStopStems();
+  $("vrBtn").classList.remove("on");$("vrBtn").setAttribute("aria-pressed","false");
+  if(restoreMain&&cur>=0){
+    try{audio.currentTime=pos;}catch(e){}
+    if(wasPlaying){wantPlay=true;tryPlay(playGen);}
+  }
+  updatePlayIcon();
+}
+function vrStartStems(vocalBlob,musicBlobs){
+  vrEnsureGraph();
+  var pos=audio.currentTime||0,wasPlaying=!audio.paused;
+  vrStopStems();
+  stemExtra.forEach(function(a){if(a._url)URL.revokeObjectURL(a._url);});
+  stemExtra=[];
+  stemVocal.src=URL.createObjectURL(vocalBlob);
+  stemMusic.src=URL.createObjectURL(musicBlobs[0]);
+  for(var i=1;i<musicBlobs.length;i++){
+    var a=document.createElement("audio");a.preload="auto";a.playsInline=true;
+    a._url=URL.createObjectURL(musicBlobs[i]);a.src=a._url;
+    if(actx&&vrMusicGain){try{actx.createMediaElementSource(a).connect(vrMusicGain);}catch(e){}}
+    stemExtra.push(a);
+  }
+  vrActive=true;vrTrackId=tracks[cur]?tracks[cur].id:null;
+  audio.pause();
+  var all=[stemMusic,stemVocal].concat(stemExtra);
+  all.forEach(function(a){try{a.currentTime=pos;}catch(e){}});
+  vrApplyGains();
+  if(wasPlaying||wantPlay){
+    wantPlay=true;
+    all.forEach(function(a){var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});});
+  }
+  if(vrSyncTimer)clearInterval(vrSyncTimer);
+  vrSyncTimer=setInterval(function(){
+    if(!vrActive||stemMusic.paused)return;
+    [stemVocal].concat(stemExtra).forEach(function(a){
+      if(Math.abs(a.currentTime-stemMusic.currentTime)>0.3){try{a.currentTime=stemMusic.currentTime;}catch(e){}}
+    });
+  },600);
+  $("vrBtn").classList.add("on");$("vrBtn").setAttribute("aria-pressed","true");
+  setStatus(t("vrReady"));
+  updatePlayIcon();
+}
+function vrPollJob(provider,jobId,hash,tries){
+  return fetch(API_BASE+"/api/player/vr/job?provider="+encodeURIComponent(provider)+"&jobId="+encodeURIComponent(jobId)+"&hash="+encodeURIComponent(hash))
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(j&&j.ok&&j.done)return j;
+      if(j&&j.ok&&!j.done&&tries<60){
+        return new Promise(function(res){setTimeout(res,5000);}).then(function(){return vrPollJob(provider,jobId,hash,tries+1);});
+      }
+      throw new Error((j&&j.error)||"split failed");
+    });
+}
+function vrEnable(){
+  if(cur<0||!tracks[cur]){setStatus(t("vrPick"));return;}
+  if(vrBusy)return;
+  var tr=tracks[cur];
+  vrBusy=true;setStatus(t("vrWorking"));
+  fileHash(tr.blob).then(function(hash){
+    return stemsDbGet(hash).then(function(cached){
+      if(cached&&cached.vocal&&cached.music&&cached.music.length){
+        vrBusy=false;vrStartStems(cached.vocal,cached.music);return null;
+      }
+      return blobToB64(tr.blob).then(function(b64){
+        return apiPost("/api/player/vr/split",{deviceId:deviceId,hash:hash,filename:tr.name+".mp3",data:b64},120000);
+      }).then(function(j){
+        if(j&&j.quota){vrQuota=j.quota;vrQuotaText();}
+        if(j&&j.ok&&j.stems)return j;
+        if(j&&j.code==="split_timeout"&&j.provider&&j.jobId)return vrPollJob(j.provider,j.jobId,hash,0);
+        if(j&&j.needUpgrade){$("vrUpgradeBtn").hidden=false;$("vrUpgradeBtn").textContent=t("vrUpgrade");setStatus(t("vrQuotaOut"));throw new Error("quota");}
+        throw new Error((j&&j.error)||"split failed");
+      }).then(function(j){
+        var st=j.stems;
+        return Promise.all([fetchBlob(st.vocalsUrl)].concat(st.musicUrls.map(fetchBlob))).then(function(blobs){
+          var vocal=blobs[0],music=blobs.slice(1);
+          return stemsDbPut({hash:hash,vocal:vocal,music:music,at:Date.now()}).then(function(){
+            vrBusy=false;vrStartStems(vocal,music);
+          });
+        });
+      });
+    });
+  }).catch(function(e){
+    vrBusy=false;
+    if(e&&e.message!=="quota")setStatus(t("vrFail"));
+  });
+}
+$("vrBtn").addEventListener("click",function(){
+  var panel=$("vrPanel");
+  if(vrActive){vrExit(true);panel.hidden=true;return;}
+  panel.hidden=!panel.hidden;
+  if(!panel.hidden){vrRefreshQuota();if(cur>=0)vrEnable();}
+});
+$("vrSlider").addEventListener("input",function(){
+  vrApplyGains();
+  if(!vrActive&&cur>=0&&(parseInt(this.value,10)||0)>0)vrEnable();
+});
+$("vrUpgradeBtn").addEventListener("click",function(){$("upgradeSheet").hidden=false;});
+$("upClose").addEventListener("click",function(){$("upgradeSheet").hidden=true;});
+$("upSend").addEventListener("click",function(){
+  var email=$("upEmail").value.trim(),file=$("upReceipt").files&&$("upReceipt").files[0];
+  if(!email||!file){$("upStatus").textContent=t("upNeed");return;}
+  $("upStatus").textContent=t("vrWorking");
+  blobToB64(file).then(function(b64){
+    return apiPost("/api/public/purchase-receipt",{email:email,filename:file.name,data:b64},60000);
+  }).then(function(rd){
+    if(!rd||!rd.ok||!rd.url)throw new Error((rd&&rd.error)||"receipt failed");
+    return apiPost("/api/player/upgrade/request",{deviceId:deviceId,email:email,method:"khqr",receiptUrl:rd.url},60000);
+  }).then(function(j){
+    if(j&&(j.ok||j.alreadySent)){$("upStatus").textContent=t("upSent");vrRefreshQuota();}
+    else $("upStatus").textContent=(j&&j.error)||t("vrFail");
+  }).catch(function(e){$("upStatus").textContent=(e&&e.message)||t("vrFail");});
+});
+stemMusic.addEventListener("timeupdate",function(){
+  if(!vrActive||seeking)return;
+  var d=stemMusic.duration||0,pct=d?(stemMusic.currentTime/d*1000):0;
+  seek.value=pct;seek.style.setProperty("--fill",(pct/10)+"%");
+  curTime.textContent=fmt(stemMusic.currentTime);
+});
+stemMusic.addEventListener("ended",function(){
+  if(!vrActive)return;
+  vrExit(false);
+  var n=nextIndex(true);
+  if(n>=0)playAt(n,true);else{wantPlay=false;updatePlayIcon();}
+});
+stemMusic.addEventListener("play",function(){if(vrActive)updatePlayIcon();});
+stemMusic.addEventListener("pause",function(){if(vrActive)updatePlayIcon();});
 
 /* ---------- theme ---------- */
 function applyTheme(v){
