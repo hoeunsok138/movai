@@ -1360,7 +1360,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   </div>
   <div class="player-err" id="pErr" hidden></div>
 </div>
-<audio id="au" preload="none"></audio>
+<audio id="au" preload="auto"></audio>
 <div class="stem-panel-veil" id="stemPanelVeil" hidden>
   <div class="stem-panel" id="stemPanel" role="dialog" aria-label="Stem panel">
     <div class="stem-panel-hdr">
@@ -1595,8 +1595,8 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   // Playback URL: strip fl_attachment (Cloudinary makes it a download link).
   function playUrl(u){
     var s = String(u || "");
-    s = s.replace(/,fl_attachment/g, "").replace(/fl_attachment,/g, "");
-    s = s.replace(/\/fl_attachment\//g, "/");
+    s = s.replace(/,fl_attachment(?::[^,\/]*)?/g, "").replace(/fl_attachment(?::[^,\/]*)?,/g, "");
+    s = s.replace(/\/fl_attachment(?::[^\/]*)?\//g, "/");
     s = s.replace(/([?&])fl_attachment=[^&]*&/g, "$1");
     s = s.replace(/([?&])fl_attachment=[^&]*$/, "");
     return s;
@@ -4430,7 +4430,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     return urls;
   }
   function playWithUrls(urls){
-    playUrls = urls; playUrlIdx = 0; playTriedSrc = "";
+    playUrls = urls; playUrlIdx = 0; playTriedSrc = ""; stallTries = 0; lastProgressAt = Date.now(); lastProgressPos = -1;
     if (!urls.length) return false;
     au.src = urls[0];
     try { au.currentTime = 0; } catch (e) {}
@@ -4553,6 +4553,43 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   au.addEventListener("playing", function(){ clearPlayErr(); });
   au.addEventListener("error", function(){ onPlayFailed(au.error); syncPlayBtn(); });
   au.addEventListener("ended", playEnded);
+  /* Stall recovery (owner 2026-12-15: song plays only the beginning
+     then stops on iPhone): if playback stalls (waiting/stalled, or no
+     timeupdate progress while not paused), reload the same URL and
+     resume at the exact position. Max 6 recoveries per song. */
+  var stallTimer = null, stallTries = 0, lastProgressAt = 0, lastProgressPos = -1;
+  function stallRecover(){
+    if (playerEl.hidden || au.paused || au.ended) return;
+    if (stallTries >= 6) { showPlayErr(au.error); syncPlayBtn(); return; }
+    stallTries++;
+    var pos = au.currentTime || 0;
+    var src = playUrls[playUrlIdx] || au.src;
+    if (!src) return;
+    au.src = src;
+    try { au.load(); } catch (e) {}
+    var onMeta = function(){
+      au.removeEventListener("loadedmetadata", onMeta);
+      try { if (pos > 0 && isFinite(au.duration) && pos < au.duration) au.currentTime = pos; } catch (e) {}
+      var pr = au.play(); if (pr && pr.catch) pr.catch(function(){});
+    };
+    au.addEventListener("loadedmetadata", onMeta);
+    var pr2 = au.play(); if (pr2 && pr2.catch) pr2.catch(function(){});
+  }
+  function stallArm(){
+    if (stallTimer) clearTimeout(stallTimer);
+    stallTimer = setTimeout(stallRecover, 4000);
+  }
+  au.addEventListener("waiting", stallArm);
+  au.addEventListener("stalled", stallArm);
+  au.addEventListener("playing", function(){ if (stallTimer) clearTimeout(stallTimer); lastProgressAt = Date.now(); lastProgressPos = au.currentTime || 0; });
+  au.addEventListener("timeupdate", function(){
+    var p = au.currentTime || 0;
+    if (p > lastProgressPos + 0.25) { lastProgressPos = p; lastProgressAt = Date.now(); if (stallTimer) clearTimeout(stallTimer); }
+  });
+  setInterval(function(){
+    if (playerEl.hidden || au.paused || au.ended || !au.src) return;
+    if (lastProgressAt && Date.now() - lastProgressAt > 6000) { lastProgressAt = Date.now(); stallRecover(); }
+  }, 2000);
 
   /* ---- Cross-page now-playing (auto-resume) ----
      One shared record in localStorage carries the song now playing on ANY
@@ -4867,7 +4904,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261215a" defer></script>
+<script src="/movai-new-design.js?v=20261215g" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */

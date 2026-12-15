@@ -313,6 +313,29 @@
     audio.addEventListener('pause', function () { updatePlayButton(); saveState(true); });
     audio.addEventListener('timeupdate', function () { saveState(false); });
     audio.addEventListener('ended', function () { updatePlayButton(); saveState(true); });
+    /* Stall recovery: song stops after the beginning on iPhone ->
+       reload same URL, resume at exact position (max 6 tries). */
+    var stallTimer = null, stallTries = 0, lastProgAt = 0, lastProgPos = -1;
+    function stallRecover() {
+      safe(function () {
+        if (!current || audio.paused || audio.ended) return;
+        if (stallTries >= 6) { updatePlayButton(); return; }
+        stallTries++;
+        loadUrl(urlIndex, audio.currentTime || 0, true);
+      });
+    }
+    function stallArm() { if (stallTimer) clearTimeout(stallTimer); stallTimer = setTimeout(stallRecover, 4000); }
+    audio.addEventListener('waiting', stallArm);
+    audio.addEventListener('stalled', stallArm);
+    audio.addEventListener('playing', function () { if (stallTimer) clearTimeout(stallTimer); lastProgAt = Date.now(); lastProgPos = audio.currentTime || 0; });
+    audio.addEventListener('timeupdate', function () {
+      var p = audio.currentTime || 0;
+      if (p > lastProgPos + 0.25) { lastProgPos = p; lastProgAt = Date.now(); if (stallTimer) clearTimeout(stallTimer); }
+    });
+    window.setInterval(function () {
+      if (!current || audio.paused || audio.ended || !audio.src) return;
+      if (lastProgAt && Date.now() - lastProgAt > 6000) { lastProgAt = Date.now(); stallRecover(); }
+    }, 2000);
     audio.addEventListener('error', function () {
       safe(function () {
         if (!current) return;
