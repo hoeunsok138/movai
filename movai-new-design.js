@@ -185,6 +185,9 @@
   var urlIndex = 0;
   var pendingSeek = null; /* seconds to seek to once metadata arrives */
   var closedByUser = false; /* X pressed: never resurrect on this page */
+  var miniGen = 0;        /* bumped per intentional load; stale aborts ignored */
+  var wantPlayMini = false;
+  var abortRetriesMini = 0;
   var lastSave = 0;
 
   function setBodyPlayerClass(on) {
@@ -223,13 +226,23 @@
     if (mini.subEl) mini.subEl.textContent = playing ? 'Now playing' : 'Paused';
   }
 
-  function tryPlay() {
+  function tryPlay(gen) {
     if (!mini) return;
+    if (typeof gen !== 'number') gen = miniGen;
     safe(function () {
       var p = mini.audio.play();
       if (p && typeof p.catch === 'function') {
-        /* Autoplay refused: stay visible in the paused state; one tap plays. */
-        p.catch(function () { updatePlayButton(); });
+        p.catch(function (err) {
+          if (gen !== miniGen) return; /* stale load interrupted by a newer one */
+          if (err && err.name === 'AbortError' && wantPlayMini && abortRetriesMini < 4) {
+            /* Our own load() interrupted play(): silently retry same URL. */
+            abortRetriesMini++;
+            setTimeout(function () { if (gen === miniGen && wantPlayMini && mini.audio.paused) tryPlay(gen); }, 350);
+            return;
+          }
+          /* Autoplay refused: stay visible in the paused state; one tap plays. */
+          updatePlayButton();
+        });
       }
     });
   }
@@ -238,10 +251,12 @@
     if (!mini || !current) return;
     urlIndex = index;
     pendingSeek = (typeof seekTo === 'number' && seekTo > 0) ? seekTo : null;
+    wantPlayMini = !!autoplay;
+    abortRetriesMini = 0;
+    var gen = ++miniGen;
     safe(function () {
       mini.audio.src = current.urls[index];
-      mini.audio.load();
-      if (autoplay) tryPlay();
+      if (autoplay) tryPlay(gen);
     });
     updatePlayButton();
   }
@@ -289,8 +304,10 @@
       safe(function () {
         if (audio.paused || audio.ended) {
           if (audio.ended) { try { audio.currentTime = 0; } catch (e) {} }
-          tryPlay();
+          wantPlayMini = true; abortRetriesMini = 0;
+          tryPlay(miniGen);
         } else {
+          wantPlayMini = false;
           audio.pause();
         }
       });
@@ -346,6 +363,9 @@
     audio.addEventListener('error', function () {
       safe(function () {
         if (!current) return;
+        if (audio.error && audio.error.code === 1) return; /* MEDIA_ERR_ABORTED:
+           our own src change interrupted the old load - not a dead URL,
+           never advance the candidate for it */
         /* A dead URL must not kill the song: try the next one, same spot. */
         var pos = (typeof audio.currentTime === 'number' && audio.currentTime > 0)
           ? audio.currentTime : (current.currentTime || 0);
@@ -381,6 +401,7 @@
   }
 
   function hideMini(stopAudio) {
+    wantPlayMini = false; miniGen++;
     safe(function () {
       if (mini) {
         if (stopAudio) { try { mini.audio.pause(); } catch (e) {} }

@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261215i">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261216a">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -4358,8 +4358,22 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (d && d.ok === true && Array.isArray(d.items)) {
+          /* Background refresh must never interrupt the player: keep the
+             playing song's identity across the list swap (index may move),
+             and never touch the audio element here. */
+          var keepId = (cur >= 0 && songs[cur]) ? String(songs[cur].id || songs[cur].audioId || "") : "";
+          var keepUrl = (cur >= 0 && songs[cur]) ? playUrl(songUrl(songs[cur]) || "") : "";
           songs = filterSongs(d.items, d.deletedIds, d.deletedUrls);
+          if (keepId || keepUrl) {
+            var found = -1;
+            for (var i2 = 0; i2 < songs.length; i2++) {
+              if ((keepId && String(songs[i2].id || songs[i2].audioId || "") === keepId) ||
+                  (keepUrl && playUrl(songUrl(songs[i2]) || "") === keepUrl)) { found = i2; break; }
+            }
+            if (found >= 0) cur = found;
+          }
           renderList();
+          if (cur >= 0) markPlaying();
           crossMatchList(); /* a cross-page song may now match the fresh list */
           retroScanMissingSongs(false); /* Auto-Repair: older generations with a missing song */
           return;
@@ -4403,8 +4417,11 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     if (code === 1 || name === "AbortError") return t("playErrAborted");
     return "";
   }
+  function isAbortErr(err){
+    return !!err && (err.name === "AbortError" || err.code === 1);
+  }
   function showPlayErr(err){
-    if (!pErr) return;
+    if (!pErr || isAbortErr(err)) return; /* our own reload: never shown */
     var r = playErrReason(err);
     pErr.textContent = t("playFail") + (r ? " · " + r : "");
     pErr.hidden = false;
@@ -4431,6 +4448,16 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   var playUrls = [];   // candidates for the song now playing
   var playUrlIdx = 0;  // index into playUrls loaded in <audio>
   var playTriedSrc = ""; // src already advanced past by onPlayFailed
+  /* Abort race guard (owner 2026-12-16: "Could not play · aborted"):
+     every intentional src load bumps playGen. A play() rejection or
+     error from an older load is stale and ignored entirely - it must
+     never show, never advance the candidate, never reset the player.
+     wantPlay = user intent; AbortError while wantPlay silently
+     retries the SAME candidate (it was interrupted, not proven bad). */
+  var playGen = 0;
+  var wantPlay = false;
+  var abortRetries = 0;
+  var snapPlayerRestored = false;
   function songPlayUrls(it){
     var urls = [];
     function push(u){ u = playUrl(u); if (u && urls.indexOf(u) < 0) urls.push(u); }
@@ -4454,29 +4481,49 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     });
     return urls;
   }
+  function tryPlayGen(gen){
+    var srcNow = au.src;
+    var pr;
+    try { pr = au.play(); } catch (err) { onPlayFailed(err, srcNow, gen); return; }
+    if (pr && pr.catch) pr.then(function(){ if (gen === playGen) { clearPlayErr(); syncPlayBtn(); } })
+      .catch(function(err){ onPlayFailed(err, srcNow, gen); });
+  }
   function playWithUrls(urls){
     playUrls = urls; playUrlIdx = 0; playTriedSrc = ""; stallTries = 0; lastProgressAt = Date.now(); lastProgressPos = -1;
     if (!urls.length) return false;
+    wantPlay = true; abortRetries = 0;
+    var gen = ++playGen;
     au.src = urls[0];
-    try { au.currentTime = 0; } catch (e) {}
-    var srcNow = au.src;
-    au.play().then(function(){ clearPlayErr(); syncPlayBtn(); }).catch(function(err){ onPlayFailed(err, srcNow); });
+    tryPlayGen(gen);
     return true;
   }
-  function onPlayFailed(err, failedSrc){
+  function onPlayFailed(err, failedSrc, gen){
+    if (gen && gen !== playGen) return; /* stale load interrupted by a newer one */
     if (playerEl.hidden) return;
+    if (isAbortErr(err)) {
+      /* Interrupted by our own load()/src change - the candidate is not
+         bad. Silently retry the same one; never show "aborted". */
+      if (wantPlay && abortRetries < 4) {
+        abortRetries++;
+        var g = playGen;
+        setTimeout(function(){ if (g === playGen && wantPlay && !playerEl.hidden && au.paused) tryPlayGen(g); }, 350);
+      }
+      syncPlayBtn();
+      return;
+    }
     if (snapRestoring) { syncPlayBtn(); return; } // Round 4 (J): silent during restore
     var failed = failedSrc || au.src || "";
     if (failed && failed === playTriedSrc) return; // same dead URL, reported twice
     if (playUrlIdx + 1 < playUrls.length) {
       playTriedSrc = failed;
       playUrlIdx++;
+      abortRetries = 0;
+      var gen2 = ++playGen;
       au.src = playUrls[playUrlIdx];
-      try { au.load(); } catch (e) {}
-      var srcNow = au.src;
-      au.play().then(function(){ clearPlayErr(); syncPlayBtn(); }).catch(function(e2){ onPlayFailed(e2, srcNow); });
+      tryPlayGen(gen2);
       return;
     }
+    wantPlay = false;
     showPlayErr(err); syncPlayBtn();
   }
   function playSong(i){
@@ -4550,19 +4597,14 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     snapRestoring = false; // a real tap ends the quiet restore window
     if (au.paused) {
       clearPlayErr();
-      if (au.error && playUrls.length) {
-        /* Retry from the first URL - a tap retries the whole list. */
-        playUrlIdx = 0; playTriedSrc = "";
-        au.src = playUrls[0];
-        try { au.load(); } catch (e) {}
-      } else if (au.error && cur >= 0 && cur < songs.length) {
-        playWithUrls(songPlayUrls(songs[cur]));
-        syncPlayBtn();
-        return;
+      wantPlay = true; abortRetries = 0;
+      if (au.error && !isAbortErr(au.error)) {
+        /* Real failure: a tap retries the whole candidate list fresh. */
+        var urls = playUrls.length ? playUrls : (cur >= 0 && cur < songs.length ? songPlayUrls(songs[cur]) : []);
+        if (urls.length) { playWithUrls(urls); syncPlayBtn(); return; }
       }
-      var srcNow = au.src;
-      au.play().then(function(){ clearPlayErr(); syncPlayBtn(); }).catch(function(err){ onPlayFailed(err, srcNow); });
-    } else { au.pause(); }
+      tryPlayGen(playGen);
+    } else { wantPlay = false; au.pause(); }
     syncPlayBtn();
   });
   pNext.addEventListener("click", playNext);
@@ -4570,13 +4612,17 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     snapRestoring = false;
     nowPlayOff = true; // closed on purpose: no other page may bring it back
     try { localStorage.removeItem(NOWPLAY_KEY); } catch (e) {}
+    wantPlay = false; playGen++; /* pending play() rejection becomes stale */
     au.pause(); au.removeAttribute("src"); au.load();
     cur = -1; playerEl.hidden = true; document.body.classList.remove("player-on"); markPlaying(); clearPlayErr();
   });
   au.addEventListener("play", syncPlayBtn);
   au.addEventListener("pause", syncPlayBtn);
   au.addEventListener("playing", function(){ clearPlayErr(); });
-  au.addEventListener("error", function(){ onPlayFailed(au.error); syncPlayBtn(); });
+  au.addEventListener("error", function(){
+    if (isAbortErr(au.error)) return; /* our own src change interrupted the old load */
+    onPlayFailed(au.error, au.src, playGen); syncPlayBtn();
+  });
   au.addEventListener("ended", playEnded);
   /* Stall recovery (owner 2026-12-15: song plays only the beginning
      then stops on iPhone): if playback stalls (waiting/stalled, or no
@@ -4594,15 +4640,18 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     if (stallTries > 2 && playUrlIdx + 1 < playUrls.length) { playUrlIdx++; stallTries = 1; }
     var src = playUrls[playUrlIdx] || au.src;
     if (!src) return;
+    wantPlay = true;
+    var gen = ++playGen; /* the interrupted load's abort is now stale */
     au.src = src;
-    try { au.load(); } catch (e) {}
-    var onMeta = function(){
-      au.removeEventListener("loadedmetadata", onMeta);
+    var resumed = false;
+    var resume = function(){
+      if (resumed || gen !== playGen) return; resumed = true;
+      au.removeEventListener("loadedmetadata", resume);
       try { if (pos > 0 && isFinite(au.duration) && pos < au.duration) au.currentTime = pos; } catch (e) {}
-      var pr = au.play(); if (pr && pr.catch) pr.catch(function(){});
+      tryPlayGen(gen);
     };
-    au.addEventListener("loadedmetadata", onMeta);
-    var pr2 = au.play(); if (pr2 && pr2.catch) pr2.catch(function(){});
+    au.addEventListener("loadedmetadata", resume);
+    setTimeout(resume, 5000); /* metadata never came: still try to play */
   }
   function stallArm(){
     if (stallTimer) clearTimeout(stallTimer);
@@ -4705,7 +4754,9 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     syncModeBtns();
     playUrls = urls; playUrlIdx = 0; playTriedSrc = "";
     snapRestoring = true;
+    wantPlay = !!r.wasPlaying;
     var myGen = ++restoreGen;
+    playGen++;
     au.src = urls[0];
     var wantTime = (typeof r.currentTime === "number" && r.currentTime > 0) ? r.currentTime : 0;
     var seeked = false;
@@ -4733,6 +4784,8 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   function crossResume(){
     if (crossDone) return;
     crossDone = true;
+    if (snapPlayerRestored) return; /* own snapshot already loaded the player;
+       loading again from the shared record only aborts the first load */
     var r = nowPlayLoad();
     if (!r) return;
     if (ownSnapAt && r.savedAt <= ownSnapAt) return; /* own snapshot is newer - it already restored */
@@ -4852,7 +4905,10 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     playUrls = songPlayUrls(song); playUrlIdx = 0; playTriedSrc = "";
     if (!playUrls.length) return;
     snapRestoring = true;
+    snapPlayerRestored = true;
+    wantPlay = !!p.wasPlaying;
     var myGen = ++restoreGen;
+    playGen++;
     nowPlayOff = false;
     au.src = playUrls[0];
     var wantTime = (typeof p.currentTime === "number" && p.currentTime > 0) ? p.currentTime : 0;
@@ -4933,7 +4989,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261215i" defer></script>
+<script src="/movai-new-design.js?v=20261216a" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
