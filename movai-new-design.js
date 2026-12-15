@@ -321,6 +321,13 @@
         if (!current || audio.paused || audio.ended) return;
         if (stallTries >= 6) { updatePlayButton(); return; }
         stallTries++;
+        /* Same URL stalled twice: switch to next candidate instead of
+           reloading a stalling link forever. */
+        if (stallTries > 2 && current && urlIndex + 1 < current.urls.length) {
+          loadUrl(urlIndex + 1, audio.currentTime || 0, true);
+          stallTries = 1;
+          return;
+        }
         loadUrl(urlIndex, audio.currentTime || 0, true);
       });
     }

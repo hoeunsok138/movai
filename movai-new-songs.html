@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261215f">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261215i">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -2052,18 +2052,18 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   /* ---- history save (THE FIX for "My Songs = 0") ----
      Each finished song is POSTed to /api/public/history the moment it
      finishes, one song at a time — this page reads exactly that history. */
-  function songStoreUrl(url, title){
+  function songStoreUrl(url, title, duration){
     if (!/^https:/i.test(url) || url.indexOf("res.cloudinary.com") >= 0 || url.indexOf("/uploads/") >= 0) {
       return Promise.resolve(url);
     }
-    return apiPost("/api/public/song-store", { url: url, title: title || "" }, 60000).then(function(j){
+    return apiPost("/api/public/song-store", { url: url, title: title || "", duration: Number(duration) || 0 }, 60000).then(function(j){
       if (j && j.ok && j.url) return j.url;
       return url;
     }).catch(function(){ return url; });
   }
   function saveSongToHistory(song, meta){
     var id = "gen_" + meta.jobId + "_" + meta.idx;
-    return songStoreUrl(song.url, song.title || meta.title || "").then(function(permUrl){
+    return songStoreUrl(song.url, song.title || meta.title || "", song.duration).then(function(permUrl){
       var item = {
         id: id, type: "song", mode: "song", url: permUrl,
         title: song.title || meta.title || t("untitled"),
@@ -4435,6 +4435,15 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     var urls = [];
     function push(u){ u = playUrl(u); if (u && urls.indexOf(u) < 0) urls.push(u); }
     if (it) { push(songUrl(it)); push(it.streamUrl); push(it.audioUrl); push(it.permanentMp3Url); }
+    /* Original stored file (no ac_mp3/br transform) as extra candidate:
+       a fresh derived transcode can stall on iPhone while the original
+       asset streams fine. */
+    urls.slice().forEach(function(u){
+      if (u.indexOf("res.cloudinary.com") >= 0) {
+        var orig = u.replace(/\/upload\/[^\/]*ac_mp3[^\/]*\//, "/upload/");
+        if (orig !== u) push(orig);
+      }
+    });
     /* Stored Cloudinary copy first, provider temporary link last:
        history rows saved before the permanent copy existed may carry
        the provider URL in url with the Cloudinary copy in streamUrl. */
@@ -4873,7 +4882,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     return true;
   }
 
-  if (snapRestore()) { crossResume(); } else { loadSongs(); crossResume(); }
+  if (snapRestore()) { crossResume(); loadSongsQuiet(); } else { loadSongs(); crossResume(); }
   checkSharedSong();
 })();
 </script>
@@ -4924,7 +4933,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261215h" defer></script>
+<script src="/movai-new-design.js?v=20261215i" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
