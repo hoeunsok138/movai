@@ -2149,6 +2149,12 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           er.className = "c-err";
           er.textContent = job.failMsg || t("genFailed");
           sub.appendChild(er);
+          var disF = document.createElement("button");
+          disF.type = "button";
+          disF.className = "minibtn";
+          disF.textContent = "Dismiss";
+          disF.addEventListener("click", function(){ removePending(job); renderCreating(); });
+          acts.appendChild(disF);
           row.appendChild(acts);
         } else if (job.state === "partial") {
           /* One song arrived, the other did not — the row says so, with
@@ -2470,14 +2476,25 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
        sure every recovered song appears even if its speech is cut. */
     retroScanMissingSongs(true);
   };
+  /* A failed creation must STAY on screen with the provider's own
+     reason (copyright / sensitive words / …) until the user dismisses
+     it — it used to be removed in the same tick, so the reason was
+     never seen. The robot says the real reason too. */
+  function failJob(job, msg){
+    job.state = "failed";
+    job.failMsg = msg || t("genFailed");
+    savePendingGens(email, pendingJobs);
+    renderCreating();
+    try {
+      var ar = arRobot();
+      if (ar && ar.robotSpeak) ar.robotSpeak([job.failMsg], { kind: "info" });
+    } catch (e) {}
+  }
   function pollJob(job){
     if (job.state !== "creating") return;
     if (Date.now() - (job.startedAt || Date.now()) > 10 * 60 * 1000) {
       apiPost("/api/gen/song/timeout", { provider: "suno", jobId: job.jobId }, 30000).catch(function(){});
-      job.state = "failed";
-      job.failMsg = t("genTimeout");
-      removePending(job);
-      renderCreating();
+      failJob(job, t("genTimeout"));
       return;
     }
     // POST /api/gen/song/status {provider, jobId} every 5s
@@ -2485,14 +2502,14 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
       if (job.state !== "creating") return;
       if (!j) { setTimeout(function(){ pollJob(job); }, 5000); return; }
       if (j.ok === false) {
-        job.state = "failed"; job.failMsg = cleanErr(j.error);
-        removePending(job); renderCreating(); return;
+        failJob(job, cleanErr(j.failReason || j.error));
+        return;
       }
       var st = String(j.status || j.state || "").toLowerCase();
       job.stage = String(j.providerStatus || j.status || "working");
       if (st === "failed" || st === "error") {
-        job.state = "failed"; job.failMsg = cleanErr(j.error);
-        removePending(job); renderCreating(); return;
+        failJob(job, cleanErr(j.failReason || j.error));
+        return;
       }
       /* Task-level missing list from the server (only present when a
          song is missing/unrecoverable) — its reason is the honest one
@@ -4642,7 +4659,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           job.state = "creating";
           job.recoveryChecked = false;
         }
-      } else {
+      } else if (job.state !== "failed") {
         job.state = "creating";
       }
     });
