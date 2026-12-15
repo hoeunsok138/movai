@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261216c">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261216d">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -2352,7 +2352,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           var idx = idxs[0];
           var slot = job.slots[idx];
           slot.url = s.url; slot.streamUrl = s.streamUrl || ""; slot.title = s.title || job.title;
-          slot.audioId = s.audioId || ""; slot.taskId = s.taskId || ""; slot.image = s.image || "";
+          slot.audioId = s.audioId || ""; slot.duration = Number(s.duration) || 0; slot.taskId = s.taskId || ""; slot.image = s.image || "";
           slot.done = true;
           finishedUrls[playUrl(s.url)] = true;
           /* Save now, but do NOT refresh the list yet — the song must
@@ -2649,6 +2649,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
         slot.streamUrl = s.streamUrl || "";
         slot.title = s.title || job.title;
         slot.audioId = s.audioId;
+        slot.duration = Number(s.duration) || 0;
         slot.taskId = s.taskId;
         slot.image = s.image;
         slot.done = true;
@@ -2688,6 +2689,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
            Removing it first made finished songs vanish whenever the
            history save/refresh had not landed yet. */
         job.state = "done";
+        if (!job.doneAt) job.doneAt = Date.now();
         savePendingGens(email, pendingJobs);
         job.slots.forEach(function(slot, i){
           if (slot.done && slot.url && !slot.saved) {
@@ -4420,6 +4422,64 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
       else setTimeout(run, 1200);
     } catch (e) {}
   }
+
+  /* ---- merge-confirm twin matching (stuck done rows, owner
+     2026-12-16) ----
+     A done creating row clears ONLY when its song is provably in
+     server history — but history rows do not always carry the
+     gen_<jobId>_<idx> id: server recovery/ensure writes its own ids,
+     and older saves may differ. Matching by that id alone left the
+     two "done" rows stuck on top forever while their songs sat in
+     the list below. Match a slot to a DISTINCT history row by, in
+     order: stable id, audioId, taskId == jobId, audio URL (any of
+     url/streamUrl/permanent, transform/query-insensitive), then
+     title + duration, then — only for a done row older than 2 min —
+     title alone. No twin, no clear: never-disappear still holds. */
+  function normTitleKey(v){
+    return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  function normUrlKey(u){
+    var s = playUrl(String(u || "")).split("?")[0].split("#")[0];
+    /* Cloudinary: drop the transform segment so derived/original/
+       attachment variants of one asset compare equal. */
+    s = s.replace(/(res\.cloudinary\.com\/[^/]+\/(?:video|image)\/upload\/)((?:[a-z]{1,3}_[^,/]+,?)+\/)?(v\d+\/)?/i, "$1");
+    return s.toLowerCase();
+  }
+  function slotHistoryTwin(job, slot, idx, items, claimed){
+    if (!slot || !slot.done || !slot.url) return true; /* nothing to confirm */
+    var wantId = "gen_" + job.jobId + "_" + idx;
+    var slotUrls = {};
+    [slot.url, slot.streamUrl].forEach(function(u){ if (u) slotUrls[normUrlKey(u)] = true; });
+    var slotTitle = normTitleKey(slot.title || job.title);
+    var slotDur = Number(slot.duration) || 0;
+    var aged = Date.now() - (job.doneAt || job.startedAt || Date.now()) > 2 * 60 * 1000;
+    var tiers = [
+      function(it){ return String(it.id || "") === wantId; },
+      function(it){ return !!(slot.audioId && it.audioId && String(it.audioId) === String(slot.audioId)); },
+      function(it){ return !!(job.jobId && it.taskId && String(it.taskId) === String(job.jobId)); },
+      function(it){
+        return [it.url, it.streamUrl, it.permanentMp3Url].some(function(u){
+          return u && slotUrls[normUrlKey(u)];
+        });
+      },
+      function(it){
+        return !!(slotTitle && normTitleKey(it.title) === slotTitle &&
+          slotDur > 0 && Number(it.duration) > 0 &&
+          Math.abs(Number(it.duration) - slotDur) <= 3);
+      },
+      function(it){
+        return !!(aged && slotTitle && normTitleKey(it.title) === slotTitle && songUrl(it));
+      }
+    ];
+    for (var tI = 0; tI < tiers.length; tI++) {
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it || claimed[i] || !isSongItem(it)) continue;
+        if (tiers[tI](it)) { claimed[i] = true; return true; }
+      }
+    }
+    return false;
+  }
   function loadSongs(quiet){
     email = getEmail();
     if (!email) { showSignIn(); return; }
@@ -4443,16 +4503,15 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           var keepId = (cur >= 0 && songs[cur]) ? String(songs[cur].id || songs[cur].audioId || "") : "";
           var keepUrl = (cur >= 0 && songs[cur]) ? playUrl(songUrl(songs[cur]) || "") : "";
           /* Merge-confirm: a done creating row is removed ONLY when
-             server history now contains its stable ids. Until then it
+             server history contains its song (twin match). Until then it
              stays visible above the list — a created song never
              disappears between "done" and history landing. */
-          var histIds = {};
-          d.items.forEach(function(it){ if (it && it.id) histIds[String(it.id)] = true; });
           var beforePending = pendingJobs.length;
+          var claimedHist = {};
           pendingJobs = pendingJobs.filter(function(job){
             if (!job || job.state !== "done") return true;
             var allIn = (job.slots || []).every(function(slot, i){
-              return !slot || !slot.done || !slot.url || histIds["gen_" + job.jobId + "_" + i];
+              return slotHistoryTwin(job, slot, i, d.items, claimedHist);
             });
             return !allIn;
           });
@@ -5101,7 +5160,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261216c" defer></script>
+<script src="/movai-new-design.js?v=20261216d" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
