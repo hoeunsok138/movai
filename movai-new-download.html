@@ -656,7 +656,7 @@ html[data-theme="light"] .dl-plat{color:#0891b2}
   .dl-sec{padding:24px}
 }
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261212m">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261215b">
 <style>
 /* ===== PAGE CLEANUP 2026-12-12 (Download) — page-specific only, loaded after
    shared /movai-new-design.css. Single header (old back/language/theme
@@ -837,6 +837,20 @@ body.mnd-has-player #movai-ar-robot{bottom:calc(176px + env(safe-area-inset-bott
         <div class="note dl-note" id="dlRowNote"></div>
         <button class="btn-create dl-bigdl" id="dlDownloadBtn" type="button" data-i18n="dlDownload" disabled>Download</button>
       </div>
+    </div>
+    <div class="pkg v2m-pkg" id="v2mPkg" style="margin-top:14px">
+      <div style="font-weight:700;font-size:16px;margin-bottom:4px">Video to MP3</div>
+      <div class="note">Upload a video from your phone (MP4 / MOV, up to 10 minutes / 200 MB) and convert it to MP3. Conversion happens on your phone — the video is never uploaded.</div>
+      <input type="file" id="v2mFileInput" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
+      <div class="v2m-actions">
+        <button class="minibtn" id="v2mPickBtn" type="button">Upload Video</button>
+        <button class="minibtn" id="v2mConvertBtn" type="button" hidden>Convert to MP3</button>
+        <a class="minibtn" id="v2mDownloadBtn" href="#" download hidden>Download MP3</a>
+      </div>
+      <div class="v2m-status" id="v2mFileInfo"></div>
+      <div class="v2m-bar" id="v2mBar" hidden><i id="v2mBarFill"></i></div>
+      <div class="v2m-status" id="v2mStatus" role="status"></div>
+      <audio id="v2mAudio" controls hidden style="width:100%;margin-top:10px"></audio>
     </div>
     <div class="pkg" id="dlDownloadedPkg" style="margin-top:14px">
       <div style="font-weight:700;font-size:16px;margin-bottom:12px" data-i18n="dlDownloadedSongs">Downloaded Songs</div>
@@ -1735,7 +1749,7 @@ body.mnd-has-player #movai-ar-robot{bottom:calc(176px + env(safe-area-inset-bott
 /* Design 4 — smooth blur transition helper (shared system, all pages). */
 function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');void el.offsetWidth;el.classList.add('movai-fade-blur');}
 </script>
-<script src="/movai-new-design.js?v=20261212m" defer></script>
+<script src="/movai-new-design.js?v=20261215b" defer></script>
 
 <style id="page-fix2-download-20261212">
 /* PAGE FIX2 2026-12-12 (download): end-of-body page-local overrides; shared CSS/JS untouched. */
@@ -2355,5 +2369,97 @@ html[data-theme] body .mnd-page-footer a {
 }
 
 </style>
+<style id="v2m-style-20261215">
+/* Video to MP3 converter (Download page). Day/Night + small-phone. */
+.v2m-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.v2m-actions .minibtn{min-height:44px;padding:10px 16px}
+.v2m-actions a.minibtn{display:inline-flex;align-items:center;text-decoration:none}
+.v2m-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:10px 0}
+.v2m-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(92deg,#7c3aed,#ec4899 60%,#22d3ee);transition:width .2s ease}
+.v2m-status{font-size:14px;line-height:1.5;margin-top:8px;word-break:break-word}
+.v2m-err{color:#fda4af}
+html[data-theme="light"] .v2m-bar{background:rgba(124,58,237,.14)}
+html[data-theme="light"] .v2m-err{color:#be123c}
+main>#v2mPkg{width:100%!important;box-sizing:border-box;margin-left:0!important;margin-right:0!important}
+</style>
+<script>
+(function(){
+  "use strict";
+  var file = null, busy = false, libPromise = null;
+  function el(id){ return document.getElementById(id); }
+  function setStatus(text, isErr){
+    var st = el("v2mStatus");
+    if (st) { st.textContent = text || ""; st.className = "v2m-status" + (isErr ? " v2m-err" : ""); }
+  }
+  function loadLib(){
+    if (window.MovAiVideoMp3) return Promise.resolve(true);
+    if (libPromise) return libPromise;
+    libPromise = new Promise(function(resolve){
+      var sc = document.createElement("script");
+      sc.src = "/movai-video-mp3.js?v=20261215b";
+      sc.onload = function(){ resolve(!!window.MovAiVideoMp3); };
+      sc.onerror = function(){ libPromise = null; resolve(false); };
+      document.head.appendChild(sc);
+    });
+    return libPromise;
+  }
+  var input = el("v2mFileInput"), pickBtn = el("v2mPickBtn"), convBtn = el("v2mConvertBtn");
+  if (pickBtn && input) pickBtn.addEventListener("click", function(){ input.click(); });
+  if (input) input.addEventListener("change", function(){
+    var f = input.files && input.files[0];
+    if (!f) return;
+    file = f;
+    var info = el("v2mFileInfo");
+    if (info) info.textContent = f.name + " · " + Math.max(1, Math.round(f.size / 1048576 * 10) / 10) + " MB";
+    if (convBtn) { convBtn.hidden = false; convBtn.disabled = false; }
+    var dl = el("v2mDownloadBtn"); if (dl) dl.hidden = true;
+    var au = el("v2mAudio"); if (au) au.hidden = true;
+    setStatus("Tap Convert to MP3.");
+  });
+  if (convBtn) convBtn.addEventListener("click", function(){
+    if (busy || !file) return;
+    busy = true;
+    convBtn.disabled = true;
+    var bar = el("v2mBar"), fill = el("v2mBarFill");
+    if (bar) bar.hidden = false;
+    if (fill) fill.style.width = "2%";
+    setStatus("Loading converter…");
+    loadLib().then(function(ok){
+      if (!ok) throw new Error("Converter could not load. Please check your connection and try again.");
+      return window.MovAiVideoMp3.convert(file, {
+        maxDurationSec: 600,
+        onProgress: function(pct, stage){
+          if (fill) fill.style.width = pct + "%";
+          setStatus(stage);
+        }
+      });
+    }).then(function(res){
+      var isMp3 = res.format === "mp3";
+      var dl = el("v2mDownloadBtn");
+      var objUrl = URL.createObjectURL(res.blob);
+      if (dl) {
+        if (dl.dataset.objUrl) { try { URL.revokeObjectURL(dl.dataset.objUrl); } catch (e) {} }
+        dl.dataset.objUrl = objUrl;
+        dl.href = objUrl;
+        dl.setAttribute("download", res.filename);
+        dl.textContent = isMp3 ? "Download MP3" : "Download WAV";
+        dl.hidden = false;
+      }
+      var au = el("v2mAudio");
+      if (au) { au.src = objUrl; au.hidden = false; }
+      convBtn.hidden = true;
+      setStatus(isMp3
+        ? "Done — " + res.filename + " is ready. Tap Download MP3 to save it."
+        : "Done — saved as WAV (" + res.filename + ") because the MP3 encoder could not load.");
+    }).catch(function(err){
+      setStatus((err && err.message) || "Conversion failed. Please try another video.", true);
+      convBtn.disabled = false;
+    }).then(function(){
+      busy = false;
+      var bar2 = el("v2mBar"); if (bar2) bar2.hidden = true;
+    });
+  });
+})();
+</script>
 </body>
 </html>

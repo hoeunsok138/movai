@@ -370,7 +370,7 @@ html[data-theme="light"] .songrow,html[data-theme="light"] .res-row{background:r
 nav.tabbar{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261215a">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261215b">
 <style id="mnd-create-fix">
 /* ===== Create cleanup (2026-12-12 owner defects) ===== */
 /* Duplicate mode pill under the title (the Simple/Custom tabs above
@@ -518,6 +518,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         <div class="note" id="sCoverStatus" data-i18n="coverStatusEmpty">No cover yet — upload an MP3 to use as the song cover</div>
         <div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
           <button class="minibtn" id="sCoverBtn" type="button" data-i18n="coverUploadBtn">Upload MP3</button>
+          <button class="minibtn" id="sV2mBtn" type="button">MP4 to MP3</button>
           <button class="minibtn" id="sCoverClearBtn" type="button" hidden data-i18n="coverRemove">Remove</button>
           <button class="minibtn" id="sCoverListenBtn" type="button" hidden data-i18n="coverListen">Listen</button>
         </div>
@@ -584,6 +585,9 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         <button class="seg-btn mdl-c3" type="button" data-model="v5_5" aria-pressed="false">V5.5</button>
       </div>
 
+      <label class="rowline mnd-instrumental mnd-maxmode" id="maxModeRow" style="margin-top:14px"><span>Max Mode</span><span class="mnd-switch-wrap"><span class="mnd-max-state" id="maxModeState" aria-hidden="true">Off</span><span class="switch"><input type="checkbox" id="maxModeChk" aria-label="Max Mode"><span class="track"></span></span></span></label>
+      <div class="note" id="maxModeHint">Highest quality &middot; 20 credits per creation &middot; V6 models only</div>
+
       <div class="lbl" id="voiceLbl" data-i18n="voiceLbl">Voice</div>
       <div class="seg" id="voiceRow" role="group" aria-labelledby="voiceLbl">
         <button class="seg-btn voice-c0" type="button" data-voice="male" aria-pressed="true" data-i18n="male">Male</button>
@@ -623,6 +627,8 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
               <input type="file" id="coverFileInput" accept="audio/mpeg,.mp3" hidden>
               <button class="minibtn" id="coverPickBtn" type="button" data-i18n="coverChoose">Upload MP3</button>
+              <button class="minibtn" id="v2mBtn" type="button">MP4 to MP3</button>
+              <input type="file" id="v2mFileInput" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
               <button class="minibtn" id="coverClearBtn" type="button" hidden data-i18n="coverRemove">Remove</button>
               <button class="minibtn" id="coverListenBtn" type="button" hidden data-i18n="coverListen">Listen</button>
             </div>
@@ -637,7 +643,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         </div>
       </div>
 
-      <div class="note bal-note" style="margin:16px 0">12 credits per creation · 2 songs</div>
+      <div class="note bal-note" id="balLineCustom" style="margin:16px 0">12 credits per creation · 2 songs</div>
       <button class="btn-create" id="genBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
 
       <div id="resultBox" hidden>
@@ -646,6 +652,23 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         <div class="note" id="resultNote" hidden></div>
       </div>
     </section>
+
+    <!-- Video to MP3 converter: convert a phone video (MP4/MOV) to MP3
+         right here, then use it for Cover or download it. Conversion
+         happens on the phone; the video is never uploaded. -->
+    <div class="v2m-panel" id="v2mPanel" hidden>
+      <div class="v2m-title">Video to MP3</div>
+      <div class="note">Convert a video (MP4 / MOV, up to 8 minutes / 200 MB) to MP3 on your phone, then use it for Cover.</div>
+      <div class="v2m-status" id="v2mFileInfo"></div>
+      <div class="v2m-bar" id="v2mBar" hidden><i id="v2mBarFill"></i></div>
+      <div class="v2m-status" id="v2mStatus" role="status"></div>
+      <div class="v2m-actions">
+        <button class="minibtn" id="v2mConvertBtn" type="button">Convert to MP3</button>
+        <button class="minibtn" id="v2mUseCoverBtn" type="button" hidden>Use for Cover</button>
+        <a class="minibtn" id="v2mDownloadBtn" href="#" download hidden>Download MP3</a>
+        <button class="minibtn" id="v2mCloseBtn" type="button">Close</button>
+      </div>
+    </div>
 
     <!-- Shared: sign-in hint / progress / errors (visible in both tabs) -->
     <div class="fld mnd-signin-wrap">
@@ -800,8 +823,8 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       mvDelete: "លុបសំឡេង",
       mvReadPhrase: "សូមអានឃ្លានេះឮៗ ជាភាសាអង់គ្លេស៖",
       instrumental: "ឧបករណ៍ភ្លេងតែប៉ុណ្ណោះ (គ្មានសំឡេងច្រៀង)",
-      balNote: "១២ ក្រេឌីត / បទ · សមតុល្យ៖ {n} ក្រេឌីត",
-      costHint: "ការបង្កើតម្ដងត្រូវការ ១២ ក្រេឌីត ហើយបង្កើតចម្រៀង ២ បទ។",
+      balNote: "{cost} ក្រេឌីត / បទ · សមតុល្យ៖ {n} ក្រេឌីត",
+      costHint: "ការបង្កើតម្ដងត្រូវការ {cost} ក្រេឌីត ហើយបង្កើតចម្រៀង ២ បទ។",
       genBtn: "បង្កើតបទ",
       genHint: "សូមចូលប្រើជាមុនសិន ទើបបង្កើតចម្រៀងបាន។",
       resultTitle: "ចម្រៀងរបស់អ្នក",
@@ -935,8 +958,8 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       mvDelete: "Delete voice",
       mvReadPhrase: "Read this out loud, in English:",
       instrumental: "Instrumental (no singing)",
-      balNote: "12 credits per creation · Balance: {n} {unit}",
-      costHint: "One creation costs 12 credits and makes 2 songs.",
+      balNote: "{cost} credits per creation · Balance: {n} {unit}",
+      costHint: "One creation costs {cost} credits and makes 2 songs.",
       genBtn: "Create Song",
       genHint: "Sign in to create a song.",
       resultTitle: "Your songs",
@@ -1099,6 +1122,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
      (tab bar, player bar, drawer) keep working. */
   function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');void el.offsetWidth;el.classList.add('movai-fade-blur');}
   var SONG_COST = 12; // song credits per creation (server: 12 flat, 2 songs)
+  var MAX_SONG_COST = 20; // Max Mode creation (Custom tab, V6 models only)
   var SESSION_KEY = "movai-session"; // plain email string
   var USER_KEY = "movai-user"; // cached user object (name + balances)
   var MODEL_KEY = "movai-song-model";
@@ -1174,6 +1198,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   var selectedPreset = ""; // preset name, or "" when none selected
   var selectedCustom = ""; // custom style string, or "" when none selected
   var instrumental = false;
+  var maxMode = false; // Max Mode toggle (Custom tab only, V6 models)
   var aiLang = "kh";
   var coverState = { url: "", name: "", duration: 0, checkJobId: "", checkParams: null, checkState: "none" };
   var myVoice = { hasVoice: false, available: false, name: "" };
@@ -1646,24 +1671,67 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     } catch (e) {}
   }
 
+  /* ---- Max Mode (Custom tab, V6 models only, 20 credits) ----
+     Effective only when the toggle is ON, the model is V6-series, My
+     Voice is not forcing the V5.5 model, and no cover is attached
+     (covers stay a normal 12-credit creation). Simple always costs
+     the normal 12: Max Mode is a Custom-mode feature. */
+  function maxModeSupported(){
+    return model === "v6_1" || model === "v6_1-wild" || model === "v6" ||
+           model === "v6-wild" || model === "v6-mini";
+  }
+  function maxModeBlockedReason(){
+    if (!maxModeSupported()) return "model";
+    if (voice === "myvoice" && !instrumental) return "myvoice";
+    if (coverState.url) return "cover";
+    return "";
+  }
+  function maxModeEffective(){ return !!maxMode && !maxModeBlockedReason(); }
+  function syncMaxMode(){
+    var chk = document.getElementById("maxModeChk");
+    var row = document.getElementById("maxModeRow");
+    var state = document.getElementById("maxModeState");
+    var hint = document.getElementById("maxModeHint");
+    var reason = maxModeBlockedReason();
+    var eff = maxModeEffective();
+    if (chk) { chk.checked = !!maxMode; chk.disabled = reason === "model" || reason === "myvoice"; }
+    if (row) row.classList.toggle("mnd-max-disabled", reason === "model" || reason === "myvoice");
+    if (state) { state.textContent = eff ? "On" : "Off"; state.classList.toggle("on", eff); }
+    if (hint) {
+      hint.textContent =
+        reason === "model" ? "Max Mode needs a V6 model — V5.5 cannot use it. Normal creation: 12 credits." :
+        reason === "myvoice" ? "Max Mode cannot be used with My Voice. Normal creation: 12 credits." :
+        reason === "cover" ? "Max Mode is not used for covers. Cover creation: 12 credits." :
+        eff ? "Max Mode on — highest quality · 20 credits per creation · 2 songs" :
+              "Highest quality · 20 credits per creation · V6 models only";
+    }
+    showBalance();
+  }
+
   /* ---- account ---- */
   function showBalance(){
     /* Real balance when signed in; signed out = clean sign-in state,
-       never a dash placeholder or a fake number. */
-    var txt;
-    if (user) {
-      var c = Math.floor(Number(user.songCredits) || 0);
-      txt = t("balNote").replace("{n}", String(c))
-        .replace("{unit}", c === 1 ? "credit" : "credits");
-    } else {
-      txt = t("costHint");
+       never a dash placeholder or a fake number. Each tab's note shows
+       what THAT tab charges: Simple always 12, Custom 20 only while
+       Max Mode is effectively on — so both displays stay truthful. */
+    function txtFor(cost){
+      var costTxt = lang === "kh" ? (cost === MAX_SONG_COST ? "២០" : "១២") : String(cost);
+      if (user) {
+        var c = Math.floor(Number(user.songCredits) || 0);
+        return t("balNote").replace("{cost}", costTxt).replace("{n}", String(c))
+          .replace("{unit}", c === 1 ? "credit" : "credits");
+      }
+      return t("costHint").replace("{cost}", costTxt);
     }
-    /* Mockup s2/s3 credits note ("12 Credits / song · Balance: …") sits
-       above each Create button; both views carry a .bal-note twin so the
-       balance stays live whichever tab is open. */
     var notes = document.querySelectorAll(".bal-note");
-    if (notes.length) { notes.forEach(function(el){ el.textContent = txt; }); return; }
-    if (balLine) balLine.textContent = txt;
+    if (notes.length) {
+      notes.forEach(function(el){
+        var inCustom = el.id === "balLineCustom" || (el.closest && el.closest("#viewCustom"));
+        el.textContent = txtFor(inCustom && maxModeEffective() ? MAX_SONG_COST : SONG_COST);
+      });
+      return;
+    }
+    if (balLine) balLine.textContent = txtFor(SONG_COST);
   }
   function renderAccount(){
     var loggedIn = !!(user && user.email);
@@ -1805,7 +1873,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         styleText: styleText.value || "",
         selectedPreset: selectedPreset || "",
         selectedCustom: selectedCustom || "",
-        model: model, voice: voice, instrumental: instrumental, aiLang: aiLang,
+        model: model, voice: voice, instrumental: instrumental, maxMode: maxMode, aiLang: aiLang,
         cover: coverState.url ? { url: coverState.url, name: coverState.name || "",
           duration: coverState.duration || 0, checkJobId: coverState.checkJobId || "",
           checkParams: coverState.checkParams || null } : null
@@ -1834,6 +1902,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     if (d.model === "v6_1" || d.model === "v6_1-wild" || d.model === "v6" || d.model === "v6-wild" || d.model === "v6-mini" || d.model === "v5_5") model = d.model;
     if (d.voice === "male" || d.voice === "female" || d.voice === "random" || d.voice === "myvoice") voice = d.voice;
     if (typeof d.instrumental === "boolean") instrumental = d.instrumental;
+    if (typeof d.maxMode === "boolean") maxMode = d.maxMode;
     if (d.aiLang === "kh" || d.aiLang === "en") aiLang = d.aiLang;
     if (d.cover && typeof d.cover === "object" && d.cover.url) {
       coverState.url = d.cover.url;
@@ -2048,6 +2117,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     syncModelBtnLabel(document.getElementById("modelBtn"));
     syncModelDrops();
     syncSimpleModelRow();
+    syncMaxMode();
   }
   modelRow.addEventListener("click", function(e){
     var btnEl = e.target && e.target.closest ? e.target.closest("[data-model]") : null;
@@ -2068,6 +2138,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     }
     var mvBox = document.getElementById("myVoiceBox");
     if (mvBox) { mvBox.hidden = voice !== "myvoice"; if (voice === "myvoice") movaiSoftShow(mvBox); }
+    syncMaxMode();
   }
   voiceRow.addEventListener("click", function(e){
     var btnEl = e.target && e.target.closest ? e.target.closest("[data-voice]") : null;
@@ -2248,6 +2319,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       el.textContent = instrumental ? "On" : "Off";
       el.classList.toggle("on", !!instrumental);
     });
+    syncMaxMode();
   }
   if (sInstrumentalEl) sInstrumentalEl.addEventListener("change", function(){
     instrumental = !!sInstrumentalEl.checked;
@@ -2282,11 +2354,11 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       setBusy(true);
       fetchAiLyrics(desc).then(function(ok){
         setBusy(false);
-        if (ok) doGenerate();
+        if (ok) doGenerate(true);
       });
       return;
     }
-    doGenerate();
+    doGenerate(true);
   }
   if (sGenBtnEl) sGenBtnEl.addEventListener("click", doSimpleGenerate);
 
@@ -2767,6 +2839,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       coverToggle.setAttribute("aria-expanded", "true");
       coverChev.textContent = "▴";
     }
+    syncMaxMode();
   }
   coverToggle.addEventListener("click", function(){
     var open = coverBox.hidden;
@@ -2917,6 +2990,128 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     saveDraft();
     coverCheck();
   });
+  /* ---- Video to MP3 converter (cover area) ----
+     Converted MP3 feeds the SAME cover upload flow as an uploaded
+     MP3 (coverUploadB64), so progress, sign-in check and the cover
+     check all behave exactly as before. The converter library and
+     MP3 encoder lazy-load only when a video is chosen. */
+  var v2mFile = null;
+  var v2mResult = null;
+  var v2mBusy = false;
+  var v2mLibPromise = null;
+  function v2mEl(id){ return document.getElementById(id); }
+  function v2mLoadLib(){
+    if (window.MovAiVideoMp3) return Promise.resolve(true);
+    if (v2mLibPromise) return v2mLibPromise;
+    v2mLibPromise = new Promise(function(resolve){
+      var sc = document.createElement("script");
+      sc.src = "/movai-video-mp3.js?v=20261215b";
+      sc.onload = function(){ resolve(!!window.MovAiVideoMp3); };
+      sc.onerror = function(){ v2mLibPromise = null; resolve(false); };
+      document.head.appendChild(sc);
+    });
+    return v2mLibPromise;
+  }
+  function v2mSetStatus(text, isErr){
+    var el = v2mEl("v2mStatus");
+    if (el) { el.textContent = text || ""; el.className = "v2m-status" + (isErr ? " v2m-err" : ""); }
+  }
+  function v2mOpenPanel(){
+    var panel = v2mEl("v2mPanel");
+    if (!panel) return;
+    panel.hidden = false;
+    movaiSoftShow(panel);
+    try { panel.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  }
+  function v2mPick(){
+    var input = v2mEl("v2mFileInput");
+    if (input) input.click();
+  }
+  var v2mBtnEl = v2mEl("v2mBtn");
+  if (v2mBtnEl) v2mBtnEl.addEventListener("click", v2mPick);
+  var sV2mBtnEl = v2mEl("sV2mBtn");
+  if (sV2mBtnEl) sV2mBtnEl.addEventListener("click", v2mPick);
+  var v2mInputEl = v2mEl("v2mFileInput");
+  if (v2mInputEl) v2mInputEl.addEventListener("change", function(){
+    var f = v2mInputEl.files && v2mInputEl.files[0];
+    if (!f) return;
+    v2mFile = f;
+    v2mResult = null;
+    var info = v2mEl("v2mFileInfo");
+    if (info) info.textContent = f.name + " · " + Math.max(1, Math.round(f.size / 1048576 * 10) / 10) + " MB";
+    var useBtn = v2mEl("v2mUseCoverBtn"); if (useBtn) useBtn.hidden = true;
+    var dlBtn = v2mEl("v2mDownloadBtn"); if (dlBtn) dlBtn.hidden = true;
+    var convBtn = v2mEl("v2mConvertBtn"); if (convBtn) { convBtn.hidden = false; convBtn.disabled = false; }
+    v2mSetStatus("Tap Convert to MP3. The video stays on your phone.");
+    v2mOpenPanel();
+  });
+  var v2mConvertBtnEl = v2mEl("v2mConvertBtn");
+  if (v2mConvertBtnEl) v2mConvertBtnEl.addEventListener("click", function(){
+    if (v2mBusy || !v2mFile) return;
+    v2mBusy = true;
+    v2mConvertBtnEl.disabled = true;
+    var bar = v2mEl("v2mBar"), fill = v2mEl("v2mBarFill");
+    if (bar) bar.hidden = false;
+    if (fill) fill.style.width = "2%";
+    v2mSetStatus("Loading converter…");
+    v2mLoadLib().then(function(ok){
+      if (!ok) throw new Error("Converter could not load. Please check your connection and try again.");
+      return window.MovAiVideoMp3.convert(v2mFile, {
+        maxDurationSec: 480,
+        onProgress: function(pct, stage){
+          if (fill) fill.style.width = pct + "%";
+          v2mSetStatus(stage);
+        }
+      });
+    }).then(function(res){
+      v2mResult = res;
+      var isMp3 = res.format === "mp3";
+      var useBtn = v2mEl("v2mUseCoverBtn");
+      if (useBtn) useBtn.hidden = !isMp3;
+      var dlBtn = v2mEl("v2mDownloadBtn");
+      if (dlBtn) {
+        if (dlBtn.dataset.objUrl) { try { URL.revokeObjectURL(dlBtn.dataset.objUrl); } catch (e) {} }
+        var objUrl = URL.createObjectURL(res.blob);
+        dlBtn.dataset.objUrl = objUrl;
+        dlBtn.href = objUrl;
+        dlBtn.setAttribute("download", res.filename);
+        dlBtn.textContent = isMp3 ? "Download MP3" : "Download WAV";
+        dlBtn.hidden = false;
+      }
+      v2mConvertBtnEl.hidden = true;
+      v2mSetStatus(isMp3
+        ? "Done — " + res.filename + " is ready. Tap Use for Cover, or Download MP3."
+        : "Done — saved as WAV (" + res.filename + ") because the MP3 encoder could not load. Cover needs MP3, so please download it or try converting again.");
+    }).catch(function(err){
+      v2mSetStatus((err && err.message) || "Conversion failed. Please try another video.", true);
+      v2mConvertBtnEl.disabled = false;
+    }).then(function(){
+      v2mBusy = false;
+      var bar2 = v2mEl("v2mBar"); if (bar2) bar2.hidden = true;
+    });
+  });
+  var v2mUseCoverBtnEl = v2mEl("v2mUseCoverBtn");
+  if (v2mUseCoverBtnEl) v2mUseCoverBtnEl.addEventListener("click", function(){
+    if (!v2mResult || v2mResult.format !== "mp3") return;
+    if (!user || !user.email) { coverSetMsg(t("signInFirst"), "err"); v2mSetStatus("Please sign in first, then tap Use for Cover again.", true); return; }
+    var rd = new FileReader();
+    rd.onload = function(){
+      var b64 = String(rd.result || "").split(",")[1] || "";
+      if (!b64) { v2mSetStatus("Could not prepare the MP3 for Cover. Please download it and upload it instead.", true); return; }
+      coverUploadB64(b64, v2mResult.filename, v2mResult.duration);
+      v2mSetStatus("Uploading MP3 for Cover — watch the Cover box above.");
+      var panel = v2mEl("v2mPanel");
+      if (panel) { try { panel.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }
+    };
+    rd.onerror = function(){ v2mSetStatus("Could not prepare the MP3 for Cover. Please download it and upload it instead.", true); };
+    rd.readAsDataURL(v2mResult.blob);
+  });
+  var v2mCloseBtnEl = v2mEl("v2mCloseBtn");
+  if (v2mCloseBtnEl) v2mCloseBtnEl.addEventListener("click", function(){
+    var panel = v2mEl("v2mPanel");
+    if (panel) panel.hidden = true;
+  });
+
   function coverCheckStopTick(){
     if (coverCheckTick) { clearInterval(coverCheckTick); coverCheckTick = null; }
   }
@@ -3267,8 +3462,12 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     setGenLabel(genBtn, b ? t("genBusy") : t("genBtn"));
     setGenLabel(sGenBtnEl, b ? t("genBusy") : t("genBtn"));
   }
-  function doGenerate(){
+  function doGenerate(fromSimple){
     if (busy) return;
+    /* Max Mode applies only to a Custom-tab creation; a Simple-tab
+       creation is always the normal 12 credits. */
+    var useMaxMode = !fromSimple && createMode === "custom" && maxModeEffective();
+    var genCost = useMaxMode ? MAX_SONG_COST : SONG_COST;
     if (!user || !user.email) {
       showGenErr(t("signInFirst"), false);
       return;
@@ -3279,8 +3478,8 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
     genErr.hidden = true;
     if (!title) { showGenErr(t("needTitle"), false); songTitle.focus(); return; }
     if (!lyrics) { showGenErr(t("needLyrics"), false); lyricsEl.focus(); return; }
-    if (Math.floor(Number(user.songCredits) || 0) < SONG_COST) {
-      showGenErr(t("needCredits1") + SONG_COST + t("needCredits2"), false);
+    if (Math.floor(Number(user.songCredits) || 0) < genCost) {
+      showGenErr(t("needCredits1") + genCost + t("needCredits2"), false);
       return;
     }
     if (voice === "myvoice" && !myVoice.hasVoice) {
@@ -3304,6 +3503,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       model: model,
       instrumental: instrumental,
       make_instrumental: instrumental,
+      maxMode: useMaxMode,
       myVoice: voice === "myvoice"
     };
     var stage = "sending";
@@ -3380,6 +3580,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       // fills each one in the moment its song finishes.
       handOffToSongs({
         jobId: jobId, mode: coverState.url ? "cover" : "song",
+        maxMode: useMaxMode && !coverState.url, cost: coverState.url ? SONG_COST : genCost,
         title: title, model: model, voice: voice,
         email: user.email, startedAt: Date.now(),
         style: style, lyrics: lyrics, coverUrl: coverState.url || ""
@@ -3392,7 +3593,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       showGenErr(t("genNoServer"), true);
     });
   }
-  genBtn.addEventListener("click", doGenerate);
+  genBtn.addEventListener("click", function(){ doGenerate(false); });
 
   /* ---- restore session on load ---- */
   (function init(){
@@ -3432,6 +3633,15 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
         saveDraftSoon();
       });
     }
+    var maxModeChk = document.getElementById("maxModeChk");
+    if (maxModeChk) {
+      maxModeChk.addEventListener("change", function(){
+        maxMode = !!maxModeChk.checked;
+        syncMaxMode();
+        saveDraftSoon();
+      });
+    }
+    syncMaxMode();
     restoreLastSongs();
     crossResume(); /* a song playing on another page keeps playing here */
     if (user && user.email) {
@@ -3479,7 +3689,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   });
 })();
 </script>
-<script src="/movai-new-design.js?v=20261215a" defer></script>
+<script src="/movai-new-design.js?v=20261215b" defer></script>
 <style class="mnd-create-pagefix2">
 /* ===== Create page-local fix 2 (2026-12-12) ===== */
 /* Create Song: vivid gradient, white label; only a truly disabled
@@ -3523,6 +3733,33 @@ main .addrow .minibtn{display:inline-flex;align-items:center;justify-content:cen
   padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;
   color:#c9c3f0;background:rgba(255,255,255,.08);border:1px solid rgba(196,181,253,.35)}
 .mnd-switch-state.on{color:#ffffff;background:linear-gradient(92deg,#7c3aed,#ec4899);border-color:transparent}
+/* Max Mode switch: own state pill (never touched by the Instrumental
+   sync, which rewrites every .mnd-switch-state). */
+.mnd-max-state{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:28px;
+  padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;
+  color:#c9c3f0;background:rgba(255,255,255,.08);border:1px solid rgba(196,181,253,.35)}
+.mnd-max-state.on{color:#ffffff;background:linear-gradient(92deg,#7c3aed,#ec4899);border-color:transparent}
+.mnd-maxmode.mnd-max-disabled{opacity:.55}
+.mnd-maxmode.mnd-max-disabled .switch input{cursor:not-allowed}
+html[data-theme="light"] .mnd-maxmode{color:#1b1445}
+html[data-theme="light"] .mnd-max-state{color:#4c4470;background:rgba(124,58,237,.08);border-color:rgba(124,58,237,.30)}
+html[data-theme="light"] .mnd-max-state.on{color:#ffffff;background:linear-gradient(92deg,#7c3aed,#ec4899);border-color:transparent}
+/* Video to MP3 converter panel (cover area, shared by both tabs). */
+.v2m-panel{margin:14px 0;padding:16px;border-radius:20px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(196,181,253,.35);color:#ffffff}
+.v2m-panel .v2m-title{font-weight:850;font-size:16px;margin-bottom:4px}
+.v2m-panel .note{color:#ddd8ff}
+.v2m-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:10px 0}
+.v2m-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(92deg,#7c3aed,#ec4899 60%,#22d3ee);transition:width .2s ease}
+.v2m-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.v2m-actions .minibtn{min-height:44px;padding:10px 16px}
+.v2m-actions a.minibtn{display:inline-flex;align-items:center;text-decoration:none}
+.v2m-status{font-size:14px;line-height:1.5;margin-top:8px;word-break:break-word}
+.v2m-err{color:#fda4af}
+html[data-theme="light"] .v2m-panel{background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(244,240,255,.92));border-color:rgba(124,58,237,.22);color:#1b1445}
+html[data-theme="light"] .v2m-panel .note{color:#4c4470}
+html[data-theme="light"] .v2m-bar{background:rgba(124,58,237,.14)}
+html[data-theme="light"] .v2m-err{color:#be123c}
 main .switch{width:58px;height:32px;background:rgba(255,255,255,.14)!important;border:1px solid rgba(196,181,253,.40)}
 main .switch .track{background:rgba(255,255,255,.10)!important}
 main .switch .track::after{top:3px;left:3px;width:24px;height:24px;background:#ffffff!important}
