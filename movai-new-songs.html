@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261215d">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261215e">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -2099,6 +2099,66 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     pendingJobs = pendingJobs.filter(function(x){ return x.jobId !== job.jobId; });
     savePendingGens(email, pendingJobs);
   }
+
+  /* Try again on a failed row: same title/lyrics/style (never altered),
+     routed to a different model (server also falls back across keys and
+     models). The failed attempt was refunded, so this is a fresh
+     creation at the normal cost shown on the button. */
+  var MODEL_NAMES = { "v6_1":"V6.1 Ultra", "v6_1-wild":"V6.1 Wild", "v6":"V6 Ultra",
+    "v6-wild":"V6 Pro", "v6-mini":"V6 Mini", "v5_5":"V5.5",
+    "V6_1":"V6.1 Ultra", "V6_1_WILD":"V6.1 Wild", "V6":"V6 Ultra",
+    "V6_WILD":"V6 Pro", "V6_MINI":"V6 Mini", "V5_5":"V5.5" };
+  function retryModel(m){
+    var map = { "v6_1":"v6", "v6_1-wild":"v6-wild", "v6-wild":"v6",
+      "v6-mini":"v6", "v6":"v6-wild", "v5_5":"v6" };
+    return map[m] || "v6";
+  }
+  function tryAgainJob(job, btn){
+    if (!job || btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "Trying again…";
+    var model2 = job.voice === "myvoice" ? (job.model || "v5_5") : retryModel(job.model);
+    var call;
+    if (job.mode === "cover" && job.coverUrl) {
+      call = apiPost("/api/gen/song/cover", { email: job.email || email,
+        uploadUrl: job.coverUrl, title: job.title || "", style: job.style || "",
+        lyrics: job.lyrics || "", model: model2,
+        instrumental: job.instrumental === true, maxMode: job.maxMode === true,
+        vocalGender: job.voice === "male" ? "m" : job.voice === "female" ? "f" : undefined,
+        myVoice: job.voice === "myvoice" }, 60000);
+    } else {
+      call = apiPost("/api/gen/song", { provider: "suno", email: job.email || email,
+        title: job.title || "", lyrics: job.lyrics || "", prompt: job.lyrics || "",
+        style: job.style || "", voice: job.voice || "random", model: model2,
+        instrumental: job.instrumental === true,
+        maxMode: job.maxMode === true && model2 !== "v5_5",
+        myVoice: job.voice === "myvoice" }, 60000);
+    }
+    call.then(function(j){
+      if (!j || j.ok !== true || !j.jobId) {
+        btn.disabled = false;
+        btn.textContent = "Try again";
+        failJob(job, cleanErr((j && j.error) || t("genFailed")));
+        return;
+      }
+      job.jobId = j.jobId;
+      job.state = "creating";
+      job.failMsg = "";
+      job.stage = "";
+      job.startedAt = Date.now();
+      job.slots = [{}, {}];
+      job.model = model2;
+      job.modelUsed = j.modelUsed || "";
+      job.modelFallback = j.modelFallback === true;
+      savePendingGens(email, pendingJobs);
+      renderCreating();
+      pollJob(job);
+    }).catch(function(){
+      btn.disabled = false;
+      btn.textContent = "Try again";
+      failJob(job, t("genFailed"));
+    });
+  }
   function renderCreating(){
     creatingBox.innerHTML = "";
     pendingJobs.forEach(function(job){
@@ -2149,6 +2209,14 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           er.className = "c-err";
           er.textContent = job.failMsg || t("genFailed");
           sub.appendChild(er);
+          if (i === 0 && (job.lyrics || job.coverUrl)) {
+            var ta = document.createElement("button");
+            ta.type = "button";
+            ta.className = "minibtn";
+            ta.textContent = "Try again · " + (job.cost || 12) + " credits";
+            ta.addEventListener("click", function(){ tryAgainJob(job, ta); });
+            acts.appendChild(ta);
+          }
           var disF = document.createElement("button");
           disF.type = "button";
           disF.className = "minibtn";
@@ -2180,6 +2248,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           sub.appendChild(document.createTextNode(t("creating")));
           sub.appendChild(secs);
           if (job.stage) sub.appendChild(document.createTextNode(" — " + job.stage));
+          if (job.modelFallback && job.modelUsed) sub.appendChild(document.createTextNode(" · " + (MODEL_NAMES[job.modelUsed] || job.modelUsed)));
           pct = Math.min(90, 5 + el0 * 0.5);
           var badge = document.createElement("span");
           badge.className = "badge";

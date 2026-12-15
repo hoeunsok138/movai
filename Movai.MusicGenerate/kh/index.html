@@ -370,7 +370,7 @@ html[data-theme="light"] .songrow,html[data-theme="light"] .res-row{background:r
 nav.tabbar{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261215d">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261215e">
 <style id="mnd-create-fix">
 /* ===== Create cleanup (2026-12-12 owner defects) ===== */
 /* Duplicate mode pill under the title (the Simple/Custom tabs above
@@ -527,6 +527,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
 
       <div class="note bal-note" id="balLine" style="margin:16px 0">12 credits per creation · 2 songs</div>
       <button class="btn-create" id="sGenBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
+      <div class="note" style="margin-top:12px;text-align:center">Your original work stays yours — you keep full ownership of every song you create here. MovAi claims no copyright over your songs.</div>
       <div class="note" style="margin-top:12px" data-i18n="genBadge">AI Song Maker: MovAi</div>
     </section>
 
@@ -645,6 +646,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
 
       <div class="note bal-note" id="balLineCustom" style="margin:16px 0">12 credits per creation · 2 songs</div>
       <button class="btn-create" id="genBtn" type="button" disabled><span class="rainbow-strip"></span><span class="btn-label">Create Song</span></button>
+      <div class="note" style="margin-top:12px;text-align:center">Your original work stays yours — you keep full ownership of every song you create here. MovAi claims no copyright over your songs.</div>
 
       <div id="resultBox" hidden>
         <div class="lbl" id="resultTitle" style="margin-top:24px" data-i18n="resultTitle">Your songs</div>
@@ -1673,8 +1675,8 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
 
   /* ---- Max Mode (Custom tab, V6 models only, 20 credits) ----
      Effective only when the toggle is ON, the model is V6-series, My
-     Voice is not forcing the V5.5 model, and no cover is attached
-     (covers stay a normal 12-credit creation). Simple always costs
+     Voice is not forcing the V5.5 model. Covers use Max Mode too
+     (20 credits, same as a new creation). Simple always costs
      the normal 12: Max Mode is a Custom-mode feature. */
   function maxModeSupported(){
     return model === "v6_1" || model === "v6_1-wild" || model === "v6" ||
@@ -1683,7 +1685,6 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   function maxModeBlockedReason(){
     if (!maxModeSupported()) return "model";
     if (voice === "myvoice" && !instrumental) return "myvoice";
-    if (coverState.url) return "cover";
     return "";
   }
   function maxModeEffective(){ return !!maxMode && !maxModeBlockedReason(); }
@@ -1704,8 +1705,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       hint.textContent =
         reason === "model" ? "Max Mode needs a V6 model — V5.5 cannot use it. Normal creation: 12 credits." :
         reason === "myvoice" ? "Max Mode cannot be used with My Voice. Normal creation: 12 credits." :
-        reason === "cover" ? "Max Mode is not used for covers. Cover creation: 12 credits." :
-        eff ? "Max Mode on — highest quality · 20 credits per creation · 2 songs" :
+        eff ? "Max Mode on — highest quality · 20 credits · new songs and covers · 2 songs" :
               "Highest quality · 20 credits per creation · V6 models only";
     }
     showBalance();
@@ -3526,6 +3526,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       var cbody = { email: user.email, uploadUrl: coverState.url,
         title: title, style: styleFull, lyrics: lyrics, model: model,
         instrumental: instrumental, vocalGender: coverVocalGender(),
+        maxMode: useMaxMode,
         myVoice: voice === "myvoice" };
       if (coverState.checkJobId && coverParamsMatch(coverState.checkParams, cp)) cbody.reuseJobId = coverState.checkJobId;
       genCall = apiPost("/api/gen/song/cover", cbody, 60000);
@@ -3583,8 +3584,10 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       // fills each one in the moment its song finishes.
       handOffToSongs({
         jobId: jobId, mode: coverState.url ? "cover" : "song",
-        maxMode: useMaxMode && !coverState.url, cost: coverState.url ? SONG_COST : genCost,
+        maxMode: useMaxMode, cost: genCost,
         title: title, model: model, voice: voice,
+        modelUsed: j.modelUsed || "", modelFallback: j.modelFallback === true,
+        instrumental: instrumental,
         email: user.email, startedAt: Date.now(),
         style: style, lyrics: lyrics, coverUrl: coverState.url || ""
       });
