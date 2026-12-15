@@ -2378,12 +2378,20 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
       /* The stream link (url / streamAudioUrl) can answer HTTP 200 with
          an EMPTY body - it cannot play. The real audio is audioUrl.
          Prefer it; keep the stream link as streamUrl for fallback. */
-      var stream = x.url || x.streamAudioUrl || x.stream_audio_url || "";
-      var audio = x.audioUrl || x.audio_url ||
-                  x.permanentMp3Url || x.permanent_mp3_url || "";
+      /* Permanent stored MP3 first: server x.url/permanentMp3Url is the
+         Cloudinary copy (range-capable, never expires). Provider
+         audioUrl is temporary and stalls mid-play on iPhone (owner
+         2026-12-15: created songs play only the beginning). Keep
+         provider links only as fallback candidates. */
+      var perm = x.permanentMp3Url || x.permanent_mp3_url ||
+                 ((x.url && x.url.indexOf("res.cloudinary.com") >= 0) ? x.url : "");
+      var stream = x.streamAudioUrl || x.stream_audio_url || "";
+      var audio = x.audioUrl || x.audio_url || "";
+      var main = perm || audio || x.url || stream;
+      var fb = (audio && audio !== main) ? audio : ((stream && stream !== main) ? stream : "");
       return {
-        url: audio || stream,
-        streamUrl: (stream && stream !== (audio || stream)) ? stream : "",
+        url: main,
+        streamUrl: fb,
         title: x.title || "",
         image: x.image || x.cover || "",
         audioId: x.audioId || x.audio_id || x.id || "",
@@ -3697,7 +3705,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   });
 })();
 </script>
-<script src="/movai-new-design.js?v=20261215g" defer></script>
+<script src="/movai-new-design.js?v=20261215h" defer></script>
 <style class="mnd-create-pagefix2">
 /* ===== Create page-local fix 2 (2026-12-12) ===== */
 /* Create Song: vivid gradient, white label; only a truly disabled

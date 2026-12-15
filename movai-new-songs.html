@@ -2026,12 +2026,20 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
          HTTP 200 with an EMPTY body - it cannot play. The real audio is
          audioUrl (tempfile link). Prefer it; keep the stream link as
          streamUrl so the player can fall back to it. */
-      var stream = x.url || x.streamAudioUrl || x.stream_audio_url || "";
-      var audio = x.audioUrl || x.audio_url ||
-                  x.permanentMp3Url || x.permanent_mp3_url || "";
+      /* Permanent stored MP3 first: server x.url/permanentMp3Url is the
+         Cloudinary copy (range-capable, never expires). Provider
+         audioUrl is temporary and stalls mid-play on iPhone (owner
+         2026-12-15: created songs play only the beginning). Keep
+         provider links only as fallback candidates. */
+      var perm = x.permanentMp3Url || x.permanent_mp3_url ||
+                 ((x.url && x.url.indexOf("res.cloudinary.com") >= 0) ? x.url : "");
+      var stream = x.streamAudioUrl || x.stream_audio_url || "";
+      var audio = x.audioUrl || x.audio_url || "";
+      var main = perm || audio || x.url || stream;
+      var fb = (audio && audio !== main) ? audio : ((stream && stream !== main) ? stream : "");
       return {
-        url: audio || stream,
-        streamUrl: (stream && stream !== (audio || stream)) ? stream : "",
+        url: main,
+        streamUrl: fb,
         title: x.title || "",
         image: x.image || x.cover || "",
         audioId: x.audioId || x.audio_id || x.id || "",
@@ -4426,7 +4434,15 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   function songPlayUrls(it){
     var urls = [];
     function push(u){ u = playUrl(u); if (u && urls.indexOf(u) < 0) urls.push(u); }
-    if (it) { push(songUrl(it)); push(it.streamUrl); push(it.audioUrl); }
+    if (it) { push(songUrl(it)); push(it.streamUrl); push(it.audioUrl); push(it.permanentMp3Url); }
+    /* Stored Cloudinary copy first, provider temporary link last:
+       history rows saved before the permanent copy existed may carry
+       the provider URL in url with the Cloudinary copy in streamUrl. */
+    urls.sort(function(a, b){
+      var ca = a.indexOf("res.cloudinary.com") >= 0 ? 0 : 1;
+      var cb = b.indexOf("res.cloudinary.com") >= 0 ? 0 : 1;
+      return ca - cb;
+    });
     return urls;
   }
   function playWithUrls(urls){
@@ -4563,6 +4579,10 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     if (stallTries >= 6) { showPlayErr(au.error); syncPlayBtn(); return; }
     stallTries++;
     var pos = au.currentTime || 0;
+    /* Same URL stalled twice: switch to the next candidate (e.g. the
+       stored Cloudinary copy) instead of reloading a stalling
+       provider link forever. */
+    if (stallTries > 2 && playUrlIdx + 1 < playUrls.length) { playUrlIdx++; stallTries = 1; }
     var src = playUrls[playUrlIdx] || au.src;
     if (!src) return;
     au.src = src;
@@ -4904,7 +4924,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261215g" defer></script>
+<script src="/movai-new-design.js?v=20261215h" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
