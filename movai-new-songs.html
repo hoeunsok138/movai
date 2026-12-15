@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261216b">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261216c">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -2538,6 +2538,49 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
      jobs + scan older generations for missing songs — and the robot
      SAYS the result (or that nothing is missing). The robot also
      works without being tapped (auto-scan on every list load). */
+
+  /* ---- server recovery scan: songs missing with ZERO history rows ----
+     The retro-scan above only sees tasks with exactly 1 song in the
+     list; a task whose BOTH songs never landed is invisible to it.
+     The server knows every paid job (song + cover), so ask it to hunt:
+     POST /api/public/song-recovery-scan {email}. Throttled to once
+     per 10 minutes per device (robot tap forces it). Recovered songs
+     reload into the list with the Recovered mark; a clip that truly
+     has no audio gets its real reason spoken once. */
+  var SCAN_KEY = "movai-recovery-scan-at";
+  var scanRunning = false;
+  function serverRecoveryScan(force){
+    try {
+      if (!email || scanRunning) return;
+      var last = 0;
+      try { last = Number(localStorage.getItem(SCAN_KEY) || 0) || 0; } catch (e) {}
+      if (!force && Date.now() - last < 10 * 60 * 1000) return;
+      scanRunning = true;
+      try { localStorage.setItem(SCAN_KEY, String(Date.now())); } catch (e) {}
+      apiPost("/api/public/song-recovery-scan", { email: email }, 120000).then(function(d){
+        scanRunning = false;
+        if (!d || d.ok === false) return;
+        var ar = arRobot();
+        if (Number(d.recoveredSongs) > 0) {
+          try { if (ar && ar.recordFix) ar.recordFix("Song recovered"); } catch (e) {}
+          if (ar && ar.robotSpeak) ar.robotSpeak("songRecovered", { kind: "done" });
+          loadSongsQuiet();
+          return;
+        }
+        if (force && Array.isArray(d.tasks)) {
+          var miss = null;
+          d.tasks.forEach(function(t){ if (!miss && t && Array.isArray(t.missing) && t.missing.length) miss = t; });
+          if (miss && ar && ar.robotSpeak) {
+            var reason = (miss.missing[0] && miss.missing[0].reason) || miss.reason || "";
+            var line = robotLangIsKh() ?
+              "បទចម្រៀងនេះមិនអាចយកមកវិញបានទេ៖ " + (reason || "ក្រុមហ៊ុនមិនបានប្រាប់មូលហេតុ") :
+              "This song could not be brought back: " + (reason || "the provider gave no reason");
+            ar.robotSpeak([line], { kind: "info" });
+          }
+        }
+      }).catch(function(){ scanRunning = false; });
+    } catch (e) { scanRunning = false; }
+  }
   window.movaiRobotCheck = function(){
     try {
       var ar = arRobot();
@@ -2556,6 +2599,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
        takes over; the retro-scan still runs — its safety nets make
        sure every recovered song appears even if its speech is cut. */
     retroScanMissingSongs(true);
+    serverRecoveryScan(true);
   };
   /* A failed creation must STAY on screen with the provider's own
      reason (copyright / sensitive words / …) until the user dismisses
@@ -4430,6 +4474,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           if (cur >= 0) markPlaying();
           crossMatchList(); /* a cross-page song may now match the fresh list */
           retroScanMissingSongs(false); /* Auto-Repair: older generations with a missing song */
+          serverRecoveryScan(false); /* Auto-Repair: server hunt for zero-row missing songs */
           return;
         }
         if (!quiet) loadFeedFallback();
@@ -5056,7 +5101,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261216b" defer></script>
+<script src="/movai-new-design.js?v=20261216c" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
