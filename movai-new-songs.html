@@ -1198,7 +1198,7 @@ html[data-theme="light"] .recovered-badge{color:#6d28d9;border-color:rgba(139,92
 .d4-tabwrap{background:rgba(13,17,43,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.14)!important}
 html[data-theme="light"] .d4-tabwrap{background:rgba(255,255,255,.55)!important;border-top-color:rgba(20,24,56,.10)!important}
 </style>
-<link rel="stylesheet" href="/movai-new-design.css?v=20261216a">
+<link rel="stylesheet" href="/movai-new-design.css?v=20261216b">
 <style id="page-fix-songs-20261212">
 /* ===== PAGE FIX 2026-12-12 (cleanup worker): single header, no gaps,
    bright text, full-width phone cards, wide desktop. Page-local only;
@@ -2083,7 +2083,11 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
          flag survives reloads and the badge renders in renderList. */
       if (meta.recoveredByRobot === true) item.recoveredByRobot = true;
       return apiPost("/api/public/history", { email: meta.email, items: [item] }, 30000)
-        .then(function(j){ return !!(j && j.ok !== false); })
+        .then(function(j){
+        if (!j || j.ok === false) return false;
+        if (Array.isArray(j.savedIds)) return j.savedIds.indexOf(id) >= 0;
+        return true;
+      })
         .catch(function(){ return false; });
     });
   }
@@ -2365,7 +2369,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
         var showRecovered = function(){
           if (!job || job.state !== "partial") return;
           job.state = "done";
-          removePending(job);
+          savePendingGens(email, pendingJobs);
           renderCreating();
           loadSongsQuiet();
         };
@@ -2635,19 +2639,21 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           }
           return;
         }
+        /* NEVER remove the row here: it stays visible (playable) until
+           loadSongs sees both gen_<jobId>_<idx> ids in server history.
+           Removing it first made finished songs vanish whenever the
+           history save/refresh had not landed yet. */
         job.state = "done";
-        // A save that failed (offline moment) gets one fresh retry now —
-        // same stable id, fresh ts, so the server merges it, never dupes.
+        savePendingGens(email, pendingJobs);
         job.slots.forEach(function(slot, i){
           if (slot.done && slot.url && !slot.saved) {
             saveSongToHistory({ url: slot.url, title: slot.title, audioId: slot.audioId,
               taskId: slot.taskId, image: slot.image, streamUrl: slot.streamUrl || "" },
               { jobId: job.jobId, idx: i, email: job.email, title: job.title,
                 model: job.model, style: job.style, lyrics: job.lyrics
-              }).then(function(ok){ slot.saved = ok === true; if (ok) loadSongsQuiet(); });
+              }).then(function(ok){ slot.saved = ok === true; savePendingGens(email, pendingJobs); if (ok) loadSongsQuiet(); });
           }
         });
-        removePending(job);
         renderCreating();
         loadSongsQuiet();
         return;
@@ -4290,9 +4296,20 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   }
   function filterSongs(items, deletedIds, deletedUrls){
     var tomb = tombGet(email);
+    /* Dedupe ONLY against finished rows still visible in the creating
+       box. The old finishedUrls set was never cleared, so once a song
+       finished, its history row was filtered out for the whole session
+       and the new song "disappeared" when the creating row was removed
+       (owner 2026-12-16). */
+    var liveDone = {};
+    pendingJobs.forEach(function(job){
+      (job.slots || []).forEach(function(slot){
+        if (slot && slot.done && slot.url) liveDone[playUrl(slot.url)] = true;
+      });
+    });
     return items.filter(function(it){
       if (!isSongItem(it)) return false;
-      if (finishedUrls[playUrl(songUrl(it))]) return false;
+      if (liveDone[playUrl(songUrl(it))]) return false;
       if (it.id && (tomb.indexOf(String(it.id)) >= 0 ||
           (deletedIds && deletedIds.indexOf(String(it.id)) >= 0))) return false;
       var u = songUrl(it);
@@ -4341,6 +4358,24 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     }).catch(function(){});
   }
 
+  /* Warm the derived MP3 of the newest songs (range prefetch) so the
+     first Play does not wait on an on-the-fly transcode (~19s lag
+     seen live 2026-12-16). Idle-time, tiny range, once per URL. */
+  var warmedUrls = {};
+  function warmTopSongs(){
+    try {
+      var run = function(){
+        (songs || []).slice(0, 3).forEach(function(it){
+          var u = playUrl(songUrl(it) || "");
+          if (!u || warmedUrls[u] || u.indexOf("res.cloudinary.com") < 0) return;
+          warmedUrls[u] = true;
+          try { fetch(u, { headers: { Range: "bytes=0-262143" }, credentials: "omit" }).catch(function(){}); } catch (e) {}
+        });
+      };
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 });
+      else setTimeout(run, 1200);
+    } catch (e) {}
+  }
   function loadSongs(quiet){
     email = getEmail();
     if (!email) { showSignIn(); return; }
@@ -4363,7 +4398,26 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
              and never touch the audio element here. */
           var keepId = (cur >= 0 && songs[cur]) ? String(songs[cur].id || songs[cur].audioId || "") : "";
           var keepUrl = (cur >= 0 && songs[cur]) ? playUrl(songUrl(songs[cur]) || "") : "";
+          /* Merge-confirm: a done creating row is removed ONLY when
+             server history now contains its stable ids. Until then it
+             stays visible above the list — a created song never
+             disappears between "done" and history landing. */
+          var histIds = {};
+          d.items.forEach(function(it){ if (it && it.id) histIds[String(it.id)] = true; });
+          var beforePending = pendingJobs.length;
+          pendingJobs = pendingJobs.filter(function(job){
+            if (!job || job.state !== "done") return true;
+            var allIn = (job.slots || []).every(function(slot, i){
+              return !slot || !slot.done || !slot.url || histIds["gen_" + job.jobId + "_" + i];
+            });
+            return !allIn;
+          });
+          if (pendingJobs.length !== beforePending) {
+            savePendingGens(email, pendingJobs);
+            renderCreating();
+          }
           songs = filterSongs(d.items, d.deletedIds, d.deletedUrls);
+          warmTopSongs();
           if (keepId || keepUrl) {
             var found = -1;
             for (var i2 = 0; i2 < songs.length; i2++) {
@@ -4847,6 +4901,19 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
           job.state = "creating";
           job.recoveryChecked = false;
         }
+      } else if (job.state === "done") {
+        /* Finished but history never confirmed: keep the row visible
+           and re-save (stable ids, server merges) instead of
+           re-polling or dropping it. */
+        job.slots.forEach(function(slot, i){
+          if (slot && slot.done && slot.url && !slot.saved) {
+            saveSongToHistory({ url: slot.url, title: slot.title, audioId: slot.audioId,
+              taskId: slot.taskId, image: slot.image, streamUrl: slot.streamUrl || "" },
+              { jobId: job.jobId, idx: i, email: job.email, title: job.title,
+                model: job.model, style: job.style, lyrics: job.lyrics
+              }).then(function(ok){ slot.saved = ok === true; if (ok) loadSongsQuiet(); });
+          }
+        });
       } else if (job.state !== "failed") {
         job.state = "creating";
       }
@@ -4989,7 +5056,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     <a class="d4-tab tab" href="movai-new-profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profile</span></a>
   </nav>
 </div>
-<script src="/movai-new-design.js?v=20261216a" defer></script>
+<script src="/movai-new-design.js?v=20261216b" defer></script>
 <style class="mnd-songs-pagefix2">
 /* ===== My Songs page-local fix 2 (2026-12-12) ===== */
 /* No ghost fade/blur on load or on soft-show, ever, on this page. */
