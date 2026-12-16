@@ -8,8 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovAi Sign">
-<link rel="manifest" href="manifest-esign.json">
-<link rel="icon" type="image/svg+xml" href="player-icon.svg">
+<link rel="manifest" href="manifest-esign.json?v=20261216-cert-steps">
+<link rel="icon" type="image/svg+xml" href="player-icon.svg?v=20261216-cert-steps">
 <title>MovAi Sign — IPA Signing & Certificate</title>
 <script>try{var _t=localStorage.getItem("movai-sign-theme")||"night";var _d=_t==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:_t==="night";document.documentElement.setAttribute("data-theme",_d?"dark":"light");var _l=localStorage.getItem("movai-sign-lang")||localStorage.getItem("movai-lang")||"en";document.documentElement.setAttribute("lang",_l==="kh"?"km":"en");}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <style>
@@ -58,6 +58,8 @@ html[data-theme="light"] .pkg{background:#fff;border-color:rgba(124,58,237,.3);c
 .filebox{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 13px;border-radius:14px;border:1.5px dashed rgba(196,181,253,.55);background:rgba(255,255,255,.05);font-weight:700;font-size:.92rem;overflow-wrap:anywhere;cursor:pointer}
 html[data-theme="light"] .filebox{background:rgba(255,255,255,.8)}
 .filebox svg{width:22px;height:22px;flex:none;color:#ec4899}
+.filebox.done{border-style:solid;border-color:rgba(34,197,94,.65);background:rgba(34,197,94,.13)}
+html[data-theme="light"] .filebox.done{background:rgba(34,197,94,.12)}
 .msg{margin-top:12px;padding:12px 14px;border-radius:14px;font-weight:700;font-size:.92rem;line-height:1.45;display:none;overflow-wrap:anywhere}
 .msg.show{display:block}
 .msg.err{background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.5)}
@@ -185,16 +187,22 @@ progress{width:100%;height:10px;margin-top:12px;accent-color:#ec4899}
     </div>
     <div id="savedCertBox" class="hidden" style="margin-top:14px">
       <div id="savedCertNone">
-        <label class="btn" for="saveCertFiles" style="margin:0;cursor:pointer"><span data-i18n="chooseSaveCert">Choose &amp; Save Certificate</span></label>
-        <input type="file" id="saveCertFiles" accept=".zip,.p12,.mobileprovision,application/zip" multiple class="hidden">
-        <p class="sub" style="text-align:center;margin-top:8px" data-i18n="saveCertHelp">Tap once, choose your Certificate .zip — or .p12 + .mobileprovision together. It is saved on this device, then you can sign and install any IPA without choosing it again.</p>
+        <p class="sub" style="text-align:center;margin:0 0 10px" data-i18n="saveCertHelp">Choose the two files one by one — they can be in different folders. When both are chosen, it saves on this device, then you can sign and install any IPA without choosing it again.</p>
+        <label class="filebox" id="saveP12Box" for="saveP12File" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span id="saveP12Name" data-i18n="saveStepP12">1. Choose .p12 file</span></label>
+        <input type="file" id="saveP12File" accept=".p12,application/x-pkcs12,application/octet-stream,*/*" class="hidden">
+        <label class="filebox" id="saveProvBox" for="saveProvFile" style="margin:8px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span id="saveProvName" data-i18n="saveStepProv">2. Choose .mobileprovision file</span></label>
+        <input type="file" id="saveProvFile" accept=".mobileprovision,application/octet-stream,*/*" class="hidden">
         <label data-i18n="p12Pass">P12 password</label>
         <input type="text" id="saveCertPassword" placeholder="1" autocomplete="off">
+        <button class="btn" id="saveCertBtn" disabled><span data-i18n="saveCertBtn">Save certificate</span></button>
+        <p class="sub" style="text-align:center;margin:10px 0 0" data-i18n="orFiles">— or choose the files separately —</p>
+        <label class="btn ghost" for="saveCertZipFile" style="margin-top:8px;cursor:pointer"><span id="saveZipName" data-i18n="saveZipAlt">Or choose Certificate .zip (one file)</span></label>
+        <input type="file" id="saveCertZipFile" accept=".zip,application/zip,application/octet-stream,*/*" class="hidden">
       </div>
       <div id="savedCertInfo" class="hidden">
         <div class="item" style="text-align:left"><b id="savedCertName"></b><div class="sub" id="savedCertMeta" style="margin-top:4px"></div></div>
         <div class="row">
-          <label class="btn ghost" for="saveCertFiles" style="margin:0;cursor:pointer"><span data-i18n="changeCert">Change certificate</span></label>
+          <button class="btn ghost" id="changeCertBtn" style="margin:0"><span data-i18n="changeCert">Change certificate</span></button>
           <button class="btn ghost" id="removeCertBtn"><span data-i18n="removeCert">Delete certificate</span></button>
         </div>
       </div>
@@ -204,14 +212,14 @@ progress{width:100%;height:10px;margin-top:12px;accent-color:#ec4899}
     <div id="ownCert" class="hidden">
       <label data-i18n="certZip">Certificate .zip (easiest — no unzip needed)</label>
       <label class="filebox" for="certZipFile" style="margin:0"><span id="certZipName" data-i18n="chooseZip">Choose Certificate .zip</span></label>
-      <input type="file" id="certZipFile" accept=".zip,application/zip" class="hidden">
+      <input type="file" id="certZipFile" accept=".zip,application/zip,application/octet-stream,*/*" class="hidden">
       <p class="sub" style="text-align:center;margin:10px 0 0" data-i18n="orFiles">— or choose the files separately —</p>
       <label>.p12 file</label>
       <label class="filebox" for="p12File" style="margin:0"><span id="p12Name" data-i18n="chooseP12">Choose .p12</span></label>
-      <input type="file" id="p12File" accept=".p12" class="hidden">
+      <input type="file" id="p12File" accept=".p12,application/x-pkcs12,application/octet-stream,*/*" class="hidden">
       <label>.mobileprovision file</label>
       <label class="filebox" for="provFile" style="margin:0"><span id="provName" data-i18n="chooseProv">Choose .mobileprovision</span></label>
-      <input type="file" id="provFile" accept=".mobileprovision" class="hidden">
+      <input type="file" id="provFile" accept=".mobileprovision,application/octet-stream,*/*" class="hidden">
       <label data-i18n="p12Pass">P12 password</label>
       <input type="text" id="p12Password" placeholder="1" autocomplete="off">
     </div>
@@ -256,10 +264,10 @@ progress{width:100%;height:10px;margin-top:12px;accent-color:#ec4899}
       <input type="text" id="acName" placeholder="Certificate 1">
       <label>.p12 file</label>
       <label class="filebox" for="acP12" style="margin:0"><span id="acP12Name" data-i18n="chooseP12">Choose .p12</span></label>
-      <input type="file" id="acP12" accept=".p12" class="hidden">
+      <input type="file" id="acP12" accept=".p12,application/x-pkcs12,application/octet-stream,*/*" class="hidden">
       <label>.mobileprovision file</label>
       <label class="filebox" for="acProv" style="margin:0"><span id="acProvName" data-i18n="chooseProv">Choose .mobileprovision</span></label>
-      <input type="file" id="acProv" accept=".mobileprovision" class="hidden">
+      <input type="file" id="acProv" accept=".mobileprovision,application/octet-stream,*/*" class="hidden">
       <div class="row">
         <div><label data-i18n="p12Pass">P12 password</label><input type="text" id="acPass" placeholder="1"></div>
         <div><label data-i18n="certExpiry">Expiry date</label><input type="text" id="acExpiry" placeholder="2026-12-31"></div>
@@ -293,14 +301,14 @@ progress{width:100%;height:10px;margin-top:12px;accent-color:#ec4899}
 "use strict";
 var API="https://movai-proxy-wasr.onrender.com";
 var I18N={
-en:{tagline:"IPA Signing · Certificate",tabBuy:"Buy Certificate",tabSign:"Sign IPA",tabApps:"Apps",tabAdmin:"Admin",appsTitle:"App Library",appsSub:"All kinds of apps. Install signs the app with your certificate first, then installs on your iPhone (iOS 10 and up).",install:"Install",allCats:"All",buyTitle:"Buy Certificate",buySub:"Get a certificate for your iPhone UDID. After payment is approved, download your certificate and install ESign.",udidLabel:"Your UDID",getUdid:"Get my UDID (install profile)",udidHelp:"Tap the button, install the profile in Settings, then come back — your UDID fills in automatically.",pkgLabel:"Choose package",payKhqr:"Open KHQR payment link",receiptLabel:"Payment receipt photo",chooseReceipt:"Choose receipt image",sendOrder:"I have paid — Send order",oStatus:"Status",oExpiry:"Expiry date",oLeft:"Time left",oPass:"P12 password",oLink:"Install link",dlCert:"Download Certificate (.zip)",signingWait:"Signing the app with your certificate can take 1–2 minutes. Keep this page open.",newLink:"Get new 72h link",checkOrder:"Check order status",signTitle:"Sign IPA",signSub:"Upload an IPA file (max 300 MB), sign it with your certificate, then install it on your iPhone. Install link works for 72 hours.",ipaLabel:"IPA file",chooseIpa:"Choose .ipa file",certSource:"Certificate",certMine:"My MovAi certificate",certOwn:"My own .p12 files",chooseP12:"Choose .p12",certZip:"Certificate .zip (easiest — no unzip needed)",chooseZip:"Choose Certificate .zip",orFiles:"— or choose the files separately —",chooseProv:"Choose .mobileprovision",p12Pass:"P12 password",noOrder:"No approved certificate order on this device yet — buy one first, or use your own .p12 files.",signNow:"Sign IPA",installApp:"Install app on this iPhone",dlIpa:"Download signed IPA",installHelp:"Open this page in Safari on the iPhone, tap Install, then trust the developer in Settings → General → VPN & Device Management.",adminSub:"Certificate inventory, packages, app library and orders. Admin Key stays on this device only.",adminLoad:"Load Admin",addCert:"Add certificate to stock",certName:"Name",certExpiry:"Expiry date",addStock:"Add to stock",stock:"Certificate stock",cfgTitle:"Packages & apps",cfgPkgs:"Packages (one per line: id | name | price | days)",cfgApps:"App library (one per line: id | name | IPA URL | category | icon URL | version)",save:"Save",orders:"Orders",ordersHelp:"Approve orders in MovAi Admin purchase requests — a certificate from stock is assigned automatically.",loadingPkgs:"Loading packages…",loadFail:"Could not load packages — check internet, then tap to retry.",needCert:"Needs your certificate first — buy one in the Buy Certificate tab, then Install works here.",ipaSoon:"Admin has not added this app IPA yet — check back soon.",certSaved:"Saved certificate",chooseSaveCert:"Choose & Save Certificate",saveCertHelp:"Tap once, choose your Certificate .zip — or .p12 + .mobileprovision together. It is saved on this device, then you can sign and install any IPA without choosing it again.",changeCert:"Change certificate",removeCert:"Delete certificate",certPrivacy:"Saved only on this device. It is sent to the signing server only when you sign an app.",savedOk:"Certificate saved on this device \u2713 — now choose an IPA and tap Sign IPA.",savedExpiry:"Expires",needBoth:"Please choose the .zip, or .p12 and .mobileprovision together.",noSaved:"No saved certificate yet — tap Choose & Save Certificate first."},
-kh:{tagline:"Sign IPA · Certificate",tabBuy:"ទិញ Certificate",tabSign:"Sign IPA",tabApps:"Apps",tabAdmin:"Admin",appsTitle:"App Library",appsSub:"All kinds of apps. Install signs the app with your certificate first, then installs on your iPhone (iOS 10 and up).",install:"Install",allCats:"All",buyTitle:"ទិញ Certificate",buySub:"ទទួល Certificate សម្រាប់ UDID iPhone របស់អ្នក។ ពេលអនុម័តការទូទាត់រួច ទាញយក Certificate ហើយដំឡើង ESign។",udidLabel:"UDID របស់អ្នក",getUdid:"យក UDID របស់ខ្ញុំ (ដំឡើង Profile)",udidHelp:"ចុចប៊ូតុង ដំឡើង Profile ក្នុង Settings ហើយត្រឡប់មកវិញ — UDID នឹងបំពេញខ្លួនឯង។",pkgLabel:"ជ្រើសកញ្ចប់",payKhqr:"បើកលីងទូទាត់ KHQR",receiptLabel:"រូបវិក្កយបត្រទូទាត់",chooseReceipt:"ជ្រើសរូបវិក្កយបត្រ",sendOrder:"ខ្ញុំបានបង់ហើយ — ផ្ញើការកម្មង់",oStatus:"ស្ថានភាព",oExpiry:"ថ្ងៃផុតកំណត់",oLeft:"ពេលនៅសល់",oPass:"លេខសម្ងាត់ P12",oLink:"លីងដំឡើង",dlCert:"ទាញយក Certificate (.zip)",signingWait:"Sign app ជាមួយ Certificate របស់អ្នកអាចចំណាយ 1–2 នាទី។ សូមបើកទំព័រនេះទុក។",newLink:"យកលីង 72 ម៉ោងថ្មី",checkOrder:"ពិនិត្យស្ថានភាពកម្មង់",signTitle:"Sign IPA",signSub:"ដាក់ File IPA (អតិបរមា 300 MB) Sign ជាមួយ Certificate របស់អ្នក ហើយដំឡើងចូល iPhone។ លីងដំឡើងប្រើបាន 72 ម៉ោង។",ipaLabel:"File IPA",chooseIpa:"ជ្រើស File .ipa",certSource:"Certificate",certMine:"Certificate MovAi របស់ខ្ញុំ",certOwn:"File .p12 របស់ខ្ញុំផ្ទាល់",chooseP12:"ជ្រើស .p12",certZip:"Certificate .zip (ងាយបំផុត — មិនបាច់បែក File)",chooseZip:"ជ្រើស Certificate .zip",orFiles:"— ឬជ្រើស File ដាច់ដោយឡែក —",chooseProv:"ជ្រើស .mobileprovision",p12Pass:"លេខសម្ងាត់ P12",noOrder:"មិនទាន់មានកម្មង់ Certificate ដែលបានអនុម័តលើឧបករណ៍នេះទេ — ទិញមួយសិន ឬប្រើ File .p12 របស់អ្នកផ្ទាល់។",signNow:"Sign IPA",installApp:"ដំឡើង app លើ iPhone នេះ",dlIpa:"ទាញយក IPA ដែល Sign រួច",installHelp:"បើកទំព័រនេះក្នុង Safari លើ iPhone ចុច Install ហើយទុកចិត្តអ្នកអភិវឌ្ឍន៍ក្នុង Settings → General → VPN & Device Management។",adminSub:"ស្តុក Certificate កញ្ចប់ បណ្ណាល័យ app និងការកម្មង់។ Admin Key នៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ។",adminLoad:"បើក Admin",addCert:"បន្ថែម Certificate ចូលស្តុក",certName:"ឈ្មោះ",certExpiry:"ថ្ងៃផុតកំណត់",addStock:"បន្ថែមចូលស្តុក",stock:"ស្តុក Certificate",cfgTitle:"កញ្ចប់ និង app",cfgPkgs:"កញ្ចប់ (មួយជួរ៖ id | name | price | days)",cfgApps:"បណ្ណាល័យ app (មួយជួរ៖ id | name | IPA URL | category | icon URL | version)",save:"រក្សាទុក",orders:"ការកម្មង់",ordersHelp:"អនុម័តការកម្មង់ក្នុង MovAi Admin — Certificate ពីស្តុកនឹងត្រូវផ្តល់ឲ្យខ្លួនឯង។",loadingPkgs:"កំពុងទាញយកកញ្ចប់…",loadFail:"ទាញយកកញ្ចប់មិនបាន — ពិនិត្យអ៊ីនធឺណិត ហើយចុចសាកម្តងទៀត។",needCert:"ត្រូវមាន Certificate របស់អ្នកសិន — ទិញក្នុងផ្ទាំង Buy Certificate រួច Install នៅទីនេះនឹងដំណើរការ។",ipaSoon:"Admin មិនទាន់ដាក់ IPA របស់ app នេះទេ — សូមមកមើលម្តងទៀតឆាប់ៗ។",certSaved:"Certificate ដែលរក្សាទុក",chooseSaveCert:"ជ្រើស និងរក្សាទុក Certificate",saveCertHelp:"ចុចតែម្តង ជ្រើស Certificate .zip — ឬ .p12 + .mobileprovision ជាមួយគ្នា។ វានឹងរក្សាទុកលើឧបករណ៍នេះ រួចអ្នក Sign និងដំឡើង IPA ណាក៏បាន មិនបាច់ជ្រើសម្តងទៀត។",changeCert:"ប្តូរ Certificate",removeCert:"លុប Certificate ចេញ",certPrivacy:"រក្សាទុកលើឧបករណ៍នេះតែប៉ុណ្ណោះ។ វាផ្ញើទៅ Server Sign តែពេលអ្នក Sign app ប៉ុណ្ណោះ។",savedOk:"រក្សាទុក Certificate លើឧបករណ៍នេះរួច \u2713 — ឥឡូវជ្រើស IPA ហើយចុច Sign IPA។",savedExpiry:"ផុតកំណត់",needBoth:"សូមជ្រើស .zip ឬ .p12 និង .mobileprovision ជាមួយគ្នា។",noSaved:"មិនទាន់មាន Certificate ដែលរក្សាទុកទេ — ចុច ជ្រើស និងរក្សាទុក Certificate សិន។"}
+en:{tagline:"IPA Signing · Certificate",tabBuy:"Buy Certificate",tabSign:"Sign IPA",tabApps:"Apps",tabAdmin:"Admin",appsTitle:"App Library",appsSub:"All kinds of apps. Install signs the app with your certificate first, then installs on your iPhone (iOS 10 and up).",install:"Install",allCats:"All",buyTitle:"Buy Certificate",buySub:"Get a certificate for your iPhone UDID. After payment is approved, download your certificate and install ESign.",udidLabel:"Your UDID",getUdid:"Get my UDID (install profile)",udidHelp:"Tap the button, install the profile in Settings, then come back — your UDID fills in automatically.",pkgLabel:"Choose package",payKhqr:"Open KHQR payment link",receiptLabel:"Payment receipt photo",chooseReceipt:"Choose receipt image",sendOrder:"I have paid — Send order",oStatus:"Status",oExpiry:"Expiry date",oLeft:"Time left",oPass:"P12 password",oLink:"Install link",dlCert:"Download Certificate (.zip)",signingWait:"Signing the app with your certificate can take 1–2 minutes. Keep this page open.",newLink:"Get new 72h link",checkOrder:"Check order status",signTitle:"Sign IPA",signSub:"Upload an IPA file (max 300 MB), sign it with your certificate, then install it on your iPhone. Install link works for 72 hours.",ipaLabel:"IPA file",chooseIpa:"Choose .ipa file",certSource:"Certificate",certMine:"My MovAi certificate",certOwn:"My own .p12 files",chooseP12:"Choose .p12",certZip:"Certificate .zip (easiest — no unzip needed)",chooseZip:"Choose Certificate .zip",orFiles:"— or choose the files separately —",chooseProv:"Choose .mobileprovision",p12Pass:"P12 password",noOrder:"No approved certificate order on this device yet — buy one first, or use your own .p12 files.",signNow:"Sign IPA",installApp:"Install app on this iPhone",dlIpa:"Download signed IPA",installHelp:"Open this page in Safari on the iPhone, tap Install, then trust the developer in Settings → General → VPN & Device Management.",adminSub:"Certificate inventory, packages, app library and orders. Admin Key stays on this device only.",adminLoad:"Load Admin",addCert:"Add certificate to stock",certName:"Name",certExpiry:"Expiry date",addStock:"Add to stock",stock:"Certificate stock",cfgTitle:"Packages & apps",cfgPkgs:"Packages (one per line: id | name | price | days)",cfgApps:"App library (one per line: id | name | IPA URL | category | icon URL | version)",save:"Save",orders:"Orders",ordersHelp:"Approve orders in MovAi Admin purchase requests — a certificate from stock is assigned automatically.",loadingPkgs:"Loading packages…",loadFail:"Could not load packages — check internet, then tap to retry.",needCert:"Needs your certificate first — buy one in the Buy Certificate tab, then Install works here.",ipaSoon:"Admin has not added this app IPA yet — check back soon.",certSaved:"Saved certificate",chooseSaveCert:"Choose & Save Certificate",saveCertHelp:"Choose the two files one by one — they can be in different folders. When both are chosen, it saves on this device, then you can sign and install any IPA without choosing it again.",saveStepP12:"1. Choose .p12 file",saveStepProv:"2. Choose .mobileprovision file",saveCertBtn:"Save certificate",saveZipAlt:"Or choose Certificate .zip (one file)",missingP12:"Step 1 still needed: choose the .p12 file.",missingProv:"Step 2 still needed: choose the .mobileprovision file.",readyNoPass:"Both files chosen \u2713 — enter the P12 password, then tap Save certificate.",readyZipNoPass:".zip chosen \u2713 — enter the P12 password, then tap Save certificate.",wrongType:"That file is not a .p12, .mobileprovision or .zip — please choose the certificate file.",movedP12:"That was a .p12 file — put in step 1 \u2713",movedProv:"That was a .mobileprovision file — put in step 2 \u2713",movedZip:"That was a .zip file — using it as the Certificate .zip \u2713",changeCert:"Change certificate",removeCert:"Delete certificate",certPrivacy:"Saved only on this device. It is sent to the signing server only when you sign an app.",savedOk:"Certificate saved on this device \u2713 — now choose an IPA and tap Sign IPA.",savedExpiry:"Expires",needBoth:"Please choose the .p12 file (step 1) and the .mobileprovision file (step 2), one by one — or one Certificate .zip.",noSaved:"No saved certificate yet — choose the .p12 and .mobileprovision files above first."},
+kh:{tagline:"Sign IPA · Certificate",tabBuy:"ទិញ Certificate",tabSign:"Sign IPA",tabApps:"Apps",tabAdmin:"Admin",appsTitle:"App Library",appsSub:"All kinds of apps. Install signs the app with your certificate first, then installs on your iPhone (iOS 10 and up).",install:"Install",allCats:"All",buyTitle:"ទិញ Certificate",buySub:"ទទួល Certificate សម្រាប់ UDID iPhone របស់អ្នក។ ពេលអនុម័តការទូទាត់រួច ទាញយក Certificate ហើយដំឡើង ESign។",udidLabel:"UDID របស់អ្នក",getUdid:"យក UDID របស់ខ្ញុំ (ដំឡើង Profile)",udidHelp:"ចុចប៊ូតុង ដំឡើង Profile ក្នុង Settings ហើយត្រឡប់មកវិញ — UDID នឹងបំពេញខ្លួនឯង។",pkgLabel:"ជ្រើសកញ្ចប់",payKhqr:"បើកលីងទូទាត់ KHQR",receiptLabel:"រូបវិក្កយបត្រទូទាត់",chooseReceipt:"ជ្រើសរូបវិក្កយបត្រ",sendOrder:"ខ្ញុំបានបង់ហើយ — ផ្ញើការកម្មង់",oStatus:"ស្ថានភាព",oExpiry:"ថ្ងៃផុតកំណត់",oLeft:"ពេលនៅសល់",oPass:"លេខសម្ងាត់ P12",oLink:"លីងដំឡើង",dlCert:"ទាញយក Certificate (.zip)",signingWait:"Sign app ជាមួយ Certificate របស់អ្នកអាចចំណាយ 1–2 នាទី។ សូមបើកទំព័រនេះទុក។",newLink:"យកលីង 72 ម៉ោងថ្មី",checkOrder:"ពិនិត្យស្ថានភាពកម្មង់",signTitle:"Sign IPA",signSub:"ដាក់ File IPA (អតិបរមា 300 MB) Sign ជាមួយ Certificate របស់អ្នក ហើយដំឡើងចូល iPhone។ លីងដំឡើងប្រើបាន 72 ម៉ោង។",ipaLabel:"File IPA",chooseIpa:"ជ្រើស File .ipa",certSource:"Certificate",certMine:"Certificate MovAi របស់ខ្ញុំ",certOwn:"File .p12 របស់ខ្ញុំផ្ទាល់",chooseP12:"ជ្រើស .p12",certZip:"Certificate .zip (ងាយបំផុត — មិនបាច់បែក File)",chooseZip:"ជ្រើស Certificate .zip",orFiles:"— ឬជ្រើស File ដាច់ដោយឡែក —",chooseProv:"ជ្រើស .mobileprovision",p12Pass:"លេខសម្ងាត់ P12",noOrder:"មិនទាន់មានកម្មង់ Certificate ដែលបានអនុម័តលើឧបករណ៍នេះទេ — ទិញមួយសិន ឬប្រើ File .p12 របស់អ្នកផ្ទាល់។",signNow:"Sign IPA",installApp:"ដំឡើង app លើ iPhone នេះ",dlIpa:"ទាញយក IPA ដែល Sign រួច",installHelp:"បើកទំព័រនេះក្នុង Safari លើ iPhone ចុច Install ហើយទុកចិត្តអ្នកអភិវឌ្ឍន៍ក្នុង Settings → General → VPN & Device Management។",adminSub:"ស្តុក Certificate កញ្ចប់ បណ្ណាល័យ app និងការកម្មង់។ Admin Key នៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ។",adminLoad:"បើក Admin",addCert:"បន្ថែម Certificate ចូលស្តុក",certName:"ឈ្មោះ",certExpiry:"ថ្ងៃផុតកំណត់",addStock:"បន្ថែមចូលស្តុក",stock:"ស្តុក Certificate",cfgTitle:"កញ្ចប់ និង app",cfgPkgs:"កញ្ចប់ (មួយជួរ៖ id | name | price | days)",cfgApps:"បណ្ណាល័យ app (មួយជួរ៖ id | name | IPA URL | category | icon URL | version)",save:"រក្សាទុក",orders:"ការកម្មង់",ordersHelp:"អនុម័តការកម្មង់ក្នុង MovAi Admin — Certificate ពីស្តុកនឹងត្រូវផ្តល់ឲ្យខ្លួនឯង។",loadingPkgs:"កំពុងទាញយកកញ្ចប់…",loadFail:"ទាញយកកញ្ចប់មិនបាន — ពិនិត្យអ៊ីនធឺណិត ហើយចុចសាកម្តងទៀត។",needCert:"ត្រូវមាន Certificate របស់អ្នកសិន — ទិញក្នុងផ្ទាំង Buy Certificate រួច Install នៅទីនេះនឹងដំណើរការ។",ipaSoon:"Admin មិនទាន់ដាក់ IPA របស់ app នេះទេ — សូមមកមើលម្តងទៀតឆាប់ៗ។",certSaved:"Certificate ដែលរក្សាទុក",chooseSaveCert:"ជ្រើស និងរក្សាទុក Certificate",saveCertHelp:"ជ្រើស File ទាំងពីរម្តងមួយៗ — នៅ Folder ផ្សេងគ្នាក៏បាន។ ពេលជ្រើសគ្រប់ទាំងពីរ វានឹងរក្សាទុកលើឧបករណ៍នេះ រួចអ្នក Sign និងដំឡើង IPA ណាក៏បាន មិនបាច់ជ្រើសម្តងទៀត។",saveStepP12:"1. ជ្រើស File .p12",saveStepProv:"2. ជ្រើស File .mobileprovision",saveCertBtn:"រក្សាទុក Certificate",saveZipAlt:"ឬជ្រើស Certificate .zip (File តែមួយ)",missingP12:"នៅខ្វះជំហាន 1៖ ជ្រើស File .p12។",missingProv:"នៅខ្វះជំហាន 2៖ ជ្រើស File .mobileprovision។",readyNoPass:"ជ្រើសគ្រប់ទាំងពីរហើយ \u2713 — ដាក់លេខសម្ងាត់ P12 រួចចុច រក្សាទុក Certificate។",readyZipNoPass:"ជ្រើស .zip ហើយ \u2713 — ដាក់លេខសម្ងាត់ P12 រួចចុច រក្សាទុក Certificate។",wrongType:"File នោះមិនមែន .p12 .mobileprovision ឬ .zip ទេ — សូមជ្រើស File Certificate។",movedP12:"នោះជា File .p12 — ដាក់ក្នុងជំហាន 1 ហើយ \u2713",movedProv:"នោះជា File .mobileprovision — ដាក់ក្នុងជំហាន 2 ហើយ \u2713",movedZip:"នោះជា File .zip — ប្រើជា Certificate .zip ហើយ \u2713",changeCert:"ប្តូរ Certificate",removeCert:"លុប Certificate ចេញ",certPrivacy:"រក្សាទុកលើឧបករណ៍នេះតែប៉ុណ្ណោះ។ វាផ្ញើទៅ Server Sign តែពេលអ្នក Sign app ប៉ុណ្ណោះ។",savedOk:"រក្សាទុក Certificate លើឧបករណ៍នេះរួច \u2713 — ឥឡូវជ្រើស IPA ហើយចុច Sign IPA។",savedExpiry:"ផុតកំណត់",needBoth:"សូមជ្រើស File .p12 (ជំហាន 1) និង File .mobileprovision (ជំហាន 2) ម្តងមួយៗ — ឬ Certificate .zip តែមួយ។",noSaved:"មិនទាន់មាន Certificate ដែលរក្សាទុកទេ — ជ្រើស File .p12 និង .mobileprovision ខាងលើសិន។"}
 };
 var lang=localStorage.getItem("movai-sign-lang")||localStorage.getItem("movai-lang")||"en";
 if(lang!=="kh")lang="en";
 function t(k){return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k}
 function applyLang(){document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.getAttribute("data-i18n"))});document.querySelectorAll("#langSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-lang")===lang)})}
-document.querySelectorAll("#langSeg button").forEach(function(b){b.onclick=function(){lang=b.getAttribute("data-lang");localStorage.setItem("movai-sign-lang",lang);applyLang();renderPkgs();renderLibrary();renderSavedCert();if(cfg)loadConfig();if(lastOrder)renderOrder(lastOrder,lastApps)}});
+document.querySelectorAll("#langSeg button").forEach(function(b){b.onclick=function(){lang=b.getAttribute("data-lang");localStorage.setItem("movai-sign-lang",lang);applyLang();renderPkgs();renderLibrary();renderSavedCert();renderPendingCert();if(cfg)loadConfig();if(lastOrder)renderOrder(lastOrder,lastApps)}});
 var theme=localStorage.getItem("movai-sign-theme")||"night";
 function applyTheme(){var dark=theme==="auto"?window.matchMedia("(prefers-color-scheme: dark)").matches:theme==="night";document.documentElement.setAttribute("data-theme",dark?"dark":"light");document.querySelectorAll("#themeSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-theme-set")===theme)})}
 document.querySelectorAll("#themeSeg button").forEach(function(b){b.onclick=function(){theme=b.getAttribute("data-theme-set");localStorage.setItem("movai-sign-theme",theme);applyTheme()}});
@@ -386,9 +394,10 @@ var savedCert=null,savedCertPersistent=true;
 function certDb(){return new Promise(function(resolve,reject){if(!window.indexedDB){reject(new Error("no idb"));return}var rq=indexedDB.open("movai-sign-cert",1);rq.onupgradeneeded=function(){rq.result.createObjectStore("kv")};rq.onsuccess=function(){resolve(rq.result)};rq.onerror=function(){reject(rq.error)}})}
 function certStore(mode,fn){return certDb().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction("kv",mode),st=tx.objectStore("kv"),rq=fn(st);tx.oncomplete=function(){resolve(rq&&rq.result)};tx.onerror=function(){reject(tx.error)};if(rq)rq.onsuccess=function(){resolve(rq.result)}})})}
 function parseProv(blob){return new Promise(function(resolve){var r=new FileReader();r.onload=function(){var txt=String(r.result||""),name="",exp="";var m=/<key>TeamName<\/key>\s*<string>([^<]+)<\/string>/.exec(txt)||/<key>Name<\/key>\s*<string>([^<]+)<\/string>/.exec(txt);if(m)name=m[1];var e=/<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/.exec(txt);if(e)exp=e[1];resolve({name:name,expiry:exp})};r.onerror=function(){resolve({name:"",expiry:""})};r.readAsText(blob)})}
+var pendingP12=null,pendingProv=null,pendingZip=null,changingCert=false;
 function renderSavedCert(){
   var has=!!savedCert;
-  $("savedCertNone").classList.toggle("hidden",has);
+  $("savedCertNone").classList.toggle("hidden",has&&!changingCert);
   $("savedCertInfo").classList.toggle("hidden",!has);
   if(has){$("savedCertName").textContent="\u2713 "+(savedCert.certName||savedCert.fileName||"Certificate");
     var meta=[];if(savedCert.expiry)meta.push(t("savedExpiry")+": "+fmtDate(new Date(savedCert.expiry).getTime()));
@@ -396,20 +405,53 @@ function renderSavedCert(){
     $("savedCertMeta").textContent=meta.join(" \u00b7 ")}
 }
 function loadSavedCert(){certStore("readonly",function(st){return st.get("cert")}).then(function(c){if(c){savedCert=c;renderSavedCert();setCertMode("saved");renderLibrary()}}).catch(function(){savedCertPersistent=false})}
-$("saveCertFiles").addEventListener("change",function(){
-  var files=[].slice.call($("saveCertFiles").files||[]);if(!files.length)return;
-  var zip=null,p12=null,prov=null;
-  files.forEach(function(f){var n=f.name.toLowerCase();if(/\.zip$/.test(n))zip=f;else if(/\.p12$/.test(n))p12=f;else if(/\.mobileprovision$/.test(n))prov=f});
-  var pass=$("saveCertPassword").value;
-  var rec=null;
-  if(zip)rec={kind:"zip",zip:zip,fileName:zip.name,certName:zip.name.replace(/\.zip$/i,""),expiry:"",password:pass,savedAt:Date.now()};
-  else if(p12&&prov)rec={kind:"pair",p12:p12,prov:prov,fileName:p12.name,certName:p12.name.replace(/\.p12$/i,""),expiry:"",password:pass,savedAt:Date.now()};
-  if(!rec){msg("savedCertMsg",t("needBoth"),"err");return}
-  var prep=prov?parseProv(prov).then(function(info){if(info.name)rec.certName=info.name;rec.expiry=info.expiry||""}):Promise.resolve();
+function certKindOf(name){var n=String(name||"").toLowerCase();if(/\.p12$/.test(n))return "p12";if(/\.mobileprovision$/.test(n))return "prov";if(/\.zip$/.test(n))return "zip";return ""}
+function pendingReady(){return !!(pendingZip||(pendingP12&&pendingProv))}
+function renderPendingCert(){
+  $("saveP12Name").textContent=pendingP12?"\u2713 "+pendingP12.name:t("saveStepP12");
+  $("saveProvName").textContent=pendingProv?"\u2713 "+pendingProv.name:t("saveStepProv");
+  $("saveZipName").textContent=pendingZip?"\u2713 "+pendingZip.name:t("saveZipAlt");
+  $("saveP12Box").classList.toggle("done",!!pendingP12);
+  $("saveProvBox").classList.toggle("done",!!pendingProv);
+  $("saveCertBtn").disabled=!pendingReady();
+}
+function pendingStatus(note){
+  if(note){msg("savedCertMsg",note,"info");return}
+  if(pendingReady())msg("savedCertMsg",t(pendingZip?"readyZipNoPass":"readyNoPass"),"info");
+  else if(pendingP12&&!pendingProv)msg("savedCertMsg",t("missingProv"),"info");
+  else if(pendingProv&&!pendingP12)msg("savedCertMsg",t("missingP12"),"info");
+  else msg("savedCertMsg","","info");
+}
+function assignSaveFile(file,slot){
+  if(!file)return;
+  var kind=certKindOf(file.name);
+  if(!kind){msg("savedCertMsg",t("wrongType"),"err");return}
+  var note="";
+  if(kind==="zip"){pendingZip=file;pendingP12=null;pendingProv=null;if(slot!=="zip")note=t("movedZip")}
+  else if(kind==="p12"){pendingP12=file;pendingZip=null;if(slot!=="p12")note=t("movedP12")}
+  else{pendingProv=file;pendingZip=null;if(slot!=="prov")note=t("movedProv")}
+  renderPendingCert();
+  if(pendingReady()&&$("saveCertPassword").value){savePendingCert();return}
+  if(note&&pendingReady())note=note+" "+t(pendingZip?"readyZipNoPass":"readyNoPass");
+  else if(note&&pendingP12&&!pendingProv)note=note+" "+t("missingProv");
+  else if(note&&pendingProv&&!pendingP12)note=note+" "+t("missingP12");
+  pendingStatus(note);
+}
+function savePendingCert(){
+  if(!pendingReady()){pendingStatus();return}
+  var pass=$("saveCertPassword").value,rec;
+  if(pendingZip)rec={kind:"zip",zip:pendingZip,fileName:pendingZip.name,certName:pendingZip.name.replace(/\.zip$/i,""),expiry:"",password:pass,savedAt:Date.now()};
+  else rec={kind:"pair",p12:pendingP12,prov:pendingProv,fileName:pendingP12.name,certName:pendingP12.name.replace(/\.p12$/i,""),expiry:"",password:pass,savedAt:Date.now()};
+  var prep=rec.kind==="pair"?parseProv(rec.prov).then(function(info){if(info.name)rec.certName=info.name;rec.expiry=info.expiry||""}):Promise.resolve();
   prep.then(function(){return certStore("readwrite",function(st){return st.put(rec,"cert")}).catch(function(){savedCertPersistent=false})})
-  .then(function(){savedCert=rec;renderSavedCert();setCertMode("saved");renderLibrary();msg("savedCertMsg",t("savedOk"),"ok");$("saveCertFiles").value=""});
+  .then(function(){savedCert=rec;changingCert=false;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();renderSavedCert();setCertMode("saved");renderLibrary();msg("savedCertMsg",t("savedOk"),"ok")});
+}
+[["saveP12File","p12"],["saveProvFile","prov"],["saveCertZipFile","zip"]].forEach(function(pair){
+  $(pair[0]).addEventListener("change",function(){var f=$(pair[0]).files[0];$(pair[0]).value="";assignSaveFile(f,pair[1])});
 });
-$("removeCertBtn").onclick=function(){savedCert=null;certStore("readwrite",function(st){return st.delete("cert")}).catch(function(){});renderSavedCert();renderLibrary();msg("savedCertMsg","","info")};
+$("saveCertBtn").onclick=savePendingCert;
+$("changeCertBtn").onclick=function(){changingCert=true;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();renderSavedCert();msg("savedCertMsg","","info")};
+$("removeCertBtn").onclick=function(){savedCert=null;changingCert=false;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();certStore("readwrite",function(st){return st.delete("cert")}).catch(function(){});renderSavedCert();renderLibrary();msg("savedCertMsg","","info")};
 function savedCertBody(body){
   if(!savedCert)return Promise.reject(new Error(t("noSaved")));
   body.password=savedCert.password||"";
