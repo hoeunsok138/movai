@@ -504,30 +504,43 @@ function certStore(mode,fn){return certDb().then(function(db){return new Promise
 function parseProvText(txt){var name="",exp="";var m=/<key>TeamName<\/key>\s*<string>([^<]+)<\/string>/.exec(txt)||/<key>Name<\/key>\s*<string>([^<]+)<\/string>/.exec(txt);if(m)name=m[1];var e=/<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/.exec(txt);if(e)exp=e[1];return{name:name,expiry:exp}}
 function parseProv(blob){return new Promise(function(resolve){var r=new FileReader();r.onload=function(){resolve(parseProvText(String(r.result||"")))};r.onerror=function(){resolve({name:"",expiry:""})};r.readAsText(blob)})}
 function bytesToText(buf){try{return new TextDecoder("utf-8").decode(buf)}catch(e){var u=new Uint8Array(buf),out="",i;for(i=0;i<u.length;i+=8192)out+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return out}}
+function zipEntryText(buf,dv,found){
+  var lnlen=dv.getUint16(found.lho+26,true),lelen=dv.getUint16(found.lho+28,true),start=found.lho+30+lnlen+lelen;
+  var data=buf.slice(start,start+found.csize);
+  if(found.method===0)return Promise.resolve(bytesToText(data));
+  if(found.method===8&&typeof DecompressionStream!=="undefined"){
+    var ds=new DecompressionStream("deflate-raw");
+    return new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer().then(function(out){return bytesToText(out)});
+  }
+  return Promise.resolve("");
+}
+function passwordFromText(txt,fname){
+  var m=/(?:p12\s*)?password\s*[:\uFF1A=]\s*([^\s\r\n]+)/i.exec(txt)||/\u5BC6\u7801\s*[:\uFF1A=]\s*([^\s\r\n]+)/.exec(txt);
+  if(m)return m[1].replace(/^["']|["',;]+$/g,"");
+  if(/password\.txt$/i.test(fname||"")){var line=String(txt||"").trim().split(/\r?\n/)[0].trim();if(line&&!/\s/.test(line))return line}
+  return "";
+}
 function parseZipProv(blob){
-  if(!blob||!blob.arrayBuffer)return Promise.resolve({name:"",expiry:""});
+  if(!blob||!blob.arrayBuffer)return Promise.resolve({name:"",expiry:"",password:""});
   return blob.arrayBuffer().then(function(buf){
     var dv=new DataView(buf),len=buf.byteLength,i,eocd=-1;
     for(i=len-22;i>=Math.max(0,len-65557);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
-    if(eocd<0)return parseProvText(bytesToText(buf));
-    var count=dv.getUint16(eocd+10,true),off=dv.getUint32(eocd+16,true),found=null;
+    if(eocd<0){var r0=parseProvText(bytesToText(buf));r0.password=passwordFromText(bytesToText(buf),"");return r0}
+    var count=dv.getUint16(eocd+10,true),off=dv.getUint32(eocd+16,true),found=null,txts=[];
     for(i=0;i<count&&off+46<=len;i++){
       if(dv.getUint32(off,true)!==0x02014b50)break;
       var method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true),lho=dv.getUint32(off+42,true);
       var fname=bytesToText(buf.slice(off+46,off+46+nlen));
-      if(/\.mobileprovision$/i.test(fname)){found={method:method,csize:csize,lho:lho};break}
+      if(/\.mobileprovision$/i.test(fname)&&!found)found={method:method,csize:csize,lho:lho};
+      else if(/(password|readme)[^/]*\.txt$/i.test(fname)||/\.txt$/i.test(fname))txts.push({method:method,csize:csize,lho:lho,fname:fname});
       off+=46+nlen+elen+clen;
     }
-    if(!found)return parseProvText(bytesToText(buf));
-    var lnlen=dv.getUint16(found.lho+26,true),lelen=dv.getUint16(found.lho+28,true),start=found.lho+30+lnlen+lelen;
-    var data=buf.slice(start,start+found.csize);
-    if(found.method===0)return parseProvText(bytesToText(data));
-    if(found.method===8&&typeof DecompressionStream!=="undefined"){
-      var ds=new DecompressionStream("deflate-raw");
-      return new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer().then(function(out){return parseProvText(bytesToText(out))});
-    }
-    return{name:"",expiry:""};
-  }).catch(function(){return{name:"",expiry:""}});
+    var provP=found?zipEntryText(buf,dv,found).then(function(t){return parseProvText(t)}):Promise.resolve(parseProvText(bytesToText(buf)));
+    txts.sort(function(a,b){return (/password/i.test(b.fname)?1:0)-(/password/i.test(a.fname)?1:0)});
+    var passP=Promise.resolve("");
+    txts.forEach(function(en){passP=passP.then(function(pw){if(pw)return pw;return zipEntryText(buf,dv,en).then(function(t){return passwordFromText(t,en.fname)}).catch(function(){return ""})})});
+    return Promise.all([provP,passP]).then(function(r){r[0].password=r[1]||"";return r[0]});
+  }).catch(function(){return{name:"",expiry:"",password:""}});
 }
 function fmtDateTimePP(ms){
   if(!ms||isNaN(ms))return "\u2014";
@@ -583,8 +596,8 @@ function renderSavedCert(){
   updateNoOrder();
 }
 function loadSavedCert(){certStore("readonly",function(st){return st.get("cert")}).then(function(c){if(c){savedCert=c;renderSavedCert();renderLibrary();
-  if(!c.expiry){var prep=c.kind==="zip"?parseZipProv(c.zip):(c.prov?parseProv(c.prov):Promise.resolve({name:"",expiry:""}));
-    prep.then(function(info){if(info.expiry){c.expiry=info.expiry;if(info.name)c.certName=info.name;certStore("readwrite",function(st){return st.put(c,"cert")}).catch(function(){});renderSavedCert()}})}
+  if(!c.expiry||(c.kind==="zip"&&!c.password)){var prep=c.kind==="zip"?parseZipProv(c.zip):(c.prov?parseProv(c.prov):Promise.resolve({name:"",expiry:""}));
+    prep.then(function(info){var changed=false;if(info.expiry&&!c.expiry){c.expiry=info.expiry;changed=true}if(info.name&&info.name!==c.certName){c.certName=info.name;changed=true}if(info.password&&!c.password){c.password=info.password;changed=true}if(changed){certStore("readwrite",function(st){return st.put(c,"cert")}).catch(function(){});renderSavedCert()}})}
 }}).catch(function(){savedCertPersistent=false;renderCertStatus()})}
 function certKindOf(name){var n=String(name||"").toLowerCase();if(/\.p12$/.test(n))return "p12";if(/\.mobileprovision$/.test(n))return "prov";if(/\.zip$/.test(n))return "zip";return ""}
 function pendingReady(){return !!(pendingZip||(pendingP12&&pendingProv))}
@@ -613,6 +626,16 @@ function assignSaveFile(file){
   else if(kind==="p12"){pendingP12=file;pendingZip=null}
   else{pendingProv=file;pendingZip=null}
   renderPendingCert();
+  if(kind==="zip"){
+    parseZipProv(file).then(function(info){
+      if(pendingZip!==file)return;
+      if(info.password&&!$("saveCertPassword").value)$("saveCertPassword").value=info.password;
+      if(pendingReady()&&$("saveCertPassword").value){savePendingCert();return}
+      pendingStatus();
+      if(pendingReady()&&!$("saveCertPassword").value){try{$("saveCertPassword").focus()}catch(e){}}
+    });
+    return;
+  }
   if(pendingReady()&&$("saveCertPassword").value){savePendingCert();return}
   pendingStatus();
   if(pendingReady()&&!$("saveCertPassword").value){try{$("saveCertPassword").focus()}catch(e){}}
@@ -622,7 +645,7 @@ function savePendingCert(){
   var pass=$("saveCertPassword").value,rec;
   if(pendingZip)rec={kind:"zip",zip:pendingZip,fileName:pendingZip.name,certName:pendingZip.name.replace(/\.zip$/i,""),expiry:"",password:pass,savedAt:Date.now()};
   else rec={kind:"pair",p12:pendingP12,prov:pendingProv,fileName:pendingP12.name,certName:pendingP12.name.replace(/\.p12$/i,""),expiry:"",password:pass,savedAt:Date.now()};
-  var prep=(rec.kind==="pair"?parseProv(rec.prov):parseZipProv(rec.zip)).then(function(info){if(info.name)rec.certName=info.name;rec.expiry=info.expiry||""});
+  var prep=(rec.kind==="pair"?parseProv(rec.prov):parseZipProv(rec.zip)).then(function(info){if(info.name)rec.certName=info.name;rec.expiry=info.expiry||"";if(!rec.password&&info.password){rec.password=info.password;$("saveCertPassword").value=info.password}});
   return prep.then(function(){return certStore("readwrite",function(st){return st.put(rec,"cert")}).catch(function(){savedCertPersistent=false})})
   .then(function(){savedCert=rec;changingCert=false;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();renderSavedCert();renderLibrary();msg("savedCertMsg",t("savedOk"),"ok");return true});
 }
@@ -914,7 +937,7 @@ function renderSourceApps(){
     if(!c||c.loading){var l=document.createElement("div");l.className="loading";l.innerHTML='<span class="spin"></span><span></span>';l.querySelector("span:last-child").textContent=t("sourceLoading");box.appendChild(l);return}
     if(c.error){var e=document.createElement("div");e.className="item";e.textContent=t("sourceFail");box.appendChild(e);return}
     var grid=document.createElement("div");grid.className="appgrid";
-    var dedup={};(c.apps||[]).forEach(function(a){var k=String(a.bundleId||a.name||"").toLowerCase();var cur=dedup[k];function vc(x,y){var A=String(x||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean),B=String(y||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean);for(var i=0;i<Math.max(A.length,B.length);i++){var d=(+A[i]||0)-(+B[i]||0);if(d)return d}return String(x||"").localeCompare(String(y||""))}if(!cur||vc(a.version,cur.version)>0)dedup[k]=a});
+    var dedup={};(c.apps||[]).forEach(function(a){var k=String(a.name||a.bundleId||"").toLowerCase().replace(/\b(beta|alpha|nightly|preview)\b/g,"").replace(/[^a-z0-9]+/g,"")||String(a.bundleId||"").toLowerCase();var cur=dedup[k];function vc(x,y){var A=String(x||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean),B=String(y||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean);for(var i=0;i<Math.max(A.length,B.length);i++){var d=(+A[i]||0)-(+B[i]||0);if(d)return d}var sa=/[a-z]/i.test(String(x||"").replace(/^v/i,"").replace(/[0-9.]+/g,"")),sb=/[a-z]/i.test(String(y||"").replace(/^v/i,"").replace(/[0-9.]+/g,""));if(sa!==sb)return sa?-1:1;return String(x||"").localeCompare(String(y||""))}if(!cur||vc(a.version,cur.version)>0)dedup[k]=a});
     Object.keys(dedup).map(function(k){return dedup[k]}).forEach(function(a){
       var d=document.createElement("div");d.className="appcard";
       var icon=a.iconUrl?'<img src="'+String(a.iconUrl).replace(/"/g,"")+'" alt="">':'<div class="appicon">'+esc((a.name||"?").charAt(0).toUpperCase())+"</div>";
