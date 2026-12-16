@@ -240,7 +240,7 @@ html[data-theme="light"] .srcrow{background:#fff}
       <div class="pend" id="pendingList"></div>
       <p class="sub" style="text-align:center;margin:8px 0 0" data-i18n="certAnyHelp">.zip, or .p12 + .mobileprovision — any order, one by one is fine. Saved on this device automatically.</p>
       <label data-i18n="p12Pass">P12 password</label>
-      <input type="text" id="saveCertPassword" placeholder="1" autocomplete="off">
+      <input type="text" id="saveCertPassword" placeholder="Password — example: 1" autocomplete="off">
     </div>
     <div class="msg" id="savedCertMsg"></div>
     <p class="sub" style="text-align:center;margin-top:10px" data-i18n="certPrivacy">Saved only on this device.</p>
@@ -615,6 +615,7 @@ function assignSaveFile(file){
   renderPendingCert();
   if(pendingReady()&&$("saveCertPassword").value){savePendingCert();return}
   pendingStatus();
+  if(pendingReady()&&!$("saveCertPassword").value){try{$("saveCertPassword").focus()}catch(e){}}
 }
 function savePendingCert(){
   if(!pendingReady()){pendingStatus();return Promise.resolve(false)}
@@ -627,7 +628,8 @@ function savePendingCert(){
 }
 $("certAnyFile").addEventListener("change",function(){var fs=$("certAnyFile").files;$("certAnyFile").value="";for(var i=0;i<fs.length;i++)assignSaveFile(fs[i])});
 $("saveCertPassword").addEventListener("change",function(){if(pendingReady()&&$("saveCertPassword").value)savePendingCert()});
-$("saveCertPassword").addEventListener("input",renderCertStatus);
+var certPassTimer=null;
+$("saveCertPassword").addEventListener("input",function(){renderCertStatus();clearTimeout(certPassTimer);if(pendingReady()&&$("saveCertPassword").value)certPassTimer=setTimeout(function(){if(pendingReady()&&$("saveCertPassword").value)savePendingCert()},700)});
 $("changeCertBtn").onclick=function(){changingCert=true;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();renderSavedCert();msg("savedCertMsg","","info")};
 $("removeCertBtn").onclick=function(){savedCert=null;changingCert=false;pendingP12=null;pendingProv=null;pendingZip=null;renderPendingCert();certStore("readwrite",function(st){return st.delete("cert")}).catch(function(){});renderSavedCert();renderLibrary();msg("savedCertMsg","","info")};
 function savedCertBody(body){
