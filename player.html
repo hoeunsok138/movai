@@ -629,6 +629,7 @@ function floatParticles(W,H,playing,count,seed){
     var px=((i*0.618+seed*0.13)%1)*W+Math.sin(vizT*0.7+i*1.7)*W*0.012;
     var py=H-(((i*0.381+seed*0.07)+(playing?vizT*sp:0))%1)*H;
     var sz=(2+((i*29+seed)%5))*(0.7+bassSmooth*0.9);
+    py=Math.max(sz*1.7,Math.min(H-sz*1.2,py)); /* particles stay inside canvas */
     vizCtx.globalAlpha=0.35+0.55*Math.abs(Math.sin(vizT*1.3+i*2.1));
     vizCtx.fillStyle=VIZ_COLORS[(i+seed)%VIZ_COLORS.length];
     if(i%3===0){ /* glowing triangle */
@@ -661,22 +662,25 @@ function noteGlyph(x,y,sz){
   vizCtx.beginPath();vizCtx.arc(16,16,3,0,Math.PI*2);vizCtx.stroke();
   vizCtx.restore();
 }
-function miniBars(x,y,w,h,grad,flip){
+function miniBars(x,y,w,h,grad,flip,boost,minFrac){
   var n=18,gap=w*0.014,bw=(w-gap*(n-1))/n;
   vizCtx.fillStyle=grad;
   for(var i=0;i<n;i++){
-    var v=barVals[Math.floor(i/n*BARS)]||0;
-    var bh=Math.max(h*0.06,v*h);
+    var v=Math.min(1,(barVals[Math.floor(i/n*BARS)]||0)*(boost||1));
+    var bh=Math.max(h*(minFrac||0.06),v*h);
     var bx=x+i*(bw+gap);
     rr(bx,flip?y:y+h-bh,bw,bh,Math.min(bw/2,h*0.08));vizCtx.fill();
   }
 }
-function floorGlow(cx,y,w){
-  var g=vizCtx.createRadialGradient(cx,y,0,cx,y,w/2);
+function floorGlow(cx,y,w,H){
+  /* gradient in LOCAL coords: creating it at (cx,y) then translating shifted
+     the bright center right of the ellipse (Neon Floor off-center bug) */
+  var ry=Math.min(w*0.08,Math.max(2,(H?H*0.99-y:w*0.08))); /* ellipse bottom stays inside canvas */
+  vizCtx.save();vizCtx.translate(cx,y);vizCtx.scale(1,ry/(w/2));
+  var g=vizCtx.createRadialGradient(0,0,0,0,0,w/2);
   g.addColorStop(0,"rgba(236,72,153,"+(0.34+bassSmooth*0.30).toFixed(2)+")");
   g.addColorStop(.55,"rgba(139,92,246,.22)");g.addColorStop(1,"rgba(34,211,238,0)");
   vizCtx.fillStyle=g;
-  vizCtx.save();vizCtx.translate(cx,y);vizCtx.scale(1,0.16);
   vizCtx.beginPath();vizCtx.arc(0,0,w/2,0,Math.PI*2);vizCtx.fill();vizCtx.restore();
 }
 function drawStyle(W,H,playing){
@@ -783,19 +787,19 @@ function drawStyle(W,H,playing){
   }else if(vizStyle==="card3d"){
     /* floating 3D glass card tilting/wobbling, reflection on glossy floor */
     floatParticles(W,H,playing,26,3);
-    var cw=Math.min(W*0.78,H*2.9),ch=H*0.62;
+    var cw=Math.min(W*0.78,H*2.6),ch=H*0.58;
     var bobY=Math.sin(vizT*1.6)*H*0.025-bassSmooth*H*0.045;
-    var tilt=Math.sin(vizT*0.9)*0.055,skew=Math.sin(vizT*0.7)*0.10;
+    var tilt=Math.sin(vizT*0.9)*0.040,skew=Math.sin(vizT*0.7)*0.10;
     var bounce=1+bassSmooth*0.055;
-    floorGlow(cx,H*0.93,cw*1.25);
+    floorGlow(cx,H*0.90,cw*1.25,H);
     /* reflection */
     vizCtx.save();vizCtx.globalAlpha=0.20;
-    vizCtx.translate(cx,H*0.90);vizCtx.scale(bounce,-bounce*0.42);vizCtx.rotate(-tilt);
+    vizCtx.translate(cx,H*0.86);vizCtx.scale(bounce,-bounce*0.34); /* reflection bottom ~0.97H, inside canvas */vizCtx.rotate(-tilt);
     glassPanel(-cw/2,-ch/2,cw,ch,H*0.10);
     miniBars(-cw*0.08,-ch*0.30,cw*0.50,ch*0.60,grad,false);
     vizCtx.restore();vizCtx.globalAlpha=1;
     /* card */
-    vizCtx.save();vizCtx.translate(cx,cy-H*0.10+bobY);vizCtx.scale(bounce,bounce);
+    vizCtx.save();vizCtx.translate(cx,cy-H*0.08+bobY);vizCtx.scale(bounce,bounce);
     vizCtx.transform(1,tilt*0.6,skew,1,0,0);vizCtx.rotate(tilt);
     vizCtx.shadowColor="rgba(236,72,153,.55)";vizCtx.shadowBlur=H*0.14+bassSmooth*H*0.16;
     glassPanel(-cw/2,-ch/2,cw,ch,H*0.10);
@@ -811,7 +815,7 @@ function drawStyle(W,H,playing){
     /* bars over reflective neon floor with glow particles */
     floatParticles(W,H,playing,30,7);
     var base=H*0.68,gap2=W*0.012,bw2=(W-gap2*(BARS-1))/BARS;
-    floorGlow(cx,base+H*0.05,W*0.96);
+    floorGlow(cx,base+H*0.05,W*0.96,H);
     for(i=0;i<BARS;i++){
       x=i*(bw2+gap2);v=barVals[i];
       var bh2=Math.max(H*0.035,v*H*0.60);
@@ -859,14 +863,14 @@ function drawStyle(W,H,playing){
     /* wide glass panel waveform with shine sweep + floating particles */
     floatParticles(W,H,playing,24,11);
     var pw=W*0.94,ph=H*0.66,px2=cx-pw/2,py2=cy-ph/2-Math.sin(vizT*1.4)*H*0.02-bassSmooth*H*0.03;
-    floorGlow(cx,H*0.94,pw*1.05);
+    floorGlow(cx,H*0.90,pw*1.05,H);
     vizCtx.save();vizCtx.globalAlpha=0.16;
-    vizCtx.translate(cx,H*0.92);vizCtx.scale(1,-0.36);
+    vizCtx.translate(cx,H*0.88);vizCtx.scale(1,-0.30); /* reflection bottom ~0.98H, inside canvas */
     glassPanel(-pw/2,-ph/2,pw,ph,H*0.10);vizCtx.restore();vizCtx.globalAlpha=1;
     vizCtx.shadowColor="rgba(139,92,246,.55)";vizCtx.shadowBlur=H*0.12+bassSmooth*H*0.14;
     glassPanel(px2,py2,pw,ph,H*0.10);vizCtx.shadowBlur=0;
     vizCtx.save();rr(px2,py2,pw,ph,H*0.10);vizCtx.clip();
-    miniBars(px2+pw*0.045,py2+ph*0.20,pw*0.91,ph*0.60,grad,false);
+    miniBars(px2+pw*0.045,py2+ph*(playing?0.20:0.14),pw*0.91,ph*(playing?0.60:0.70),grad,false,playing?1:3.4,playing?0.06:0.30); /* idle wave tall + centered */
     var sweep=((vizT*0.16)%1.4)-0.2;
     var shg=vizCtx.createLinearGradient(px2+pw*(sweep-0.14),py2,px2+pw*(sweep+0.14),py2+ph);
     shg.addColorStop(0,"rgba(255,255,255,0)");shg.addColorStop(.5,"rgba(255,255,255,.34)");shg.addColorStop(1,"rgba(255,255,255,0)");
