@@ -769,7 +769,7 @@ function renderLibrary(){
   cats.forEach(function(c){var b=document.createElement("button");b.className="chip"+(activeCat===c?" on":"");b.textContent=c==="All"?t("allCats"):c;b.onclick=function(){activeCat=c;renderLibrary()};chips.appendChild(b)});requestAnimationFrame(updateChipFade);
   var q=($("appSearch").value||"").toLowerCase();
   var grid=$("appGrid");grid.innerHTML="";
-  var apps=(cfg.apps||[]).filter(function(a){return (activeCat==="All"||a.category===activeCat)&&(!q||a.name.toLowerCase().indexOf(q)>=0)});
+  var apps=(cfg.apps||[]).filter(function(a){return a.hasIpa&&(activeCat==="All"||a.category===activeCat)&&(!q||a.name.toLowerCase().indexOf(q)>=0)});
   if(!apps.length){grid.innerHTML='<div class="item">'+(lang==="kh"?"មិនទាន់មាន app ក្នុងប្រភេទនេះទេ":"No apps in this category yet")+"</div>";return}
   apps.forEach(function(a){
     var d=document.createElement("div");d.className="appcard";
@@ -912,7 +912,8 @@ function renderSourceApps(){
     if(!c||c.loading){var l=document.createElement("div");l.className="loading";l.innerHTML='<span class="spin"></span><span></span>';l.querySelector("span:last-child").textContent=t("sourceLoading");box.appendChild(l);return}
     if(c.error){var e=document.createElement("div");e.className="item";e.textContent=t("sourceFail");box.appendChild(e);return}
     var grid=document.createElement("div");grid.className="appgrid";
-    (c.apps||[]).forEach(function(a){
+    var dedup={};(c.apps||[]).forEach(function(a){var k=String(a.bundleId||a.name||"").toLowerCase();var cur=dedup[k];function vc(x,y){var A=String(x||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean),B=String(y||"").replace(/^v/i,"").split(/[^0-9]+/).filter(Boolean);for(var i=0;i<Math.max(A.length,B.length);i++){var d=(+A[i]||0)-(+B[i]||0);if(d)return d}return String(x||"").localeCompare(String(y||""))}if(!cur||vc(a.version,cur.version)>0)dedup[k]=a});
+    Object.keys(dedup).map(function(k){return dedup[k]}).forEach(function(a){
       var d=document.createElement("div");d.className="appcard";
       var icon=a.iconUrl?'<img src="'+String(a.iconUrl).replace(/"/g,"")+'" alt="">':'<div class="appicon">'+esc((a.name||"?").charAt(0).toUpperCase())+"</div>";
       d.innerHTML=icon+"<b></b><span>"+esc((a.version?"v"+String(a.version).replace(/^v/i,""):"")+(a.size?" · "+fmtSize(a.size):""))+"</span>";
