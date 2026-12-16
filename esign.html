@@ -477,17 +477,19 @@ $("checkOrderBtn").onclick=checkOrder;
 $("refreshLinkBtn").onclick=function(){var so=savedOrder();if(!so)return;api("/api/esign/refresh-link",so).then(function(j){if(j.ok){msg("orderMsg",lang==="kh"?"លីងថ្មី 72 ម៉ោងរួចហើយ ✓":"New 72h link ready ✓","ok");checkOrder()}else msg("orderMsg",j.error,"err")})};
 function goTab(n){if(n==="sign"||n==="settings"){var b=document.querySelector('[data-tab="'+n+'"]');if(b)b.click();return}goTab("settings");var sec=document.getElementById("sec-"+n);if(sec&&sec.scrollIntoView)sec.scrollIntoView()}
 function guideToSettings(msgId){msg(msgId,t("noCertGuide"),"info");goTab("settings");msg("savedCertMsg",t("noCertGuide"),"info")}
+function stageTimer(msgId,label){var t0=Date.now();var iv=setInterval(function(){msg(msgId,label+" "+Math.round((Date.now()-t0)/1000)+"s","info")},1000);return function(){clearInterval(iv)}}
 function signApp(app,btn,msgId){var so=savedOrder();msgId=msgId||"orderMsg";btn.disabled=true;msg(msgId,(lang==="kh"?"កំពុង Sign ":"Signing ")+app.name+"…","info");
   var body=app.ipaUrl?{ipaUrl:app.ipaUrl,appName:app.name}:{appId:app.id},ready;
   if(savedCert){ready=savedCertBody(body)}
   else if(so){body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
   else{btn.disabled=false;guideToSettings(msgId);return}
-  ready.then(function(){return api("/api/esign/sign-app",body,3600000)}).then(function(j){btn.disabled=false;
+  var stopT=stageTimer(msgId,(lang==="kh"?"កំពុង Sign ":"Signing ")+app.name+"…");
+  ready.then(function(){return api("/api/esign/sign-app",body,3600000)}).then(function(j){stopT();btn.disabled=false;
     if(!j.ok){msg(msgId,j.message||j.error,"err");return}
     msg(msgId,lang==="kh"?"Sign រួចហើយ — ចុចដំឡើងខាងក្រោម":"Signed — tap Install below","ok");
     showInstall(j);saveSignedToFiles(j,app.name);
     goTab("sign");
-  }).catch(function(e){btn.disabled=false;msg(msgId,String(e.message||e),"err")});
+  }).catch(function(e){stopT();btn.disabled=false;msg(msgId,String(e.message||e),"err")});
 }
 function showInstall(j){
   $("installBox").classList.remove("hidden");
@@ -694,23 +696,25 @@ $("signBtn").onclick=function(){
   function start(){
     $("signBtn").disabled=true;$("installBox").classList.add("hidden");
     var bar=$("signProgress");bar.classList.remove("hidden");bar.value=0;
-    msg("signMsg",lang==="kh"?"កំពុងដាក់ IPA ឡើង…":"Uploading IPA…","info");
+    msg("signMsg",lang==="kh"?"កំពុងដាក់ IPA ឡើង… 0%":"Uploading IPA… 0%","info");
+    var body={},ready;
+    if(savedCert)ready=savedCertBody(body);
+    else{body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
     var xhr=new XMLHttpRequest();
     xhr.open("POST",API+"/api/esign/upload-ipa");
-    xhr.upload.onprogress=function(e){if(e.lengthComputable)bar.value=Math.round(e.loaded/e.total*100)};
+    xhr.upload.onprogress=function(e){if(e.lengthComputable){var pc=Math.round(e.loaded/e.total*100);bar.value=pc;msg("signMsg",(lang==="kh"?"កំពុងដាក់ IPA ឡើង… ":"Uploading IPA… ")+pc+"%","info")}};
     xhr.onload=function(){
       var j;try{j=JSON.parse(xhr.responseText)}catch(e){j={ok:false,error:"upload failed"}}
       if(!j.ok){$("signBtn").disabled=false;msg("signMsg",j.error,"err");return}
-      msg("signMsg",lang==="kh"?"កំពុង Sign… (ប៉ុន្មាននាទី)":"Signing… (a few minutes)","info");
-      var body={uploadId:j.uploadId,uploadToken:j.token,filename:file.name},ready;
-      if(savedCert)ready=savedCertBody(body);
-      else{body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
+      bar.value=100;
+      body.uploadId=j.uploadId;body.uploadToken=j.token;body.filename=file.name;
+      var stopT=stageTimer("signMsg",lang==="kh"?"កំពុង Sign…":"Signing…");
       ready.then(function(){return api("/api/esign/sign",body,3600000)}).then(function(r){
-        $("signBtn").disabled=false;bar.classList.add("hidden");
+        stopT();$("signBtn").disabled=false;bar.classList.add("hidden");
         if(!r.ok){msg("signMsg",r.error,"err");return}
         msg("signMsg",(lang==="kh"?"Sign ជោគជ័យ ✓ ":"Signed ✓ ")+(r.title||"")+" · "+(lang==="kh"?"លីងប្រើបាន 72 ម៉ោង":"link valid 72 hours"),"ok");
         showInstall(r);saveSignedToFiles(r,file.name);
-      }).catch(function(e){$("signBtn").disabled=false;bar.classList.add("hidden");msg("signMsg",String(e.message||e),"err")});
+      }).catch(function(e){stopT();$("signBtn").disabled=false;bar.classList.add("hidden");msg("signMsg",String(e.message||e),"err")});
     };
     xhr.onerror=function(){$("signBtn").disabled=false;bar.classList.add("hidden");msg("signMsg",lang==="kh"?"ដាក់ឡើងបរាជ័យ — ពិនិត្យអ៊ីនធឺណិត":"Upload failed — check your internet","err")};
     xhr.send(file);
@@ -885,19 +889,21 @@ function signDeviceFile(f,btn){
     if(pendingReady()){savePendingCert().then(function(ok){if(ok)signDeviceFile(f,btn);else guideToSettings("filesMsg")});return}
     guideToSettings("filesMsg");return;
   }
-  btn.disabled=true;msg("filesMsg",lang==="kh"?"កំពុងដាក់ IPA ឡើង…":"Uploading IPA…","info");
+  btn.disabled=true;msg("filesMsg",lang==="kh"?"កំពុងដាក់ IPA ឡើង… 0%":"Uploading IPA… 0%","info");
+  var body={},ready;
+  if(savedCert)ready=savedCertBody(body);else{body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
   var xhr=new XMLHttpRequest();xhr.open("POST",API+"/api/esign/upload-ipa");
+  xhr.upload.onprogress=function(e){if(e.lengthComputable)msg("filesMsg",(lang==="kh"?"កំពុងដាក់ IPA ឡើង… ":"Uploading IPA… ")+Math.round(e.loaded/e.total*100)+"%","info")};
   xhr.onload=function(){
     var j;try{j=JSON.parse(xhr.responseText)}catch(e){j={ok:false,error:"upload failed"}}
     if(!j.ok){btn.disabled=false;msg("filesMsg",j.error,"err");return}
-    msg("filesMsg",lang==="kh"?"កំពុង Sign… (ប៉ុន្មាននាទី)":"Signing… (a few minutes)","info");
-    var body={uploadId:j.uploadId,uploadToken:j.token,filename:f.name},ready;
-    if(savedCert)ready=savedCertBody(body);else{body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
+    body.uploadId=j.uploadId;body.uploadToken=j.token;body.filename=f.name;
+    var stopT=stageTimer("filesMsg",lang==="kh"?"កំពុង Sign…":"Signing…");
     ready.then(function(){return api("/api/esign/sign",body,3600000)}).then(function(r){
-      btn.disabled=false;
+      stopT();btn.disabled=false;
       if(!r.ok){msg("filesMsg",r.error,"err");return}
       msg("filesMsg",t("signedSaved"),"ok");showInstall(r);saveSignedToFiles(r,f.name);goTab("sign");
-    }).catch(function(e){btn.disabled=false;msg("filesMsg",String(e.message||e),"err")});
+    }).catch(function(e){stopT();btn.disabled=false;msg("filesMsg",String(e.message||e),"err")});
   };
   xhr.onerror=function(){btn.disabled=false;msg("filesMsg",lang==="kh"?"ដាក់ឡើងបរាជ័យ — ពិនិត្យអ៊ីនធឺណិត":"Upload failed — check your internet","err")};
   xhr.send(f.blob);
