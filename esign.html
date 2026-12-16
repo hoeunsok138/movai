@@ -446,6 +446,8 @@ function bindFile(inputId,labelId){$(inputId).addEventListener("change",function
 
 var cfg=null,selectedPkg=null,lastOrder=null,lastApps=[];
 function renderPkgs(){if(!cfg)return;$("pkgs").innerHTML="";cfg.packages.forEach(function(p){var d=document.createElement("button");d.className="pkg"+(selectedPkg&&selectedPkg.id===p.id?" on":"");d.innerHTML="<b>$"+Number(p.price).toFixed(2)+"</b><span>"+p.days+" "+(lang==="kh"?"ថ្ងៃ":"days")+"</span>";d.onclick=function(){selectedPkg=p;renderPkgs()};$("pkgs").appendChild(d)});if(selectedPkg)$("khqrPrice").textContent="$"+Number(selectedPkg.price).toFixed(2)}
+function signErrText(e){var m=String((e&&e.message)||e||"");if(/load failed|failed to fetch|network|abort/i.test(m))return lang==="kh"?"បាត់ការតភ្ជាប់ទៅ Server — ពិនិត្យ Wi-Fi ហើយ Sign ម្តងទៀត":"Connection to the server was lost \u2014 check Wi-Fi and sign again";return m}
+function signApi(path,body){body.async=true;return api(path,body,120000).then(function(j){if(!j.jobId)return j;var t0=Date.now(),fails=0;return new Promise(function(resolve,reject){(function poll(){if(Date.now()-t0>3600000){reject(new Error(lang==="kh"?"Sign យូរពេក — សាកម្តងទៀត":"Signing timed out \u2014 please try again"));return}fetch(API+"/api/esign/sign-status/"+encodeURIComponent(j.jobId)+"?token="+encodeURIComponent(j.jobToken)).then(function(r){return r.json()}).then(function(s){fails=0;if(s.running){setTimeout(poll,3000);return}resolve(s)}).catch(function(){fails++;if(fails>40){reject(new Error(signErrText("load failed")));return}setTimeout(poll,3000)})})()})})}
 function loadConfig(){$("pkgsLoading").classList.remove("hidden");$("pkgsLoading").innerHTML='<span class="spin"></span><span>'+t("loadingPkgs")+"</span>";fetch(API+"/api/esign/config").then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error("config");cfg=j;selectedPkg=j.packages[1]||j.packages[0];$("khqrLink").href=j.khqrLink;$("khqrLink").classList.remove("hidden");$("pkgsLoading").classList.add("hidden");$("pkgs").classList.remove("hidden");renderPkgs();renderLibrary();var sm=$("stockMsg");sm.textContent=j.certsAvailable>0?(lang==="kh"?"មាន Certificate ក្នុងស្តុក ":"Certificates in stock: ")+j.certsAvailable:(lang==="kh"?"Certificate អស់ស្តុកបណ្ដោះអាសន្ន — កម្មង់របស់អ្នកនឹងរង់ចាំ Admin បន្ថែមស្តុក។":"Certificates are out of stock right now — your order will wait until Admin adds stock.");sm.classList.add("show")}).catch(function(){var el=$("pkgsLoading");el.innerHTML="<span>"+t("loadFail")+"</span>";el.style.cursor="pointer";el.onclick=loadConfig})}
 var udidSession=localStorage.getItem("movai-sign-udid-session")||"";
 function setProfileUdid(v){var el=$("profileUdidLine");if(el&&v)el.textContent=t("profileUdidLabel")+": "+v}
@@ -504,12 +506,12 @@ function signApp(app,btn,msgId){var so=savedOrder();msgId=msgId||"orderMsg";btn.
   else if(so){body.orderId=so.id;body.orderToken=so.token;ready=Promise.resolve()}
   else{btn.disabled=false;guideToSettings(msgId);return}
   var stopT=signPctTimer();
-  ready.then(function(){return api("/api/esign/sign-app",body,3600000)}).then(function(j){stopT();btn.disabled=false;
+  ready.then(function(){return signApi("/api/esign/sign-app",body)}).then(function(j){stopT();btn.disabled=false;
     if(!j.ok){msg(msgId,j.message||j.error,"err");return}
     setPct(100,"stageReady");msg(msgId,lang==="kh"?"Sign រួចហើយ ✓ កំពុងបើក Install…":"Signed \u2713 Install popup opening\u2026","ok");
     showInstall(j);saveSignedToFiles(j,app.name);
     goTab("sign");
-  }).catch(function(e){stopT();btn.disabled=false;msg(msgId,String(e.message||e),"err")});
+  }).catch(function(e){stopT();btn.disabled=false;msg(msgId,signErrText(e),"err")});
 }
 function showInstall(j){
   $("installBox").classList.remove("hidden");
@@ -782,12 +784,12 @@ $("signBtn").onclick=function(){
       setPct(60,"stageSign");
       body.uploadId=j.uploadId;body.uploadToken=j.token;body.filename=file.name;
       var stopT=signPctTimer();
-      ready.then(function(){return api("/api/esign/sign",body,3600000)}).then(function(r){
+      ready.then(function(){return signApi("/api/esign/sign",body)}).then(function(r){
         stopT();$("signBtn").disabled=false;
         if(!r.ok){msg("signMsg",r.error,"err");return}
         setPct(100,"stageReady");msg("signMsg",(lang==="kh"?"Sign ជោគជ័យ ✓ ":"Signed ✓ ")+(r.title||"")+" · "+(lang==="kh"?"លីងប្រើបាន 72 ម៉ោង":"link valid 72 hours"),"ok");
         showInstall(r);saveSignedToFiles(r,file.name);
-      }).catch(function(e){stopT();$("signBtn").disabled=false;msg("signMsg",String(e.message||e),"err")});
+      }).catch(function(e){stopT();$("signBtn").disabled=false;msg("signMsg",signErrText(e),"err")});
     };
     xhr.onerror=function(){$("signBtn").disabled=false;msg("signMsg",lang==="kh"?"ដាក់ឡើងបរាជ័យ — ពិនិត្យអ៊ីនធឺណិត":"Upload failed — check your internet","err")};
     xhr.send(file);
@@ -972,11 +974,11 @@ function signDeviceFile(f,btn){
     if(!j.ok){btn.disabled=false;msg("filesMsg",j.error,"err");return}
     body.uploadId=j.uploadId;body.uploadToken=j.token;body.filename=f.name;
     var stopT=signPctTimer();
-    ready.then(function(){return api("/api/esign/sign",body,3600000)}).then(function(r){
+    ready.then(function(){return signApi("/api/esign/sign",body)}).then(function(r){
       stopT();btn.disabled=false;
       if(!r.ok){msg("filesMsg",r.error,"err");return}
       setPct(100,"stageReady");msg("filesMsg",t("signedSaved"),"ok");showInstall(r);saveSignedToFiles(r,f.name);goTab("sign");
-    }).catch(function(e){stopT();btn.disabled=false;msg("filesMsg",String(e.message||e),"err")});
+    }).catch(function(e){stopT();btn.disabled=false;msg("filesMsg",signErrText(e),"err")});
   };
   xhr.onerror=function(){btn.disabled=false;msg("filesMsg",lang==="kh"?"ដាក់ឡើងបរាជ័យ — ពិនិត្យអ៊ីនធឺណិត":"Upload failed — check your internet","err")};
   xhr.send(f.blob);
@@ -1002,7 +1004,7 @@ $("importFile").addEventListener("change",function(){
     if(sawBad)msg("filesMsg",t("unknownFile"),"err");
     else if(sawCert)msg("filesMsg",t("certImported"),"ok");
     else if(jobs.length)msg("filesMsg",t("importedOk"),"ok");
-  }).catch(function(e){msg("filesMsg",String(e.message||e),"err")});
+  }).catch(function(e){msg("filesMsg",signErrText(e),"err")});
 });
 /* APP SOURCES (AltStore / ESign JSON sources) */
 var DEFAULT_SOURCES=[{url:"https://apps.altstore.io",name:"AltStore"}];
