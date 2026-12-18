@@ -62,12 +62,18 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 <div id="askOutTop"></div>
 <p class="kh honest">Muse AI នៅទីនេះឆ្លើយផ្ទាល់ពិតៗ មិនមែនចម្លើយត្រាទុកទេ និងរៀបចំឲ្យ Oun ភ្លាម។ ផុស / ឆ្លើយ Comment ពិតក្នុង YouTube គឺ Muse ក្នុងឆាតធ្វើឲ្យ ក្រោយ Sign in Channel សិន។</p></section>
 
-<section class="card" id="connect"><h2>Connect Gmail / YouTube</h2>
-<p><b>@TheWarTeacher</b><br><small>ounlyna055@gmail.com</small></p>
-<p class="kh">មិនដាក់ Password ក្នុង Website នេះទេ។ Auto ផុស / Auto ឆ្លើយ Comment ក្នុង YouTube ពិត លើកដំបូងត្រូវ Sign in ជាមួយ Muse ក្នុងឆាតសិន។</p>
-<button onclick="markConnected()">ភ្ជាប់ Channel នេះ</button>
+<section class="card" id="connect"><h2>Connect YouTube Channel <span class="kh">វាយតែ Gmail</span></h2>
+<p class="kh">វាយ Gmail ដែលបង្កើត YouTube តែមួយ រួចចុចភ្ជាប់ — ការងារទាំងអស់ Auto។</p>
+<label>Gmail របស់ Channel<input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="ounlyna055@gmail.com"></label>
+<button onclick="markConnected()">ភ្ជាប់ Channel</button>
 <a href="https://www.youtube.com/@TheWarTeacher" target="_blank" rel="noopener"><button class="ghost">បើក Channel</button></a>
-<p id="connState" class="kh"></p></section>
+<p id="connState" class="kh"></p>
+<div id="autoToggles">
+<label style="display:block;margin-top:8px"><input type="checkbox" id="autoPostT" style="width:auto" onchange="saveAuto()"> 🤖 Auto ផុសតាមម៉ោងកំណត់</label>
+<label style="display:block;margin-top:8px"><input type="checkbox" id="autoReplyT" style="width:auto" onchange="saveAuto()"> 💬 Auto ឆ្លើយ Comment គ្រប់ភាសា</label>
+<label style="display:block;margin-top:8px"><input type="checkbox" id="autoPolicyT" style="width:auto" onchange="saveAuto()"> 🛡️ Auto តាមដានគោលការណ៍ + Update ថ្មី</label>
+</div>
+<p class="kh honest">មិនដាក់ Password ក្នុង Website នេះទេ Oun។ លើកដំបូងដែលផុស / ឆ្លើយ Comment ពិតក្នុង YouTube, Muse Sign in ឲ្យដោយសុវត្ថិភាពក្នុងឆាតតែម្តង បន្ទាប់មកការងារទាំងអស់ Auto។</p></section>
 
 <section class="card"><h2>🛡️ Protection Shield <span class="kh">ពន្លឺការពារ Channel</span></h2>
 <p class="shield" id="shield">🟢 <span class="ok">Safe</span> — មិនទាន់មានអ្វីប្រថុយ</p>
@@ -153,8 +159,19 @@ function copyTxt(t){navigator.clipboard&&navigator.clipboard.writeText(t);alert(
 function tab(n,b){['create','schedule','comments','policies','muse'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==n));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));requestAnimationFrame(()=>$('tab-'+n).scrollIntoView({behavior:'smooth',block:'start'}))}
 function toggleTheme(){const d=document.body.classList.toggle('day');store.set('day',d);$('themeBtn').textContent=d?'🌙 Night':'☀ Day'}
 if(store.get('day',false)){document.body.classList.add('day');$('themeBtn').textContent='🌙 Night'}
-function markConnected(){store.set('connected',true);renderConn()}
-function renderConn(){$('connState').textContent=store.get('connected',false)?'✓ ភ្ជាប់ហើយ៖ @TheWarTeacher (ounlyna055@gmail.com)':'នៅមិនទាន់ភ្ជាប់ — ចុចប៊ូតុងភ្ជាប់ខាងលើ'}
+function saveAuto(){const a={post:$('autoPostT').checked,reply:$('autoReplyT').checked,policy:$('autoPolicyT').checked};store.set('autoWork',a);const ap=$('autoPost');if(ap)ap.checked=a.post}
+function markConnected(){const g=($('gmail').value||'').trim().toLowerCase();
+ if(!/^[^\s@]+@gmail\.com$/.test(g)){alert('វាយ Gmail ឲ្យត្រូវសិន Oun ឧ. ounlyna055@gmail.com');$('gmail').focus();return}
+ store.set('gmail',g);store.set('connected',true);
+ if(!store.get('autoWork',null))store.set('autoWork',{post:true,reply:true,policy:true});
+ renderConn();alert('ភ្ជាប់ហើយ ✓ @TheWarTeacher — ការងារ Auto ទាំងអស់បើកហើយ Oun')}
+function renderConn(){const g=store.get('gmail','ounlyna055@gmail.com');$('gmail').value=g;
+ const a=store.get('autoWork',{post:true,reply:true,policy:true});
+ $('autoPostT').checked=!!a.post;$('autoReplyT').checked=!!a.reply;$('autoPolicyT').checked=!!a.policy;
+ const ap=$('autoPost');if(ap&&store.get('connected',false))ap.checked=!!a.post;
+ $('connState').innerHTML=store.get('connected',false)
+  ?'🟢 <b>ភ្ជាប់ហើយ៖ @TheWarTeacher</b> ('+esc(g)+')<br>ការងារ Auto៖ ផុស '+(a.post?'បើក ✓':'បិទ')+' • ឆ្លើយ Comment '+(a.reply?'បើក ✓':'បិទ')+' • គោលការណ៍ '+(a.policy?'បើក ✓':'បិទ')
+  :'នៅមិនទាន់ភ្ជាប់ — វាយ Gmail រួចចុចភ្ជាប់ Channel'}
 renderConn();
 
 const PHRASES=[['សង្គ្រាមលោកលើកទី២','World War II'],['សង្គ្រាមលោកលើកទី2','World War II'],['សង្គ្រាមលោកលើកទីពីរ','World War II'],['សង្គ្រាមលោកលើកទី១','World War I'],['សង្គ្រាមលោកលើកទី1','World War I'],['សង្គ្រាមលោកលើកទីមួយ','World War I'],['សង្គ្រាមលោក','World War'],['សង្គ្រាមត្រជាក់','Cold War'],['សង្គ្រាមស៊ីវិល','Civil War'],['សង្គ្រាមកូរ៉េ','Korean War'],['សង្គ្រាមវៀតណាម','Vietnam War'],['សង្គ្រាមឈូងសមុទ្រ','Gulf War'],['ប្រវត្តិសាស្ត្រ','History'],['ប្រវត្តិសាស្រ្ត','History'],['សហរដ្ឋអាមេរិក','United States'],['កូរ៉េខាងជើង','North Korea'],['កូរ៉េខាងត្បូង','South Korea'],['ចាប់ផ្តើមយ៉ាងម៉េច',''],['ចាប់ផ្ដើមយ៉ាងម៉េច',''],['ហេតុអ្វីបានជា',''],['មូលហេតុនៃ','Causes of'],['លទ្ធផលនៃ','Outcome of']];
