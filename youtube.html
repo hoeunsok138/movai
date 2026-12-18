@@ -10,9 +10,10 @@
 <link rel="icon" type="image/svg+xml" href="youtube-icon.svg">
 <link rel="apple-touch-icon" href="youtube-icon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#070b1f;color:#eef2ff;padding-bottom:96px}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#070b1f;color:#eef2ff;padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 body.day{background:#eef1ff;color:#141a33}
-.wrap{max-width:860px;margin:0 auto;padding:14px}
+.wrap{max-width:860px;margin:0 auto;padding:14px 14px calc(120px + env(safe-area-inset-bottom))}
+main[id^="tab-"]{scroll-margin-top:14px}
 .hero{border-radius:24px;padding:20px;background:linear-gradient(135deg,#4c1d95,#be185d 55%,#0891b2);color:#fff;box-shadow:0 18px 44px rgba(124,58,237,.35)}
 .hero h1{margin:0;font-size:26px}.hero p{margin:6px 0 0;opacity:.92;font-size:14px}
 .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:16px;margin:14px 0;backdrop-filter:blur(14px)}
@@ -33,6 +34,11 @@ body.day .out{background:#fff}
 .badge{display:inline-block;background:#ef4444;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:800}
 .shield{font-size:15px;font-weight:700}.ok{color:#34d399}.warn{color:#fbbf24}.bad{color:#f87171}
 a{color:#67e8f9}body.day a{color:#0369a1}
+body.day .score{color:#0369a1}
+body.day button{background:linear-gradient(90deg,#6d28d9,#db2777,#0284c7)}
+body.day button.ghost{background:rgba(20,26,51,.1)}
+body.day .tabs button{background:transparent}
+body.day .ok{color:#047857}body.day .warn{color:#b45309}body.day .bad{color:#b91c1c}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.grid{grid-template-columns:1fr}}
 small{opacity:.8}.hidden{display:none}
 </style></head><body>
@@ -128,34 +134,42 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('wt-'+k))??d}catch(e){return d}},set(k,v){localStorage.setItem('wt-'+k,JSON.stringify(v))}};
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function copyTxt(t){navigator.clipboard&&navigator.clipboard.writeText(t);alert('Copied ✓ ចម្លងហើយ')}
-function tab(n,b){['create','schedule','comments','policies','muse'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==n));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));window.scrollTo({top:0,behavior:'smooth'})}
+function tab(n,b){['create','schedule','comments','policies','muse'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==n));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));requestAnimationFrame(()=>$('tab-'+n).scrollIntoView({behavior:'smooth',block:'start'}))}
 function toggleTheme(){const d=document.body.classList.toggle('day');store.set('day',d);$('themeBtn').textContent=d?'🌙 Night':'☀ Day'}
 if(store.get('day',false)){document.body.classList.add('day');$('themeBtn').textContent='🌙 Night'}
 function markConnected(){store.set('connected',true);renderConn()}
 function renderConn(){$('connState').textContent=store.get('connected',false)?'✓ ភ្ជាប់ហើយ៖ @TheWarTeacher (ounlyna055@gmail.com)':'នៅមិនទាន់ភ្ជាប់ — ចុចប៊ូតុងភ្ជាប់ខាងលើ'}
 renderConn();
 
-const DICT=[['សង្គ្រាម','War'],['អាមេរិក','US'],['អ៊ីរ៉ង់','Iran'],['រុស្ស៊ី','Russia'],['អ៊ុយក្រែន','Ukraine'],['ចិន','China'],['តៃវ៉ាន់','Taiwan'],['អ៊ីស្រាអែល','Israel'],['ហ្គាហ្សា','Gaza'],['កូរ៉េ','Korea'],['ជប៉ុន','Japan'],['វៀតណាម','Vietnam'],['កម្ពុជា','Cambodia'],['ថៃ','Thailand'],['ឥណ្ឌា','India'],['ប៉ាគីស្ថាន','Pakistan'],['អង់គ្លេស','Britain'],['បារាំង','France'],['អាល្លឺម៉ង់','Germany'],['លោក','World'],['ចាប់ផ្តើម','Started'],['យ៉ាងម៉េច','How'],['ហេតុអ្វី','Why'],['ប្រវត្តិ','History'],['យោធា','Military'],['សមរភូមិ','Battle'],['មីស៊ីល','Missile'],['នុយក្លេអ៊ែរ','Nuclear'],['ទ័ព','Army'],['ឈ្លានពាន','Invasion'],['ការពារ','Defense'],['វាយប្រហារ','Attack']];
-function toEnglish(t){let s=t;DICT.forEach(([k,v])=>{s=s.split(k).join(' '+v+' ')});s=s.replace(/[^\x00-\x7F]+/g,' ').replace(/\s+/g,' ').trim();return s}
-function titleCase(s){return s.replace(/\w\S*/g,w=>w[0].toUpperCase()+w.slice(1))}
+const PHRASES=[['សង្គ្រាមលោកលើកទី២','World War II'],['សង្គ្រាមលោកលើកទី2','World War II'],['សង្គ្រាមលោកលើកទីពីរ','World War II'],['សង្គ្រាមលោកលើកទី១','World War I'],['សង្គ្រាមលោកលើកទី1','World War I'],['សង្គ្រាមលោកលើកទីមួយ','World War I'],['សង្គ្រាមលោក','World War'],['សង្គ្រាមត្រជាក់','Cold War'],['សង្គ្រាមស៊ីវិល','Civil War'],['សង្គ្រាមកូរ៉េ','Korean War'],['សង្គ្រាមវៀតណាម','Vietnam War'],['សង្គ្រាមឈូងសមុទ្រ','Gulf War'],['ប្រវត្តិសាស្ត្រ','History'],['ប្រវត្តិសាស្រ្ត','History'],['សហរដ្ឋអាមេរិក','United States'],['កូរ៉េខាងជើង','North Korea'],['កូរ៉េខាងត្បូង','South Korea'],['ចាប់ផ្តើមយ៉ាងម៉េច',''],['ចាប់ផ្ដើមយ៉ាងម៉េច',''],['ហេតុអ្វីបានជា',''],['មូលហេតុនៃ','Causes of'],['លទ្ធផលនៃ','Outcome of']];
+const DICT=[['សង្គ្រាម','War'],['អាមេរិក','US'],['អ៊ីរ៉ង់','Iran'],['អីរ៉ាក់','Iraq'],['អាហ្វហ្គានីស្ថាន','Afghanistan'],['រុស្ស៊ី','Russia'],['អ៊ុយក្រែន','Ukraine'],['ចិន','China'],['តៃវ៉ាន់','Taiwan'],['អ៊ីស្រាអែល','Israel'],['ហ្គាហ្សា','Gaza'],['ប៉ាឡេស្ទីន','Palestine'],['លីបង់','Lebanon'],['ស៊ីរី','Syria'],['យេម៉ែន','Yemen'],['កូរ៉េ','Korea'],['ជប៉ុន','Japan'],['វៀតណាម','Vietnam'],['កម្ពុជា','Cambodia'],['ថៃ','Thailand'],['ឥណ្ឌា','India'],['ប៉ាគីស្ថាន','Pakistan'],['អង់គ្លេស','Britain'],['បារាំង','France'],['អាល្លឺម៉ង់','Germany'],['អ៊ីតាលី','Italy'],['លោក','World'],['ចាប់ផ្តើម',''],['ចាប់ផ្ដើម',''],['យ៉ាងម៉េច',''],['ហេតុអ្វី',''],['និង',''],['ប្រវត្តិ','History'],['យោធា','Military'],['សមរភូមិ','Battle'],['មីស៊ីល','Missile'],['នុយក្លេអ៊ែរ','Nuclear'],['ទ័ព','Army'],['ឈ្លានពាន','Invasion'],['ការពារ','Defense'],['វាយប្រហារ','Attack'],['មូលហេតុ','Causes'],['លទ្ធផល','Outcome']];
+const COUNTRIES='United States|North Korea|South Korea|US|Iran|Iraq|Afghanistan|Russia|Ukraine|China|Taiwan|Israel|Gaza|Palestine|Lebanon|Syria|Yemen|Korea|Japan|Vietnam|Cambodia|Thailand|India|Pakistan|Britain|France|Germany|Italy';
+function toEnglish(t){let s=' '+t+' ';PHRASES.forEach(([k,v])=>{s=s.split(k).join(' '+v+' ')});DICT.forEach(([k,v])=>{s=s.split(k).join(' '+v+' ')});s=s.replace(/[^\x00-\x7F]+/g,' ').replace(/\s+/g,' ').trim();
+ s=s.replace(new RegExp('^War ('+COUNTRIES+') ('+COUNTRIES+')$'),' $1-$2 War').trim();
+ s=s.replace(new RegExp('^War ('+COUNTRIES+')$'),'$1 War');
+ s=s.replace(/^History (?!of )(.+)$/,'History of $1');
+ s=s.replace(/\b(War) War\b/g,'$1');
+ return s}
+function titleCase(s){return s.replace(/\w\S*/g,w=>/^(of|the|and)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1))}
 let lastPkg=null;
 function generate(){
  const raw=$('topic').value.trim();if(!raw){alert('ដាក់ប្រធានបទសិន Oun');return}
- let en=titleCase(toEnglish(raw))||'The War Explained';
- if(!/war|battle|invasion|attack/i.test(en))en+=' War';
+ let en=titleCase(toEnglish(raw))||'War';
+ if(!/war|battle|invasion|attack|history/i.test(en))en+=' War';
+ const art=/^(World War|History|Cold War|Civil War|Korean War|Vietnam War|Gulf War)\b/.test(en)?'':'the ';
  const titles=[
-  `The ${en} Explained: How It All Started`,
-  `Why Did the ${en} Happen? The Full Story`,
+  `${art?'The ':''}${en} Explained: How It All Started`,
+  `Why Did ${art}${en} Happen? The Full Story`,
   `${en}: What Really Happened, Step by Step`,
-  `How the ${en} Changed the World Forever`,
+  `How ${art}${en} Changed the World Forever`,
   `${en} Explained in 10 Minutes | War Teacher`,
-  `The Untold Beginning of the ${en}`];
+  `The Untold Beginning of ${art}${en}`];
  const scored=titles.map((t,i)=>({t,s:Math.max(72,97-i*4-(t.length>60?6:0))}));
  const desc=`${titles[0]}\n\nIn this video, War Teacher explains how it all started — the causes, the key decisions, and how the conflict developed, step by step with clear maps and narration.\n\nChapters:\n00:00 Introduction\n01:00 Background: What Led to This?\n03:30 The First Spark\n06:00 How the War Developed\n08:30 Turning Points\n10:00 What Happens Next?\n\nSources are cited in the video. This video uses AI-generated visuals and narration to explain history — it is not real combat footage.\n\nSubscribe to War Teacher for a new war explained every week.\n\n#WarExplained #MilitaryHistory #Geopolitics`;
  const hashtags='#WarExplained #MilitaryHistory #WarDocumentary #Geopolitics #WarAnalysis #BattleExplained #WorldWar #ConflictAnalysis';
  const tags='war explained, war documentary, military history, war analysis, geopolitics, world war, US war, battle explained, war news, conflict analysis';
  const thumb=en.split(' ').slice(0,4).join(' ').toUpperCase();
- const hook=`"One decision changed everything. This is how the ${en} really began — and most people get the first day wrong."`;
+ const hook=`"One decision changed everything. This is how ${art}${en} really began — and most people get the first day wrong."`;
  const pinned=`What do you think was the real turning point? Tell me in the comments — I read every one. New video every Sunday. — War Teacher`;
  lastPkg={titles:scored,desc,hashtags,tags,thumb,hook,pinned};
  $('genOut').innerHTML='<h3>Titles (ពិន្ទុ Rank)</h3>'+scored.map((x,i)=>`<div class="title-row"><span>${i+1}. ${esc(x.t)}</span><span class="score">${x.s}</span><button class="ghost" onclick="copyTxt(lastPkg.titles[${i}].t)">Copy</button></div>`).join('')
