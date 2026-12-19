@@ -203,7 +203,7 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 .cbtn.accept{background:#22c55e;border:0;animation:heartbeat 1s infinite}
 .clabel{font-size:11px;font-weight:800;text-align:center;margin-top:6px}
 #localCanvas{transform:scaleX(-1);position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));width:104px;height:140px;object-fit:cover;border-radius:18px;border:2px solid rgba(255,255,255,.65);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3;background:#1d1033}
-#localVideo.beautySrc{z-index:2;pointer-events:none}
+#localVideo.beautySrc{z-index:2;pointer-events:none;opacity:0;border-color:transparent;box-shadow:none}
 .beautyPanel{position:relative;z-index:5;margin:0 10px;padding:10px 12px 12px;border-radius:20px;background:rgba(24,10,48,.78);border:1px solid rgba(240,171,252,.45);backdrop-filter:blur(16px);box-shadow:0 14px 36px rgba(0,0,0,.45)}
 .beautyHead{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900;margin-bottom:8px}
 .beautyHead button{margin-left:auto;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:900}
@@ -598,7 +598,7 @@ label{font-size:12px;margin:10px 0 4px}
 .code{font-size:16px}
 .callname{font-size:22px}.callstat{font-size:13px}
 .cbtn{width:52px;height:52px}.cbtn svg{width:23px;height:23px}
-#localVideo{width:84px;height:112px;border-radius:14px}#localCanvas{width:84px;height:112px;border-radius:14px;right:10px}.callbar{gap:10px}
+#localVideo{width:84px;height:112px;border-radius:14px;right:10px}#localCanvas{width:84px;height:112px;border-radius:14px;right:10px}.callbar{gap:10px}
 @media(max-width:380px){.msg{max-width:80%;font-size:13.5px}.msg.voiceMsg{width:84%;max-width:84%}.crow{gap:4px;padding:4px}.cinput{padding-left:10px}.crow>.iconbtn{width:25px}#attachBtn{width:33px;height:33px}#likeBtn,.send{width:36px;height:36px}.callbtns{gap:5px}.callbtns .iconbtn,.callbtns #videoCallBtn{width:34px;height:34px}h1{font-size:18px}.hdrPremium{padding:0 8px}}
 </style><style>/* MovChat home compact v2: no big banners, small clean like preview */
 .wrap{padding:0 12px calc(68px + env(safe-area-inset-bottom))}
@@ -1816,8 +1816,9 @@ let beautyOpen=false,beautyTimer=null,beautySmall=null,beautyVig=null,beautyPane
 function saveBeauty(){try{localStorage.setItem('movchat-beauty',JSON.stringify(beauty))}catch(e){}}
 function beautyPreset(){return BEAUTY_PRESETS.find(x=>x.id===beauty.preset)||BEAUTY_PRESETS[1]}
 function drawBeautyFrame(){
-  if(!call||call.kind!=='video'||call.camOff||document.hidden)return;
-  const src=$('localVideo'),cv=$('localCanvas');if(!src||!cv||src.readyState<2||!src.videoWidth)return;
+  if(!call||call.kind!=='video'||call.camOff||document.hidden)return false;
+  const src=$('localVideo'),cv=$('localCanvas');if(!src||!cv||src.readyState<2||!src.videoWidth)return false;
+  try{
   const W=cv.width,H=cv.height,ctx=cv.getContext('2d');if(!ctx)return;
   const pr=beautyPreset(),smooth=beauty.smooth/100,bright=.78+(beauty.bright/100)*.62;
   const scale=Math.max(W/src.videoWidth,H/src.videoHeight),dw=src.videoWidth*scale,dh=src.videoHeight*scale,dx=(W-dw)/2,dy=(H-dh)/2;
@@ -1848,14 +1849,35 @@ function drawBeautyFrame(){
   if(pr.sparkle){const t=Date.now()/900;ctx.fillStyle='rgba(255,255,255,.9)';
     for(let i=0;i<14;i++){const x=((i*97)%W),y=H-(((i*61)+t*22*(1+(i%3)*.35))%(H+30));const r=1.1+((i*7)%3)*.7;ctx.globalAlpha=.35+.55*Math.abs(Math.sin(t*2+i));ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
     ctx.globalAlpha=1}
+  call.beautyFrameAt=Date.now();return true;
+  }catch(e){return false}
 }
-function startBeautyLoop(){stopBeautyLoop();drawBeautyFrame();beautyTimer=setInterval(drawBeautyFrame,42)}
+function updateLocalPreview(){
+  const lv=$('localVideo'),cv=$('localCanvas');if(!lv||!call||call.kind!=='video')return;
+  if(call.camOff){lv.classList.add('hide');if(cv)cv.classList.add('hide');return}
+  const canvasOk=!!(call.beautyOn&&cv&&call.beautyFrameAt&&Date.now()-call.beautyFrameAt<700);
+  const canvasWait=!!(call.beautyOn&&cv&&!call.beautyFrameAt&&Date.now()-(call.beautyStartAt||0)<1200);
+  if(canvasOk||canvasWait){ /* ONE visible preview: canvas; raw source invisible behind it */
+    lv.classList.add('beautySrc');lv.classList.remove('hide');lv.style.filter='';
+    cv.classList.remove('hide');
+  }else{ /* canvas failed/no frames: fall back to raw video preview */
+    lv.classList.remove('beautySrc');lv.classList.remove('hide');
+    if(cv)cv.classList.add('hide');
+    const pr=beautyPreset();lv.style.filter='brightness('+(0.78+beauty.bright/100*.62)+') saturate('+(pr.sat||1)+') contrast('+(pr.contrast||1)+')'+(pr.gray?' grayscale(1)':'');
+  }
+}
+function startBeautyLoop(){stopBeautyLoop();drawBeautyFrame();updateLocalPreview();beautyTimer=setInterval(()=>{drawBeautyFrame();updateLocalPreview()},42)}
 function stopBeautyLoop(){if(beautyTimer){clearInterval(beautyTimer);beautyTimer=null}}
 function setupSendStream(raw,kind){
   if(kind!=='video')return raw;
-  const cv=$('localCanvas');
+  const cv=$('localCanvas'),lv=$('localVideo');
   try{
     if(!cv||!cv.captureStream)throw new Error('no-capture');
+    if(lv){lv.muted=true;lv.defaultMuted=true;lv.autoplay=true;lv.playsInline=true;lv.setAttribute('playsinline','');lv.setAttribute('webkit-playsinline','');
+      lv.classList.add('beautySrc');lv.classList.remove('hide');
+      if(lv.srcObject!==raw)lv.srcObject=raw;
+      const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    call.beautyStartAt=Date.now();call.beautyFrameAt=0;
     drawBeautyFrame();
     const cs=cv.captureStream(24),vt=cs.getVideoTracks()[0];
     if(!vt)throw new Error('no-track');
@@ -1883,20 +1905,18 @@ function renderBeautyPanel(){
 }
 function attachLocalVideo(){
   const lv=$('localVideo'),cv=$('localCanvas');if(!lv)return;
-  if(!call||call.kind!=='video'||!call.rawStream){lv.classList.add('hide');if(cv)cv.classList.add('hide');renderBeautyPanel();return}
+  if(!call||call.kind!=='video'||!call.rawStream){lv.classList.add('hide');lv.classList.remove('beautySrc');if(cv)cv.classList.add('hide');renderBeautyPanel();return}
   lv.muted=true;lv.defaultMuted=true;lv.autoplay=true;lv.playsInline=true;lv.setAttribute('playsinline','');lv.setAttribute('webkit-playsinline','');
+  if(call.beautyOn&&!call.beautyStartAt)call.beautyStartAt=Date.now();
+  updateLocalPreview(); /* show the one preview BEFORE play(): iOS won't render a display:none video */
   if(lv.srcObject!==call.rawStream)lv.srcObject=call.rawStream;
-  const play=()=>{const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>setTimeout(()=>{if(call&&call.rawStream)lv.play().catch(()=>{})},300))};
-  if(lv.readyState>=2)play();else{lv.onloadedmetadata=()=>{play();drawBeautyFrame()};lv.oncanplay=play;play()}
-  if(call.beautyOn&&cv){
-    lv.classList.add('beautySrc');lv.classList.remove('hide');
-    cv.classList.toggle('hide',!!call.camOff);
-    if(!beautyTimer)startBeautyLoop();else drawBeautyFrame();
-  }else{
-    lv.classList.remove('beautySrc');lv.classList.toggle('hide',!!call.camOff);
-    if(cv)cv.classList.add('hide');
-    const pr=beautyPreset();lv.style.filter='brightness('+(0.78+beauty.bright/100*.62)+') saturate('+(pr.sat||1)+') contrast('+(pr.contrast||1)+')'+(pr.gray?' grayscale(1)':'');
-  }
+  const play=()=>{if(!call||!call.rawStream||lv.paused===false&&lv.readyState>=2)return;const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>{})};
+  lv.onloadedmetadata=()=>{play();drawBeautyFrame();updateLocalPreview()};
+  lv.oncanplay=()=>{play();drawBeautyFrame();updateLocalPreview()};
+  lv.onplaying=()=>{drawBeautyFrame();updateLocalPreview()};
+  play();setTimeout(play,300);setTimeout(play,900);
+  if(call.beautyOn&&cv){if(!beautyTimer)startBeautyLoop();else{drawBeautyFrame();updateLocalPreview()}}
+  else{stopBeautyLoop();updateLocalPreview()}
   renderBeautyPanel();
 }
 function callUI(){
