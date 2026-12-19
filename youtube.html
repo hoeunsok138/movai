@@ -948,7 +948,8 @@ async function auditChannel(){
  add(10,risk.score>=85,'Policy Risk Scan','ហានិភ័យគោលការណ៍ '+risk.score+'/100'+(risk.risks.length?' • '+risk.risks.map(x=>x.name).join(', '):' • ស្អាត'),'ស្កេន + កែ',"goTab('create');scanPolicyRisk(true)");
  add(10,/war|history|military|explained/i.test(about),'About SEO Keywords',/war|history|military|explained/i.test(about)?'មានពាក្យ War/History ✓':'About គ្មានពាក្យស្វែងរក War/History','Muse សរសេរ About','aiCheckAbout()');
  add(10,sched.length>=4,'Schedule 4+ សប្តាហ៍',sched.length+' Schedule — ផុសទៀងរាល់សប្តាហ៍ Rank ឡើង','Power Plan 10 Videos','generatePowerPlan()');
- const plan=store.get('powerPlan',null);
+ let plan=store.get('powerPlan',null);
+ if(plan&&typeof isCannedPlan==='function'&&isCannedPlan(plan)){try{localStorage.removeItem('wt-powerPlan')}catch(e){}plan=null}
  add(10,!!(plan&&plan.items&&plan.items.length>=10),'Muse Power Plan',plan&&plan.items?plan.items.length+' Videos រៀបរួច ✓':'នៅគ្មានផែនការ 10 Videos','បង្កើត Power Plan','generatePowerPlan()');
  add(5,!!auto.reply,'Auto Comment Reply',auto.reply?'បើក ✓ ឆ្លើយគ្រប់ភាសា':'បិទ — ខក Comment អ្នកមើល','រៀបចំ Comment',"goTab('comments');arrangeComments()");
  const latestViews=latest?parseInt(String(latest.views||'').replace(/[^0-9]/g,''),10):NaN;
@@ -1052,6 +1053,23 @@ function arrangePolicies(){seenUpdates();if($('ckTitle').value.trim())checkRaw()
 
 /* ---- Muse Power Plan: stronger, clean, details behind taps ---- */
 let powerPlan=store.get('powerPlan',null);
+/* Old saved fallback/canned plans must never show again (Oun 2026-12-19):
+   a stored plan is live only if it carries live:true or the exact live
+   source line. Anything else (fallback banner, old canned source, no
+   source) is deleted on load and regenerated live. */
+function isCannedPlan(p){
+ if(!p||!p.items||!p.items.length)return false;
+ if(p.live===true)return false;
+ const s=String(p.source||'');
+ if(s==='✦ Muse AI វិភាគ Channel ពិត + រៀបឲ្យផ្ទាល់')return false;
+ return true;
+}
+function clearCannedPlan(){
+ powerPlan=null;
+ try{localStorage.removeItem('wt-powerPlan');localStorage.removeItem('wt-activePlanItem')}catch(e){}
+ const el=$('powerPlanOut');
+ if(el)el.innerHTML='<div class="out">✦ Muse កំពុងបង្កើត Power Plan ថ្មីផ្ទាល់… ⏳</div>';
+}
 async function liveAI(q,ms){return wtChat(q,WT_PRIME,ms||90000)}
 function channelContext(){
  const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
@@ -1163,6 +1181,7 @@ function parsePlanReply(reply){
 }
 function renderPowerPlan(source){
  const el=$('powerPlanOut');if(!el||!powerPlan||!powerPlan.items)return;
+ if(isCannedPlan(powerPlan)){clearCannedPlan();setTimeout(()=>generatePowerPlan(),0);return}
  const dates=nextSundays(powerPlan.items.length);
  el.innerHTML='<div class="power-box"><div class="power-head"><b>🚀 Muse Power Plan</b><span class="score">🎯 Rank 1 🏆</span></div>'
   +'<p class="kh power-note"><b>គោលដៅរបស់ Oun៖ Rank 1</b> • '+powerPlan.items.length+' Videos • '+esc(source||powerPlan.source||'')+' • អាទិត្យ 22:00 ខ្មែរ = 10:00 ព្រឹក USA</p>'
@@ -1193,7 +1212,7 @@ async function generatePowerPlan(){
   }
  }
  if(!items){el.innerHTML='<div class="out">⚠️ Muse រៀបផែនការមិនបានឥឡូវនេះ Oun — គ្មានផែនការបម្រុងទេ។</div><button class="arrange-btn" onclick="generatePowerPlan()">↻ សាកម្តងទៀត</button>';return}
- powerPlan={items:items,source:'✦ Muse AI វិភាគ Channel ពិត + រៀបឲ្យផ្ទាល់',at:Date.now()};
+ powerPlan={items:items,live:true,source:'✦ Muse AI វិភាគ Channel ពិត + រៀបឲ្យផ្ទាល់',at:Date.now()};
  store.set('powerPlan',powerPlan);
  renderPowerPlan();
 }
@@ -1269,7 +1288,8 @@ function applyAllPlan(){
  if(el)el.insertAdjacentHTML('beforeend','<div class="out">✅ Apply ទាំងអស់រួច Oun៖ Video 1 ដាក់នៅ Create/Thumbnail ហើយ Schedule '+powerPlan.items.length+' Videos រាល់អាទិត្យ 22:00 ខ្មែរ + Auto បើក។\nនៅផ្ញើឯកសារ Video + Sign in Channel ម្តង ទើបផុសពិតក្នុង YouTube បាន។</div>');
  goTab('schedule');
 }
-if(powerPlan&&powerPlan.items){const u=uniquePlan(powerPlan.items);if(u.changed){powerPlan.items=u.items;store.set('powerPlan',powerPlan)}renderPowerPlan()}
+if(powerPlan&&powerPlan.items&&isCannedPlan(powerPlan)){clearCannedPlan();setTimeout(()=>generatePowerPlan(),0)}
+else if(powerPlan&&powerPlan.items){const u=uniquePlan(powerPlan.items);if(u.changed){powerPlan.items=u.items;store.set('powerPlan',powerPlan)}renderPowerPlan()}
 
 /* ---- Policy risk scan: one clean line, details behind tap ---- */
 function policyRiskData(){
