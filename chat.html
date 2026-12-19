@@ -756,7 +756,12 @@ h1{font-size:16px}.sub{display:none}
 .plusGrid button:nth-child(12) .pi{background:linear-gradient(135deg,#34d399,#0ea5e9)}
 .msg.musicMsg,.msg.fileMsg,.msg.locMsg,.msg.contactMsg{width:min(300px,82%)}
 .musicRow,.fileRow{display:flex;align-items:center;gap:10px}
-.musicRow .pb{flex:none}
+.musicRow .pb{flex:none;width:46px;height:46px;border:0;padding:0;border-radius:50%;display:grid;place-items:center;line-height:0;background:linear-gradient(135deg,#f43f8e,#a855f7 58%,#6366f1);color:#fff;box-shadow:0 10px 24px rgba(217,70,239,.5),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .15s;cursor:pointer}
+.musicRow .pb:active{transform:scale(.92)}
+.musicRow .pb svg{width:20px;height:20px;display:block;margin:0}
+.msg.me .musicRow .pb{background:#fff;color:#9333ea;box-shadow:0 8px 20px rgba(60,10,90,.28)}
+.musicRow .voice.playing .wave i{animation:waveDance .7s ease-in-out infinite alternate}
+@media(max-width:380px){.musicRow .pb{width:40px;height:40px}.musicRow .pb svg{width:17px;height:17px}}
 .fileIco{width:44px;height:44px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:21px;background:rgba(255,255,255,.16)}
 .fileName{font-weight:800;font-size:13px;word-break:break-all;line-height:1.3}
 .fileMeta{font-size:11px;opacity:.8;margin-top:2px}
@@ -1916,6 +1921,7 @@ $('backBtn').onclick=()=>{threadId=null;$('threadView').classList.add('hide');lo
 let pendingUploads=[];
 const playSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
 const pauseSVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>';
+const stopSVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.4"/></svg>';
 function wrapMsg(m,inner){
   const me=m.from===S.me.id;
   if(me)return '<div class="msgrow me" data-mid="'+esc(m.id)+'">'+inner+'</div>';
@@ -1933,7 +1939,7 @@ function msgHTML(m){
   if(m.kind==='video')return wrapMsg(m,'<div class="msg '+(me?'me':'them')+'"><button class="expandbtn" data-fullv="'+esc(m.url)+'">⛶</button><video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+'</div>');
   if(m.kind==='music'){
     const bars=Array.from({length:22},(_,i)=>'<i style="height:'+(7+Math.round(Math.abs(Math.sin(i*1.2+(m.at%9)))*24))+'px"></i>').join('');
-    return wrapMsg(m,'<div class="msg musicMsg '+(me?'me':'them')+'"><div class="musicRow"><button class="pb" data-voice="'+esc(m.url)+'" aria-label="ស្តាប់បទចម្រៀង">'+playSVG+'</button><div style="flex:1;min-width:0"><div class="fileName">🎵 '+esc(m.name||'បទចម្រៀង')+'</div><div class="voice" style="margin-top:4px"><div class="wave">'+bars+'</div></div></div></div>'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+'</div>');
+    return wrapMsg(m,'<div class="msg musicMsg '+(me?'me':'them')+'"><div class="musicRow"><button class="pb" data-voice="'+esc(m.url)+'" data-music="1" data-vmid="'+esc(m.id)+'" aria-label="ចាក់ / ឈប់បទចម្រៀង">'+playSVG+'</button><div style="flex:1;min-width:0"><div class="fileName">🎵 '+esc(m.name||'បទចម្រៀង')+'</div><div class="voice" style="margin-top:4px"><div class="wave">'+bars+'</div><span class="vdur"></span></div></div></div>'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+'</div>');
   }
   if(m.kind==='file')return wrapMsg(m,'<div class="msg fileMsg '+(me?'me':'them')+'"><div class="fileRow"><div class="fileIco">📁</div><div style="flex:1;min-width:0"><div class="fileName">'+esc(m.name||'ឯកសារ')+'</div><div class="fileMeta">'+esc(fmtSize(m.size))+(m.mime?' · '+esc(m.mime):'')+'</div></div></div><a class="fileDl" href="'+esc(m.url)+'" target="_blank" rel="noopener" download>⬇ ទាញយក</a>'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+'</div>');
   if(m.kind==='location'){
@@ -1978,6 +1984,7 @@ function renderThread(scroll){
   const withSeps=ms.map(m=>{const dk=new Date(m.at).toDateString();let sep='';if(dk!==lastDay){lastDay=dk;const d=new Date(m.at),now=new Date(),y=new Date(now-864e5);const lab=dk===now.toDateString()?'Today':dk===y.toDateString()?'Yesterday':d.toLocaleDateString([],{month:'short',day:'numeric',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined});sep='<div class="datesep">'+lab+'</div>'}return sep+msgHTML(m)}).join('');
   box.innerHTML=(ms.length||pend)?withSeps+pend:'<div class="empty">ចាប់ផ្តើមឆាតជាមួយ '+esc(u.name)+' 💜<br>ផ្ញើសារ សំឡេង រូបភាព វីដេអូ ឬ Sticker</div>';
   lastThreadSig=sig;
+  try{if(voiceAudio&&voiceBtn&&!voiceAudio.paused){const nb=box.querySelector('[data-voice][data-vmid="'+CSS.escape(voiceBtn.dataset.vmid||'')+'"]');if(nb&&nb!==voiceBtn){voiceBtn=nb;nb.innerHTML=nb.dataset.music?stopSVG:pauseSVG;nb.classList.add('playing');const nv=nb.closest('.msg')?nb.closest('.msg').querySelector('.voice'):null;if(nv)nv.classList.add('playing')}}}catch(e){}
   if(stick){threadStickBottom=true;pinThreadBottom();
     box.querySelectorAll('img,video').forEach(el=>{el.addEventListener('load',()=>{if(threadStickBottom)pinThreadBottom()},{once:true});el.addEventListener('loadedmetadata',()=>{if(threadStickBottom)pinThreadBottom()},{once:true})});
   }else if(anchorId){const r=box.querySelector('[data-mid="'+CSS.escape(anchorId)+'"]');threadScrollGuard=true;box.scrollTop=r?(r.offsetTop-anchorOff):prevTop+(box.scrollHeight-prevH);requestAnimationFrame(()=>{threadScrollGuard=false})}
@@ -1987,7 +1994,7 @@ function renderThread(scroll){
 $('msgs').addEventListener('scroll',()=>{if(threadScrollGuard)return;const box=$('msgs');threadStickBottom=(box.scrollHeight-box.scrollTop-box.clientHeight<90)},{passive:true});
 let voiceAudio=null,voiceBtn=null;
 function markVoiceListened(b){
-  if(!b||b.dataset.vmine||!b.dataset.vmid)return;
+  if(!b||b.dataset.music||b.dataset.vmine||!b.dataset.vmid)return;
   const row=b.closest('.voice');const dot=row?row.querySelector('.vdot'):null;if(dot)dot.remove();
   const mm=(S&&S.messages||[]).find(x=>x.id===b.dataset.vmid);
   if(mm&&mm.listened)return;if(mm)mm.listened=true;
@@ -1999,18 +2006,23 @@ $('msgs').addEventListener('click',async e=>{
   const fi=e.target.closest('[data-full]');if(fi){openLightbox(fi.dataset.full,'image');return}
   const fv=e.target.closest('[data-fullv]');if(fv){openLightbox(fv.dataset.fullv,'video');return}
   const b=e.target.closest('[data-voice]');if(!b)return;
-  const vrow=b.closest('.voice'),bars=vrow?vrow.querySelectorAll('.wave i'):[],vdur=vrow?vrow.querySelector('.vdur'):null;
-  const setBtn=(playing)=>{b.innerHTML=playing?pauseSVG:playSVG;b.classList.toggle('playing',playing);if(vrow)vrow.classList.toggle('playing',playing)};
+  const isMusic=!!b.dataset.music;
+  const bubble=b.closest('.msg');
+  const vrow=bubble?bubble.querySelector('.voice'):b.closest('.voice');
+  const bars=vrow?vrow.querySelectorAll('.wave i'):[],vdur=vrow?vrow.querySelector('.vdur'):null;
+  const setBtn=(playing)=>{b.innerHTML=playing?(isMusic?stopSVG:pauseSVG):playSVG;b.classList.toggle('playing',playing);b.setAttribute('aria-label',playing?(isMusic?'ឈប់បទចម្រៀង':'ផ្អាកសំឡេង'):(isMusic?'ចាក់បទចម្រៀង':'ចាក់សំឡេង'));if(vrow)vrow.classList.toggle('playing',playing)};
   if(voiceAudio&&voiceBtn===b){
     if(voiceAudio.paused){voiceAudio.play().then(()=>{setBtn(true);markVoiceListened(b)}).catch(()=>toast('ចាក់សំឡេងមិនបានទេ'))}
-    else{voiceAudio.pause();setBtn(false)}
+    else{voiceAudio.pause();if(isMusic){try{voiceAudio.currentTime=0}catch(err){}bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent=''}setBtn(false)}
     return;
   }
-  if(voiceAudio){voiceAudio.pause();if(voiceBtn){voiceBtn.innerHTML=playSVG;voiceBtn.classList.remove('playing');const ov=voiceBtn.closest('.voice');if(ov)ov.classList.remove('playing')}}
+  if(voiceAudio){voiceAudio.pause();if(voiceBtn){voiceBtn.innerHTML=playSVG;voiceBtn.classList.remove('playing');const ob=voiceBtn.closest('.msg');const ov=ob?ob.querySelector('.voice'):voiceBtn.closest('.voice');if(ov)ov.classList.remove('playing')}}
   voiceAudio=new Audio(b.dataset.voice);voiceBtn=b;setBtn(true);
-  voiceAudio.ontimeupdate=()=>{if(!voiceAudio.duration)return;const p=voiceAudio.currentTime/voiceAudio.duration;bars.forEach((bar,i)=>bar.classList.toggle('played',i/bars.length<=p));if(vdur){const r=Math.max(0,Math.ceil(voiceAudio.duration-voiceAudio.currentTime));vdur.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')}};
-  voiceAudio.onended=()=>{setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));voiceAudio=null;voiceBtn=null;renderThread(false)};
-  voiceAudio.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false)});
+  const au=voiceAudio;
+  au.ontimeupdate=()=>{if(voiceAudio!==au||!au.duration)return;const p=au.currentTime/au.duration;bars.forEach((bar,i)=>bar.classList.toggle('played',i/bars.length<=p));if(vdur){const r=Math.max(0,Math.ceil(au.duration-au.currentTime));vdur.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')}};
+  au.onended=()=>{if(voiceAudio!==au)return;setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent='';voiceAudio=null;voiceBtn=null};
+  au.onerror=()=>{if(voiceAudio!==au)return;toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);voiceAudio=null;voiceBtn=null};
+  au.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);if(voiceAudio===au){voiceAudio=null;voiceBtn=null}});
 });
 async function sendMsg(payload,onProg){
   const body=Object.assign({id:auth.id,token:auth.token,to:threadId},payload);
