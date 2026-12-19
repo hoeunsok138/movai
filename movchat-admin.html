@@ -53,7 +53,7 @@ select.text-input option{color:#111}
 </div>
 <div id="appView" class="hidden">
 <header class="top"><h1>💜 MovChat Admin</h1><span class="sp"></span><a class="btn" href="chat.html" style="text-decoration:none">MovChat</a><button class="btn" id="logoutBtn" type="button">ចេញ</button></header>
-<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
+<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-cards">🃏 កាត</a><a href="#sec-withdraw">💸 ដកលុយ</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
 <div class="section-card sec" id="sec-overview">
 <h2>💜 MovChat Admin</h2>
 <p class="desc">គ្រប់គ្រង MovChat ទាំងអស់៖ អ្នកប្រើ · Premium/Storage orders · Storage usage · Ban/Delete</p>
@@ -69,10 +69,22 @@ select.text-input option{color:#111}
 <div class="mc-stats" id="mcStats"></div>
 </div>
 <div class="section-card sec" id="sec-orders">
-<h2>♛ Premium / Storage Orders</h2>
-<p class="desc">ពិនិត្យ Receipt → Approve (បើក Premium/Storage ឲ្យគេភ្លាម) / Reject</p>
+<h2>♛ Premium / Storage / Cards Orders</h2>
+<p class="desc">ពិនិត្យ Receipt → Approve (បើក Premium/Storage ឬបញ្ចូលកាត 45 កាត=$1 ឲ្យគេភ្លាម) / Reject</p>
 <div id="mcOrdersList"></div>
 <div class="state-box hidden" id="mcOrdersEmpty"><div class="big">មិនមាន Order ទេ</div></div>
+</div>
+<div class="section-card sec" id="sec-cards">
+<h2>🃏 Card Orders · សំណើទិញកាត</h2>
+<p class="desc">ទិញ 45 កាត = $1 (កញ្ចប់ $1–$69) · ពិនិត្យ Receipt → Approve បញ្ចូលកាតចូលគណនីគេភ្លាម / Reject</p>
+<div id="mcCardsList"></div>
+<div class="state-box hidden" id="mcCardsEmpty"><div class="big">មិនមានសំណើទិញកាតទេ</div></div>
+</div>
+<div class="section-card sec" id="sec-withdraw">
+<h2>💸 Withdrawals · សំណើដកលុយ</h2>
+<p class="desc">លក់/ដក 65 កាតទទួលបាន = $0.50 · Approve = កាត់កាតទទួលបានរបស់គេ ហើយ Admin បង់តាម KHQR ដោយដៃតាមចំនួន $ · Reject = កាតនៅដដែល</p>
+<div id="mcWithdrawList"></div>
+<div class="state-box hidden" id="mcWithdrawEmpty"><div class="big">មិនមានសំណើដកលុយទេ</div></div>
 </div>
 <div class="section-card sec" id="sec-users">
 <h2>👥 MovChat Users</h2>
@@ -178,30 +190,62 @@ function setOk(m){var e=document.getElementById("mcOk");if(e)e.textContent=m||""
 function stat(v,l){return '<div class="mc-stat"><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>'}
 function renderStats(st){var el=document.getElementById("mcStats");if(!el||!st)return;
  el.innerHTML=stat(st.totalUsers,"Users ទាំងអស់")+stat(st.onlineNow,"Online ឥឡូវ")+stat(st.newToday,"ថ្មីថ្ងៃនេះ")
- +stat(st.premiumActive,"Premium ♛")+stat(st.storageActive,"Storage Active")+stat(st.pendingOrders,"Orders រង់ចាំ")
+ +stat(st.premiumActive,"Premium ♛")+stat(st.storageActive,"Storage Active")+stat(st.pendingOrders,"Orders រង់ចាំ")+stat(st.pendingWithdrawals||0,"ដកលុយរង់ចាំ 💸")
  +stat("$"+Number(st.revenueApproved||0).toFixed(2),"ចំណូល Approved")+stat(st.totalMessages,"Messages")
  +stat(st.storiesActive,"Stories 24h")+stat(st.bannedUsers,"Banned")
  +stat(fmtBytes(st.storageUsedBytes)+" / "+fmtBytes(st.storageQuotaBytes),"Storage ប្រើ / Quota")
  +stat(st.totalFiles,"Vault Files");}
-function renderOrders(){var el=document.getElementById("mcOrdersList"),empty=document.getElementById("mcOrdersEmpty");if(!el)return;
- var orders=(data&&data.orders)||[];empty.classList.toggle("hidden",orders.length>0);
- var rank={pending:0,approved:1,rejected:2};
- orders=orders.slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(b.createdAt).localeCompare(String(a.createdAt))});
- el.innerHTML=orders.map(function(o){
-  var title=o.kind==="movchat-premium"?"♛ MovChat Premium · 30 days":"🗄️ MovChat Storage "+esc(o.storageGB)+"GB · 30 days";
+function orderCard(o){
+  var title=o.kind==="movchat-premium"?"♛ MovChat Premium · 30 days":o.kind==="movchat-cards"?"🃏 MovChat Cards "+Number(o.cards||0).toLocaleString()+" កាត ($"+Number(o.amount).toFixed(2)+")":"🗄️ MovChat Storage "+esc(o.storageGB)+"GB · 30 days";
   var badge=o.status==="pending"?"រង់ចាំ":o.status==="approved"?"អនុម័តហើយ":"បដិសេធ";
   return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>'+title+'</b><span class="status-badge '+esc(o.status)+'">'+badge+'</span></div>'
   +'<div class="mc-meta">'+esc(o.movchatName)+" ("+esc(o.movchatCode)+") · "+esc(o.email)+"<br>$"+Number(o.amount).toFixed(2)+" · "+esc(String(o.method||"khqr").toUpperCase())+" · "+esc(fmtDate(o.createdAt))
+  +(o.kind==="movchat-cards"?"<br>🃏 "+Number(o.cards||0).toLocaleString()+" កាត (45 កាត = $1)":"")
   +(o.dupReceipt?'<br>⚠️ Receipt ស្ទួន':'')
   +(o.receiptUrl?'<br><a href="'+esc(o.receiptUrl)+'" target="_blank" rel="noopener">🧾 មើល Receipt</a>':'')
   +'</div>'
   +(o.status==="pending"?'<div class="mc-actions"><button class="btn btn-primary" data-mc-approve="'+esc(o.id)+'" type="button">✓ Approve</button><button class="btn btn-reject" data-mc-reject="'+esc(o.id)+'" type="button">✕ Reject</button></div>':'')
+  +'</div>'}
+function bindOrderBtns(root){
+ root.querySelectorAll("[data-mc-approve]").forEach(function(btn){btn.onclick=function(){decide(btn.getAttribute("data-mc-approve"),true,btn)}});
+ root.querySelectorAll("[data-mc-reject]").forEach(function(btn){btn.onclick=function(){decide(btn.getAttribute("data-mc-reject"),false,btn)}});
+}
+function renderOrders(){var el=document.getElementById("mcOrdersList"),empty=document.getElementById("mcOrdersEmpty");if(!el)return;
+ var orders=(data&&data.orders)||[];empty.classList.toggle("hidden",orders.length>0);
+ var rank={pending:0,approved:1,rejected:2};
+ orders=orders.slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(b.createdAt).localeCompare(String(a.createdAt))});
+ el.innerHTML=orders.map(orderCard).join("");bindOrderBtns(el);
+ var cards=orders.filter(function(o){return o.kind==="movchat-cards"});
+ var cel=document.getElementById("mcCardsList"),cempty=document.getElementById("mcCardsEmpty");
+ if(cel){cel.innerHTML=cards.map(orderCard).join("");bindOrderBtns(cel);if(cempty)cempty.classList.toggle("hidden",cards.length>0)}
+ renderWithdrawals();
+}
+function renderWithdrawals(){
+ var el=document.getElementById("mcWithdrawList"),empty=document.getElementById("mcWithdrawEmpty");if(!el)return;
+ var wds=(data&&data.withdrawals)||[];
+ var rank={pending:0,approved:1,rejected:2};
+ wds=wds.slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||((b.at||0)-(a.at||0))});
+ if(empty)empty.classList.toggle("hidden",wds.length>0);
+ el.innerHTML=wds.map(function(w){
+  var badge=w.status==="pending"?"⏳ រង់ចាំ":w.status==="approved"?"✅ អនុម័ត · បង់ KHQR":"✕ បដិសេធ";
+  return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>💸 '+Number(w.cards||0).toLocaleString()+' កាតទទួលបាន = $'+Number(w.payoutUsd||0).toFixed(2)+'</b><span class="status-badge '+esc(w.status)+'">'+badge+'</span></div>'
+  +'<div class="mc-meta">'+esc(w.name)+' ('+esc(w.code)+') · '+esc(fmtDate(w.at))+'<br>អត្រា 65 កាត = $0.50'
+  +(w.khqrName?'<br>KHQR: '+esc(w.khqrName):'')+(w.email?'<br>'+esc(w.email):'')+(w.note?'<br>'+esc(w.note):'')
+  +(w.adminNote?'<br>'+esc(w.adminNote):'')+'</div>'
+  +(w.status==="pending"?'<div class="mc-actions"><button class="btn btn-primary" data-wd-approve="'+esc(w.id)+'" type="button">✓ Approve · កាត់កាត + បង់ $'+Number(w.payoutUsd||0).toFixed(2)+'</button><button class="btn btn-reject" data-wd-reject="'+esc(w.id)+'" type="button">✕ Reject</button></div>':'')
   +'</div>'}).join("");
- el.querySelectorAll("[data-mc-approve]").forEach(function(btn){btn.onclick=function(){decide(btn.getAttribute("data-mc-approve"),true,btn)}});
- el.querySelectorAll("[data-mc-reject]").forEach(function(btn){btn.onclick=function(){decide(btn.getAttribute("data-mc-reject"),false,btn)}});
+ el.querySelectorAll("[data-wd-approve]").forEach(function(b){b.onclick=function(){withdrawDecide(b.getAttribute("data-wd-approve"),true,b)}});
+ el.querySelectorAll("[data-wd-reject]").forEach(function(b){b.onclick=function(){withdrawDecide(b.getAttribute("data-wd-reject"),false,b)}});
+}
+function withdrawDecide(id,approve,btn){
+ if(!confirm(approve?"Approve ដកលុយនេះ? កាតទទួលបានរបស់គេនឹងត្រូវកាត់ ហើយអ្នកបង់តាម KHQR ដោយដៃ។":"Reject សំណើដកលុយនេះ? កាតរបស់គេនៅដដែល។"))return;
+ btn.disabled=true;setErr("");setOk("");
+ api("/api/movchat/admin/withdraw-action",{method:"POST",body:{id:id,action:approve?"approve":"reject"}})
+ .then(function(){setOk(approve?"✓ Approved ហើយ — កុំភ្លេចបង់ KHQR ឲ្យគេ":"✕ Rejected ហើយ");return window.loadMovChatAdmin()})
+ .catch(function(e){btn.disabled=false;setErr(e.message)});
 }
 function decide(id,approve,btn){
- if(!confirm(approve?"Approve Order នេះ? Premium/Storage នឹងបើកឲ្យគេភ្លាម។":"Reject Order នេះ?"))return;
+ if(!confirm(approve?"Approve Order នេះ? Premium/Storage/កាត នឹងចូលគណនីគេភ្លាម។":"Reject Order នេះ?"))return;
  btn.disabled=true;setErr("");setOk("");
  api("/api/admin/purchase-request/"+(approve?"approve":"reject"),{method:"POST",body:{id:id}})
  .then(function(){setOk(approve?"✓ Approved ហើយ":"✕ Rejected ហើយ");return window.loadMovChatAdmin()})
@@ -219,6 +263,7 @@ function renderUsers(){var el=document.getElementById("mcUsersList"),empty=docum
   +'<div class="mc-meta"><span class="mc-dot" style="background:'+(u.online&&!u.banned?"#22c55e":"#9ca3af")+'"></span> '
   +(u.online&&!u.banned?"Online":"Offline · "+ago(u.lastSeen))+" · "+esc(u.code)+" · "+esc(u.gender)+" · អាយុ "+esc(u.age)
   +"<br>Friends "+u.friends+" · Messages "+u.messages+" · Stories "+u.stories+" · ចូល "+esc(fmtDate(u.createdAt))
+  +("<br>🃏 កាត "+Number(u.cards||0).toLocaleString()+" · 💰 កាតទទួលបាន "+Number(u.receivedCards||0).toLocaleString()+" · ❤️ "+Number(u.heartsReceived||0).toLocaleString()+(u.avatarFrame?" · 🖼️ ស៊ុម "+esc(u.avatarFrame):""))
   +(u.premium?"<br>♛ Premium ដល់ "+esc(fmtDate(u.premiumUntil)):"")
   +(u.storageActive?"<br>🗄️ Storage "+u.storageGB+"GB ដល់ "+esc(fmtDate(u.storageUntil)):"<br>🗄️ Storage: មិនទាន់ទិញ")
   +"<br>Vault: "+fmtBytes(u.storageUsedBytes)+(u.storageQuotaBytes?" / "+fmtBytes(u.storageQuotaBytes)+" ("+pct+"%)":"")+" · "+u.files+" files"
