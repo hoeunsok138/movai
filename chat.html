@@ -709,7 +709,7 @@ h1{font-size:16px}.sub{display:none}
 .bgBlurTop b{color:var(--mut);font-weight:700}
 #bgBlurVal{font-weight:900;color:#e879f9;min-width:42px;text-align:right}
 #bgBlurRange{width:100%;height:28px;margin:2px 0 0;accent-color:#d946ef;cursor:pointer}
-.bgBlurEnds{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:-2px}
+.bgBlurEnds{display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:-2px}.bgBlurEnds span:nth-child(2){margin-right:auto}#bgBlurSave{padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,#f43f8e,#a855f7 60%,#7c3aed);color:#fff;font-size:11.5px;font-weight:900;box-shadow:0 6px 16px rgba(217,70,239,.4);flex:none}#bgBlurSave:active{transform:scale(.96)}
 </style></head>
 <body>
 <header><div class="hbar">
@@ -820,7 +820,7 @@ h1{font-size:16px}.sub{display:none}
 <div class="card" style="margin-top:14px">
 <div style="font-weight:900;font-size:16px">⚙️ Settings</div>
 <div class="kv" style="align-items:center"><b>Theme</b><div class="seg themeseg" id="themeSeg"><button data-t="day">☀ Day</button><button data-t="night">🌙 Night</button><button data-t="auto">Auto</button></div></div>
-<div class="bgBlurBox"><div class="bgBlurTop"><b>ព្រិលផ្ទៃខាងក្រោយឆាត</b><span id="bgBlurVal">30%</span></div><input type="range" id="bgBlurRange" min="0" max="100" step="1" value="30" aria-label="ព្រិលផ្ទៃខាងក្រោយឆាត"><div class="bgBlurEnds"><span>0 ច្បាស់</span><span>100 ព្រិលខ្លាំង</span></div></div>
+<div class="bgBlurBox"><div class="bgBlurTop"><b>ព្រិលផ្ទៃខាងក្រោយឆាត</b><span id="bgBlurVal">30%</span></div><input type="range" id="bgBlurRange" min="0" max="100" step="1" value="30" aria-label="ព្រិលផ្ទៃខាងក្រោយឆាត"><div class="bgBlurEnds"><span>0 ច្បាស់</span><span>100 ព្រិលខ្លាំង</span><button id="bgBlurSave" type="button">រក្សាទុក Save</button></div></div>
 <div class="kv"><b>Story ថ្ងៃនេះ</b><span id="pfStoryCount">0 / 5</span></div>
 <div class="kv"><b>មិត្តភក្តិ</b><span id="pfFriendCount">0</span></div>
 <div style="font-weight:900;margin-top:16px">📱 MovChat App</div>
@@ -999,9 +999,10 @@ $('themeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if
 applyTheme(localStorage.getItem('movchat-theme')||'night');
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if((localStorage.getItem('movchat-theme')||'night')==='auto')applyTheme('auto')});
 /* chat background blur: 0 clear -> 100 strong blur, saved on device */
-function applyBgBlur(v){v=Math.max(0,Math.min(100,Math.round(+v||0)));document.documentElement.style.setProperty('--mc-bg-blur',(v*0.3)+'px');const r=$('bgBlurRange'),lab=$('bgBlurVal');if(r)r.value=v;if(lab)lab.textContent=v+'%';localStorage.setItem('movchat-bg-blur',String(v))}
-$('bgBlurRange').addEventListener('input',e=>applyBgBlur(e.target.value));
-applyBgBlur(localStorage.getItem('movchat-bg-blur')??30);
+function applyBgBlur(v,save){v=Math.max(0,Math.min(100,Math.round(+v||0)));document.documentElement.style.setProperty('--mc-bg-blur',(v*0.3)+'px');const r=$('bgBlurRange'),lab=$('bgBlurVal');if(r)r.value=v;if(lab)lab.textContent=v+'%';if(save)localStorage.setItem('movchat-bg-blur',String(v));return v}
+$('bgBlurRange').addEventListener('input',e=>{applyBgBlur(e.target.value,false);$('bgBlurSave').textContent='រក្សាទុក Save •'});
+$('bgBlurSave').onclick=()=>{const v=applyBgBlur($('bgBlurRange').value,true);$('bgBlurSave').textContent='បានរក្សាទុក ✓ '+v+'%';toast('រក្សាទុកកម្រិតព្រិល '+v+'% រួច ✓')};
+applyBgBlur(localStorage.getItem('movchat-bg-blur')??30,false);
 /* presence: green online, gray + seconds counting since last seen */
 const ONLINE_MS=30000;
 function isOnline(u){return u&&u.lastSeen&&(Date.now()-u.lastSeen<ONLINE_MS)}
