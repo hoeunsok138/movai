@@ -116,6 +116,21 @@ body.day .audit-panel{background:linear-gradient(160deg,rgba(103,232,249,.35),rg
 .th-dots i:nth-child(2){animation-delay:.18s}.th-dots i:nth-child(3){animation-delay:.36s}
 @keyframes thDot{0%,100%{transform:translateY(0);opacity:.45}50%{transform:translateY(-7px);opacity:1}}
 button:disabled{opacity:.55}
+
+/* ===== Unified Muse working animation (same everywhere, like thumbnail) ===== */
+#workOverlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(5,6,26,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#workOverlay.hidden{display:none}
+#workCard{position:relative;width:min(92vw,420px);border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#1e1b4b,#831843,#164e63);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:26px 20px;box-sizing:border-box;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+#workCard:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.22) 50%,transparent 80%);background-size:200% 100%;animation:thShimmer 1.4s linear infinite}
+#workPct{position:relative;font-size:42px;font-weight:900;line-height:1;text-shadow:0 3px 14px rgba(0,0,0,.5)}
+#workTitle{position:relative;font-size:19px;font-weight:900;line-height:1.45}
+#workStep{position:relative;font-size:14px;opacity:.95;line-height:1.5}
+#workBarWrap{position:relative;width:min(88%,420px);height:14px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+#workBar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);transition:width .35s ease}
+#workTime{position:relative;font-size:13px;opacity:.9}
+html[data-device="small-phone"] #workCard{padding:22px 14px;border-radius:18px}
+html[data-device="small-phone"] #workPct{font-size:36px}
+html[data-device="small-phone"] #workTitle{font-size:17px}
 @media(max-width:560px){.thumb-sizes{grid-template-columns:repeat(2,1fr)}}
 .power-box{border:2px solid rgba(34,211,238,.55);border-radius:18px;padding:12px;margin:12px 0;background:rgba(140,150,200,.12)}
 .power-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
@@ -334,6 +349,19 @@ html[data-device="computer"] .tabs button{padding:11px 18px;font-size:14px}
 <button onclick="askClaude()">សួរ Muse</button><div id="askOut"></div>
 <p class="kh honest">Muse AI នៅទីនេះឆ្លើយផ្ទាល់ពិតៗ មិនមែនចម្លើយត្រាទុកទេ និងរៀបចំឲ្យ Oun ភ្លាម។ ផុស / ឆ្លើយ Comment ពិតក្នុង YouTube គឺ Muse ក្នុងឆាតធ្វើឲ្យ ក្រោយ Sign in Channel សិន។</p></section>
 </main>
+</div>
+
+
+<div id="workOverlay" class="hidden" role="status" aria-live="polite" aria-label="Muse AI កំពុងធ្វើការ">
+<div id="workCard">
+<div class="th-ring"><span>✦</span></div>
+<div id="workPct">0%</div>
+<div id="workTitle">Muse AI កំពុងធ្វើការ…</div>
+<div id="workStep">កំពុងរៀបចំ</div>
+<div id="workBarWrap"><div id="workBar"></div></div>
+<div class="th-dots"><i></i><i></i><i></i></div>
+<div id="workTime">0 វិនាទី</div>
+</div>
 </div>
 
 <nav class="tabs">
@@ -1407,5 +1435,98 @@ async function thGenerate(){
  }
 }
 ['thText','thOverlay'].forEach(id=>{$(id).addEventListener('input',()=>{if(thImg||!$('thCanvas').classList.contains('hidden'))thDraw()});$(id).addEventListener('change',()=>{if(thImg)thDraw()})});
+
+
+/* ===== Unified Muse working animation — SAME everywhere =====
+   Oun 2026-12-19: wherever it does something, same animation as
+   image generation, so he can see it is working. One overlay
+   (ring + % + steps + elapsed, identical style to #thGen) wraps
+   every action: ask, arrange, Power Plan, audit, create package,
+   schedule, comments, policies, connect channel. Thumbnail keeps
+   its own in-page #thGen (the original of this animation). */
+let _workDepth=0,_workTimer=null,_workStart=0,_workSteps=[],_workDisabled=[];
+function _workDisableBtns(){
+ document.querySelectorAll('button').forEach(b=>{
+  if(!b.disabled){b.disabled=true;_workDisabled.push(b)}});
+}
+function _workTick(){
+ const sec=Math.floor((Date.now()-_workStart)/1000);
+ const pct=Math.min(95,Math.round(95*(1-Math.exp(-(Date.now()-_workStart)/12000))));
+ $('workPct').textContent=pct+'%';$('workBar').style.width=pct+'%';
+ $('workTime').textContent=sec+' វិនាទី';
+ let st=_workSteps[0]||'កំពុងធ្វើការ';
+ [[25,1],[55,2],[80,3]].forEach(([t,i])=>{if(pct>=t&&_workSteps[i])st=_workSteps[i]});
+ $('workStep').textContent=st;
+ _workDisableBtns();
+}
+function workShow(label,steps){
+ if(_workDepth===0){
+  _workStart=Date.now();_workDisabled=[];
+  $('workOverlay').classList.remove('hidden');
+  _workTick();clearInterval(_workTimer);_workTimer=setInterval(_workTick,250);
+ }
+ _workDepth++;
+ if(label)$('workTitle').textContent=label;
+ if(steps&&steps.length)_workSteps=steps;
+ _workTick();
+}
+function workHide(ok){
+ _workDepth=Math.max(0,_workDepth-1);
+ if(_workDepth>0)return;
+ clearInterval(_workTimer);_workTimer=null;
+ const finish=()=>{
+  $('workOverlay').classList.add('hidden');
+  _workDisabled.forEach(b=>{b.disabled=false});_workDisabled=[];
+ };
+ if(ok){
+  $('workPct').textContent='100%';$('workBar').style.width='100%';
+  $('workStep').textContent='រួចហើយ Oun ✅';
+  setTimeout(finish,550);
+ }else finish();
+}
+function _wrapWork(name,label,steps,minMs,guard){
+ const orig=window[name];
+ if(typeof orig!=='function')return;
+ window[name]=async function(...args){
+  if(guard&&!guard())return orig.apply(this,args);
+  const t0=Date.now();workShow(label,steps);
+  try{
+   const r=await orig.apply(this,args);
+   const wait=(minMs||0)-(Date.now()-t0);
+   if(wait>0)await new Promise(x=>setTimeout(x,wait));
+   workHide(true);return r;
+  }catch(e){workHide(false);throw e}
+ };
+}
+const _stepsAsk=['កំពុងអានសំណួររបស់ Oun','Muse កំពុងគិត','កំពុងសរសេរចម្លើយ','ពិនិត្យចម្លើយមុនផ្ញើ'];
+const _stepsArrange=['កំពុងមើល Channel របស់ Oun','Muse កំពុងរៀបចំឲ្យ','កំពុងដាក់ Title / Thumbnail / ម៉ោងផុស','ពិនិត្យមុនរួច'];
+_wrapWork('askClaude','Muse AI កំពុងគិតឆ្លើយ…',_stepsAsk,0,
+ ()=>($('ask').value||$('askTop').value).trim()&&!_asking);
+_wrapWork('arrangeLive','Muse AI កំពុងរៀបចំឲ្យ…',_stepsArrange);
+_wrapWork('arrangeChannel','Muse AI កំពុងរៀបចំ Channel ឲ្យទាំងអស់…',_stepsArrange);
+_wrapWork('arrangeGoals','Muse AI កំពុងរៀបចំ Goals ឲ្យ…',['កំពុងមើល Subs / ម៉ោងមើល','Muse កំពុងគណនាផែនការ','រៀបជំហានរាល់សប្តាហ៍','ពិនិត្យមុនរួច']);
+_wrapWork('arrangeCreate','Muse AI កំពុងរៀបចំ Title + Description ឲ្យ…',['កំពុងអានប្រធានបទ','Muse កំពុងសរសេរ Title ខុសគ្នា','រៀប Description / Hashtags','ពិនិត្យកំហុស + Rank']);
+_wrapWork('arrangeCheck','Muse AI កំពុងពិនិត្យ + កែឲ្យ…',['កំពុងពិនិត្យ Title / Description','រកកំហុស និងហានិភ័យ','Muse កំពុងប្រាប់របៀបកែ','គណនាពិន្ទុ Rank']);
+_wrapWork('arrangeThumb','Muse AI កំពុងរៀបចំ Thumbnail ឲ្យ…',['កំពុងអានប្រធានបទ','រៀបអក្សរលើរូប + Style','Muse កំពុងប្រាប់រូបទាក់ទាញចុច','ចាប់ផ្តើមបង្កើតរូប 3 ជម្រើស']);
+_wrapWork('arrangeSchedule','Muse AI កំពុងរៀបចំម៉ោងផុស + Auto ឲ្យ…',['កំពុងមើលប្រទេសគោលដៅ','គណនាម៉ោងល្អបំផុត','បើក Auto Post + Save','ពិនិត្យមុនរួច']);
+_wrapWork('arrangeComments','Muse AI កំពុងរៀបចំចម្លើយ Comment ឲ្យ…',['កំពុងអាន Comment','ដឹងភាសា + អារម្មណ៍គេ','Muse កំពុងសរសេរចម្លើយ','ដាក់ចូល Queue អនុម័ត']);
+_wrapWork('arrangePolicies','Muse AI កំពុងពិនិត្យគោលការណ៍ + ការពារ Channel ឲ្យ…',['កំពុងស្កេនហានិភ័យគោលការណ៍','ពិនិត្យ AI Disclosure / Copyright','Muse កំពុងប្រាប់កែអ្វីមុនគេ','បើកពន្លឺការពារ Channel']);
+_wrapWork('generatePowerPlan','Muse AI កំពុងធ្វើ Power Plan 10 Videos…',['កំពុងវិភាគ Channel ពិត','Muse កំពុងរើសប្រធានបទ Rank ខ្ពស់','សរសេរ Title / Hook / Thumbnail 10 Videos','រៀប Schedule ឆ្ពោះទៅ Rank 1 🏆']);
+_wrapWork('auditChannel','Muse AI កំពុងពិនិត្យ Channel ទាំងអស់…',['កំពុងទាញទិន្នន័យ Channel ពិត','ពិនិត្យ Logo / About / Subs / Videos','រកកន្លែងខុស / ខូច','គណនាពិន្ទុ Rank + របៀបកែ']);
+_wrapWork('connectChannel','Muse AI កំពុងភ្ជាប់ Channel + ទាញទិន្នន័យពិត…',['កំពុងពិនិត្យ Gmail + Handle','កំពុងទាញ Logo / Subs / Videos ពិត','អាន About + Video ចុងក្រោយ','រក្សាទុក Channel + បើក Auto'],0,
+ ()=>/^[^\s@]+@gmail\.com$/.test(($('gmail').value||'').trim().toLowerCase())&&/^@?[A-Za-z0-9._-]{3,30}$/.test(($('handle').value||'').trim()));
+_wrapWork('generate','Muse AI កំពុងបង្កើត Title + Description…',['កំពុងអានប្រធានបទ','សរសេរ Title 6 ខុសគ្នាទាំងអស់','រៀប Description / Hashtags / Tags','រៀប Thumbnail Text + Hook'],700);
+_wrapWork('check','Muse AI កំពុងពិនិត្យកំហុស…',['កំពុងពិនិត្យ Title','ពិនិត្យ Description / Hashtags','រកហានិភ័យគោលការណ៍','គណនាពិន្ទុ + ពន្លឺការពារ'],700);
+_wrapWork('reply','Muse AI កំពុងសរសេរចម្លើយ Comment…',['កំពុងអាន Comment','ដឹងភាសាគេ','Muse កំពុងសរសេរចម្លើយភាសាគេ','បកន័យជាខ្មែរ + ដាក់ Queue'],0,
+ ()=>!!$('comment').value.trim());
+_wrapWork('scanPolicyRisk','Muse AI កំពុងស្កេនហានិភ័យគោលការណ៍…',['កំពុងស្កេន Title / Description','ពិនិត្យ AI Disclosure / Copyright','Muse កំពុងវិភាគជ្រៅ','គណនាពិន្ទុហានិភ័យ'],500);
+_wrapWork('applyPlanItem','Muse AI កំពុង Apply Video នេះឲ្យ…',['កំពុងដាក់ Title / Description','រៀប Thumbnail','ដាក់ម៉ោងផុស','ពិនិត្យមុនរួច'],650);
+_wrapWork('applyAllPlan','Muse AI កំពុង Apply ទាំងអស់ឲ្យ…',['កំពុងដាក់ Video 1','រៀប Schedule 10 Videos','បើក Auto + Goals','ពិនិត្យមុនរួច'],650);
+_wrapWork('saveSchedule','Muse AI កំពុងរក្សាទុកម៉ោងផុស…',['កំពុងពិនិត្យម៉ោង','គណនាម៉ោងប្រទេសគោលដៅ','រក្សាទុក Schedule','ពិនិត្យមុនរួច'],650);
+_wrapWork('saveGoals','Muse AI កំពុងរក្សាទុក Goals…',['កំពុងអាន Subs / ម៉ោងមើល','គណនាខ្វះប៉ុន្មាន','រក្សាទុក Goals','ពិនិត្យមុនរួច'],650);
+_wrapWork('markConnected','Muse AI កំពុងរក្សាទុក Gmail + បើក Auto…',['កំពុងពិនិត្យ Gmail','រក្សាទុកនៅទូរស័ព្ទ','បើក Auto ទាំងអស់','ពិនិត្យមុនរួច'],650,
+ ()=>/^[^\s@]+@gmail\.com$/.test(($('gmail').value||'').trim().toLowerCase()));
+_wrapWork('thFallback','Muse AI កំពុងបង្កើត Thumbnail បម្រុង…',['កំពុងរៀបផ្ទៃរូប','ដាក់អក្សរលើរូប','ពង្រីកច្បាស់ 4K','ពិនិត្យមុនរួច'],650);
+_wrapWork('thDownload','Muse AI កំពុងរៀបឯកសារ Download 4K…',['កំពុងពង្រីករូប 4K','ដាក់អក្សរលើរូប','រៀបឯកសារ PNG','ពិនិត្យមុនរួច'],650);
 
 </script></body></html>
