@@ -431,6 +431,44 @@ function bgPlay(el){
   var pr;try{pr=el.play();}catch(e){pr=null;}
   if(pr&&pr.catch)pr.catch(function(){});
 }
+var bgPrimedSrc="",bgHandoffPending=false;
+function bgPrimeEl(el){
+  if(!el||!el.getAttribute("src")||bgMode||bgVrMode)return;
+  if(el._primedSrc===el.getAttribute("src"))return;
+  el._primedSrc=el.getAttribute("src");
+  /* Unlock plain element inside a user gesture (tap play/EQ/speaker):
+     iOS refuses play() on a never-played element during pagehide. */
+  var wasMuted=el.muted;el.muted=true;
+  var pr;try{pr=el.play();}catch(e){pr=null;}
+  function done(){try{el.pause();}catch(e){}el.muted=wasMuted;}
+  if(pr&&pr.then)pr.then(done,done);else done();
+}
+function bgPrime(){
+  bgPreloadMain();bgPrimeEl(bgAudio);
+  if(typeof vrActive!=="undefined"&&vrActive){bgPreloadVr();bgPrimeEl(bgStemMusic);bgPrimeEl(bgStemVocal);bgExtra.forEach(bgPrimeEl);}
+}
+function bgConfirmPlay(el,graphEls,onFail){
+  var pr;try{pr=el.play();}catch(e){pr=null;}
+  function ok(){
+    bgHandoffPending=false;
+    if(!wantPlay)return;
+    graphEls.forEach(function(a){try{a.pause();}catch(e){}});
+    try{if(navigator.mediaSession)navigator.mediaSession.playbackState="playing";}catch(e){}
+    updatePlayIcon();render();
+  }
+  function bad(){
+    bgHandoffPending=false;
+    /* Plain element refused: keep graph element playing, never silence. */
+    bgMode=false;bgVrMode=false;
+    [bgAudio,bgStemMusic,bgStemVocal].concat(bgExtra).forEach(function(a){try{a.pause();}catch(e){}});
+    resumeCtx();
+    graphEls.forEach(function(a){if(a.paused)bgPlay(a);});
+    if(onFail)onFail();
+    updatePlayIcon();render();
+  }
+  if(pr&&pr.then)pr.then(ok,bad);
+  else if(!el.paused)ok();else bad();
+}
 function bgHandoff(){
   if(!wantPlay)return;
   if(typeof vrActive!=="undefined"&&vrActive){
@@ -441,10 +479,11 @@ function bgHandoff(){
     bgExtra.forEach(function(a){a.volume=vol;});
     [bgStemMusic,bgStemVocal].concat(bgExtra).forEach(function(a){
       try{a.currentTime=pos;}catch(e){}
-      bgPlay(a);
+      a.muted=volumeVal===0;
     });
-    bgVrMode=true;
-    [stemMusic,stemVocal].concat(stemExtra).forEach(function(a){try{a.pause();}catch(e){}});
+    bgVrMode=true;bgHandoffPending=true;
+    [bgStemVocal].concat(bgExtra).forEach(bgPlay);
+    bgConfirmPlay(bgStemMusic,[stemMusic,stemVocal].concat(stemExtra));
     updatePlayIcon();return;
   }
   if(cur<0||audio.paused||bgMode)return;
@@ -452,9 +491,12 @@ function bgHandoff(){
   try{bgAudio.currentTime=audio.currentTime||0;}catch(e){}
   bgAudio.playbackRate=audio.playbackRate||1;
   try{bgAudio.volume=volumeVal/100;}catch(e){}
-  bgPlay(bgAudio);
-  bgMode=true;
-  audio.pause(); /* after plain element starts: no double audio */
+  bgAudio.muted=volumeVal===0;
+  bgMode=true;bgHandoffPending=true;
+  if(cur>=0&&tracks[cur])setMediaSession(tracks[cur]);
+  /* Pause graph element only after plain element really starts.
+     If iOS refuses, graph keeps playing instead of silence. */
+  bgConfirmPlay(bgAudio,[audio]);
   updatePlayIcon();
 }
 function bgReturn(){
@@ -464,20 +506,23 @@ function bgReturn(){
     [bgStemMusic,bgStemVocal].concat(bgExtra).forEach(function(a){try{a.pause();}catch(e){}});
     if(typeof vrActive!=="undefined"&&vrActive){
       [stemMusic,stemVocal].concat(stemExtra).forEach(function(a){try{a.currentTime=pos;}catch(e){}});
-      resumeCtx();
+      resumeCtx();eqApplyFilters();
       if(wasPlaying)[stemMusic,stemVocal].concat(stemExtra).forEach(function(a){bgPlay(a);});
     }
     updatePlayIcon();render();return;
   }
   if(!bgMode)return;
-  bgMode=false;
+  bgMode=false;bgHandoffPending=false;
   var pos2=bgAudio.currentTime||0,wasPlaying2=wantPlay&&!bgAudio.paused;
-  bgAudio.pause();
   if(cur>=0&&!(typeof vrActive!=="undefined"&&vrActive)){
     try{audio.currentTime=pos2;}catch(e){}
-    resumeCtx();
-    if(wasPlaying2)tryPlay(playGen);
-  }
+    resumeCtx();eqApplyFilters(); /* EQ back on return */
+    if(wasPlaying2){
+      var pr2;try{pr2=audio.play();}catch(e){pr2=null;}
+      if(pr2&&pr2.then)pr2.then(function(){bgAudio.pause();},function(){bgAudio.pause();tryPlay(playGen);});
+      else bgAudio.pause();
+    }else bgAudio.pause();
+  }else bgAudio.pause();
   updatePlayIcon();render();
 }
 function bgStopAll(){
@@ -513,7 +558,7 @@ function playAt(i,autoplay){
   cur=i;wantPlay=!!autoplay;abortRetries=0;
   var gen=++playGen;
   audio.src=tr.url;
-  bgPreloadMain();
+  bgPreloadMain();if(autoplay&&!document.hidden)bgPrime();
   updateNow();render();setMediaSession(tr);
   if(autoplay&&document.hidden){
     /* next/ended while backgrounded: plain element carries playback */
@@ -525,6 +570,7 @@ function playAt(i,autoplay){
   updatePlayIcon();
 }
 function togglePlay(){
+  bgPrime();
   if(bgVrMode){
     if(bgStemMusic.paused){wantPlay=true;[bgStemMusic,bgStemVocal].concat(bgExtra).forEach(bgPlay);}
     else{wantPlay=false;[bgStemMusic,bgStemVocal].concat(bgExtra).forEach(function(a){a.pause();});}
@@ -690,7 +736,7 @@ function eqSyncUI(){
 }
 function eqSet(bass,mid,treble,preset){
   eqState={bass:bass,mid:mid,treble:treble,preset:preset};
-  eqSave();eqSyncUI();eqApplyFilters();
+  eqSave();eqSyncUI();eqApplyFilters();bgPrime();
 }
 function eqInit(){
   eqSyncUI();
@@ -788,7 +834,7 @@ function ensureAnalyser(){
     eqBuildChain();src.connect(analyser);analyser.connect(gainNode);gainNode.connect(eqInput||actx.destination);
     applyVolume();
     actx.onstatechange=function(){
-      if(actx&&actx.state==="suspended"&&wantPlay&&!audio.paused)resumeCtx();
+      if(actx&&actx.state==="suspended"&&wantPlay&&!audio.paused&&!document.hidden&&!bgMode&&!bgVrMode)resumeCtx();
     };
   }catch(e){analyser=null;gainNode=null;eqInput=null;eqBassF=null;eqMidF=null;eqTrebleF=null;vizFailed=true;}
 }
@@ -1155,6 +1201,7 @@ function seekActive(pos){
 function setMediaSession(tr){
   if(!("mediaSession" in navigator))return;
   try{
+    navigator.mediaSession.playbackState=wantPlay?"playing":"paused";
     navigator.mediaSession.metadata=new MediaMetadata({
       title:tr.name,artist:"MovAi Player",album:"MovAi Player",
       artwork:[{src:"player-icon.svg",sizes:"512x512",type:"image/svg+xml"}]

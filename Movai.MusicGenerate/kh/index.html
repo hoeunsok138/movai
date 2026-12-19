@@ -772,6 +772,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   }
   function syncAll(){ syncMetadata(); syncState(); syncPosition(true); }
   function tryResume(){
+    if (window.__movaiEqBg) return; /* EQ plain element is playing outside */
     if (!intentPlaying || !au.paused || au.ended || !au.src || !barOpen()) return;
     if (resumeTries >= 3) return;
     resumeTries++;
@@ -785,6 +786,7 @@ html[data-theme="light"] nav.tabbar{background:rgba(255,255,255,.55)!important;b
   au.addEventListener("pause", function(){
     syncState(); syncPosition(true);
     if (lockPause) { lockPause = false; intentPlaying = false; return; }
+    if (window.__movaiEqBg) { intentPlaying = true; return; }
     if (document.hidden && intentPlaying && !au.ended) {
       /* The system paused us for going to background / lock screen -
          not Oun. Keep the session alive and resume. */
@@ -4556,14 +4558,14 @@ if(window.__movaiEqSpk)return;window.__movaiEqSpk=true;
 var au=document.getElementById("au");if(!au)return;
 var kh=false;try{kh=(localStorage.getItem("movai-lang")||"")==="kh";}catch(e){}
 var L=kh?{eq:"EQ",spk:"Speaker",eqT:"EQ — Bass JBL / W-King",spkT:"Speaker — Bluetooth",connect:"ភ្ជាប់ Speaker",bass:"បុក",mid:"កណ្ដាល",treble:"ស្រួច",
-note:"ចុច Preset ដើម្បីប្រើ EQ នៅទីនេះ។ ពេលបិទ Screen/ចេញក្រៅ សូមជ្រើស Normal ដើម្បីឲ្យបទនៅឮក្រៅ Website។",
+note:"ចុច Preset ដើម្បីប្រើ EQ នៅទីនេះ។ ចេញទៅ Home/បិទ Screen បទនៅឮដដែល (សំឡេងធម្មតានៅក្រៅ EQ ត្រឡប់មកវិញពេលចូលវិញ)។",
 s1:"បើក Speaker ចុច Bluetooth ឲ្យជាប់រហូតភ្លឹបៗ។",s2:"iPhone៖ Settings → Bluetooth → ចុចឈ្មោះ Speaker (ឧ. W-KING D20)។",s3:"ត្រឡប់មកចាក់បទ — សំឡេងចេញ Speaker, EQ កំណត់ស្វ័យប្រវត្តិ។",
 chosen:"ជ្រើស {n} ហើយ · EQ កំណត់ស្វ័យប្រវត្តិ។ ភ្ជាប់ក្នុង Settings → Bluetooth រួចចាក់បទ។",pick:"ចុច Speaker របស់អ្នក — EQ កំណត់ស្វ័យប្រវត្តិ។",
 noWeb:"Browser នេះភ្ជាប់ Speaker ពី Website មិនបានទេ។ ភ្ជាប់ម្តងក្នុង iPhone Settings → Bluetooth រួចចាក់នៅទីនេះ។",
 searching:"កំពុងស្វែងរក… ជ្រើស Speaker។",found:"រកឃើញ {n}។ ភ្ជាប់ក្នុង Settings → Bluetooth រួចចាក់នៅទីនេះ។",output:"សំឡេងចេញ៖ {n}។ ចាក់បទបាន។",
 eqFail:"បទនេះប្រើ EQ មិនបាន សំឡេងនៅធម្មតា។",eqOn:"EQ កំពុងប្រើ៖ {n}"}
 :{eq:"EQ",spk:"Speaker",eqT:"EQ — Bass JBL / W-King",spkT:"Speaker — Bluetooth",connect:"Connect speaker",bass:"Bass",mid:"Mid",treble:"Treble",
-note:"Tap a preset to use EQ here. For lock-screen / background play, choose Normal so the song keeps playing outside the website.",
+note:"Tap a preset to use EQ here. Leaving to Home / lock screen keeps the song playing (plain sound outside, EQ returns when you come back).",
 s1:"Turn the speaker on, hold Bluetooth until it blinks.",s2:"iPhone: Settings → Bluetooth → tap your speaker (e.g. W-KING D20).",s3:"Come back and play — sound goes to the speaker, EQ is set automatically.",
 chosen:"{n} chosen · EQ set automatically. Pair in Settings → Bluetooth, then play.",pick:"Tap your speaker — EQ is set automatically.",
 noWeb:"This browser cannot pair speakers from the website. Pair once in iPhone Settings → Bluetooth, then play here.",
@@ -4632,7 +4634,7 @@ function enableEQ(done){
   au.crossOrigin="anonymous";au.src=src;au.load();
 }
 function setEQ(b,m,tr,preset){
-  state={bass:b,mid:m,treble:tr,preset:preset};save();sync();
+  state={bass:b,mid:m,treble:tr,preset:preset};save();sync();bgPrime();
   if(b===0&&m===0&&tr===0){applyFilters();return;}
   enableEQ(function(ok){if(ok)say(L.eqOn.replace("{n}",PRESETS[preset]?PRESETS[preset][3]:"Custom"));});
 }
@@ -4660,6 +4662,102 @@ panel.querySelector("#eqSpkConnect").addEventListener("click",function(){
   }
   say(L.noWeb);
 });
+
+/* ---- EQ background handoff (Oun 2026-12-19): EQ graph is suspended by
+   iOS outside the website, so hand the same song/time to a plain
+   <audio> on hide/pagehide; on return sync back and EQ resumes.
+   Plain element is primed (muted play) inside tap gestures because
+   iOS refuses play() on a never-played element during pagehide.
+   Graph element pauses only after plain element really starts. ---- */
+var bgAu=document.createElement("audio");bgAu.id="auBgPlain";bgAu.preload="auto";bgAu.playsInline=true;bgAu.setAttribute("playsinline","");
+document.body.appendChild(bgAu);
+var bgMode=false,bgPending=false,bgWantPlay=false;
+function bgSrc(){return au.currentSrc||au.src||"";}
+function bgPrime(){
+  var src=bgSrc();if(!src||bgMode)return;
+  if(bgAu.getAttribute("src")!==src){bgAu.src=src;bgAu.load();}
+  if(bgAu._primedSrc===src)return;bgAu._primedSrc=src;
+  bgAu.muted=true;
+  var pr;try{pr=bgAu.play();}catch(e){pr=null;}
+  function done(){try{bgAu.pause();}catch(e){}bgAu.muted=false;}
+  if(pr&&pr.then)pr.then(done,done);else done();
+}
+function bgSetSession(){
+  try{if(navigator.mediaSession){navigator.mediaSession.playbackState=bgMode&&!bgAu.paused?"playing":(au.paused?"paused":"playing");
+    if(navigator.mediaSession.setPositionState&&isFinite(bgAu.duration)&&bgAu.duration>0)
+      navigator.mediaSession.setPositionState({duration:bgAu.duration,playbackRate:bgAu.playbackRate||1,position:Math.min(bgAu.currentTime||0,bgAu.duration)});}}catch(e){}
+}
+function bgHandoff(){
+  if(!routed||bgMode||bgPending)return; /* plain au already plays outside */
+  if(au.paused||au.ended||!bgSrc())return;
+  bgWantPlay=true;bgPending=true;window.__movaiEqBg=true;
+  var src=bgSrc();
+  if(bgAu.getAttribute("src")!==src){bgAu.src=src;bgAu.load();}
+  try{bgAu.currentTime=au.currentTime||0;}catch(e){}
+  bgAu.playbackRate=au.playbackRate||1;
+  try{bgAu.volume=au.volume;}catch(e){}
+  bgAu.muted=!!au.muted;
+  var pr;try{pr=bgAu.play();}catch(e){pr=null;}
+  function ok(){bgPending=false;if(!bgWantPlay){bgAu.pause();window.__movaiEqBg=false;return;}
+    bgMode=true;try{au.pause();}catch(e){}bgSetSession();}
+  function bad(){bgPending=false;bgMode=false;window.__movaiEqBg=false;
+    if(actx&&actx.state!=="running"){var q=actx.resume();if(q&&q.catch)q.catch(function(){});}
+    if(au.paused&&bgWantPlay){var q2=au.play();if(q2&&q2.catch)q2.catch(function(){});}}
+  if(pr&&pr.then)pr.then(ok,bad);else if(!bgAu.paused)ok();else bad();
+}
+function bgReturn(){
+  if(!bgMode&&!bgPending)return;
+  var pos=bgAu.currentTime||0,wasPlaying=bgWantPlay&&!bgAu.paused;
+  bgMode=false;bgPending=false;window.__movaiEqBg=false;
+  try{au.currentTime=pos;}catch(e){}
+  if(actx&&actx.state!=="running"){var q=actx.resume();if(q&&q.catch)q.catch(function(){});}
+  applyFilters(); /* EQ back on return */
+  if(wasPlaying){
+    var pr;try{pr=au.play();}catch(e){pr=null;}
+    if(pr&&pr.then)pr.then(function(){bgAu.pause();bgSetSession();},function(){bgAu.pause();});
+    else bgAu.pause();
+  }else bgAu.pause();
+  bgSetSession();
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden)bgHandoff();else bgReturn();
+});
+window.addEventListener("pagehide",function(){bgHandoff();});
+window.addEventListener("pageshow",function(){if(!document.hidden)bgReturn();});
+document.addEventListener("pointerdown",function(){bgPrime();},true);
+au.addEventListener("play",function(){
+  bgWantPlay=true;
+  if(document.hidden&&routed&&(!bgMode||bgAu.getAttribute("src")!==bgSrc())){bgMode=false;bgHandoff();} /* next song started outside */
+  else bgPrime();
+});
+au.addEventListener("pause",function(){if(!bgMode&&!bgPending)bgWantPlay=false;});
+bgAu.addEventListener("timeupdate",function(){if(bgMode)bgSetSession();});
+bgAu.addEventListener("ended",function(){
+  if(!bgMode)return;
+  /* Advance through the real player (repeat/shuffle/next), then the
+     au "play" handler above hands the new song back to plain audio. */
+  bgMode=false;window.__movaiEqBg=false;
+  var nx=document.getElementById("pNext");
+  if(nx)nx.click();
+  setTimeout(function(){if(document.hidden&&routed&&!au.paused)bgHandoff();},400);
+});
+/* Lock-screen controls must drive whichever element is really playing. */
+if("mediaSession" in navigator&&navigator.mediaSession.setActionHandler){
+  var onMs=function(a,fn){try{navigator.mediaSession.setActionHandler(a,fn);}catch(e){}};
+  onMs("play",function(){bgWantPlay=true;
+    if(bgMode){var pr=bgAu.play();if(pr&&pr.catch)pr.catch(function(){});}
+    else if(au.paused&&au.src){var q=au.play();if(q&&q.catch)q.catch(function(){var b=document.getElementById("pPlay");if(b)b.click();});}
+    else{var b2=document.getElementById("pPlay");if(b2)b2.click();}
+    bgSetSession();});
+  onMs("pause",function(){bgWantPlay=false;
+    if(bgMode)bgAu.pause();else au.pause();bgSetSession();});
+  onMs("nexttrack",function(){var nx=document.getElementById("pNext");if(nx)nx.click();});
+  onMs("previoustrack",function(){var a=bgMode?bgAu:au;try{a.currentTime=0;}catch(e){}bgSetSession();});
+  onMs("seekto",function(d){if(d&&typeof d.seekTime==="number"){var a=bgMode?bgAu:au;try{a.currentTime=d.seekTime;}catch(e){}bgSetSession();}});
+  onMs("seekbackward",function(d){var a=bgMode?bgAu:au;try{a.currentTime=Math.max(0,(a.currentTime||0)-((d&&d.seekOffset)||10));}catch(e){}bgSetSession();});
+  onMs("seekforward",function(d){var a=bgMode?bgAu:au;try{a.currentTime=Math.min(isFinite(a.duration)?a.duration:1e9,(a.currentTime||0)+((d&&d.seekOffset)||10));}catch(e){}bgSetSession();});
+  onMs("stop",function(){bgWantPlay=false;bgAu.pause();var c=document.getElementById("pClose");if(c)c.click();});
+}
 function toggle(){panel.hidden=!panel.hidden;sync();if(!panel.hidden&&!status.textContent)say(spk?L.chosen.replace("{n}",SPEAKERS[spk][0]):L.pick);}
 eqBtn.addEventListener("click",toggle);spkBtn.addEventListener("click",toggle);
 sync();
