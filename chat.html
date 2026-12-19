@@ -843,6 +843,24 @@ html,body{width:100%;max-width:100vw;overflow-x:hidden}
 #threadView .crow{width:100%!important;max-width:100%!important;min-width:0;overflow:hidden!important}
 #threadView .cinput{min-width:0!important}
 @media(max-width:380px){#thName,#thPres{max-width:34vw}#threadView .msg{max-width:calc(100vw - 48px)!important}#threadView .msg.voiceMsg{width:calc(100vw - 48px)!important;max-width:calc(100vw - 48px)!important}}
+
+/* People profile + Hi + New 3 days + interests (2026-12-19) */
+.newBadge{display:inline-flex;align-items:center;gap:2px;background:linear-gradient(90deg,#22c55e,#06b6d4);color:#fff;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:999px;vertical-align:2px;margin-left:5px;box-shadow:0 3px 10px rgba(34,197,94,.45);animation:newPulse 1.6s ease-in-out infinite}
+@keyframes newPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.intChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.intChip{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.4);color:#e9d5ff}
+html[data-theme="day"] .intChip{color:#6d28d9;background:rgba(124,58,237,.1)}
+.intPick{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}.intPick button{border:1px solid var(--line);background:var(--bg2);color:var(--txt);border-radius:999px;padding:7px 11px;font-size:12.5px;font-weight:800;cursor:pointer}
+.intPick button.on{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border-color:transparent}
+#peopleView .row{cursor:pointer}
+.pvSheet{position:fixed;inset:0;z-index:80;background:rgba(8,2,24,.72);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center}
+.pvCard{width:min(480px,100vw);max-height:88vh;overflow:auto;background:linear-gradient(180deg,#2a1456,#170a36);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(0,0,0,.5)}
+html[data-theme="day"] .pvCard{background:linear-gradient(180deg,#fff,#f3e8ff);color:#241243}
+.pvCard .av.lg{width:86px;height:86px}.pvBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.pvBtns button{border:0;border-radius:14px;padding:12px 8px;font-weight:900;font-size:14px;cursor:pointer}
+.pvAdd{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff}.pvHi{background:rgba(168,85,247,.2);color:inherit;border:1px solid rgba(168,85,247,.55)!important}
+.pvClose{width:100%;margin-top:9px;background:transparent;color:inherit;border:1px solid rgba(150,130,200,.45)!important}
+.helloBar{margin:8px 10px 0;padding:9px 12px;border-radius:14px;background:rgba(124,58,237,.18);border:1px solid rgba(168,85,247,.45);font-size:12.5px;font-weight:800;text-align:center}
+.helloBar button{margin-left:8px;border:0;border-radius:999px;padding:5px 11px;font-weight:900;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;cursor:pointer}
 </style></head>
 <body>
 <header><div class="hbar">
@@ -880,6 +898,7 @@ html,body{width:100%;max-width:100vw;overflow-x:hidden}
 <label>អាយុ</label><input class="inp" id="suAge" type="number" min="5" max="120" inputmode="numeric" placeholder="ឧ. 25">
 <label>Password</label><input class="inp" id="suPw" type="password" placeholder="យ៉ាងតិច 4 តួ" autocomplete="new-password">
 <label>ដាក់ Password ម្តងទៀត</label><input class="inp" id="suPw2" type="password" placeholder="Password ដូចខាងលើ" autocomplete="new-password">
+<label>❤️ ចំណូលចិត្តរបស់អ្នក — អ្នកចង់មើលអ្វី?</label><div class="intPick" id="suInterests"></div>
 </div>
 <button class="btn" id="suBtn" style="margin-top:20px">Sign Up →</button>
 <div style="color:var(--mut);font-size:13px;margin-top:12px">មានគណនីហើយ? <a href="#" id="goSignin" style="color:var(--acc);font-weight:900">Sign In</a></div>
@@ -908,7 +927,7 @@ html,body{width:100%;max-width:100vw;overflow-x:hidden}
 <button class="btn" id="inviteBtn2" style="margin-bottom:12px">🔗 Invite មិត្តចូល MovChat</button>
 <input class="inp" id="searchInp" placeholder="ស្វែងរកឈ្មោះ ឬ Code (MC-XXXXXX)">
 <div id="reqBox"></div>
-<div class="sec">មនុស្សទាំងអស់ក្នុង MovChat</div>
+<div class="intPick" id="peopleIntFilter" style="margin:4px 0 2px"></div><div class="sec">មនុស្សទាំងអស់ក្នុង MovChat</div>
 <div id="peopleList"></div>
 </section>
 
@@ -931,6 +950,7 @@ html,body{width:100%;max-width:100vw;overflow-x:hidden}
 <div class="gseg" id="pfGender"><button data-g="male">♂ ប្រុស</button><button data-g="female">♀ ស្រី</button><button data-g="other">ផ្សេងៗ</button></div>
 <label>អាយុ</label><input class="inp" id="pfAge" type="number" min="5" max="120" inputmode="numeric">
 <label>Bio (អំពីខ្ញុំ)</label><input class="inp" id="pfBio" maxlength="160" placeholder="សរសេរអំពីអ្នក...">
+<label>❤️ ចំណូលចិត្តរបស់អ្នក — អ្នកចង់មើលអ្វី? (ជ្រើសបានដល់ 8)</label><div class="intPick" id="pfInterests"></div>
 </div>
 <div style="text-align:left;margin-top:8px">
 <div id="pfPwNote" style="color:var(--acc);font-size:13px;font-weight:800;margin-top:10px"></div>
@@ -1371,6 +1391,13 @@ function presText(u){
 /* Premium */
 function isPrem(u){return !!(u&&u.premium)}
 function premBadge(u){return isPrem(u)?' <span class="pbadge" title="Premium">♛</span>':''}
+const INTERESTS=[['music','🎵 ចម្រៀង'],['movies','🎬 ភាពយន្ត'],['games','🎮 ហ្គេម'],['sports','⚽ កីឡា'],['food','🍜 អាហារ'],['travel','✈️ ដើរលេង'],['tech','📱 បច្ចេកវិទ្យា'],['fashion','👗 ម៉ូដ'],['cars','🚗 ឡាន'],['animals','🐱 សត្វ'],['nature','🌿 ធម្មជាតិ'],['study','📚 រៀន'],['business','💼 អាជីវកម្ម'],['comedy','😂 កំប្លែង'],['dance','💃 រាំ'],['photo','📷 រូបភាព']];
+const intLabel=id=>(INTERESTS.find(x=>x[0]===id)||[])[1]||id;
+function isNewUser(u){return !!(u&&(u.isNew||(u.createdAt&&nowMs()-u.createdAt<3*86400000)))}
+function newBadge(u){return isNewUser(u)?' <span class="newBadge" title="គណនីថ្មី 3 ថ្ងៃ">✨ ថ្មី</span>':''}
+function intChips(u,limit){const a=(u&&u.interests)||[];if(!a.length)return '';return '<div class="intChips">'+a.slice(0,limit||8).map(i=>'<span class="intChip">'+esc(intLabel(i))+'</span>').join('')+'</div>'}
+let suInterests=[],pfInterests=null;
+function renderIntPick(elId,sel,cb){const el=$(elId);if(!el)return;el.innerHTML=INTERESTS.map(x=>'<button type="button" data-int="'+x[0]+'" class="'+(sel.includes(x[0])?'on':'')+'">'+x[1]+'</button>').join('');el.onclick=e=>{const b=e.target.closest('[data-int]');if(!b)return;const id=b.dataset.int;let a=sel.slice();if(a.includes(id))a=a.filter(x=>x!==id);else{if(a.length>=8){toast('ជ្រើសបានអតិបរមា 8 ❤️');return}a.push(id)}cb(a);renderIntPick(elId,a,cb)}}
 function fileLimitMB(kind){const p=S&&isPrem(S.me);return kind==='video'?(p?50:25):kind==='image'?(p?20:10):(p?15:6)}
 function applyPremTheme(){const t=(S&&S.me&&S.me.premiumTheme)||'default';document.body.dataset.premiumTheme=t;document.querySelectorAll('#premThemes button').forEach(b=>b.classList.toggle('on',b.dataset.pt===t))}
 
@@ -1475,7 +1502,7 @@ async function imageToB64(file,maxDim){
 function segPick(elId,cb){$(elId).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(elId).children].forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.g)})}
 function refreshSuAv(){if(!suAvatarData)$('suAv').innerHTML=defaultAvatarSVG({gender:suGender,age:Number($('suAge').value)||25})}
 segPick('suGender',g=>{suGender=g;refreshSuAv()}); segPick('pfGender',g=>{pfGender=g;if(S&&S.me&&!S.me.avatar&&!pfAvatarData)$('pfAv').innerHTML=avHTML(Object.assign({},S.me,{gender:g,age:Number($('pfAge').value)||S.me.age}),'lg')});
-$('suAge').addEventListener('input',refreshSuAv);refreshSuAv();
+$('suAge').addEventListener('input',refreshSuAv);refreshSuAv();renderIntPick('suInterests',suInterests,a=>suInterests=a);
 $('suAvBtn').onclick=()=>$('suAvFile').click();
 $('suAvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;suAvatarData=await imageToB64(f,512);$('suAv').innerHTML='<img src="data:image/jpeg;base64,'+suAvatarData+'">';};
 $('suName').addEventListener('input',refreshSuAv);
@@ -1503,7 +1530,7 @@ $('suBtn').onclick=async()=>{
   if(password!==password2){$('suErr').textContent='Password ទាំងពីរមិនដូចគ្នាទេ';return}
   $('suBtn').disabled=true;work(true,'កំពុងបង្កើតគណនី...');
   try{
-    const r=await api('/api/movchat/register',{name,gender:suGender,age,password,password2,avatarData:suAvatarData});
+    const r=await api('/api/movchat/register',{name,gender:suGender,age,password,password2,avatarData:suAvatarData,interests:suInterests});
     if(!r.ok)throw new Error(r.error||'បង្កើតមិនបាន');
     await afterAuth(r,name);
   }catch(err){$('suErr').textContent=err.message||'Server មិនឆ្លើយ — សូមព្យាយាមម្ដងទៀត'}
@@ -1567,7 +1594,7 @@ function renderStories(){
   const map=storiesByUser();const me=S.me;
   let h='<div class="story"><div style="position:relative;display:inline-block"><button data-story="'+me.id+'">'+(map[me.id]?'<span class="ring">'+avHTML(me)+'</span>':avHTML(me))+'</button><span class="plus">+</span></div><div class="nm">Your Story ('+(S.myStoriesToday||0)+(isPrem(me)?' ♛':'/5')+')</div></div>';
   (S.users||[]).filter(u=>map[u.id]).sort((a,b)=>map[b.id][map[b.id].length-1].at-map[a.id][map[a.id].length-1].at)
-    .forEach(u=>{h+='<div class="story"><button data-story="'+u.id+'"><span class="ring">'+avHTML(u)+'</span></button><div class="nm">'+esc(u.name)+premBadge(u)+'</div></div>'});
+    .forEach(u=>{h+='<div class="story"><button data-story="'+u.id+'"><span class="ring">'+avHTML(u)+'</span></button><div class="nm">'+esc(u.name)+premBadge(u)+newBadge(u)+'</div></div>'});
   $('storiesRow').innerHTML=h;
 }
 $('storiesRow').addEventListener('click',e=>{
@@ -1614,7 +1641,7 @@ function showStory(){
   const u=userById(s.userId);
   $('svSheet').classList.add('hide');
   $('storyBars').innerHTML=svList.map((_,i)=>'<i><b style="width:'+(i<svIdx?100:0)+'%\"></b></i>').join('');
-  $('svAv').innerHTML=avHTML(u,'sm');$('svName').innerHTML=u?esc(u.name)+premBadge(u):'';
+  $('svAv').innerHTML=avHTML(u,'sm');$('svName').innerHTML=u?esc(u.name)+premBadge(u)+newBadge(u):'';
   $('svTime').textContent=fmtDay(s.at);$('svCaption').textContent=s.caption||'';
   svSyncCounts(s);svMarkView(s);
   $('storyMedia').innerHTML=s.kind==='video'
@@ -1663,7 +1690,7 @@ function msgPreview(m){
 }
 let chatFilter='all';
 function renderChats(){
-  let friends=(S.users||[]).filter(u=>(S.friends||[]).includes(u.id));
+  let friends=(S.users||[]).filter(u=>(S.friends||[]).includes(u.id)||lastMsgWith(u.id));
   const unreadTotal=(S.messages||[]).filter(m=>m.to===S.me.id&&!m.read).length;
   const q='';
   if(q)friends=friends.filter(u=>u.name.toLowerCase().includes(q)||msgPreview(lastMsgWith(u.id)).toLowerCase().includes(q));
@@ -1679,10 +1706,10 @@ function renderChats(){
     const un=(S.messages||[]).filter(x=>x.from===u.id&&x.to===S.me.id&&!x.read).length;
     const ltick=(m&&m.from===S.me.id)?'<span class="tick '+(m.read?'seen':'')+'">'+(m.read?'✓✓':'✓')+'</span>':'';
     return '<button class="row chatrow" data-chat="'+u.id+'">'+avHTML(u)+
-      '<div style="flex:1;min-width:0"><div class="r1"><span class="tt">'+esc(u.name)+premBadge(u)+'</span>'+
+      '<div style="flex:1;min-width:0"><div class="r1"><span class="tt">'+esc(u.name)+premBadge(u)+newBadge(u)+'</span>'+
       '<span class="pres '+(isOnline(u)?'on':'off')+'" data-pres="'+u.id+'">'+presText(u)+'</span>'+ltick+
       '<span class="time'+(un?' unread':'')+'">'+(m?fmtDay(m.at):'')+'</span></div>'+
-      '<div class="r2"><span class="lm '+(un?'unread':'')+'">'+esc(msgPreview(m))+'</span>'+
+      ((S.friends||[]).includes(u.id)?'':'<div class="lm">👋 Hi · មិនទាន់ជាមិត្ត</div>')+'<div class="r2"><span class="lm '+(un?'unread':'')+'">'+esc(msgPreview(m))+'</span>'+
       (un?'<span class="badge">'+un+'</span>':'')+'</div></div></button>';
   }).join('');
 }
@@ -1705,38 +1732,66 @@ function personRow(u){
   let btn='';
   if(isF)btn='<button class="btn2 acc" data-act="chat" data-id="'+u.id+'">💬 ឆាត</button>';
   else if(incoming)btn='<button class="btn2 acc" data-act="accept" data-id="'+u.id+'">✓ ទទួល</button> <button class="btn2" data-act="decline" data-id="'+u.id+'">✕</button>';
-  else if(sent)btn='<button class="btn2" disabled>បានផ្ញើសំណើ</button>';
-  else btn='<button class="btn2 acc" data-act="request" data-id="'+u.id+'">＋ Add Friend</button>';
+  else if(sent)btn='<button class="btn2 acc" data-act="hi" data-id="'+u.id+'">👋 Hi</button>';
+  else btn='<button class="btn2 acc" data-act="request" data-id="'+u.id+'">＋ Add</button> <button class="btn2" data-act="hi" data-id="'+u.id+'">👋 Hi</button>';
   const map=storiesByUser();
   const av=map[u.id]?'<button data-story2="'+u.id+'"><span class="ring">'+avHTML(u)+'</span></button>':avHTML(u);
-  return '<div class="row" style="cursor:default">'+av+
-    '<div style="flex:1;min-width:0"><div class="tt">'+esc(u.name)+premBadge(u)+' <span style="color:var(--mut);font-size:12px;font-weight:700">'+(u.gender==='male'?'♂':u.gender==='female'?'♀':'')+' '+u.age+'</span></div>'+
+  return '<div class="row" data-profile="'+u.id+'" title="ចុចមើល Profile">'+av+
+    '<div style="flex:1;min-width:0"><div class="tt">'+esc(u.name)+premBadge(u)+newBadge(u)+' <span style="color:var(--mut);font-size:12px;font-weight:700">'+(u.gender==='male'?'♂':u.gender==='female'?'♀':'')+' '+u.age+'</span></div>'+
     '<div class="pres '+(isOnline(u)?'on':'off')+'" data-pres="'+u.id+'">'+presText(u)+'</div>'+
-    '<div class="lm">'+esc(u.code)+(u.bio?' · '+esc(u.bio):'')+'</div></div><div>'+btn+'</div></div>';
+    '<div class="lm">'+esc(u.code)+(u.bio?' · '+esc(u.bio):'')+'</div>'+intChips(u,4)+'</div><div>'+btn+'</div></div>';
 }
+let peopleInt='';
 function renderPeople(){
+  const pf=$('peopleIntFilter');
+  if(pf){const mine=(S.me.interests||[]);pf.innerHTML='<button type="button" data-pint="" class="'+(!peopleInt?'on':'')+'">ទាំងអស់</button>'+INTERESTS.filter(x=>mine.includes(x[0])).map(x=>'<button type="button" data-pint="'+x[0]+'" class="'+(peopleInt===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
+  pf.onclick=e=>{const b=e.target.closest('[data-pint]');if(!b)return;peopleInt=b.dataset.pint;renderPeople()}}
   const q=($('searchInp').value||'').trim().toLowerCase();
   const reqs=(S.requestsIn||[]).slice().sort((a,b)=>(isPrem(b)?1:0)-(isPrem(a)?1:0));
   $('reqBox').innerHTML=reqs.length?'<div class="sec">🔔 សំណើ Add Friend ('+reqs.length+')</div>'+reqs.map(personRow).join(''):'';
   let users=(S.users||[]).slice();
-  if(q)users=users.filter(u=>u.name.toLowerCase().includes(q)||u.code.toLowerCase().includes(q));
-  users.sort((a,b)=>(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen);
+  if(peopleInt)users=users.filter(u=>(u.interests||[]).includes(peopleInt));
+  if(q)users=users.filter(u=>u.name.toLowerCase().includes(q)||u.code.toLowerCase().includes(q)||(u.interests||[]).some(i=>intLabel(i).toLowerCase().includes(q)));
+  users.sort((a,b)=>(isNewUser(b)?1:0)-(isNewUser(a)?1:0)||(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen);
   $('peopleList').innerHTML=users.length?users.map(personRow).join('')
     :'<div class="empty">'+(q?'រកមិនឃើញទេ':'មិនទាន់មានអ្នកផ្សេងនៅឡើយទេ<br>Share Invite ឲ្យមិត្តចូល MovChat 💜')+'</div>';
 }
 $('searchInp').addEventListener('input',renderPeople);
 document.addEventListener('click',e=>{
   const s2=e.target.closest('[data-story2]');if(s2){openStory(s2.dataset.story2);return}
-  const b=e.target.closest('[data-act]');if(!b)return;
-  if(b.dataset.act==='chat')openThread(b.dataset.id);
-  else friendAction(b.dataset.id,b.dataset.act);
+  const b=e.target.closest('[data-act]');
+  if(b){if(b.dataset.act==='chat'||b.dataset.act==='hi')openThread(b.dataset.id);else friendAction(b.dataset.id,b.dataset.act);return}
+  const pr=e.target.closest('[data-profile]');if(pr)openUserProfile(pr.dataset.profile);
 });
+function helloSentTo(uid){return (S.messages||[]).filter(m=>m.from===S.me.id&&m.to===uid).length}
+function openUserProfile(uid){
+  const u=userById(uid);if(!u)return;
+  const isF=(S.friends||[]).includes(u.id),sent=(S.requestsOut||[]).includes(u.id),incoming=(S.requestsIn||[]).some(x=>x.id===u.id);
+  const left=Math.max(0,2-helloSentTo(u.id));
+  $('pvCard').innerHTML='<div style="text-align:center">'+avHTML(u,'lg')
+   +'<div style="font-size:21px;font-weight:900;margin-top:10px">'+esc(u.name)+premBadge(u)+newBadge(u)+'</div>'
+   +'<div class="pres '+(isOnline(u)?'on':'off')+'" data-pres="'+u.id+'">'+presText(u)+'</div>'
+   +'<div style="opacity:.75;font-size:12.5px;margin-top:3px">'+esc(u.code)+' · '+(u.gender==='male'?'♂ ប្រុស':u.gender==='female'?'♀ ស្រី':'')+' · អាយុ '+u.age+'</div>'
+   +(u.bio?'<div style="margin-top:9px;font-size:14px">'+esc(u.bio)+'</div>':'')
+   +'</div>'+(u.interests&&u.interests.length?'<div style="font-weight:900;margin-top:14px">❤️ ចំណូលចិត្ត</div>'+intChips(u,8):'')
+   +(!isF?'<div style="text-align:center;opacity:.85;font-size:12.5px;margin-top:12px">👋 មុនទទួល Add Friend ផ្ញើ Hi/រូបភាពបាន <b>'+left+'/2</b> ដង</div>':'')
+   +'<div class="pvBtns">'
+   +(isF?'<button class="pvAdd" data-pv="chat">💬 ឆាត</button><button class="pvHi" data-pv="story">⭕ Story</button>'
+     :incoming?'<button class="pvAdd" data-pv="accept">✓ ទទួលជាមិត្ត</button><button class="pvHi" data-pv="hi">👋 Hi / ឆាត</button>'
+     :sent?'<button class="pvAdd" disabled style="opacity:.6">បានផ្ញើសំណើ ✓</button><button class="pvHi" data-pv="hi">👋 Hi ('+left+'/2)</button>'
+     :'<button class="pvAdd" data-pv="request">＋ Add Friend</button><button class="pvHi" data-pv="hi">👋 Hi / សួស្តី</button>')
+   +'</div><button class="pvClose" data-pv="close">បិទ</button>';
+  $('pvSheet').classList.remove('hide');
+  $('pvCard').onclick=e=>{const b=e.target.closest('[data-pv]');if(!b)return;const a=b.dataset.pv;$('pvSheet').classList.add('hide');
+    if(a==='chat'||a==='hi')openThread(u.id);else if(a==='story')openStory(u.id);else if(a==='request'||a==='accept')friendAction(u.id,a)};
+}
+$('pvSheet').addEventListener('click',e=>{if(e.target.id==='pvSheet')$('pvSheet').classList.add('hide')});
 /* ---------- profile ---------- */
 function renderProfile(){
   if(view!=='profile'||!S)return;
   const me=S.me;
   $('pfAv').innerHTML=avHTML(me,'lg');
-  $('pfName').innerHTML=esc(me.name)+premBadge(me);$('pfCode').textContent=me.code;
+  $('pfName').innerHTML=esc(me.name)+premBadge(me)+newBadge(me);$('pfCode').textContent=me.code;
   if(document.activeElement!==$('pfNameInp'))$('pfNameInp').value=me.name;
   if(document.activeElement!==$('pfAge'))$('pfAge').value=me.age;
   if(document.activeElement!==$('pfBio'))$('pfBio').value=me.bio||'';
@@ -1746,6 +1801,8 @@ function renderProfile(){
   $('pfPwCurBox').style.display=me.hasPassword?'':'none';
   $('pfStoryCount').textContent=(S.myStoriesToday||0)+(isPrem(me)?' / ∞ ♛ Premium':' / 5');
   $('pfFriendCount').textContent=(S.friends||[]).length;
+  if(pfInterests===null)pfInterests=(me.interests||[]).slice();
+  renderIntPick('pfInterests',pfInterests,a=>pfInterests=a);
   renderRingSettings();
 }
 $('pfAvBtn').onclick=()=>$('pfAvFile').click();
@@ -1766,7 +1823,7 @@ $('pfPwBtn').onclick=async()=>{
 $('pfSave').onclick=async()=>{
   work(true,'កំពុងរក្សាទុក...');
   try{
-    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,name:$('pfNameInp').value.trim(),gender:pfGender,age:Number($('pfAge').value),bio:$('pfBio').value.trim(),avatarData:pfAvatarData});
+    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,name:$('pfNameInp').value.trim(),gender:pfGender,age:Number($('pfAge').value),bio:$('pfBio').value.trim(),interests:pfInterests||[],avatarData:pfAvatarData});
     if(!r.ok)throw new Error(r.error||'រក្សាទុកមិនបាន');
     pfAvatarData='';toast('រក្សាទុក Profile រួច ✓');await loadState();
   }catch(err){toast(err.message||'រក្សាទុកមិនបាន')}
@@ -1797,6 +1854,7 @@ function openThread(uid){
   api('/api/movchat/read',{id:auth.id,token:auth.token,with:uid}).then(()=>loadState()).catch(()=>{});
 }
 $('reportBtn').onclick=async()=>{if(!threadId)return;const reason=prompt('Report មនុស្សនេះ? សរសេរមូលហេតុ (Spam / Abuse / Scam…)','Spam');if(reason===null)return;try{const r=await api('/api/movchat/report',{id:auth.id,token:auth.token,to:threadId,reason});if(!r.ok)throw new Error(r.error||'Report មិនបាន');toast(r.already?'បាន Report រួចហើយ ⚑':'បាន Report ទៅ Admin ហើយ 🛡️')}catch(e){toast(e.message)}};
+$('thAv').onclick=()=>{if(threadId)openUserProfile(threadId)};$('thName').onclick=()=>{if(threadId)openUserProfile(threadId)};
 $('backBtn').onclick=()=>{threadId=null;$('threadView').classList.add('hide');loadState()};
 let pendingUploads=[];
 const playSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
@@ -1839,8 +1897,12 @@ let lastMsgCount=0;
 function renderThread(scroll){
   if(!threadId||!S)return;
   const u=userById(threadId);if(!u)return;
-  $('thAv').innerHTML=avHTML(u,'sm');$('thName').innerHTML=esc(u.name)+premBadge(u);
+  $('thAv').innerHTML=avHTML(u,'sm');$('thName').innerHTML=esc(u.name)+premBadge(u)+newBadge(u);
   const p=$('thPres');p.textContent=presText(u);p.className='pres '+(isOnline(u)?'on':'off');p.dataset.pres=u.id;
+  const hb=$('helloBar'),isFr=(S.friends||[]).includes(u.id);
+  if(hb){if(isFr){hb.classList.add('hide');hb.innerHTML=''}else{const left=Math.max(0,2-helloSentTo(u.id));const inc=(S.requestsIn||[]).some(x=>x.id===u.id);hb.classList.remove('hide');
+    hb.innerHTML='👋 មិនទាន់ជាមិត្ត — ផ្ញើ Hi/រូបភាពបានទៀត <b>'+left+'/2</b> ដង'+(inc?'<button id="helloAccept">✓ ទទួលជាមិត្ត</button>':'<button id="helloAdd">＋ Add Friend</button>');
+    const ha=$('helloAccept'),hd=$('helloAdd');if(ha)ha.onclick=()=>friendAction(u.id,'accept');if(hd)hd.onclick=()=>friendAction(u.id,'request')}}
   const ms=(S.messages||[]).filter(m=>m.from===threadId||m.to===threadId);
   const otherUnread=(S.messages||[]).filter(m=>m.to===S.me.id&&m.from!==threadId&&!m.read).length;
   const bb=$('backBadge');bb.textContent=otherUnread>99?'99+':otherUnread;bb.classList.toggle('hide',!otherUnread);
@@ -2437,5 +2499,6 @@ $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
 addEventListener('pagehide',()=>{if(call)endCall(true,'end')});
 </script>
+<div id="pvSheet" class="pvSheet hide"><div class="pvCard" id="pvCard"></div></div>
 </body>
 </html>
