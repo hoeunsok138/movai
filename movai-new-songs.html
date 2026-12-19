@@ -1361,6 +1361,146 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
   <div class="player-err" id="pErr" hidden></div>
 </div>
 <audio id="au" preload="auto"></audio>
+<script>
+/* movai-bg-audio-v1: background playback (owner 2026-12-19).
+   A song keeps playing when Oun leaves the website to Home / another
+   app, and when the phone screen locks. It stops only when he taps
+   Pause/Close, refreshes, or fully closes the app.
+   How: ONE plain <audio id="au"> element (no WebAudio graph - iOS
+   suspends those in background) + Media Session metadata/handlers so
+   iOS treats MovAi as the now-playing app with lock-screen controls.
+   Nothing here ever pauses on blur/hide/pagehide. */
+(function(){
+  "use strict";
+  var au = document.getElementById("au");
+  if (!au || au.__movaiBg) return;
+  au.__movaiBg = true;
+  try { au.preload = "auto"; } catch (e) {}
+  var pTitle = document.getElementById("pTitle");
+  var pCover = document.getElementById("pCover");
+  var pPlay = document.getElementById("pPlay");
+  var pNext = document.getElementById("pNext");
+  var pClose = document.getElementById("pClose");
+  var playerEl = document.getElementById("player");
+  var intentPlaying = false;  /* user wants sound: set on play, cleared only by a real pause */
+  var lockPause = false;      /* pause came from lock screen / headphones */
+  var resumeTries = 0;
+  var lastPosWrite = 0;
+  function barOpen(){ return !playerEl || !playerEl.hidden; }
+  function hasSession(){ return "mediaSession" in navigator; }
+  function syncMetadata(){
+    if (!hasSession() || !window.MediaMetadata) return;
+    try {
+      var title = (pTitle && pTitle.textContent || "").trim() || "MovAi";
+      var art = [];
+      var src = pCover && (pCover.getAttribute("src") || "") || "";
+      if (src && src.indexOf("data:") !== 0) art.push({ src: src, sizes: "512x512" });
+      navigator.mediaSession.metadata = new window.MediaMetadata({ title: title, artist: "MovAi", album: "MovAi", artwork: art });
+    } catch (e) {}
+  }
+  function syncState(){
+    if (!hasSession()) return;
+    try { navigator.mediaSession.playbackState = au.paused ? "paused" : "playing"; } catch (e) {}
+  }
+  function syncPosition(force){
+    if (!hasSession() || !navigator.mediaSession.setPositionState) return;
+    var now = Date.now();
+    if (!force && now - lastPosWrite < 1000) return;
+    lastPosWrite = now;
+    try {
+      if (isFinite(au.duration) && au.duration > 0) {
+        navigator.mediaSession.setPositionState({
+          duration: au.duration,
+          playbackRate: au.playbackRate || 1,
+          position: Math.min(Math.max(au.currentTime || 0, 0), au.duration)
+        });
+      }
+    } catch (e) {}
+  }
+  function syncAll(){ syncMetadata(); syncState(); syncPosition(true); }
+  function tryResume(){
+    if (!intentPlaying || !au.paused || au.ended || !au.src || !barOpen()) return;
+    if (resumeTries >= 3) return;
+    resumeTries++;
+    setTimeout(function(){
+      if (!intentPlaying || !au.paused || au.ended || !barOpen()) return;
+      try { var pr = au.play(); if (pr && pr.catch) pr.catch(function(){}); } catch (e) {}
+    }, 300);
+  }
+  au.addEventListener("play", function(){ intentPlaying = true; resumeTries = 0; syncAll(); });
+  au.addEventListener("playing", function(){ intentPlaying = true; syncAll(); });
+  au.addEventListener("pause", function(){
+    syncState(); syncPosition(true);
+    if (lockPause) { lockPause = false; intentPlaying = false; return; }
+    if (document.hidden && intentPlaying && !au.ended) {
+      /* The system paused us for going to background / lock screen -
+         not Oun. Keep the session alive and resume. */
+      tryResume();
+      return;
+    }
+    intentPlaying = false;
+  });
+  au.addEventListener("ended", function(){ syncState(); syncPosition(true); });
+  au.addEventListener("loadedmetadata", function(){ syncMetadata(); syncPosition(true); });
+  au.addEventListener("durationchange", function(){ syncPosition(true); });
+  au.addEventListener("seeked", function(){ syncPosition(true); });
+  au.addEventListener("ratechange", function(){ syncPosition(true); });
+  au.addEventListener("timeupdate", function(){ syncPosition(false); });
+  /* Next song while backgrounded changes title/cover in the bar:
+     follow it so the lock screen always shows the real song. */
+  try {
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function(){ syncMetadata(); });
+      if (pTitle) mo.observe(pTitle, { childList: true, characterData: true, subtree: true });
+      if (pCover) mo.observe(pCover, { attributes: true, attributeFilter: ["src"] });
+    }
+  } catch (e) {}
+  /* Leaving the website / locking the screen: NEVER pause.
+     Re-assert the media session so iOS keeps the audio running. */
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) { syncAll(); tryResume(); }
+    else { resumeTries = 0; syncAll(); }
+  });
+  window.addEventListener("pagehide", function(){ syncAll(); });
+  window.addEventListener("pageshow", function(e){
+    syncAll();
+    if (e && e.persisted) tryResume(); /* back from bfcache */
+  });
+  /* Lock-screen / headphone controls */
+  if (hasSession() && navigator.mediaSession.setActionHandler) {
+    var on = function(action, fn){ try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {} };
+    on("play", function(){
+      intentPlaying = true; resumeTries = 0;
+      if (au.paused && au.src) { try { var pr = au.play(); if (pr && pr.catch) pr.catch(function(){ if (pPlay) pPlay.click(); }); } catch (e) { if (pPlay) pPlay.click(); } }
+      else if (au.paused && pPlay) pPlay.click();
+      syncAll();
+    });
+    on("pause", function(){
+      lockPause = true; intentPlaying = false;
+      try { au.pause(); } catch (e) {}
+      syncAll();
+    });
+    on("nexttrack", function(){ if (pNext) pNext.click(); syncMetadata(); });
+    on("previoustrack", function(){
+      try { au.currentTime = 0; } catch (e) {}
+      if (intentPlaying && au.paused) { try { var pr = au.play(); if (pr && pr.catch) pr.catch(function(){}); } catch (e) {} }
+      syncPosition(true);
+    });
+    on("seekto", function(d){
+      if (d && typeof d.seekTime === "number") { try { au.currentTime = d.seekTime; } catch (e) {} syncPosition(true); }
+    });
+    on("seekbackward", function(d){
+      try { au.currentTime = Math.max(0, (au.currentTime || 0) - ((d && d.seekOffset) || 10)); } catch (e) {}
+      syncPosition(true);
+    });
+    on("seekforward", function(d){
+      try { au.currentTime = Math.min(isFinite(au.duration) ? au.duration : 1e9, (au.currentTime || 0) + ((d && d.seekOffset) || 10)); } catch (e) {}
+      syncPosition(true);
+    });
+    on("stop", function(){ intentPlaying = false; if (pClose) pClose.click(); });
+  }
+})();
+</script>
 <div class="stem-panel-veil" id="stemPanelVeil" hidden>
   <div class="stem-panel" id="stemPanel" role="dialog" aria-label="Stem panel">
     <div class="stem-panel-hdr">
@@ -4788,6 +4928,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
      resume at the exact position. Max 6 recoveries per song. */
   var stallTimer = null, stallTries = 0, lastProgressAt = 0, lastProgressPos = -1;
   function stallRecover(){
+    if (document.hidden) return; /* background: never reload, song keeps playing */
     if (playerEl.hidden || au.paused || au.ended) return;
     if (stallTries >= 6) { showPlayErr(au.error); syncPlayBtn(); return; }
     stallTries++;
@@ -4815,6 +4956,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     if (stallTimer) clearTimeout(stallTimer);
     stallTimer = setTimeout(stallRecover, 4000);
   }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { lastProgressAt = Date.now(); lastProgressPos = au.currentTime || 0; } });
   au.addEventListener("waiting", stallArm);
   au.addEventListener("stalled", stallArm);
   au.addEventListener("playing", function(){ if (stallTimer) clearTimeout(stallTimer); lastProgressAt = Date.now(); lastProgressPos = au.currentTime || 0; });
@@ -4823,6 +4965,7 @@ main h1.title{font-size:clamp(28px,7vw,36px)!important;font-weight:840!important
     if (p > lastProgressPos + 0.25) { lastProgressPos = p; lastProgressAt = Date.now(); if (stallTimer) clearTimeout(stallTimer); }
   });
   setInterval(function(){
+    if (document.hidden) { lastProgressAt = Date.now(); return; } /* background playback: no stall reload */
     if (playerEl.hidden || au.paused || au.ended || !au.src) return;
     if (lastProgressAt && Date.now() - lastProgressAt > 6000) { lastProgressAt = Date.now(); stallRecover(); }
   }, 2000);
