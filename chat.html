@@ -1038,7 +1038,7 @@ let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat-auth')||'null')
 let S=null, view='home', threadId=null, suGender='', pfGender='', suAvatarData='', pfAvatarData='';
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
-function toast(t){const el=$('toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),3200)}
+function toast(t,ms){const el=$('toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),ms||3200)}
 function work(on,tx){$('work').classList.toggle('hide',!on);if(tx)$('workTx').textContent=tx}
 async function api(path,body){
   const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
@@ -1956,11 +1956,26 @@ function callUI(){
   }
 }
 async function getCallStream(kind){
-  return navigator.mediaDevices.getUserMedia({
-    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
-    video:kind==='video'?{facingMode:'user',width:{ideal:640,max:854},height:{ideal:480,max:640},frameRate:{ideal:24,max:30}}:false
-  });
+  const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+  if(kind!=='video')return navigator.mediaDevices.getUserMedia({audio});
+  const tries=[
+    {audio,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}}},
+    {audio:true,video:true},
+    {video:true},
+    {video:{facingMode:'user'}}
+  ];
+  let lastErr=null;
+  for(const c of tries){
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia(c);
+      if(!stream.getAudioTracks().length){try{const a=await navigator.mediaDevices.getUserMedia({audio:true});a.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}}
+      if(stream.getVideoTracks().length)return stream;
+      stream.getTracks().forEach(t=>t.stop());
+    }catch(e){lastErr=e}
+  }
+  throw lastErr||new Error('Camera not available');
 }
+function callErrText(e){return 'កាមេរ៉ាបើកមិនបាន: '+((e&&e.name)?e.name+' — ':'')+((e&&e.message)||e||'unknown')}
 function tuneSenders(pc){
   pc.getSenders().forEach(sn=>{
     try{const p=sn.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];
@@ -2003,7 +2018,7 @@ async function startCall(kind){
     await sig(threadId,'invite',{sdp:call.pc.localDescription});
     call.ringTimer=setTimeout(()=>{if(call&&call.state==='calling'){toast('គេមិនទទួលទេ');endCall(true,'end')}},45000);
     callUI();
-  }catch(e){toast(kind==='video'?'បើកកាមេរ៉ា/សំឡេងមិនបាន — អនុញ្ញាត Camera + Microphone':'បើកសំឡេងមិនបាន — អនុញ្ញាត Microphone');endCall(false)}
+  }catch(e){toast(callErrText(e),9000);endCall(false)}
 }
 async function acceptCall(){
   if(!call||call.state!=='ringing')return;
@@ -2022,7 +2037,7 @@ async function acceptCall(){
     await call.pc.setLocalDescription(ans);
     await sig(call.peerId,'answer',{sdp:call.pc.localDescription});
     callUI();
-  }catch(e){toast('ទទួល Call មិនបាន — អនុញ្ញាត Camera + Microphone');endCall(true,'reject')}
+  }catch(e){toast(callErrText(e),9000);endCall(true,'reject')}
 }
 function endCall(notify,type){
   if(!call)return;
