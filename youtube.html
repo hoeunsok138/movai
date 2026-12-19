@@ -215,7 +215,7 @@ html[data-device="computer"] .tabs button{padding:11px 18px;font-size:14px}
 <section class="card" id="goals"><h2>Goals — 1,000 Subs + 4,000 Hours</h2>
 <button class="arrange-btn" onclick="arrangeGoals()">✦ Muse AI រៀបចំ Goals ឲ្យ</button><div id="arrangeGoalsOut"></div>
 <div class="grid"><label>Subscribers ឥឡូវ<input id="subs" type="number" min="0" placeholder="0"></label>
-<label>Watch hours ឥឡូវ<input id="hours" type="number" min="0" placeholder="0"></label></div>
+<label>Watch hours ឥឡូវ<input id="hours" type="number" min="0" placeholder="មិនទាន់ដឹង ទុកទទេ"></label></div>
 <button onclick="saveGoals()">Save</button><div id="goalOut"></div></section>
 
 <main id="tab-create">
@@ -521,12 +521,13 @@ function renderSched(){const list=store.get('schedules',[]);
 function delSched(i){const l=store.get('schedules',[]);l.splice(i,1);store.set('schedules',l);renderSched()}
 renderSched();
 
-function saveGoals(){store.set('goals',{subs:+$('subs').value||0,hours:+$('hours').value||0});renderGoals()}
-function renderGoals(){const g=store.get('goals',{subs:0,hours:0});$('subs').value=g.subs||'';$('hours').value=g.hours||'';
- const sp=Math.min(100,g.subs/10),hp=Math.min(100,g.hours/40);
+function getGoals(){const g=store.get('goals',null);if(!g)return{subs:0,hours:null};if(g.hoursKnown!==true)return{subs:+g.subs||0,hours:null};return{subs:+g.subs||0,hours:(g.hours==null?null:+g.hours)}}
+function saveGoals(){const hv=$('hours').value.trim();store.set('goals',{subs:+$('subs').value||0,hours:hv===''?null:Math.max(0,+hv||0),hoursKnown:hv!==''});renderGoals()}
+function renderGoals(){const g=getGoals();$('subs').value=g.subs||'';$('hours').value=g.hours==null?'':g.hours;
+ const sp=Math.min(100,g.subs/10),hp=g.hours==null?0:Math.min(100,g.hours/40);
  $('goalOut').innerHTML=`<p>Subs ${g.subs}/1,000</p><div class="bar"><i style="width:${sp}%"></i></div>
- <p>Watch Hours ${g.hours}/4,000</p><div class="bar"><i style="width:${hp}%"></i></div>
- <div class="out">ផែនការឆ្លាតពី Muse៖ ផុស 1 Video/សប្តាហ៍ (អាទិត្យ 22:00 ខ្មែរ), Video 10–20 នាទី, Hook 30 វិនាទីដំបូងខ្លាំង, Pinned Comment សួរសំណួរ, ឆ្លើយ Comment គ្រប់ភាសា។ នៅខ្វះ ${Math.max(0,1000-g.subs)} Subs និង ${Math.max(0,4000-g.hours)} ម៉ោង។ គោលដៅ៖ គ្រប់មុន 1 កុម្ភៈ 2027 (ក្រោយនោះលក្ខខណ្ឌកើនទ្វេ)។</div>`}
+ <p>Watch Hours ${g.hours==null?'— (មិនទាន់ដឹង)':g.hours+'/4,000'}</p><div class="bar"><i style="width:${hp}%"></i></div>
+ <div class="out">ផែនការឆ្លាតពី Muse៖ ផុស 1 Video/សប្តាហ៍ (អាទិត្យ 22:00 ខ្មែរ), Video 10–20 នាទី, Hook 30 វិនាទីដំបូងខ្លាំង, Pinned Comment សួរសំណួរ, ឆ្លើយ Comment គ្រប់ភាសា។ នៅខ្វះ ${Math.max(0,1000-g.subs)} Subs${g.hours==null?' • Watch Hours មិនទាន់ដឹង — ដាក់លេខពិតពី YouTube Studio ខ្ញុំគណនាឲ្យ':' និង '+Math.max(0,4000-g.hours)+' ម៉ោង'}។ គោលដៅ៖ គ្រប់មុន 1 កុម្ភៈ 2027 (ក្រោយនោះលក្ខខណ្ឌកើនទ្វេ)។</div>`}
 renderGoals();
 
 function detectLang(s){
@@ -627,8 +628,8 @@ function claudeAnswer(q){
    return{a:'ម៉ោងផុសល្អតាមប្រទេស Oun (ម៉ោងកម្ពុជា)៖\n• USA New York៖ អាទិត្យ 22:00 = 10:00 ព្រឹកគេ ← War Teacher ប្រើមួយនេះ\n• USA Los Angeles៖ ចន្ទ 01:00 = អាទិត្យ 10:00 ព្រឹកគេ\n• UK៖ អាទិត្យ 17:00 = 10:00 ព្រឹកគេ\n• កម្ពុជា/ថៃ/វៀតណាម/Indonesia៖ អាទិត្យ 19:00–21:00\n• Philippines៖ អាទិត្យ 19:00 = 20:00 គេ\n• India៖ អាទិត្យ 20:30 = 19:00 គេ\n• Australia៖ អាទិត្យ 15:00 = 19:00 គេ\nសួរឈ្មោះប្រទេស ខ្ញុំដាក់ម៉ោងឲ្យចំ។',acts:[['ដាក់ម៉ោង USA ឲ្យខ្ញុំ','window._actTz=\'America/New_York\';actSchedule()']]};
  }
  if(has(/subscribe|subs|ម៉ោងមើល|watch|លុយ|monet|គ្រប់/i)){
-   const g=store.get('goals',{subs:0,hours:0});
-   return{a:'គ្រប់លុយ (YPP) ត្រូវ 1,000 Subs + 4,000 ម៉ោងមើល/12 ខែ Oun។ ឥឡូវកត់ទុក៖ '+g.subs+' Subs, '+g.hours+' ម៉ោង — នៅខ្វះ '+Math.max(0,1000-g.subs)+' Subs និង '+Math.max(0,4000-g.hours)+' ម៉ោង។\nផែនការខ្ញុំរៀបចំឲ្យ៖ ផុស 1 Video/សប្តាហ៍ អាទិត្យ 22:00 ខ្មែរ, Video 10–20 នាទី (ម៉ោងមើលឡើងលឿន), Hook 30 វិនាទីដំបូងខ្លាំង, Thumbnail អក្សរធំ 3–4 ពាក្យ, Pinned Comment សួរសំណួរ, ឆ្លើយ Comment គ្រប់ភាសា។ ដាក់លេខពិតនៅ Goals ខ្ញុំគណនាឲ្យចំ។',acts:[['ដាក់លេខ Subs/ម៉ោង','actGoals()'],['រៀបចំ Video បន្ទាប់','actCreate()']]};
+   const g=getGoals();
+   return{a:'គ្រប់លុយ (YPP) ត្រូវ 1,000 Subs + 4,000 ម៉ោងមើល/12 ខែ Oun។ ឥឡូវ៖ '+g.subs+' Subs, Watch Hours '+(g.hours==null?'— មិនទាន់ដឹង (Website មើលម៉ោងមើលពីខាងក្រៅមិនឃើញ ត្រូវមើលក្នុង YouTube Studio)':g.hours+' ម៉ោង')+' — នៅខ្វះ '+Math.max(0,1000-g.subs)+' Subs'+(g.hours==null?'':' និង '+Math.max(0,4000-g.hours)+' ម៉ោង')+'។\nផែនការខ្ញុំរៀបចំឲ្យ៖ ផុស 1 Video/សប្តាហ៍ អាទិត្យ 22:00 ខ្មែរ, Video 10–20 នាទី (ម៉ោងមើលឡើងលឿន), Hook 30 វិនាទីដំបូងខ្លាំង, Thumbnail អក្សរធំ 3–4 ពាក្យ, Pinned Comment សួរសំណួរ, ឆ្លើយ Comment គ្រប់ភាសា។ ដាក់លេខពិតនៅ Goals ខ្ញុំគណនាឲ្យចំ។',acts:[['ដាក់លេខ Subs/ម៉ោង','actGoals()'],['រៀបចំ Video បន្ទាប់','actCreate()']]};
  }
  if(has(/comment|ខមិន|ឆ្លើយ/i))return{a:'ឆ្លើយ Comment ចឹង Oun៖ ផ្ទាំង Comments → Paste Comment របស់គេ → ចុចបង្កើតចម្លើយ។ គេខមិនភាសាណា វាតបភាសានោះ (ខ្មែរ→ខ្មែរ, English↦English) មានន័យជាខ្មែរឲ្យ Oun មើលផង។ ចម្លើយចូល Queue អនុម័តទុកមុន។ ឆ្លើយពិតក្នុង YouTube គឺ Muse ក្នុងឆាតធ្វើឲ្យ ក្រោយ Sign in Channel សិន។',acts:[['ទៅឆ្លើយ Comment','actComments()']]};
  if(has(/គោលការណ៍|policy|strike|ban|update|ថ្មី/i))return{a:'គោលការណ៍សំខាន់បំផុតសម្រាប់ War Teacher Oun៖\n1) គ្មានឈាម/សាកសព/រូបហិង្សាពិត\n2) AI Disclosure៖ Tick Altered content Yes + សរសេរក្នុង Description\n3) Copyright៖ រូប/ភ្លេងផ្ទាល់ខ្លួន ឬមានអាជ្ញាប័ណ្ណ\n4) Not made for kids គ្រប់ Video\n5) Title/Thumbnail ត្រូវត្រូវនឹង Video គ្មាន Clickbait បោក\n6) អព្យាក្រឹត មិនសរសើរក្រុមជ្រុលនិយម\nផ្ទាំង Policies មានទាំង 20 ជាខ្មែរ + ប្រភពផ្លូវការ + ដំណឹង Update ថ្មី។ មុនផុស ពិនិត្យកំហុសឲ្យពន្លឺការពារបៃតងសិន។',acts:[['មើលគោលការណ៍ទាំង 20','actPolicies()'],['ពិនិត្យ Video មុនផុស','actCheck()']]};
@@ -639,7 +640,31 @@ function claudeAnswer(q){
  return{a:'ខ្ញុំឆ្លើយ និងរៀបចំរឿងទាំងនេះឲ្យ Oun ភ្លាម៖\n• ម៉ោងផុសតាមប្រទេស (សួរឈ្មោះប្រទេស)\n• Subs + ម៉ោងមើលគ្រប់លុយ\n• Title / Description / Hashtags\n• ឆ្លើយ Comment គ្រប់ភាសា\n• គោលការណ៍ YouTube + Update ថ្មី\n• Auto ផុស និង Video 1\nចុចប៊ូតុងខាងក្រោម ឬសួរខ្លីៗមក។ ការងារធំក្នុង YouTube ពិត ប្រាប់ Muse ក្នុងឆាត ខ្ញុំធ្វើឲ្យ។',acts:[['ម៉ោងផុស','askTop(\'ផុសម៉ោងណាល្អ?\')'],['Video 1','askTop(\'Video 1 យ៉ាងម៉េចហើយ?\')'],['Title/Description','askTop(\'ធ្វើ Title យ៉ាងម៉េច?\')']]};
 }
 function askTop(q){const v=(q||$('askTop').value).trim();if(!v)return;$('askTop').value=v;$('ask').value=v;askClaude();const o=$('askOutTop');o.scrollIntoView({behavior:'smooth',block:'center'})}
-const WT_PRIME=[{role:'user',content:'ពីឥឡូវទៅ អ្នកគឺ Muse ជំនួយការរបស់ Oun សម្រាប់ YouTube Channel War Teacher (@TheWarTeacher, English war-explainer channel, AI-made videos, disclosed). ឆ្លើយជាខ្មែរ ខ្លី ច្បាស់ ត្រង់ ជាក់ស្តែង ដូចជំនួយការពិត មិនមែនចម្លើយត្រាទុកទេ។ ជួយរឿង Title/Description/Hashtags សរសេរជា English (Channel អង់គ្លេស) ពន្យល់ជាខ្មែរ, Hashtags, Tags, Thumbnail, Hook, ម៉ោងផុសតាមប្រទេស (បម្លែងម៉ោងកម្ពុជា UTC+7), គោលការណ៍ YouTube, ឆ្លើយ Comment គ្រប់ភាសា, Subs/ម៉ោងមើល, Auto ផុស។ ការពិតរបស់ Channel: ម៉ោងផុសល្អ អាទិត្យ 22:00 ម៉ោងកម្ពុជា = 10:00 ព្រឹក USA Eastern។ គ្រប់លុយត្រូវ 1,000 Subs + 4,000 ម៉ោងមើល/12 ខែ។ Video 1 US-Iran ផែនការផុសអាទិត្យ 20 ធ្នូ 22:00 ខ្មែរ នៅខ្វះឯកសារ Video។ គោលការណ៍សំខាន់: គ្មានឈាម/សាកសព, AI Disclosure + Altered content Yes, Copyright ផ្ទាល់ខ្លួន, Not made for kids, Title ត្រូវនឹង Video។ ហាមនិយាយឈ្មោះក្រុមហ៊ុន/ម៉ូដែល AI ផ្សេង។ ច្បាប់ភាសាដាច់ខាត៖ ឆ្លើយជាភាសាខ្មែរតែប៉ុណ្ណោះ ហាមឆ្លើយជាភាសាវៀតណាម ឬភាសាផ្សេងដាច់ខាត (English បានតែ Title/Description/ពាក្យត្រូវដាក់ក្នុង Video ប៉ុណ្ណោះ)។ គោលដៅរបស់ Oun គឺ Rank 1 🏆 — រៀបចំគ្រប់យ៉ាងឆ្ពោះទៅ Rank 1។ បើត្រូវផុស ឬឆ្លើយ Comment ពិតក្នុង YouTube ប្រាប់ត្រង់ថា Muse ក្នុងឆាតធ្វើឲ្យក្រោយ Sign in Channel សិន។ បើសំណួរមិនច្បាស់ សួរបញ្ជាក់ខ្លីៗ។'},{role:'assistant',content:'យល់ហើយ Oun ខ្ញុំ Muse ជំនួយការ War Teacher របស់អ្នក សួរបានភ្លាម ខ្ញុំឆ្លើយ និងរៀបចំឲ្យ។'}];
+const WT_PRIME=[{role:'user',content:'ពីឥឡូវទៅ អ្នកគឺ Muse ជំនួយការរបស់ Oun សម្រាប់ YouTube Channel War Teacher (@TheWarTeacher, English war-explainer channel, AI-made videos, disclosed). ឆ្លើយជាខ្មែរ ខ្លី ច្បាស់ ត្រង់ ជាក់ស្តែង ដូចជំនួយការពិត មិនមែនចម្លើយត្រាទុកទេ។ ជួយរឿង Title/Description/Hashtags សរសេរជា English (Channel អង់គ្លេស) ពន្យល់ជាខ្មែរ, Hashtags, Tags, Thumbnail, Hook, ម៉ោងផុសតាមប្រទេស (បម្លែងម៉ោងកម្ពុជា UTC+7), គោលការណ៍ YouTube, ឆ្លើយ Comment គ្រប់ភាសា, Subs/ម៉ោងមើល, Auto ផុស។ ការពិតរបស់ Channel: ម៉ោងផុសល្អ អាទិត្យ 22:00 ម៉ោងកម្ពុជា = 10:00 ព្រឹក USA Eastern។ គ្រប់លុយត្រូវ 1,000 Subs + 4,000 ម៉ោងមើល/12 ខែ។ Watch Hours ពិតមើលពីខាងក្រៅមិនឃើញទេ៖ បើគ្មានលេខពិតពី Oun ត្រូវនិយាយថា មិនទាន់ដឹង (—) ហាមស្មាន/បង្កើតលេខម៉ោងមើលដាច់ខាត។ Video 1 US-Iran ផែនការផុសអាទិត្យ 20 ធ្នូ 22:00 ខ្មែរ នៅខ្វះឯកសារ Video។ គោលការណ៍សំខាន់: គ្មានឈាម/សាកសព, AI Disclosure + Altered content Yes, Copyright ផ្ទាល់ខ្លួន, Not made for kids, Title ត្រូវនឹង Video។ ហាមនិយាយឈ្មោះក្រុមហ៊ុន/ម៉ូដែល AI ផ្សេង។ ច្បាប់ភាសាដាច់ខាត៖ ឆ្លើយជាភាសាខ្មែរតែប៉ុណ្ណោះ ហាមឆ្លើយជាភាសាវៀតណាម ឬភាសាផ្សេងដាច់ខាត (English បានតែ Title/Description/ពាក្យត្រូវដាក់ក្នុង Video ប៉ុណ្ណោះ)។ គោលដៅរបស់ Oun គឺ Rank 1 🏆 — រៀបចំគ្រប់យ៉ាងឆ្ពោះទៅ Rank 1។ បើត្រូវផុស ឬឆ្លើយ Comment ពិតក្នុង YouTube ប្រាប់ត្រង់ថា Muse ក្នុងឆាតធ្វើឲ្យក្រោយ Sign in Channel សិន។ បើសំណួរមិនច្បាស់ សួរបញ្ជាក់ខ្លីៗ។'},{role:'assistant',content:'យល់ហើយ Oun ខ្ញុំ Muse ជំនួយការ War Teacher របស់អ្នក សួរបានភ្លាម ខ្ញុំឆ្លើយ និងរៀបចំឲ្យ។'}];
+
+// Live AI with cold-start wake + one retry (longer) before any fallback.
+// Root cause of fallbacks 2026-12-19: long arrange/Power-Plan messages
+// were rejected / timed out once and the page gave up immediately.
+let _wtWakeAt=0,_wtWakeP=null;
+function wtWake(){const now=Date.now();if(now-_wtWakeAt<240000)return Promise.resolve();if(_wtWakeP)return _wtWakeP;
+ _wtWakeP=(async()=>{try{const c=new AbortController();const t=setTimeout(()=>c.abort(),45000);
+  await fetch('https://movai-proxy-wasr.onrender.com/api/health',{signal:c.signal});clearTimeout(t)}catch(e){}
+  _wtWakeAt=Date.now();_wtWakeP=null})();return _wtWakeP}
+async function wtChatOnce(message,history,ms){
+ const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms);
+ try{const res=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
+  body:JSON.stringify({message:message,history:history||[]})});
+  const j=await res.json().catch(()=>null);
+  if(j&&j.ok&&j.reply&&String(j.reply).trim())return String(j.reply).trim();
+ }catch(e){}finally{clearTimeout(tm)}
+ return ''}
+async function wtChat(message,history,ms){
+ await wtWake();
+ let r=await wtChatOnce(message,history,ms||90000);
+ if(!r){await new Promise(x=>setTimeout(x,2000));await wtWake();
+  r=await wtChatOnce(message,(history||[]).slice(0,2),150000)}
+ return r}
+wtWake();
 let _asking=false;
 async function askClaude(){const q=($('ask').value||$('askTop').value).trim();if(!q||_asking)return;$('ask').value=q;$('askTop').value=q;
  const r=claudeAnswer(q);
@@ -648,14 +673,8 @@ async function askClaude(){const q=($('ask').value||$('askTop').value).trim();if
  _asking=true;show('<div class="out">Muse កំពុងគិត… ⏳</div>');
  const hist=store.get('claudeHist',[]);
  let reply='';
- try{
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),60000);
-  const res=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-   body:JSON.stringify({message:q,history:WT_PRIME.concat(hist.slice(-8))})});
-  clearTimeout(tm);
-  const j=await res.json().catch(()=>null);
-  if(j&&j.ok&&j.reply&&String(j.reply).trim())reply=String(j.reply).trim();
- }catch(e){}
+ reply=await wtChat(q,WT_PRIME.concat(hist.slice(-8)),90000);
+ if(reply&&typeof isKhmerReply==='function'&&!isKhmerReply(reply)){const r2=await wtChat('ចម្លើយមុនខុសភាសា។ សរសេរឡើងវិញជាភាសាខ្មែរតែប៉ុណ្ណោះ។ សំណួរដើម៖ '+q,WT_PRIME,90000);if(isKhmerReply(r2))reply=r2}
  _asking=false;
  if(reply){
   hist.push({role:'user',content:q},{role:'assistant',content:reply.slice(0,2000)});
@@ -794,23 +813,14 @@ async function arrangeLive(q,outId,checklist,khmerOnly){
  el.innerHTML='<div class="out">✅ Muse រៀបចំរួច៖\n'+checklist.map(x=>'• '+esc(x)).join('\n')+'\n\n✦ Muse កំពុងពន្យល់បន្ថែម… ⏳</div>';
  el.scrollIntoView({behavior:'smooth',block:'center'});
  let reply='';
- try{
-  const hist=store.get('claudeHist',[]);
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),60000);
-  const res=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-   body:JSON.stringify({message:q,history:WT_PRIME.concat(hist.slice(-8))})});
-  clearTimeout(tm);
-  const j=await res.json().catch(()=>null);
-  if(j&&j.ok&&j.reply&&String(j.reply).trim())reply=String(j.reply).trim();
-  if(khmerOnly&&reply&&!isKhmerReply(reply)){
-   const res2=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout?AbortSignal.timeout(60000):undefined,
-    body:JSON.stringify({message:'ចម្លើយមុនខុសភាសា។ សរសេរឡើងវិញជាភាសាខ្មែរតែប៉ុណ្ណោះ ហាមភាសាវៀតណាមដាច់ខាត។ សំណួរដើម៖ '+q,history:WT_PRIME})}).catch(()=>null);
-   const j2=res2?await res2.json().catch(()=>null):null;
-   reply=(j2&&j2.ok&&j2.reply&&isKhmerReply(String(j2.reply)))?String(j2.reply).trim():'';
-  }
-  if(reply){hist.push({role:'user',content:q},{role:'assistant',content:reply.slice(0,2000)});store.set('claudeHist',hist.slice(-12))}
- }catch(e){}
- if(!reply)reply=claudeAnswer(q).a;
+ const hist=store.get('claudeHist',[]);
+ reply=await wtChat(q,WT_PRIME.concat(hist.slice(-8)),90000);
+ if(khmerOnly&&reply&&!isKhmerReply(reply)){
+  const r2=await wtChat('ចម្លើយមុនខុសភាសា។ សរសេរឡើងវិញជាភាសាខ្មែរតែប៉ុណ្ណោះ ហាមភាសាវៀតណាមដាច់ខាត។ សំណួរដើម៖ '+q,WT_PRIME,90000);
+  reply=isKhmerReply(r2)?r2:'';
+ }
+ if(reply){hist.push({role:'user',content:q},{role:'assistant',content:reply.slice(0,2000)});store.set('claudeHist',hist.slice(-12))}
+ if(!reply)reply='⚠️ Server AI ឆ្លើយមិនបានក្រោយសាក 2 ដង — ចម្លើយបម្រុងសិន៖ '+claudeAnswer(q).a;
  el.innerHTML='<div class="out">✅ Muse រៀបចំរួច Oun៖\n'+checklist.map(x=>'• '+esc(x)).join('\n')+'\n\n✦ Muse៖ '+esc(reply)+'</div>';
 }
 function arrangeTopic(){if(!$('topic').value.trim())$('topic').value=store.get('lastTopic','')||'សង្គ្រាមអាមេរិក និងអ៊ីរ៉ង់ ចាប់ផ្តើមយ៉ាងម៉េច';return $('topic').value.trim()}
@@ -842,9 +852,9 @@ async function arrangeChannel(outId){
  await arrangeLive(q,out?out.id:'arrangeChanOut',list);
  generatePowerPlan();
 }
-function arrangeGoals(){arrangeSetGoals();const g=store.get('goals',{subs:0,hours:0});
- arrangeLive('រៀបផែនការឲ្យខ្ញុំគ្រប់ 1,000 Subs និង 4,000 ម៉ោងមើល។ ឥឡូវ '+g.subs+' Subs, '+g.hours+' ម៉ោង។ ប្រាប់ជំហានជាក់ស្តែងរាល់សប្តាហ៍។','arrangeGoalsOut',
- ['ដាក់ Subs ពិតពី Channel រួច៖ '+g.subs+'/1,000','Watch Hours៖ '+g.hours+'/4,000','ផែនការ៖ 1 Video/សប្តាហ៍ អាទិត្យ 22:00 ខ្មែរ'])}
+function arrangeGoals(){arrangeSetGoals();const g=getGoals();
+ arrangeLive('រៀបផែនការឲ្យខ្ញុំគ្រប់ 1,000 Subs និង 4,000 ម៉ោងមើល។ ឥឡូវ '+g.subs+' Subs, Watch Hours '+(g.hours==null?'មិនទាន់ដឹង ហាមស្មានលេខ':g.hours)+'។ ប្រាប់ជំហានជាក់ស្តែងរាល់សប្តាហ៍។','arrangeGoalsOut',
+ ['ដាក់ Subs ពិតពី Channel រួច៖ '+g.subs+'/1,000','Watch Hours៖ '+(g.hours==null?'— មិនទាន់ដឹង':g.hours+'/4,000'),'ផែនការ៖ 1 Video/សប្តាហ៍ អាទិត្យ 22:00 ខ្មែរ'])}
 function arrangeCreate(){const topic=arrangeTopic();generate();const score=check();arrangeFillThumb();
  arrangeLive('រៀបចំ Video នេះឲ្យខ្ញុំ៖ '+topic+'។ Title ដែល Website បង្កើត៖ "'+(lastPkg?lastPkg.titles[0].t:'')+'"។ ប្រាប់ Title ល្អបំផុត + កែអ្វីឲ្យ Rank ខ្ពស់ + Thumbnail Text។','arrangeCreateOut',
  ['Title 6 + Description + Hashtags + Tags បង្កើតរួចខាងក្រោម','ដាក់ចូល Error Checker រួច ពិន្ទុ '+score+'/100','Thumbnail Topic + Text ដាក់រួចនៅផ្ទាំង Thumbnail'])}
@@ -872,24 +882,14 @@ function arrangePolicies(){seenUpdates();if($('ckTitle').value.trim())check();co
 
 /* ---- Muse Power Plan: stronger, clean, details behind taps ---- */
 let powerPlan=store.get('powerPlan',null);
-async function liveAI(q,ms){
- try{
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms||75000);
-  const res=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-   body:JSON.stringify({message:q,history:WT_PRIME})});
-  clearTimeout(tm);
-  const j=await res.json().catch(()=>null);
-  if(j&&j.ok&&j.reply&&String(j.reply).trim())return String(j.reply).trim();
- }catch(e){}
- return '';
-}
+async function liveAI(q,ms){return wtChat(q,WT_PRIME,ms||90000)}
 function channelContext(){
  const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
- const g=store.get('goals',{subs:0,hours:0});
+ const g=getGoals();
  const sched=store.get('schedules',[]);const auto=store.get('autoWork',{});
  return {
   channel:c?{name:c.name,handle:c.handle,subscribers:c.subscribers,videos:c.videos,views:c.views||'',about:c.description||'',joined:c.joined||'',latestVideos:(c.latestVideos||[]).slice(0,5).map(v=>({title:v.title,views:v.views||'',published:v.published||''}))}:null,
-  goals:{subs:g.subs||0,hours:g.hours||0,targetSubs:1000,targetHours:4000},
+  goals:{subs:g.subs||0,hours:g.hours==null?'unknown — never invent a number':g.hours,targetSubs:1000,targetHours:4000},
   schedules:sched.length,auto:auto,
   currentTopic:$('topic').value.trim()||store.get('lastTopic',''),
   currentTitle:$('ckTitle').value.trim(),
@@ -1363,18 +1363,11 @@ function thGenDone(ok){
 // The overlay words are NEVER sent as scene content (that made the
 // model bake "WAR TEACHER" / "16:9" into the art, 2026-12-19).
 async function thInterpret(topic){
- try{
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),45000);
-  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-   body:JSON.stringify({message:'You convert a YouTube thumbnail request into ONE precise image scene. Request (Khmer or English): "'+topic+'". Reply ONLY with compact JSON, no markdown: {"subject":"exact main subject in English, with exact count e.g. two giant robots","action":"exact action they are doing","setting":"exact place/background","scene_en":"one vivid English sentence describing exactly that scene, subject+count+action+setting, nothing added","scene_kh":"same scene explained in short Khmer for the owner"}. Rules: follow the request literally; if it says robot, subject is robot NOT a human; keep the exact number; do not add people, landmarks or objects not asked; no text/words in the scene. The action must be VISIBLE and dynamic: describe the exact mid-action pose (e.g. mid-punch, charging, swinging) with the full subject visible, never a standing portrait. If subject is a robot/machine it is fully mechanical metal, no human face or skin.',
-    history:[{role:'user',content:'ពីឥឡូវទៅ អ្នកគឺ Muse ជំនួយការរបស់ Oun។ ឆ្លើយតាមទម្រង់ដែលគេប្រាប់ចំៗ។'},{role:'assistant',content:'យល់ហើយ Oun។'}]})});
-  clearTimeout(tm);
-  const j=await r.json().catch(()=>null);
-  const txt=j&&j.ok&&j.reply?String(j.reply):'';
-  const m=txt.match(/\{[\s\S]*\}/);
-  if(m){const o=JSON.parse(m[0]);
-   if(o&&o.scene_en)return{scene:String(o.scene_en).slice(0,500),subject:String(o.subject||'').slice(0,200),action:String(o.action||'').slice(0,200),setting:String(o.setting||'').slice(0,200),kh:String(o.scene_kh||'').slice(0,300)}}
- }catch(e){}
+ const txt=await wtChat('You convert a YouTube thumbnail request into ONE precise image scene. Request (Khmer or English): "'+topic+'". Reply ONLY with compact JSON, no markdown: {"subject":"exact main subject in English, with exact count e.g. two giant robots","action":"exact action they are doing","setting":"exact place/background","scene_en":"one vivid English sentence describing exactly that scene, subject+count+action+setting, nothing added","scene_kh":"same scene explained in short Khmer for the owner"}. Rules: follow the request literally; if it says robot, subject is robot NOT a human; keep the exact number; do not add people, landmarks or objects not asked; no text/words in the scene. The action must be VISIBLE and dynamic: describe the exact mid-action pose (e.g. mid-punch, charging, swinging) with the full subject visible, never a standing portrait. If subject is a robot/machine it is fully mechanical metal, no human face or skin.',
+  [{role:'user',content:'ពីឥឡូវទៅ អ្នកគឺ Muse ជំនួយការរបស់ Oun។ ឆ្លើយតាមទម្រង់ដែលគេប្រាប់ចំៗ។'},{role:'assistant',content:'យល់ហើយ Oun។'}],60000);
+ const mm=txt.match(/\{[\s\S]*\}/);
+ if(mm){try{const o=JSON.parse(mm[0]);
+  if(o&&o.scene_en)return{scene:String(o.scene_en).slice(0,500),subject:String(o.subject||'').slice(0,200),action:String(o.action||'').slice(0,200),setting:String(o.setting||'').slice(0,200),kh:String(o.scene_kh||'').slice(0,300)}}catch(e){}}
  return null;
 }
 async function thGenerate(){
