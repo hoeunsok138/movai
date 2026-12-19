@@ -1098,31 +1098,31 @@ label{font-size:11px!important;margin:8px 0 3px!important}
 <button class="btn2" id="suAvBtn" style="margin-top:10px">📷 ដាក់រូប Profile</button>
 <input type="file" id="suAvFile" accept="image/*" class="hide">
 <div class="gseg" id="authSeg" style="margin-top:16px"><button data-a="in" class="on">Sign In</button><button data-a="up">Sign Up</button></div>
-<div id="signinBox">
+<form id="signinBox" method="post" action="#" autocomplete="on" style="margin:0">
 <div style="font-size:20px;font-weight:900;margin-top:16px">Sign In MovChat</div>
 <div style="color:var(--mut);font-size:13px;margin-top:4px">ដាក់ឈ្មោះ និង Password រួចចុច Sign In</div>
 <div style="text-align:left">
-<label>ឈ្មោះរបស់អ្នក</label><input class="inp" id="siName" maxlength="40" placeholder="ឧ. Oun" autocomplete="username">
-<label>Password</label><input class="inp" id="siPw" type="password" placeholder="Password របស់អ្នក" autocomplete="current-password">
+<label for="siName">ឈ្មោះរបស់អ្នក</label><input class="inp" id="siName" name="username" maxlength="40" placeholder="ឧ. Oun" autocomplete="username" autocapitalize="none" required>
+<label for="siPw">Password</label><input class="inp" id="siPw" name="password" type="password" placeholder="Password របស់អ្នក" autocomplete="current-password" required>
 </div>
-<button class="btn" id="siBtn" style="margin-top:20px">Sign In →</button>
+<button class="btn" id="siBtn" type="submit" style="margin-top:20px">Sign In →</button>
 <div style="color:var(--mut);font-size:13px;margin-top:12px">មិនទាន់មានគណនី? <a href="#" id="goSignup" style="color:var(--acc);font-weight:900">Sign Up</a></div>
-</div>
-<div id="signupBox" class="hide">
+</form>
+<form id="signupBox" class="hide" method="post" action="#" autocomplete="on" style="margin:0">
 <div style="font-size:20px;font-weight:900;margin-top:16px">Sign Up MovChat</div>
 <div style="color:var(--mut);font-size:13px;margin-top:4px">បំពេញឈ្មោះ ភេទ អាយុ និង Password ពីរដង</div>
 <div style="text-align:left">
-<label>ឈ្មោះរបស់អ្នក</label><input class="inp" id="suName" maxlength="40" placeholder="ឧ. Oun" autocomplete="username">
+<label for="suName">ឈ្មោះរបស់អ្នក</label><input class="inp" id="suName" name="username" maxlength="40" placeholder="ឧ. Oun" autocomplete="username" autocapitalize="none" required>
 <label>ភេទ</label>
-<div class="gseg" id="suGender"><button data-g="male">♂ ប្រុស</button><button data-g="female">♀ ស្រី</button><button data-g="other">ផ្សេងៗ</button></div>
+<div class="gseg" id="suGender"><button type="button" data-g="male">♂ ប្រុស</button><button type="button" data-g="female">♀ ស្រី</button><button type="button" data-g="other">ផ្សេងៗ</button></div>
 <label>អាយុ</label><input class="inp" id="suAge" type="number" min="5" max="120" inputmode="numeric" placeholder="ឧ. 25">
-<label>Password</label><input class="inp" id="suPw" type="password" placeholder="យ៉ាងតិច 4 តួ" autocomplete="new-password">
-<label>ដាក់ Password ម្តងទៀត</label><input class="inp" id="suPw2" type="password" placeholder="Password ដូចខាងលើ" autocomplete="new-password">
+<label for="suPw">Password</label><input class="inp" id="suPw" name="password" type="password" placeholder="យ៉ាងតិច 4 តួ" autocomplete="new-password" required>
+<label for="suPw2">ដាក់ Password ម្តងទៀត</label><input class="inp" id="suPw2" name="password-confirm" type="password" placeholder="Password ដូចខាងលើ" autocomplete="new-password" required>
 <label>❤️ ចំណូលចិត្តរបស់អ្នក — អ្នកចង់មើលអ្វី?</label><div class="intPick" id="suInterests"></div>
 </div>
-<button class="btn" id="suBtn" style="margin-top:20px">Sign Up →</button>
+<button class="btn" id="suBtn" type="submit" style="margin-top:20px">Sign Up →</button>
 <div style="color:var(--mut);font-size:13px;margin-top:12px">មានគណនីហើយ? <a href="#" id="goSignin" style="color:var(--acc);font-weight:900">Sign In</a></div>
-</div>
+</form>
 <div id="suErr" style="color:var(--red);font-size:13px;font-weight:700;margin-top:10px"></div>
 </div>
 <div class="card" style="margin-top:14px">
@@ -1754,7 +1754,10 @@ $('authSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('goSignup').onclick=e=>{e.preventDefault();authMode('up')};
 $('goSignin').onclick=e=>{e.preventDefault();authMode('in')};
 async function afterAuth(r,name){saveAuth({id:r.id,token:r.token});toast('សួស្តី '+name+' 💜 Code: '+r.me.code);await loadState(true);const add=new URLSearchParams(location.search).get('add');if(add){view='people';$('searchInp').value=add;renderAll()}}
-$('siBtn').onclick=async()=>{
+/* Real form submit + username/current-password autocomplete: iPhone Keychain
+   and browsers offer to Save Password after a successful Sign In / Sign Up. */
+async function offerSavePassword(form){try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store)await navigator.credentials.store(new PasswordCredential(form))}catch(e){}}
+$('signinBox').onsubmit=async e=>{e.preventDefault();
   const name=$('siName').value.trim(),password=$('siPw').value;
   if(!name||password.length<4){$('suErr').textContent='សូមដាក់ឈ្មោះ និង Password ឲ្យត្រឹមត្រូវ';return}
   $('siBtn').disabled=true;work(true,'កំពុង Sign In...');
@@ -1762,11 +1765,11 @@ $('siBtn').onclick=async()=>{
     const r=await api('/api/movchat/login',{name,password});
     if(!r.ok)throw new Error(r.error||'Sign In មិនបាន');
     if(r.passwordSetNow)toast('ដាក់ Password ឲ្យគណនីចាស់រួច 🔑');
-    await afterAuth(r,r.me.name);
+    await offerSavePassword($('signinBox'));await afterAuth(r,r.me.name);
   }catch(err){$('suErr').textContent=err.message||'Server មិនឆ្លើយ — សូមព្យាយាមម្ដងទៀត'}
   work(false);$('siBtn').disabled=false;
 };
-$('suBtn').onclick=async()=>{
+$('signupBox').onsubmit=async e=>{e.preventDefault();
   const name=$('suName').value.trim(),age=Number($('suAge').value),password=$('suPw').value,password2=$('suPw2').value;
   if(!name||!suGender||!(age>=5&&age<=120)){$('suErr').textContent='សូមបំពេញឈ្មោះ ភេទ និងអាយុឲ្យត្រឹមត្រូវ';return}
   if(password.length<4){$('suErr').textContent='Password ត្រូវមានយ៉ាងតិច 4 តួ';return}
@@ -1775,7 +1778,7 @@ $('suBtn').onclick=async()=>{
   try{
     const r=await api('/api/movchat/register',{name,gender:suGender,age,password,password2,avatarData:suAvatarData,interests:suInterests});
     if(!r.ok)throw new Error(r.error||'បង្កើតមិនបាន');
-    await afterAuth(r,name);
+    await offerSavePassword($('signupBox'));await afterAuth(r,name);
   }catch(err){$('suErr').textContent=err.message||'Server មិនឆ្លើយ — សូមព្យាយាមម្ដងទៀត'}
   work(false);$('suBtn').disabled=false;
 };
