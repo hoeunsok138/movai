@@ -202,6 +202,20 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 .cbtn.end{background:#ef4444;border:0;transform:rotate(135deg)}
 .cbtn.accept{background:#22c55e;border:0;animation:heartbeat 1s infinite}
 .clabel{font-size:11px;font-weight:800;text-align:center;margin-top:6px}
+#localCanvas{transform:scaleX(-1);position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));width:104px;height:140px;object-fit:cover;border-radius:18px;border:2px solid rgba(255,255,255,.65);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3;background:#1d1033}
+#localVideo.beautySrc{z-index:2;pointer-events:none}
+.beautyPanel{position:relative;z-index:5;margin:0 10px;padding:10px 12px 12px;border-radius:20px;background:rgba(24,10,48,.78);border:1px solid rgba(240,171,252,.45);backdrop-filter:blur(16px);box-shadow:0 14px 36px rgba(0,0,0,.45)}
+.beautyHead{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900;margin-bottom:8px}
+.beautyHead button{margin-left:auto;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:900}
+.beautyChips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.beautyChips::-webkit-scrollbar{display:none}
+.beautyChips button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:#fff;font-size:12px;font-weight:800}
+.beautyChips button.on{background:linear-gradient(92deg,#f43f8e,#d946ef 52%,#7c3aed);border-color:rgba(255,255,255,.5);box-shadow:0 6px 18px rgba(217,70,239,.5)}
+.beautyRow{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:12px;font-weight:800}
+.beautyRow label{width:86px;flex:none}
+.beautyRow input{flex:1;min-width:0;accent-color:#e879f9;height:26px}
+.beautyRow b{width:38px;text-align:right;font-size:12px}
+.cbtn.beautyOn{background:linear-gradient(145deg,#f43f8e,#7c3aed);border-color:rgba(255,255,255,.6);box-shadow:0 8px 22px rgba(217,70,239,.55)}
 .inviteCard{margin-top:16px;text-align:center}
 
 /* MovChat Telegram-clean: no top logo/theme, theme in Profile, clean rows/thread */
@@ -584,7 +598,7 @@ label{font-size:12px;margin:10px 0 4px}
 .code{font-size:16px}
 .callname{font-size:22px}.callstat{font-size:13px}
 .cbtn{width:52px;height:52px}.cbtn svg{width:23px;height:23px}
-#localVideo{width:84px;height:112px;border-radius:14px}
+#localVideo{width:84px;height:112px;border-radius:14px}#localCanvas{width:84px;height:112px;border-radius:14px;right:10px}.callbar{gap:10px}
 @media(max-width:380px){.msg{max-width:80%;font-size:13.5px}.msg.voiceMsg{width:84%;max-width:84%}.crow{gap:4px;padding:4px}.cinput{padding-left:10px}.crow>.iconbtn{width:25px}#attachBtn{width:33px;height:33px}#likeBtn,.send{width:36px;height:36px}.callbtns{gap:5px}.callbtns .iconbtn,.callbtns #videoCallBtn{width:34px;height:34px}h1{font-size:18px}.hdrPremium{padding:0 8px}}
 </style><style>/* MovChat home compact v2: no big banners, small clean like preview */
 .wrap{padding:0 12px calc(68px + env(safe-area-inset-bottom))}
@@ -1004,7 +1018,9 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(env(sa
 <div id="callView" class="hide">
 <video id="remoteVideo" autoplay playsinline></video>
 <video id="localVideo" autoplay playsinline webkit-playsinline muted disablepictureinpicture class="hide"></video>
+<canvas id="localCanvas" width="360" height="480" class="hide"></canvas>
 <div class="callmid" id="callMid"><div id="callAv" class="callav"></div><div class="callname" id="callName"></div><div class="callstat" id="callStat"></div></div>
+<div class="beautyPanel hide" id="beautyPanel"></div>
 <div class="callbar" id="callBar"></div>
 </div>
 <div id="toast" class="toast hide"></div>
@@ -1778,14 +1794,110 @@ const phoneSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c
 const micSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
 const camSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>';
 function sig(to,type,data){if(!auth||!call)return Promise.resolve();return api('/api/movchat/call-signal',{id:auth.id,token:auth.token,to,callId:call.id,type,kind:call.kind,data:data||null}).catch(()=>{})}
+/* ----- MovChat Beauty: smooth skin + brightness + effects (canvas stream, peer sees it too) ----- */
+const BEAUTY_PRESETS=[
+ {id:'natural',name:'ធម្មជាតិ',smooth:15,bright:50,contrast:1,sat:1,tint:null,glow:0},
+ {id:'beauty',name:'✨ Beauty',smooth:55,bright:56,contrast:1.03,sat:1.08,tint:'rgba(255,190,215,',glow:.25},
+ {id:'smooth',name:'រលោងខ្លាំង',smooth:85,bright:54,contrast:1.0,sat:1.05,tint:'rgba(255,205,225,',glow:.3},
+ {id:'bright',name:'☀️ ភ្លឺ',smooth:45,bright:78,contrast:1.02,sat:1.06,tint:'rgba(255,240,200,',glow:.35},
+ {id:'rosy',name:'🌸 ផ្កាឈូក',smooth:60,bright:58,contrast:1.02,sat:1.16,tint:'rgba(244,114,182,',glow:.3},
+ {id:'warm',name:'🔥 ក្តៅ',smooth:45,bright:55,contrast:1.05,sat:1.14,sepia:.32,tint:'rgba(251,146,60,',glow:.2},
+ {id:'cool',name:'❄️ ត្រជាក់',smooth:50,bright:57,contrast:1.04,sat:1.02,tint:'rgba(96,165,250,',glow:.2},
+ {id:'glow',name:'💫 Glow',smooth:65,bright:62,contrast:1.0,sat:1.1,tint:'rgba(240,171,252,',glow:.65,sparkle:1},
+ {id:'vivid',name:'🌈 ពណ៌ស្រស់',smooth:35,bright:55,contrast:1.12,sat:1.45,tint:null,glow:.15},
+ {id:'dream',name:'☁️ សុបិន',smooth:80,bright:66,contrast:.94,sat:1.05,tint:'rgba(196,181,253,',glow:.7,sparkle:1},
+ {id:'golden',name:'👑 មាស',smooth:55,bright:60,contrast:1.06,sat:1.2,sepia:.22,tint:'rgba(251,191,36,',glow:.45,sparkle:1},
+ {id:'neon',name:'💜 MovChat',smooth:55,bright:56,contrast:1.08,sat:1.25,tint:'rgba(168,85,247,',glow:.4,sparkle:1},
+ {id:'bw',name:'🖤 សខ្មៅ',smooth:50,bright:55,contrast:1.12,sat:1,gray:1,tint:null,glow:.1}
+];
+let beauty={preset:'beauty',smooth:55,bright:56};
+try{const b=JSON.parse(localStorage.getItem('movchat-beauty')||'null');if(b&&BEAUTY_PRESETS.some(x=>x.id===b.preset))beauty={preset:b.preset,smooth:Math.max(0,Math.min(100,+b.smooth||0)),bright:Math.max(0,Math.min(100,+b.bright||50))}}catch(e){}
+let beautyOpen=false,beautyTimer=null,beautySmall=null,beautyVig=null,beautyPanelSig='';
+function saveBeauty(){try{localStorage.setItem('movchat-beauty',JSON.stringify(beauty))}catch(e){}}
+function beautyPreset(){return BEAUTY_PRESETS.find(x=>x.id===beauty.preset)||BEAUTY_PRESETS[1]}
+function drawBeautyFrame(){
+  if(!call||call.kind!=='video'||call.camOff||document.hidden)return;
+  const src=$('localVideo'),cv=$('localCanvas');if(!src||!cv||src.readyState<2||!src.videoWidth)return;
+  const W=cv.width,H=cv.height,ctx=cv.getContext('2d');if(!ctx)return;
+  const pr=beautyPreset(),smooth=beauty.smooth/100,bright=.78+(beauty.bright/100)*.62;
+  const scale=Math.max(W/src.videoWidth,H/src.videoHeight),dw=src.videoWidth*scale,dh=src.videoHeight*scale,dx=(W-dw)/2,dy=(H-dh)/2;
+  const canFilter=typeof ctx.filter==='string';
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  if(canFilter)ctx.filter='brightness('+bright.toFixed(3)+') contrast('+(pr.contrast||1)+') saturate('+(pr.sat||1)+')'+(pr.sepia?' sepia('+pr.sepia+')':'')+(pr.gray?' grayscale(1)':'');
+  ctx.drawImage(src,dx,dy,dw,dh);
+  if(smooth>0.02){ /* skin smooth: soft downscale-upscale blend (works on iPhone, low heat) */
+    if(!beautySmall){beautySmall=document.createElement('canvas');beautySmall.width=90;beautySmall.height=120}
+    const sc=beautySmall.getContext('2d');
+    if(canFilter)sc.filter=ctx.filter;
+    sc.drawImage(src,dx/4,dy/4,dw/4,dh/4);
+    ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality='high'}catch(e){}
+    ctx.globalAlpha=Math.min(.72,smooth*.78);
+    ctx.drawImage(beautySmall,0,0,W,H);
+    if(pr.glow){ctx.globalCompositeOperation='screen';ctx.globalAlpha=pr.glow*.28;ctx.drawImage(beautySmall,0,0,W,H);ctx.globalCompositeOperation='source-over'}
+    ctx.globalAlpha=1;
+  }
+  if(canFilter)ctx.filter='none';
+  if(!canFilter){ /* old Safari: brightness + gray by overlay */
+    if(bright>1){ctx.fillStyle='rgba(255,255,255,'+Math.min(.34,(bright-1)*.55)+')';ctx.fillRect(0,0,W,H)}
+    else if(bright<1){ctx.fillStyle='rgba(0,0,0,'+Math.min(.3,(1-bright)*.5)+')';ctx.fillRect(0,0,W,H)}
+    if(pr.gray){ctx.globalCompositeOperation='saturation';ctx.fillStyle='#808080';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over'}
+  }
+  if(pr.tint){ctx.fillStyle=pr.tint+'0.10)';ctx.fillRect(0,0,W,H)}
+  if(!beautyVig){beautyVig=ctx.createRadialGradient(W/2,H*.42,H*.28,W/2,H/2,H*.78);beautyVig.addColorStop(0,'rgba(255,255,255,0)');beautyVig.addColorStop(1,'rgba(20,4,40,.34)')}
+  ctx.fillStyle=beautyVig;ctx.fillRect(0,0,W,H);
+  if(pr.sparkle){const t=Date.now()/900;ctx.fillStyle='rgba(255,255,255,.9)';
+    for(let i=0;i<14;i++){const x=((i*97)%W),y=H-(((i*61)+t*22*(1+(i%3)*.35))%(H+30));const r=1.1+((i*7)%3)*.7;ctx.globalAlpha=.35+.55*Math.abs(Math.sin(t*2+i));ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+    ctx.globalAlpha=1}
+}
+function startBeautyLoop(){stopBeautyLoop();drawBeautyFrame();beautyTimer=setInterval(drawBeautyFrame,42)}
+function stopBeautyLoop(){if(beautyTimer){clearInterval(beautyTimer);beautyTimer=null}}
+function setupSendStream(raw,kind){
+  if(kind!=='video')return raw;
+  const cv=$('localCanvas');
+  try{
+    if(!cv||!cv.captureStream)throw new Error('no-capture');
+    drawBeautyFrame();
+    const cs=cv.captureStream(24),vt=cs.getVideoTracks()[0];
+    if(!vt)throw new Error('no-track');
+    const out=new MediaStream([vt]);raw.getAudioTracks().forEach(t=>out.addTrack(t));
+    call.beautyStream=cs;call.beautyOn=true;
+    return out;
+  }catch(e){call.beautyOn=false;return raw}
+}
+function renderBeautyPanel(){
+  const el=$('beautyPanel');if(!el)return;
+  const show=beautyOpen&&call&&call.kind==='video'&&call.state!=='ringing';
+  el.classList.toggle('hide',!show);if(!show){beautyPanelSig='';return}
+  const sig=beauty.preset+'|'+(call.beautyOn?1:0);
+  if(sig===beautyPanelSig&&el.innerHTML)return; /* don't rebuild every second: slider drag stays smooth */
+  beautyPanelSig=sig;
+  el.innerHTML='<div class="beautyHead">✨ Beauty — មុខស្អាត រលោង ភ្លឺ<button id="beautyClose" aria-label="Close">✕</button></div>'
+    +'<div class="beautyChips">'+BEAUTY_PRESETS.map(x=>'<button data-beauty="'+x.id+'" class="'+(beauty.preset===x.id?'on':'')+'">'+x.name+'</button>').join('')+'</div>'
+    +'<div class="beautyRow"><label>🧴 រលោង</label><input type="range" id="beautySmooth" min="0" max="100" value="'+beauty.smooth+'"><b>'+beauty.smooth+'%</b></div>'
+    +'<div class="beautyRow"><label>☀️ ភ្លឺ</label><input type="range" id="beautyBright" min="0" max="100" value="'+beauty.bright+'"><b>'+beauty.bright+'%</b></div>'
+    +(call.beautyOn?'':'<div style="font-size:11px;opacity:.85;margin-top:6px">ទូរស័ព្ទនេះផ្ញើ Filter ទៅគេមិនបាន — ឃើញតែខ្លួនឯង</div>');
+  $('beautyClose').onclick=()=>{beautyOpen=false;renderBeautyPanel();callUI()};
+  el.querySelectorAll('[data-beauty]').forEach(b=>b.onclick=()=>{const pr=BEAUTY_PRESETS.find(x=>x.id===b.dataset.beauty);beauty.preset=pr.id;beauty.smooth=pr.smooth;beauty.bright=pr.bright;saveBeauty();drawBeautyFrame();renderBeautyPanel()});
+  $('beautySmooth').oninput=e=>{beauty.smooth=+e.target.value;e.target.nextElementSibling.textContent=beauty.smooth+'%';saveBeauty();drawBeautyFrame()};
+  $('beautyBright').oninput=e=>{beauty.bright=+e.target.value;e.target.nextElementSibling.textContent=beauty.bright+'%';saveBeauty();drawBeautyFrame()};
+}
 function attachLocalVideo(){
-  const lv=$('localVideo');if(!lv)return;
-  if(!call||call.kind!=='video'||!call.localStream){lv.classList.add('hide');return}
+  const lv=$('localVideo'),cv=$('localCanvas');if(!lv)return;
+  if(!call||call.kind!=='video'||!call.rawStream){lv.classList.add('hide');if(cv)cv.classList.add('hide');renderBeautyPanel();return}
   lv.muted=true;lv.defaultMuted=true;lv.autoplay=true;lv.playsInline=true;lv.setAttribute('playsinline','');lv.setAttribute('webkit-playsinline','');
-  lv.classList.remove('hide');
-  if(lv.srcObject!==call.localStream)lv.srcObject=call.localStream;
-  const play=()=>{const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>setTimeout(()=>{if(call&&call.localStream)lv.play().catch(()=>{})},300))};
-  if(lv.readyState>=2)play();else{lv.onloadedmetadata=play;lv.oncanplay=play;play()}
+  if(lv.srcObject!==call.rawStream)lv.srcObject=call.rawStream;
+  const play=()=>{const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>setTimeout(()=>{if(call&&call.rawStream)lv.play().catch(()=>{})},300))};
+  if(lv.readyState>=2)play();else{lv.onloadedmetadata=()=>{play();drawBeautyFrame()};lv.oncanplay=play;play()}
+  if(call.beautyOn&&cv){
+    lv.classList.add('beautySrc');lv.classList.remove('hide');
+    cv.classList.toggle('hide',!!call.camOff);
+    if(!beautyTimer)startBeautyLoop();else drawBeautyFrame();
+  }else{
+    lv.classList.remove('beautySrc');lv.classList.toggle('hide',!!call.camOff);
+    if(cv)cv.classList.add('hide');
+    const pr=beautyPreset();lv.style.filter='brightness('+(0.78+beauty.bright/100*.62)+') saturate('+(pr.sat||1)+') contrast('+(pr.contrast||1)+')'+(pr.gray?' grayscale(1)':'');
+  }
+  renderBeautyPanel();
 }
 function callUI(){
   if(!call){$('callView').classList.add('hide');return}
@@ -1811,9 +1923,11 @@ function callUI(){
   }else{
     bar.innerHTML='<div><button class="cbtn '+(call.muted?'off':'')+'" id="cMute">'+micSVG+'</button><div class="clabel">'+(call.muted?'បើកសំឡេង':'បិទសំឡេង')+'</div></div>'
       +(call.kind==='video'?'<div><button class="cbtn '+(call.camOff?'off':'')+'" id="cCam">'+camSVG+'</button><div class="clabel">'+(call.camOff?'បើកកាមេរ៉ា':'បិទកាមេរ៉ា')+'</div></div>':'')
+      +(call.kind==='video'?'<div><button class="cbtn '+(beautyOpen?'beautyOn':'')+'" id="cBeauty" style="font-size:24px">✨</button><div class="clabel">Beauty</div></div>':'')
       +'<div><button class="cbtn end" id="cEnd">'+phoneSVG+'</button><div class="clabel">បញ្ចប់</div></div>';
-    $('cMute').onclick=()=>{call.muted=!call.muted;if(call.localStream)call.localStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI()};
-    const cam=$('cCam');if(cam)cam.onclick=()=>{call.camOff=!call.camOff;if(call.localStream)call.localStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);attachLocalVideo();callUI()};
+    $('cMute').onclick=()=>{call.muted=!call.muted;if(call.rawStream)call.rawStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI()};
+    const cam=$('cCam');if(cam)cam.onclick=()=>{call.camOff=!call.camOff;if(call.rawStream)call.rawStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);if(call.localStream)call.localStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);attachLocalVideo();callUI()};
+    const bt=$('cBeauty');if(bt)bt.onclick=()=>{beautyOpen=!beautyOpen;renderBeautyPanel();callUI()};
     $('cEnd').onclick=()=>endCall(true,'end');
   }
 }
@@ -1854,7 +1968,8 @@ async function startCall(kind){
   call={id:'call_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),peerId:threadId,peerName:u.name,kind,state:'calling',muted:false,camOff:false,iceQueue:[]};
   callUI();
   try{
-    call.localStream=await getCallStream(kind);
+    call.rawStream=await getCallStream(kind);
+    call.localStream=setupSendStream(call.rawStream,kind);
     if(kind==='video')attachLocalVideo();
     call.pc=makePC();
     call.localStream.getTracks().forEach(t=>call.pc.addTrack(t,call.localStream));
@@ -1870,7 +1985,8 @@ async function acceptCall(){
   if(!call||call.state!=='ringing')return;
   call.state='connecting';callUI();
   try{
-    call.localStream=await getCallStream(call.kind);
+    call.rawStream=await getCallStream(call.kind);
+    call.localStream=setupSendStream(call.rawStream,call.kind);
     if(call.kind==='video')attachLocalVideo();
     call.pc=makePC();
     call.localStream.getTracks().forEach(t=>call.pc.addTrack(t,call.localStream));
@@ -1889,10 +2005,13 @@ function endCall(notify,type){
   const peer=call.peerId;
   if(notify)sig(peer,type||'end',null);
   clearTimeout(call.ringTimer);
-  if(call.localStream)call.localStream.getTracks().forEach(t=>t.stop());
+  stopBeautyLoop();beautyOpen=false;
+  if(call.rawStream)call.rawStream.getTracks().forEach(t=>t.stop());
+  if(call.localStream)call.localStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});
   if(call.pc)try{call.pc.close()}catch(e){}
-  $('remoteVideo').srcObject=null;$('localVideo').srcObject=null;
-  call=null;callUI();
+  $('remoteVideo').srcObject=null;$('localVideo').srcObject=null;$('localVideo').classList.remove('beautySrc');$('localVideo').style.filter='';
+  const bc=$('localCanvas');if(bc)bc.classList.add('hide');
+  call=null;renderBeautyPanel();callUI();
 }
 async function onSignal(x){
   if(x.type==='invite'){
