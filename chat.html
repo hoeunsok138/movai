@@ -1390,7 +1390,25 @@ label{font-size:11px!important;margin:8px 0 3px!important}
 const API='https://movai-proxy-wasr.onrender.com';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Auth persistence (Oun 2026-12-20: kept logging out): keep the token in
+   localStorage + a long-lived same-site cookie + IndexedDB backup, and
+   restore from whichever survives. iOS can evict one store; losing one
+   must not log him out. Only explicit Log out / a definitive server
+   authInvalid clears all three. */
+function mcAuthValid(a){return !!(a&&a.id&&a.token)}
+function mcCookieAuth(){try{const m=document.cookie.match(/(?:^|; )movchat_auth=([^;]*)/);return m?JSON.parse(decodeURIComponent(m[1])):null}catch(e){return null}}
 let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat-auth')||'null')}catch(e){}
+if(!mcAuthValid(auth))auth=mcCookieAuth();
+if(!mcAuthValid(auth))auth=null;
+function mcIdb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('movchat-auth-db',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function mcIdbSet(v){try{const db=await mcIdb();await new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,'auth');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close()}catch(e){}}
+async function mcIdbGet(){try{const db=await mcIdb();const v=await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get('auth');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)});db.close();return mcAuthValid(v)?v:null}catch(e){return null}}
+function saveAuth(a){auth=a;try{localStorage.setItem('movchat-auth',JSON.stringify(a))}catch(e){}
+  try{document.cookie='movchat_auth='+encodeURIComponent(JSON.stringify(a))+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}
+  mcIdbSet(a);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
+function clearAuth(){auth=null;try{localStorage.removeItem('movchat-auth')}catch(e){}
+  try{document.cookie='movchat_auth=; Max-Age=0; Path=/; SameSite=Lax'}catch(e){}mcIdbSet(null)}
+if(auth)saveAuth(auth); /* heal cookie/IndexedDB from whichever store survived */
 let S=null, view='home', threadId=null, suGender='', pfGender='', suAvatarData='', pfAvatarData='';
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
@@ -1735,7 +1753,7 @@ function authMode(m){[...$('authSeg').children].forEach(x=>x.classList.toggle('o
 $('authSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)authMode(b.dataset.a)});
 $('goSignup').onclick=e=>{e.preventDefault();authMode('up')};
 $('goSignin').onclick=e=>{e.preventDefault();authMode('in')};
-async function afterAuth(r,name){auth={id:r.id,token:r.token};localStorage.setItem('movchat-auth',JSON.stringify(auth));toast('សួស្តី '+name+' 💜 Code: '+r.me.code);await loadState(true);const add=new URLSearchParams(location.search).get('add');if(add){view='people';$('searchInp').value=add;renderAll()}}
+async function afterAuth(r,name){saveAuth({id:r.id,token:r.token});toast('សួស្តី '+name+' 💜 Code: '+r.me.code);await loadState(true);const add=new URLSearchParams(location.search).get('add');if(add){view='people';$('searchInp').value=add;renderAll()}}
 $('siBtn').onclick=async()=>{
   const name=$('siName').value.trim(),password=$('siPw').value;
   if(!name||password.length<4){$('suErr').textContent='សូមដាក់ឈ្មោះ និង Password ឲ្យត្រឹមត្រូវ';return}
@@ -1772,7 +1790,14 @@ async function loadState(first){
   try{
     const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&_='+Date.now(),null,8000);
     if(gen!==_lsGen)return;
-    if(!r.ok){auth=null;localStorage.removeItem('movchat-auth');showSignup();return}
+    if(!r.ok){/* Only a definitive invalid/banned token logs out. A transient
+       server/maintenance/rate error keeps the saved token and retries. */
+      if(r.authInvalid||r.banned){/* Oun: only tapping Log out logs out — never
+         clear the saved token automatically. Keep it and ask to Sign In
+         once only if the server truly rejects this session. */
+        if(!S){showSignup();$('suErr').textContent=r.error||'សូម Sign In ម្តងទៀត'}else toast(r.error||'សូម Sign In ម្តងទៀត')}
+      else if(first&&!S){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... កំពុងព្យាយាមម្តងទៀត</div>'}
+      return}
     S=r;$('bootSpin').classList.add('hide');
     $('signupView').classList.add('hide');$('tabs').classList.remove('hide');
     renderAll();
@@ -2084,7 +2109,7 @@ $('shareInvite').onclick=async()=>{
 };
 async function shareInviteNow(){if(!S)return;const url=location.origin+location.pathname+'?add='+S.me.code;const text='ចូល MovChat ឆាត ខលសំឡេង និង Video ជាមួយខ្ញុំ! Code របស់ខ្ញុំ: '+S.me.code+'\n'+url;if(navigator.share){try{await navigator.share({title:'MovChat Invite',text,url})}catch(e){}}else{try{await navigator.clipboard.writeText(text);toast('Copy Invite Link រួច 🔗')}catch(e){toast(url)}}}
 $('inviteBtn2').onclick=shareInviteNow;
-$('logoutBtn').onclick=()=>{if(confirm('ចាកចេញពីគណនីនេះ?')){auth=null;S=null;localStorage.removeItem('movchat-auth');showSignup()}};
+$('logoutBtn').onclick=()=>{if(confirm('ចាកចេញពីគណនីនេះ?')){clearAuth();S=null;showSignup()}};
 async function doInstall(){
   if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice;if(r.outcome==='accepted')toast('ដំឡើង MovChat រួច 🎉');deferredInstall=null;return}
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -2518,7 +2543,7 @@ $('storFile').onchange=async e=>{
 };
 $('storFiles').addEventListener('click',async e=>{const b=e.target.closest('[data-delfile]');if(!b)return;if(!confirm('លុបឯកសារនេះចេញពី Account?'))return;try{const r=await api('/api/movchat/storage/delete',{id:auth.id,token:auth.token,fileId:b.dataset.delfile});if(!r.ok)throw new Error(r.error||'លុបមិនបាន');toast('លុបឯកសាររួច');await loadStorage()}catch(err){toast(err.message)}});
 /* boot */
-if(auth)loadState(true);else showSignup();
+(async()=>{if(!auth){const bak=await mcIdbGet();if(bak)saveAuth(bak)}if(auth)loadState(true);else showSignup()})();
 </script>
 
 <script>
