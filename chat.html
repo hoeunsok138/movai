@@ -4392,7 +4392,7 @@ $('lvYtClose').onclick=async()=>{const r=await lvApi('yt-set',{clear:true});if(r
    hears the same song at the same position, clear full volume.
    Server holds queue+position; each phone plays the file itself
    and drift-corrects to the room position (like YouTube sync). ---- */
-let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false,preloadedId:null,playTriedFor:null,bufferWaitSince:0,retries:0};
+let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false,preloadedId:null,playTriedFor:null,bufferWaitSince:0,retries:0,lib:null,libLoading:false};
 function lvMuBufferedPct(a){try{if(!a.duration||!isFinite(a.duration)||!a.buffered.length)return 0;return Math.min(100,Math.round(a.buffered.end(a.buffered.length-1)/a.duration*100))}catch(e){return 0}}
 function lvMuAheadSec(a){try{if(!a.buffered.length)return 0;return Math.max(0,a.buffered.end(a.buffered.length-1)-(a.currentTime||0))}catch(e){return 0}}
 function lvMuBufferUI(txt){const s=$('lvMusicSub');if(s&&txt)s.textContent=txt}
@@ -4524,10 +4524,19 @@ $('lvMusicBarPlay').onclick=async()=>{
   const r=await lvApi('music-control',{op:mu.playing?'pause':'play',pos:a.currentTime||lvMuExpected(mu)});
   if(r.ok){LV.room=r.room;lvRender()}
 };
-$('lvMusicBtn').onclick=()=>{lvMu.sheetSig='';lvMusicSheetRender(true);$('lvMusicSheet').classList.remove('hide')};
+$('lvMusicBtn').onclick=async()=>{
+  lvMu.sheetSig='';lvMusicSheetRender(true);$('lvMusicSheet').classList.remove('hide');
+  /* saved library appears instantly: cached first, then refresh from account */
+  if(!lvMu.libLoading){lvMu.libLoading=true;
+    try{const r=await api('/api/movchat/live/music-lib',{id:auth.id,token:auth.token,action:'list'},10000);
+      if(r&&r.ok){lvMu.lib=r.musicLib||[];lvMu.sheetSig='';if(!$('lvMusicSheet').classList.contains('hide'))lvMusicSheetRender(true)}
+    }catch(e){}
+    lvMu.libLoading=false;
+  }
+};
 function lvMusicSheetRender(force){
   const mu=(LV.room&&LV.room.music)||{queue:[],index:-1,playing:false,repeat:'all'};
-  const sig=JSON.stringify([mu.queue.map(t=>t.id),mu.index,mu.playing,mu.repeat,lvMuCtl(),lvMu.uploading]);
+  const sig=JSON.stringify([mu.queue.map(t=>t.id),mu.index,mu.playing,mu.repeat,lvMuCtl(),lvMu.uploading,(lvMu.lib||[]).map(t=>t.id)]);
   if(!force&&sig===lvMu.sheetSig)return;lvMu.sheetSig=sig;
   const ctl=lvMuCtl(),track=mu.index>=0?mu.queue[mu.index]:null;
   const repBtn=mu.repeat==='all'?['🔁','វិលជុំទាំងអស់']:mu.repeat==='one'?['🔂','មួយបទវិលជុំ']:['➡','មិនវិលជុំ'];
@@ -4542,6 +4551,9 @@ function lvMusicSheetRender(force){
         +'<div id="lvMuUp" style="font-size:12px;font-weight:800;color:#fde68a;margin-top:7px;text-align:center"></div>'
         +'<div style="font-size:11px;opacity:.8;margin-top:4px;text-align:center">ជ្រើសបានច្រើនបទម្តង (MP3/M4A/WAV ≤25 MB/បទ) — 💾 Add ម្តង Save ជាប់គណនីជានិច្ច បើក Live ក្រោយមានស្រាប់ · ឯកសារដើមគុណភាពពេញ ចាក់ 100%</div>'
       :'<div style="text-align:center;font-size:12px;opacity:.9;margin-top:8px;line-height:1.7">អ្នកមើលលឺច្បាស់ដូចស្តាប់ផ្ទាល់ 🔊<br>បើមិនលឺ ចុច 🔊 បើកសំឡេង លើរបារបទខាងលើ</div>')
+  +((lvMu.lib&&lvMu.lib.length)?'<div style="font-weight:900;font-size:13px;margin:12px 0 8px">💾 បទ Save ជាប់គណនី ('+lvMu.lib.length+' បទ) — ចុច ▶ ចាក់ភ្លាម</div>'
+    +lvMu.lib.map((t,i)=>'<div class="lvTrack"><span>💾</span><span class="tt">'+esc(t.title)+'<div class="by">'+(t.dur?lvMuFmt(t.dur)+' · ':'')+'Save ហើយ មិនបាច់ Add ទៀត</div></span>'+(ctl?'<button class="lvBtn" data-lvmulib="'+i+'" style="width:34px;height:34px;font-size:14px">▶</button><button class="lvBtn" data-lvmulibdel="'+i+'" style="width:34px;height:34px;font-size:13px">🗑</button>':'')+'</div>').join('')
+    :'<div style="font-size:11.5px;opacity:.85;margin-top:10px;text-align:center">💾 Add បទម្តង Save ជាប់គណនី — បើក 🎵 ក្រោយ បទលោតមកភ្លាម</div>')
   +'<div style="font-weight:900;font-size:13px;margin:12px 0 8px">📋 Playlist</div>'
   +(mu.queue.length?mu.queue.map((t,i)=>'<div class="lvTrack'+(i===mu.index?' on':'')+'"><span>'+(i===mu.index?(mu.playing?'🎶':'⏸'):(i+1)+'.')+'</span><span class="tt">'+esc(t.title)+'<div class="by">'+esc(t.by)+(t.dur?' · '+lvMuFmt(t.dur):'')+'</div></span>'+(ctl?'<button class="lvBtn" data-lvmuplay="'+i+'" style="width:34px;height:34px;font-size:14px">▶</button><button class="lvBtn" data-lvmudel="'+i+'" style="width:34px;height:34px;font-size:13px">🗑</button>':'')+'</div>').join('')
     :'<div style="opacity:.8;font-size:12.5px;padding:4px 2px">Playlist ទទេ</div>')
@@ -4564,6 +4576,11 @@ function lvMusicSheetRender(force){
   };
 }
 $('lvMusicSheet').addEventListener('click',async e=>{
+  const lib=e.target.closest('[data-lvmulib]'),libDel=e.target.closest('[data-lvmulibdel]');
+  if(lib&&lvMu.lib){const tr=lvMu.lib[Number(lib.dataset.lvmulib)];if(tr){const r=await lvApi('music-add',{url:tr.url,title:tr.title});if(r.ok){LV.room=r.room;lvMu.sheetSig='';lvRender();toast('🎵 ចាក់បទ Save៖ '+tr.title)}else toast(r.error||'ចាក់បទមិនបាន')}return}
+  if(libDel&&lvMu.lib){const tr=lvMu.lib[Number(libDel.dataset.lvmulibdel)];if(tr&&confirm('លុបបទ Save នេះពីគណនីជានិច្ចមែនទេ?')){
+    try{const r=await api('/api/movchat/live/music-lib',{id:auth.id,token:auth.token,action:'delete',trackId:tr.id,url:tr.url},10000);if(r&&r.ok)lvMu.lib=r.musicLib||[]}catch(err){}
+    lvMu.sheetSig='';lvMusicSheetRender(true)}return}
   const pl=e.target.closest('[data-lvmuplay]'),del=e.target.closest('[data-lvmudel]');
   if(pl){const r=await lvApi('music-control',{op:'jump',index:Number(pl.dataset.lvmuplay)});if(r.ok){LV.room=r.room;lvMu.sheetSig='';lvRender()}}
   if(del){if(!confirm('លុបបទនេះពីគណនីជានិច្ចមែនទេ?'))return;const r=await lvApi('music-control',{op:'remove',index:Number(del.dataset.lvmudel)});if(r.ok){LV.room=r.room;lvMu.sheetSig='';lvRender()}}
