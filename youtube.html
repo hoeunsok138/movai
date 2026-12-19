@@ -188,6 +188,7 @@ button:disabled{opacity:.55}
 <label style="display:block;margin-top:8px"><input type="checkbox" id="thOverlay" style="width:auto" checked> ដាក់អក្សរធំលើរូប</label>
 <button id="thGenBtn" onclick="thGenerate()">✦ Muse AI បង្កើត Thumbnail</button>
 <button class="ghost" onclick="thFallback()">បង្កើតបែប Canvas (បម្រុង)</button>
+<div id="thScene"></div>
 <div id="thOut"></div>
 <div id="thGen" class="hidden" role="status" aria-live="polite">
 <div class="th-ring"><span>✦</span></div>
@@ -630,7 +631,16 @@ function thScore(img){
   for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){const i=yy*w+xx;varr+=(lum[i]-mean)*(lum[i]-mean);
    edge+=Math.abs(lum[i]-lum[i-1])+Math.abs(lum[i]-lum[i-w]);en++}
   const sharp=edge/en,contrast=Math.sqrt(varr/(w*h)),colour=sat/(w*h),dark=255-(darkLL/Math.max(1,nLL));
-  return Math.round(sharp*6+contrast*1.1+colour*.55+dark*.28+Math.min(30,img.naturalWidth/60));
+  // Penalize baked-in text/numbers (Oun 2026-12-19: a variation
+  // rendered "16:9" and another baked "WAR TEACHER" into the art).
+  // Text-like = many small high-contrast horizontal edge runs in
+  // rows (letter strokes) — count rows with dense alternating edges.
+  let textRows=0;
+  for(let yy=2;yy<h-2;yy++){let runs=0,prev=0;
+   for(let xx=1;xx<w;xx++){const e=Math.abs(lum[yy*w+xx]-lum[yy*w+xx-1])>55?1:0;if(e&&!prev)runs++;prev=e}
+   if(runs>=14)textRows++}
+  const textPenalty=Math.min(160,textRows*7);
+  return Math.round(sharp*6+contrast*1.1+colour*.55+dark*.28+Math.min(30,img.naturalWidth/60)-textPenalty);
  }catch(e){return 0}
 }
 function thShowVars(){
@@ -724,18 +734,42 @@ function thGenDone(ok){
   setTimeout(()=>$('thGen').classList.add('hidden'),650);}
  else $('thGen').classList.add('hidden');
 }
+// Muse reads Oun's words FIRST (Khmer or English) and turns them
+// into one precise English scene — exact subject, count, action,
+// setting — so the image follows his text, not a generic portrait.
+// The overlay words are NEVER sent as scene content (that made the
+// model bake "WAR TEACHER" / "16:9" into the art, 2026-12-19).
+async function thInterpret(topic){
+ try{
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),45000);
+  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
+   body:JSON.stringify({message:'You convert a YouTube thumbnail request into ONE precise image scene. Request (Khmer or English): "'+topic+'". Reply ONLY with compact JSON, no markdown: {"subject":"exact main subject in English, with exact count e.g. two giant robots","action":"exact action they are doing","setting":"exact place/background","scene_en":"one vivid English sentence describing exactly that scene, subject+count+action+setting, nothing added","scene_kh":"same scene explained in short Khmer for the owner"}. Rules: follow the request literally; if it says robot, subject is robot NOT a human; keep the exact number; do not add people, landmarks or objects not asked; no text/words in the scene. The action must be VISIBLE and dynamic: describe the exact mid-action pose (e.g. mid-punch, charging, swinging) with the full subject visible, never a standing portrait. If subject is a robot/machine it is fully mechanical metal, no human face or skin.',
+    history:[{role:'user',content:'ពីឥឡូវទៅ អ្នកគឺ Muse ជំនួយការរបស់ Oun។ ឆ្លើយតាមទម្រង់ដែលគេប្រាប់ចំៗ។'},{role:'assistant',content:'យល់ហើយ Oun។'}]})});
+  clearTimeout(tm);
+  const j=await r.json().catch(()=>null);
+  const txt=j&&j.ok&&j.reply?String(j.reply):'';
+  const m=txt.match(/\{[\s\S]*\}/);
+  if(m){const o=JSON.parse(m[0]);
+   if(o&&o.scene_en)return{scene:String(o.scene_en).slice(0,500),subject:String(o.subject||'').slice(0,200),action:String(o.action||'').slice(0,200),setting:String(o.setting||'').slice(0,200),kh:String(o.scene_kh||'').slice(0,300)}}
+ }catch(e){}
+ return null;
+}
 async function thGenerate(){
  if(thGenerating)return;
  const topic=($('thTopic').value||$('topic').value||'').trim();
  if(!topic){$('thOut').innerHTML='<div class="out">សរសេរប្រធានបទសិន Oun។</div>';return}
  if(!$('thText').value.trim())$('thText').value=topic.replace(/[^\x00-\x7F]/g,'').trim().slice(0,32).toUpperCase()||'WAR TEACHER';
  const sz=TH_SIZES[thSize];
- $('thOut').innerHTML='';thGenShow();
+ $('thOut').innerHTML='';$('thScene').innerHTML='<div class="out">✦ Muse កំពុងអានអត្ថបទរបស់អ្នក…</div>';thGenShow();
  const thTxt=$('thText').value.trim();
- const prompt='Award-winning professional YouTube thumbnail photograph. EXACT SUBJECT, follow literally, do not substitute anything else: '+topic+'. The thumbnail title text is "'+thTxt+'" — the scene must visually match the meaning of this exact text and topic, no unrelated landmarks, people or objects. Cinematic dramatic lighting, rule of thirds, strong focal subject, calm darker negative space for title text, ultra detailed, photorealistic, no text, no words, no letters, no logo, no watermark, no gore, no blood, no bodies';
+ const interp=await thInterpret(topic);
+ const scene=interp?interp.scene:topic;
+ if(interp)$('thScene').innerHTML='<div class="out">✦ Muse យល់ថា៖ <b>'+esc(interp.kh||interp.scene)+'</b>'+(interp.subject?'<br><span class="kh">Subject: '+esc(interp.subject)+(interp.action?' • '+esc(interp.action):'')+(interp.setting?' • '+esc(interp.setting):'')+'</span>':'')+'</div>';
+ else $('thScene').innerHTML='<div class="out">✦ Muse បង្កើតតាមអត្ថបទនេះ៖ <b>'+esc(topic)+'</b></div>';
+ const prompt='Professional YouTube thumbnail photograph of exactly this scene and nothing else: '+scene+'. Cinematic dramatic lighting, strong focal subject, calm darker negative space at the bottom for title text added later, ultra detailed, photorealistic. The image must contain absolutely no text, no words, no letters, no numbers, no captions, no logo, no watermark, no gore, no blood, no bodies';
  try{
   const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),290000);
-  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({provider:'auto',isThumbnail:true,brand:'war-teacher',deviceId:thDevice(),prompt,topic,thumbnailText:thTxt,thumbStyle:thStyle,variations:3,width:sz.gw,height:sz.gh})});
+  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({provider:'auto',isThumbnail:true,brand:'war-teacher',deviceId:thDevice(),prompt,topic,scene,subject:interp?interp.subject:'',action:interp?interp.action:'',setting:interp?interp.setting:'',thumbStyle:thStyle,variations:3,width:sz.gw,height:sz.gh})});
   clearTimeout(to);
   let j=await r.json().catch(()=>null);
   if(j&&j.ok&&!j.imageUrl&&j.jobId)j=await thPoll(j.provider||'auto',j.jobId);
