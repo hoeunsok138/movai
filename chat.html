@@ -1121,79 +1121,96 @@ function chosenRing(dir){
   return ringById(mine)||ringById(dflt)||BUILTIN_RINGS[dir==='incoming'?0:1];
 }
 let ringPlay=null; /* {dir,audio,timers:[],preview} */
-/* iOS: audio created at incoming-call time (no tap) stays suspended/silent.
-   Unlock ONE shared AudioContext + one HTMLAudio element on the first tap
-   anywhere, then reuse them for every ring. */
-let ringCtx=null,ringMaster=null,ringUnlocked=false,ringPrimeAudio=null;
-function ringAudioCtx(){
-  if(ringCtx&&ringCtx.state!=='closed')return ringCtx;
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
-  try{ringCtx=new AC()}catch(e){return null}
-  try{const comp=ringCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=8;
-    ringMaster=ringCtx.createGain();ringMaster.gain.value=1;ringMaster.connect(comp);comp.connect(ringCtx.destination)}catch(e){ringMaster=ringCtx.destination}
-  return ringCtx;
+/* iOS ringtone fix (2026-12-19, still silent after WebAudio unlock):
+   WebAudio created/resumed outside a tap stays suspended on iPhone, and a
+   brand-new Audio() per ring is autoplay-blocked. Instead: ONE persistent
+   HTMLAudio element, blessed by playing a silent data-URI inside the first
+   real tap (touchend/click), then reused for every ring — swapping src on
+   the blessed element and calling play() works with no tap (incoming call).
+   Built-in rings are synthesized once into WAV data URIs and looped. */
+let ringEl=null,ringElUnlocked=false,ringPriming=false,ringPrimeGen=0;
+const ringWavCache={};
+function wavDataUri(pcm,sr){
+  const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf);
+  const wstr=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  wstr(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);wstr(8,'WAVEfmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  wstr(36,'data');v.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++)v.setInt16(44+i*2,pcm[i],true);
+  const bytes=new Uint8Array(buf);let bin='';
+  for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+  return 'data:audio/wav;base64,'+btoa(bin);
+}
+function ringWavUri(ring){
+  if(ringWavCache[ring.id])return ringWavCache[ring.id];
+  const sr=22050;let total=.7;ring.notes.forEach(n=>total+=n[1]+.06);
+  const pcm=new Int16Array(Math.floor(sr*total));let t=0;
+  ring.notes.forEach(n=>{
+    const start=Math.floor(t*sr),len=Math.floor(n[1]*sr);
+    for(let i=0;i<len;i++){const tt=i/sr;
+      const env=Math.min(1,i/(sr*.02))*Math.min(1,(len-i)/(sr*.05));
+      const tri=2/Math.PI*Math.asin(Math.sin(2*Math.PI*n[0]*tt));
+      const val=(tri*.78+Math.sin(2*Math.PI*n[0]*2*tt)*.22)*env*.92;
+      pcm[start+i]=Math.max(-32767,Math.min(32767,Math.round(val*32767)))}
+    t+=n[1]+.06});
+  return ringWavCache[ring.id]=wavDataUri(pcm,sr);
+}
+const RING_SILENT_URI=wavDataUri(new Int16Array(2205),22050);
+function ringElement(){
+  if(!ringEl){ringEl=document.createElement('audio');
+    ringEl.setAttribute('playsinline','');ringEl.setAttribute('webkit-playsinline','');
+    ringEl.preload='auto';ringEl.loop=true;ringEl.style.display='none';
+    document.body.appendChild(ringEl)}
+  return ringEl;
 }
 function unlockRingAudio(){
-  const ctx=ringAudioCtx();
-  if(ctx){
-    if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
-    try{const b=ctx.createBuffer(1,1,22050),src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0)}catch(e){}
-    if(ctx.state==='running')ringUnlocked=true;
-  }
-  if(!ringPrimeAudio){
-    try{ringPrimeAudio=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
-      ringPrimeAudio.setAttribute('playsinline','');ringPrimeAudio.preload='auto'}catch(e){}
-  }
-  if(ringPrimeAudio&&!ringPlay){try{ringPrimeAudio.muted=true;const pr=ringPrimeAudio.play();
-    if(pr&&pr.then)pr.then(()=>{try{ringPrimeAudio.pause();ringPrimeAudio.currentTime=0;ringPrimeAudio.muted=false}catch(e){}}).catch(()=>{})}catch(e){}}
+  if(ringElUnlocked||ringPriming||ringPlay)return;
+  const el=ringElement(),gen=++ringPrimeGen;ringPriming=true;
+  try{el.muted=false;el.volume=1;el.loop=false;el.src=RING_SILENT_URI;
+    const pr=el.play();
+    if(pr&&pr.then)pr.then(()=>{ringPriming=false;ringElUnlocked=true;
+      if(gen===ringPrimeGen&&!ringPlay){try{el.pause();el.currentTime=0}catch(e){}}})
+      .catch(()=>{ringPriming=false});
+    else{ringPriming=false;ringElUnlocked=true;try{el.pause()}catch(e){}}
+  }catch(e){ringPriming=false}
 }
-['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockRingAudio,{passive:true}));
+/* pointerdown is NOT a user-activation event on older iOS Safari; a rejected
+   prime there would eat the real touchend unlock, so do not listen to it. */
+['touchend','click','keydown','mousedown'].forEach(ev=>document.addEventListener(ev,unlockRingAudio,{passive:true}));
 function stopRingPlay(){
-  if(!ringPlay)return;const rp=ringPlay;ringPlay=null;
+  if(!ringPlay)return;const rp=ringPlay;ringPlay=null;ringPrimeGen++;
   rp.timers.forEach(t=>{clearTimeout(t);clearInterval(t)});
-  (rp.nodes||[]).forEach(n=>{try{n.stop()}catch(e){}try{n.disconnect()}catch(e){}});
-  if(rp.audio){try{rp.audio.pause();rp.audio.removeAttribute('src');rp.audio.load()}catch(e){}}
+  if(rp.audio){if(rp.errFn)rp.audio.removeEventListener('error',rp.errFn);
+    /* pause only — never remove src/load(), that would lose the iOS blessing */
+    try{rp.audio.pause();rp.audio.currentTime=0}catch(e){}}
   try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}
   const a=$('ringInPrev'),b=$('ringOutPrev');if(a)a.textContent='▶';if(b)b.textContent='▶';
 }
-function playRingNotes(rp,ring){
-  const ctx=ringAudioCtx();if(!ctx||!ring.notes||!ring.notes.length)return false;
-  if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
-  const vol=Math.max(.05,ringVol/100);
-  const cycle=()=>{if(ringPlay!==rp)return;
-    if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
-    let t=ctx.currentTime+.05;
-    ring.notes.forEach(n=>{
-      /* loud: triangle + sine octave through compressor (was sine at .16) */
-      [[n[0],'triangle',.85],[n[0]*2,'sine',.35]].forEach(v=>{
-        const o=ctx.createOscillator(),g=ctx.createGain();o.type=v[1];o.frequency.value=v[0];
-        g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,vol*v[2]),t+.025);
-        g.gain.exponentialRampToValueAtTime(.0001,t+n[1]);
-        o.connect(g);g.connect(ringMaster||ctx.destination);o.start(t);o.stop(t+n[1]+.05);
-        rp.nodes.push(o);o.onended=()=>{const i=rp.nodes.indexOf(o);if(i>=0)rp.nodes.splice(i,1)}});
-      t+=n[1]+.06});
-    rp.timers.push(setTimeout(cycle,Math.max(900,(t-ctx.currentTime)*1000+650)))};
-  cycle();return true;
-}
 function playRing(dir,preview){
-  unlockRingAudio();
-  stopRingPlay();
+  stopRingPlay();ringPrimeGen++;
   const ring=chosenRing(dir);if(!ring||ring.id==='builtin:silent'){if(preview)toast('🔇 Ringtone ស្ងាត់');return}
-  const rp={dir,audio:null,nodes:[],timers:[],preview:!!preview};ringPlay=rp;
+  const rp={dir,audio:null,timers:[],preview:!!preview};ringPlay=rp;
   if(dir==='incoming'&&ringVibrateOn){const buzz=()=>{try{if(navigator.vibrate)navigator.vibrate([350,150,350,150,500])}catch(e){}};buzz();rp.timers.push(setInterval(buzz,2200))}
-  const fallback=()=>{if(ringPlay!==rp||rp.fellBack)return;rp.fellBack=true;
-    if(rp.audio){try{rp.audio.pause()}catch(e){}rp.audio=null}
-    playRingNotes(rp,BUILTIN_RINGS[dir==='incoming'?0:1])};
-  if(ring.url){
-    const au=new Audio(ring.url);au.loop=true;au.volume=Math.max(.05,ringVol/100);au.preload='auto';
-    au.setAttribute('playsinline','');rp.audio=au;
-    au.addEventListener('error',fallback);
-    const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{fallback();if(preview)toast('🎵 ចាក់ភ្លេងជំនួសឲ្យឮវិញ')});
-    /* uploaded file blocked/stalled on iOS -> loud WebAudio fallback */
-    rp.timers.push(setTimeout(()=>{if(ringPlay===rp&&au.paused)fallback()},1500));
-  }else if(!playRingNotes(rp,ring)){
-    if(preview)toast('ចាក់សំឡេងមិនបាន — ចុចអេក្រង់ម្តងសិន');
-  }
+  const el=ringElement();rp.audio=el;
+  const builtin=BUILTIN_RINGS[dir==='incoming'?0:1];
+  const tryPlay=(src,isFallback)=>{
+    if(ringPlay!==rp)return;
+    el.loop=true;el.muted=false;
+    try{el.volume=Math.max(.05,ringVol/100)}catch(e){}
+    if(el.src!==src)el.src=src;
+    try{el.currentTime=0}catch(e){}
+    const pr=el.play();
+    if(pr&&pr.catch)pr.catch(()=>{
+      if(ringPlay!==rp)return;
+      if(!isFallback&&ring.url)tryPlay(ringWavUri(builtin),true);
+      else if(preview)toast('ចាក់សំឡេងមិនបាន — ចុចអេក្រង់ម្តងសិន')});
+  };
+  rp.errFn=()=>{if(ringPlay===rp&&ring.url)tryPlay(ringWavUri(builtin),true)};
+  el.addEventListener('error',rp.errFn);
+  tryPlay(ring.url||ringWavUri(ring),false);
+  /* uploaded/Admin file blocked or stalled on iOS -> built-in data URI loop */
+  if(ring.url)rp.timers.push(setTimeout(()=>{if(ringPlay===rp&&el.paused)tryPlay(ringWavUri(builtin),true)},1500));
   if(preview){const btn=$(dir==='incoming'?'ringInPrev':'ringOutPrev');if(btn)btn.textContent='⏸';rp.timers.push(setTimeout(()=>{if(ringPlay===rp)stopRingPlay()},8000))}
 }
 function renderRingSettings(){
