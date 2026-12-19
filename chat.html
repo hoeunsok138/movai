@@ -720,6 +720,7 @@ h1{font-size:16px}.sub{display:none}
 .voice .pb{padding:0;border:0;display:grid;place-items:center;line-height:0}.voice .pb svg{display:block;margin:0!important}
 .wave{height:30px;gap:2.2px}.wave i{width:2.6px}
 .vdur{bottom:-14px;font-size:10.5px}
+.vdot{width:9px;height:9px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.35),0 0 8px rgba(56,189,248,.9);flex:none;align-self:center}
 .sticker{width:72px;height:72px}
 .composer{padding:5px 7px calc(7px + env(safe-area-inset-bottom))}
 .crow{gap:5px;padding:4px 5px}
@@ -1698,7 +1699,8 @@ function msgHTML(m){
   if(m.kind==='voice'){
     const bars=Array.from({length:30},(_,i)=>'<i style="height:'+(7+Math.round(Math.abs(Math.sin(i*1.35+(m.at%11)))*Math.abs(Math.cos(i*.55))*25))+'px"></i>').join('');
     const d=Math.max(0,Math.round(m.dur||0));
-    return wrapMsg(m,'<div class="msg voiceMsg '+(me?'me':'them')+'"><div class="voice"><button class="pb" data-voice="'+esc(m.url)+'" aria-label="ចាក់សំឡេង">'+playSVG+'</button><div class="wave">'+bars+'</div><span class="vdur">'+Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+'</span></div>'+mt+'</div>');
+    const vdot=m.listened?'':'<span class="vdot" title="មិនទាន់ស្តាប់ · Not listened yet"></span>';
+    return wrapMsg(m,'<div class="msg voiceMsg '+(me?'me':'them')+'"><div class="voice"><button class="pb" data-voice="'+esc(m.url)+'" data-vmid="'+esc(m.id)+'" data-vmine="'+(me?'1':'')+'" aria-label="ចាក់សំឡេង">'+playSVG+'</button><div class="wave">'+bars+'</div>'+vdot+'<span class="vdur">'+Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+'</span></div>'+mt+'</div>');
   }
   return wrapMsg(m,'<div class="msg '+(me?'me':'them')+'">'+esc(m.text).replace(/\n/g,'<br>')+mt+'</div>');
 }
@@ -1721,6 +1723,13 @@ function renderThread(scroll){
   lastMsgCount=ms.length;
 }
 let voiceAudio=null,voiceBtn=null;
+function markVoiceListened(b){
+  if(!b||b.dataset.vmine||!b.dataset.vmid)return;
+  const row=b.closest('.voice');const dot=row?row.querySelector('.vdot'):null;if(dot)dot.remove();
+  const mm=(S&&S.messages||[]).find(x=>x.id===b.dataset.vmid);
+  if(mm&&mm.listened)return;if(mm)mm.listened=true;
+  api('/api/movchat/voice-listened',{id:auth.id,token:auth.token,messageId:b.dataset.vmid}).catch(()=>{});
+}
 $('msgs').addEventListener('click',async e=>{
   const del=e.target.closest('[data-del]');
   if(del){if(!confirm('លុបសារនេះចេញទាំងអស់គ្នា?'))return;try{const r=await api('/api/movchat/delete-message',{id:auth.id,token:auth.token,messageId:del.dataset.del});if(!r.ok)throw new Error(r.error||'លុបមិនបាន');toast('លុបសាររួច 🗑');await loadState();renderThread(false)}catch(err){toast(err.message)}return}
@@ -1730,7 +1739,7 @@ $('msgs').addEventListener('click',async e=>{
   const vrow=b.closest('.voice'),bars=vrow?vrow.querySelectorAll('.wave i'):[],vdur=vrow?vrow.querySelector('.vdur'):null;
   const setBtn=(playing)=>{b.innerHTML=playing?pauseSVG:playSVG;b.classList.toggle('playing',playing);if(vrow)vrow.classList.toggle('playing',playing)};
   if(voiceAudio&&voiceBtn===b){
-    if(voiceAudio.paused){voiceAudio.play().then(()=>setBtn(true)).catch(()=>toast('ចាក់សំឡេងមិនបានទេ'))}
+    if(voiceAudio.paused){voiceAudio.play().then(()=>{setBtn(true);markVoiceListened(b)}).catch(()=>toast('ចាក់សំឡេងមិនបានទេ'))}
     else{voiceAudio.pause();setBtn(false)}
     return;
   }
@@ -1738,7 +1747,7 @@ $('msgs').addEventListener('click',async e=>{
   voiceAudio=new Audio(b.dataset.voice);voiceBtn=b;setBtn(true);
   voiceAudio.ontimeupdate=()=>{if(!voiceAudio.duration)return;const p=voiceAudio.currentTime/voiceAudio.duration;bars.forEach((bar,i)=>bar.classList.toggle('played',i/bars.length<=p));if(vdur){const r=Math.max(0,Math.ceil(voiceAudio.duration-voiceAudio.currentTime));vdur.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')}};
   voiceAudio.onended=()=>{setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));voiceAudio=null;voiceBtn=null;renderThread(false)};
-  voiceAudio.play().catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false)});
+  voiceAudio.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false)});
 });
 async function sendMsg(payload,onProg){
   const body=Object.assign({id:auth.id,token:auth.token,to:threadId},payload);
