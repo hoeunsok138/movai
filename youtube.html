@@ -64,7 +64,26 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 .thumb-sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
 .thumb-sizes button{margin:0;padding:10px 4px;font-size:13px;background:rgba(140,150,200,.22);color:inherit}
 .thumb-sizes button.on{background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);color:#fff}
+
 #thCanvas{width:100%;height:auto;border-radius:14px;display:block;background:#0a0e2c}
+#thGen{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;margin:12px 0;background:linear-gradient(135deg,#1e1b4b,#831843,#164e63);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;box-sizing:border-box;color:#fff}
+#thGen.hidden{display:none}
+#thGen:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.22) 50%,transparent 80%);background-size:200% 100%;animation:thShimmer 1.4s linear infinite}
+@keyframes thShimmer{from{background-position:180% 0}to{background-position:-80% 0}}
+.th-ring{position:relative;width:96px;height:96px;border-radius:50%;background:conic-gradient(#7c3aed,#ec4899,#22d3ee,#7c3aed);animation:thSpin 1.1s linear infinite;display:flex;align-items:center;justify-content:center;box-shadow:0 0 34px rgba(236,72,153,.65)}
+.th-ring:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#111335}
+.th-ring span{position:relative;font-size:30px;font-weight:900}
+@keyframes thSpin{to{transform:rotate(360deg)}}
+#thGenPct{position:relative;font-size:42px;font-weight:900;line-height:1;text-shadow:0 3px 14px rgba(0,0,0,.5)}
+#thGenTitle{position:relative;font-size:19px;font-weight:900}
+#thGenStep{position:relative;font-size:14px;opacity:.95}
+#thGenBarWrap{position:relative;width:min(88%,420px);height:14px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+#thGenBar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);transition:width .35s ease}
+#thGenTime{position:relative;font-size:13px;opacity:.9}
+.th-dots i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;margin:0 3px;animation:thDot 1s ease-in-out infinite}
+.th-dots i:nth-child(2){animation-delay:.18s}.th-dots i:nth-child(3){animation-delay:.36s}
+@keyframes thDot{0%,100%{transform:translateY(0);opacity:.45}50%{transform:translateY(-7px);opacity:1}}
+button:disabled{opacity:.55}
 @media(max-width:560px){.thumb-sizes{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <div class="wrap">
@@ -140,9 +159,18 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 <button data-size="4:5" onclick="thPick(this)">4:5<br><small>2880×3600</small></button>
 </div>
 <label style="display:block;margin-top:8px"><input type="checkbox" id="thOverlay" style="width:auto" checked> ដាក់អក្សរធំលើរូប</label>
-<button onclick="thGenerate()">✦ Muse AI បង្កើត Thumbnail</button>
+<button id="thGenBtn" onclick="thGenerate()">✦ Muse AI បង្កើត Thumbnail</button>
 <button class="ghost" onclick="thFallback()">បង្កើតបែប Canvas (បម្រុង)</button>
 <div id="thOut"></div>
+<div id="thGen" class="hidden" role="status" aria-live="polite">
+<div class="th-ring"><span>✦</span></div>
+<div id="thGenPct">0%</div>
+<div id="thGenTitle">Muse AI កំពុងបង្កើតរូប…</div>
+<div id="thGenStep">កំពុងរៀបចំប្រធានបទ</div>
+<div id="thGenBarWrap"><div id="thGenBar"></div></div>
+<div class="th-dots"><i></i><i></i><i></i></div>
+<div id="thGenTime">0 វិនាទី</div>
+</div>
 <canvas id="thCanvas" width="3840" height="2160" class="hidden"></canvas>
 <div id="thDl"></div>
 <p class="kh honest">ត្រង់ៗ Oun៖ រូប AI ដើមប្រហែល 1312×736 — Website ពង្រីកឲ្យដល់ទំហំ 4K ពេញ (3840×2160 សម្រាប់ 16:9) ពេល Download។ គ្មាន Logo ផ្សេងលើរូបទេ — Muse AI បង្កើតឲ្យ Oun សម្រាប់ War Teacher។ Free Thumbnail 10 រូប / ថ្ងៃ មិនបាច់ Sign in ទេ។</p>
@@ -569,7 +597,7 @@ function thFallback(){
  $('thOut').innerHTML='<div class="out">នេះជារូបបម្រុងបែប Canvas (មិនមែនរូប AI ទេ) ទំហំ '+TH_SIZES[thSize].w+'×'+TH_SIZES[thSize].h+'។ ចុចបង្កើត AI ខាងលើសម្រាប់រូបពិត។</div>';
 }
 async function thPoll(provider,jobId){
- for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,6000));
+ for(let i=0;i<40;i++){const el=$('thGenStep');if(el)el.textContent='Muse AI កំពុងបង្កើតរូប… រង់ចាំ '+(i+1);await new Promise(r=>setTimeout(r,6000));
   const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,jobId,brand:'war-teacher',isThumbnail:true,deviceId:thDevice()})});
   const j=await r.json().catch(()=>null);
   if(j&&j.ok&&(j.imageUrl||j.url))return j;
@@ -577,12 +605,41 @@ async function thPoll(provider,jobId){
  }
  throw new Error('រង់ចាំយូរពេក សាកម្តងទៀត');
 }
+
+let thGenTimer=null,thGenStart=0,thGenerating=false;
+function thGenShow(){
+ thGenerating=true;thGenStart=Date.now();
+ const g=$('thGen'),sz=TH_SIZES[thSize];
+ g.style.aspectRatio=sz.w+' / '+sz.h;g.style.maxHeight=thSize==='9:16'||thSize==='4:5'?'520px':'';
+ g.classList.remove('hidden');$('thCanvas').classList.add('hidden');$('thDl').innerHTML='';
+ const btn=$('thGenBtn');if(btn){btn.disabled=true;btn.textContent='✦ Muse AI កំពុងបង្កើត…'}
+ const steps=[[0,'កំពុងរៀបចំប្រធានបទ'],[12,'Muse AI កំពុងគូររូប…'],[38,'កំពុងដាក់ពន្លឺ និងពណ៌ឲ្យស្អាត…'],[62,'កំពុងធ្វើឲ្យរូបច្បាស់ខ្លាំង…'],[82,'ជិតរួចហើយ កំពុងពិនិត្យរូប…'],[93,'កំពុងបើករូប…']];
+ const tick=()=>{
+  const sec=Math.floor((Date.now()-thGenStart)/1000);
+  // smooth fake progress: fast at first, slow near 95%, never 100 until real image
+  let pct=Math.min(95,Math.round(95*(1-Math.exp(-sec/28))));
+  if(sec<2)pct=Math.max(pct,sec*6);
+  $('thGenPct').textContent=pct+'%';$('thGenBar').style.width=pct+'%';
+  $('thGenTime').textContent=sec+' វិនាទី • ទំហំ '+thSize+' '+sz.w+'×'+sz.h;
+  let st=steps[0][1];steps.forEach(([t,txt])=>{if(pct>=t)st=txt});$('thGenStep').textContent=st;
+ };
+ tick();clearInterval(thGenTimer);thGenTimer=setInterval(tick,250);
+ g.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function thGenDone(ok){
+ clearInterval(thGenTimer);thGenTimer=null;thGenerating=false;
+ const btn=$('thGenBtn');if(btn){btn.disabled=false;btn.textContent='✦ Muse AI បង្កើត Thumbnail'}
+ if(ok){$('thGenPct').textContent='100%';$('thGenBar').style.width='100%';$('thGenStep').textContent='រួចហើយ Oun ✅';
+  setTimeout(()=>$('thGen').classList.add('hidden'),650);}
+ else $('thGen').classList.add('hidden');
+}
 async function thGenerate(){
+ if(thGenerating)return;
  const topic=($('thTopic').value||$('topic').value||'').trim();
  if(!topic){$('thOut').innerHTML='<div class="out">សរសេរប្រធានបទសិន Oun។</div>';return}
  if(!$('thText').value.trim())$('thText').value=topic.replace(/[^\x00-\x7F]/g,'').trim().slice(0,32).toUpperCase()||'WAR TEACHER';
  const sz=TH_SIZES[thSize];
- $('thOut').innerHTML='<div class="out">✦ Muse AI កំពុងបង្កើតរូប '+thSize+'… ⏳ (អាចដល់ 1–2 នាទី)</div>';
+ $('thOut').innerHTML='';thGenShow();
  const prompt='YouTube thumbnail background for a war history explainer video about: '+topic+'. Dramatic cinematic scene, strong focal subject, vivid contrast, '+(thSize==='9:16'?'vertical composition':'wide composition')+', no text, no words, no letters, no gore, no blood, no bodies, highly detailed, sharp focus';
  try{
   const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),290000);
@@ -594,10 +651,11 @@ async function thGenerate(){
   let url=j.imageUrl||j.url;url=url.replace(/\/image\/upload\/l_fetch:[^/]+\//,'/image/upload/');if(/^https:\/\//.test(url))url='https://movai-proxy-wasr.onrender.com/api/yt/img-proxy?u='+encodeURIComponent(url);
   const img=new Image();img.crossOrigin='anonymous';
   await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(new Error('បើករូបមិនបាន'));img.src=url});
-  thImg=img;thDraw();
+  thImg=img;thGenDone(true);thDraw();
   const left=j.imgFree?(' នៅសល់ Free '+j.imgFree.left+'/'+j.imgFree.limit+' រូប'):'';
   $('thOut').innerHTML='<div class="out">✅ Muse AI បង្កើតរូបពិតរួចហើយ Oun ('+img.naturalWidth+'×'+img.naturalHeight+') ពង្រីកដល់ '+sz.w+'×'+sz.h+' ពេល Download។'+left+'</div>';
  }catch(e){
+  thGenDone(false);
   $('thOut').innerHTML='<div class="out">⚠️ បង្កើតរូប AI មិនបាន៖ '+esc(String(e&&e.message||e))+'\nសាកម្តងទៀត ឬចុចបង្កើតបែប Canvas បម្រុងខាងលើ។</div>';
  }
 }
