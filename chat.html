@@ -1599,7 +1599,7 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 <section id="profileView" class="hide">
 <div class="card" style="margin-top:18px;text-align:center">
 <div id="pfAv" style="display:flex;justify-content:center"></div>
-<label class="btn2 filePickBtn" id="pfAvBtn" for="pfAvFile" style="margin-top:10px">📷 ប្តូររូប Profile</label><div id="pfAvStatus" style="margin-top:8px;font-size:12.5px;font-weight:800;min-height:18px"></div>
+<label class="btn2 filePickBtn" id="pfAvBtn" for="pfAvFile" style="margin-top:10px">📷 ប្តូររូប Profile</label><div id="pfAvStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:13px;font-weight:900;min-height:20px;line-height:1.35"></div>
 <div style="margin-top:13px;font-weight:900;font-size:13.5px">✨ រូប Profile មានចលនា — ជ្រើស Effect</div>
 <div class="fxPick" id="pfFxPick"></div>
 <div style="color:var(--mut);font-size:11.5px;margin-top:6px">ចុច Effect ណាមួយ រូប Profile នឹងលេងចលនានោះគ្រប់កន្លែង (Chats · People · Story · Thread) — រក្សាទុកភ្លាម</div>
@@ -2014,7 +2014,7 @@ function saveAuth(a){auth=a;try{localStorage.setItem('movchat-auth',JSON.stringi
 function clearAuth(){auth=null;try{localStorage.removeItem('movchat-auth')}catch(e){}
   try{document.cookie='movchat_auth=; Max-Age=0; Path=/; SameSite=Lax'}catch(e){}mcIdbSet(null)}
 if(auth)saveAuth(auth); /* heal cookie/IndexedDB from whichever store survived */
-let S=null, view='home', threadId=null, suGender='', pfGender='', suAvatarData='', pfAvatarData='';
+let S=null, view='home', threadId=null, suGender='', pfGender='', suAvatarData='', pfAvatarData='';var pfAvBusy=false,pfAvStatusState={tx:'',color:''};
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 function toast(t,ms){const el=$('toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),ms||3200)}
@@ -2972,7 +2972,7 @@ $('pvSheet').addEventListener('click',e=>{if(e.target.id==='pvSheet')$('pvSheet'
 function renderProfile(){
   if(view!=='profile'||!S)return;
   const me=S.me;
-  if(!pfAvatarData)$('pfAv').innerHTML=avHTML(me,'lg'); /* pending photo preview: state render must not wipe it (Oun: photo not sticking) */
+  if(!pfAvatarData&&!pfAvBusy)$('pfAv').innerHTML=avHTML(me,'lg');{const _st=$('pfAvStatus');if(_st&&pfAvStatusState.tx){_st.textContent=pfAvStatusState.tx;_st.style.color=pfAvStatusState.color;_st.style.display='block'}} /* pending photo preview: state render must not wipe it (Oun: photo not sticking) */
   $('pfName').innerHTML=esc(me.name)+premBadge(me)+newBadge(me);$('pfCode').textContent=me.code;
   {const _lv=(S.wallet&&S.wallet.level)||me.levelInfo||null;const _el=$('pfLevel');
    if(_el&&_lv){_el.innerHTML='⭐ Lv.'+_lv.level+(_lv.max?' MAX 👑':'')+' · XP '+Number(_lv.xp||0).toLocaleString()+(_lv.max?'':' / '+Number(_lv.xpNext||0).toLocaleString()+' ទៅ Lv.'+(_lv.level+1))+'<div class="lvBar"><i style="width:'+Math.round((_lv.progress||0)*100)+'%"></i></div>'}
@@ -3013,15 +3013,19 @@ function renderFxPick(me){
   [...el.children].forEach(x=>x.classList.toggle('on',x.dataset.fx===cur));
 }
 let pfAvatarMime='image/jpeg';
-function pfAvStatus(tx,color){const el=$('pfAvStatus');if(el){el.textContent=tx||'';el.style.color=color||''}}
-$('pfAvFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  pfAvStatus('⏳ កំពុងអានរូប...','#facc15');
-  try{pfAvatarData=await imageToB64(f,512);pfAvatarMime='image/jpeg';
+function pfAvStatus(tx,color){pfAvStatusState={tx:tx||'',color:color||''};const el=$('pfAvStatus');if(el){el.textContent=pfAvStatusState.tx;el.style.color=pfAvStatusState.color;el.style.display='block'}}
+$('pfAvBtn').addEventListener('click',()=>{if(!pfAvBusy)pfAvStatus('⏳ កំពុងបើករូបភាព... ជ្រើសរូបមួយ','#facc15')});
+async function pfAvHandle(e){const input=e.target;const f=input.files&&input.files[0];
+  if(!f){pfAvStatus('❌ មិនបានទទួលរូបទេ — ចុចប្តូររូប Profile សាកម្ដងទៀត','#f87171');return}
+  if(pfAvBusy)return;pfAvBusy=true;
+  pfAvStatus('⏳ បានទទួលរូបហើយ កំពុងអានរូប 0%...','#facc15');
+  try{const u0=URL.createObjectURL(f);$('pfAv').innerHTML='<div class="av lg"><img src="'+u0+'"></div>'}catch(_){}
+  try{pfAvatarData=await Promise.race([imageToB64(f,512),new Promise((_,rej)=>setTimeout(()=>rej(new Error('អានរូបយឺត')),8000))]);pfAvatarMime='image/jpeg';pfAvStatus('⏳ អានរូបរួច កំពុងផ្ទុក 0%...','#facc15');
     $('pfAv').innerHTML='<div class="av lg"><img src="data:image/jpeg;base64,'+pfAvatarData+'"></div>';
   }catch(err){/* iPhone HEIC decode fail: send raw file, server converts */
     try{pfAvatarData=await fileToB64(f);pfAvatarMime=f.type||(/\.hei[cf]$/i.test(f.name||'')?'image/heic':'image/jpeg');
       const u=URL.createObjectURL(f);$('pfAv').innerHTML='<div class="av lg"><img src="'+u+'"></div>';
-    }catch(e2){pfAvStatus('❌ ប្តូររូប Profile មិនបាន: '+(err.message||err),'#f87171');toast('ប្តូររូប Profile មិនបាន: '+(err.message||err),6000);return}
+    }catch(e2){pfAvStatus('❌ ប្តូររូប Profile មិនបាន: '+(err.message||err),'#f87171');toast('ប្តូររូប Profile មិនបាន: '+(err.message||err),6000);pfAvBusy=false;try{input.value=''}catch(_){}return}
   }
   work(true,'កំពុងរក្សាទុករូប Profile...');
   let lastErr=null;
@@ -3034,8 +3038,10 @@ $('pfAvFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
     }catch(err){lastErr=err;if(attempt===0)pfAvStatus('⏳ សាកផ្ទុកម្ដងទៀត...','#facc15')}
   }
   if(lastErr){pfAvStatus('❌ រក្សាទុករូបមិនបាន: '+(lastErr.message||lastErr)+' — ចុចប្តូររូបសាកម្ដងទៀត','#f87171');toast('រក្សាទុករូបមិនបាន: '+(lastErr.message||lastErr),7000)}
-  work(false);
-};
+  work(false);pfAvBusy=false;try{input.value=''}catch(_){}
+}
+$('pfAvFile').addEventListener('change',pfAvHandle);
+$('pfAvFile').addEventListener('input',pfAvHandle);
 $('pfPwBtn').onclick=async()=>{
   const newPassword=$('pfPw').value,newPassword2=$('pfPw2').value;
   if(newPassword.length<4){toast('Password ត្រូវមានយ៉ាងតិច 4 តួ');return}
