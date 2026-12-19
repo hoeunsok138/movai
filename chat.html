@@ -2,7 +2,7 @@
 <html lang="km" data-theme="night">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>MovChat — ឆាតជាមួយមិត្ត</title>
 <meta name="description" content="ឆាត សំឡេង រូបភាព វីដេអូ Sticker ខលសំឡេង/វីដេអូ និង Story — Connect. Move. Together.">
 <link rel="canonical" href="https://movai-78r6.onrender.com/chat.html">
@@ -823,6 +823,24 @@ html,body{background:#160833!important;overscroll-behavior:none}
 body{min-height:100dvh}
 body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 3px);background:#160833;z-index:39;pointer-events:none}
 .tabs{bottom:0!important;margin:0!important;border-bottom:0!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,#2b145c,#160833)!important;box-shadow:0 30px 0 #160833,0 -16px 44px rgba(8,2,28,.5)!important}
+<style>/* MovChat thread hard viewport fit: never wider than phone, no right cut */
+html,body{width:100%;max-width:100vw;overflow-x:hidden}
+*,*::before,*::after{box-sizing:border-box}
+#threadView{left:0!important;right:0!important;width:100vw!important;max-width:100vw!important;overflow:hidden!important;touch-action:pan-y}
+#threadView>*{min-width:0;max-width:100vw}
+#threadView .thead{width:100%;max-width:100vw;min-width:0;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top))}
+#threadView .thead>div{min-width:0}
+#thName,#thPres{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+#threadView .callbtns{flex:0 1 auto;min-width:0}
+#threadView .msgs{width:100%!important;max-width:100vw!important;min-width:0;overflow-x:hidden!important;touch-action:pan-y}
+#threadView .msgrow{width:100%;max-width:100%;min-width:0;overflow:hidden}
+#threadView .msg{max-width:min(82%,calc(100vw - 58px))!important;min-width:0;overflow-wrap:anywhere}
+#threadView .msg.voiceMsg{width:min(332px,calc(100vw - 58px))!important;max-width:calc(100vw - 58px)!important}
+#threadView .msg img,#threadView .msg video{max-width:100%!important;height:auto}
+#threadView .composer{width:100%;max-width:100vw;overflow:hidden!important}
+#threadView .crow{width:100%!important;max-width:100%!important;min-width:0;overflow:hidden!important}
+#threadView .cinput{min-width:0!important}
+@media(max-width:380px){#thName,#thPres{max-width:34vw}#threadView .msg{max-width:calc(100vw - 48px)!important}#threadView .msg.voiceMsg{width:calc(100vw - 48px)!important;max-width:calc(100vw - 48px)!important}}
 </style></head>
 <body>
 <header><div class="hbar">
@@ -1336,8 +1354,8 @@ $('ringUpFile').addEventListener('change',async e=>{
   }catch(err){work(false);toast(err.message)}
 });
 /* presence: green online, gray + seconds counting since last seen */
-const ONLINE_MS=45000; /* grace for iOS timer throttling: heartbeat 4s, state 4s */
-function isOnline(u){return u&&u.lastSeen&&(nowMs()-u.lastSeen<ONLINE_MS)}
+const ONLINE_MS=90000; /* grace for iOS timer throttling: heartbeat 4s, state 4s */
+function isOnline(u){return !!(u&&(u.online||(u.lastSeen&&nowMs()-u.lastSeen<ONLINE_MS)))}
 function presText(u){
   if(!u||!u.lastSeen)return 'Offline';
   if(isOnline(u))return 'Active now';
@@ -1514,8 +1532,8 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
    throttles background timers itself, and gating made presence fall off
    and invites arrive after they expired. Wake hooks poll immediately. */
 function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
-setInterval(()=>{if(auth)loadState()},4000);
-setInterval(beat,4000);
+setInterval(()=>{if(auth)loadState()},3000);
+setInterval(beat,3000);beat();
 function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
 addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEventListener('online',wakePoll);
@@ -1627,7 +1645,7 @@ $('svViews').onclick=svOpenPeople;
 $('svSheetClose').onclick=()=>{$('svSheet').classList.add('hide');showStory()};
 $('storyMedia').addEventListener('click',e=>{if(e.target.tagName==='VIDEO')return;const r=$('storyView').getBoundingClientRect();if(e.clientX<r.left+r.width*0.35){svIdx=Math.max(0,svIdx-1)}else{svIdx++;if(svIdx>=svList.length){closeStory();return}}showStory()});
 /* ---------- chat list ---------- */
-function lastMsgWith(uid){const ms=(S.messages||[]).filter(m=>m.from===uid||m.to===uid);return ms[ms.length-1]||null}
+function lastMsgWith(uid){let best=null;for(const m of (S.messages||[])){if((m.from===uid||m.to===uid)&&(!best||Number(m.at)>Number(best.at)))best=m}return best}
 function msgPreview(m){
   if(!m)return 'ចាប់ផ្តើមឆាត...';
   const pre=m.from===S.me.id?'អ្នក: ':'';
@@ -1653,7 +1671,7 @@ function renderChats(){
   if(!friends.length){
     $('chatList').innerHTML='<div class="empty">មិនទាន់មានមិត្តនៅឡើយទេ 💜<br>ចុច <b>👥 People</b> ខាងក្រោម ដើម្បី Add Friend<br>ឬឲ្យ Code របស់អ្នក <b>'+esc(S.me.code)+'</b> ទៅមិត្ត</div>';return;
   }
-  friends.sort((a,b)=>{const la=lastMsgWith(a.id),lb=lastMsgWith(b.id);return (lb?lb.at:b.lastSeen)-(la?la.at:a.lastSeen)});
+  friends.sort((a,b)=>{const la=lastMsgWith(a.id),lb=lastMsgWith(b.id);const ta=la?Number(la.at)||0:0,tb=lb?Number(lb.at)||0:0;if(tb!==ta)return tb-ta;const ua=(S.messages||[]).filter(x=>x.from===a.id&&x.to===S.me.id&&!x.read).length,ub=(S.messages||[]).filter(x=>x.from===b.id&&x.to===S.me.id&&!x.read).length;return ub-ua}); /* newest message chat rises to top */
   $('chatList').innerHTML=friends.map(u=>{
     const m=lastMsgWith(u.id);
     const un=(S.messages||[]).filter(x=>x.from===u.id&&x.to===S.me.id&&!x.read).length;
@@ -1772,7 +1790,7 @@ $('installBtn1').onclick=doInstall;$('installBtn2').onclick=doInstall;
 <script>
 /* ---------- thread ---------- */
 function openThread(uid){
-  threadId=uid;$('threadView').classList.remove('hide');
+  threadId=uid;window.scrollTo(0,0);document.documentElement.scrollLeft=0;document.body.scrollLeft=0;$('threadView').classList.remove('hide');try{pollCalls(true)}catch(e){}
   renderThread(true);loadState(true);
   api('/api/movchat/read',{id:auth.id,token:auth.token,with:uid}).then(()=>loadState()).catch(()=>{});
 }
@@ -2382,7 +2400,7 @@ async function onSignal(x){
   if(x.type==='invite'){
     if(call&&x.callId===call.id)return; /* caller re-invite of the same call: not busy */
     if(call){const keep=call;call={id:x.callId,kind:x.kind};await sig(x.from,'busy',null);call=keep;return}
-    if(nowMs()-x.at>75000)return;
+    if(nowMs()-x.at>150000)return;
     const u=userById(x.from);
     call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind,state:'ringing',offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[]};
     startRingAlert();
@@ -2411,7 +2429,7 @@ async function pollCalls(force){
   }catch(e){}
   finally{if(gen===_cpGen)callPollBusy=false}
 }
-setInterval(pollCalls,1000); /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
+setInterval(pollCalls,1000);pollCalls(true); /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
 setInterval(()=>{if(call&&call.state==='connected')callUI()},1000);
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
