@@ -1436,6 +1436,24 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 .lvToolBar .lvBtn.wide{height:32px;padding:0 8px;font-size:10.5px}
 .lvToolBar .lvInp{flex:1 1 88px;height:32px;font-size:12px;padding:7px 10px}
 @media(max-width:380px){.lvStage{height:clamp(84px,16dvh,118px)}.lvSeat .ring{width:32px;height:32px}.lvSeats{gap:12px 3px!important;padding:15px 8px 4px!important}.lvAudience{gap:10px!important}}
+
+/* Live top viewers (Oun): viewers at TOP, only 4 avatars +N, tap = all
+   viewers sheet; X close at top RIGHT; clean compact top bar. */
+.lvTop .ttl{display:none}
+#lvTopViewers{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 8px 3px 5px;color:#fff;cursor:pointer;flex:none}
+#lvTopViewers .tvAvs{display:flex}
+#lvTopViewers .tvAvs .avwrap{width:22px;height:22px;margin-left:-6px;border:1.5px solid #2a1456;border-radius:50%}
+#lvTopViewers .tvAvs .avwrap:first-child{margin-left:0}
+#lvTopViewers .av{width:22px;height:22px}
+#lvTopViewers .frameImgWrap{inset:-24%;width:148%;height:148%}
+#lvTopViewers .frameBadge,#lvTopViewers .dot{display:none}
+#lvTopViewers .tvN{font-size:10px;font-weight:900;white-space:nowrap}
+#lvClose{margin-left:auto;flex:none}
+.lvAudience{display:none!important}
+.lvViewerRow{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.1);font-size:13px}
+.lvViewerRow .av{width:34px;height:34px}
+.lvViewerRow .frameImgWrap{inset:-30%;width:160%;height:160%}
+.lvViewerRow .frameBadge{display:none}
 @media(prefers-reduced-motion:reduce){.frameOrn .ornSpin,.frameOrn .ornSpinR,.frameOrn .ornFloat,.frameOrn .ornPulse,.frameOrn .ornFlapL,.frameOrn .ornFlapR,.frameOrn .ornBob,.frameOrn .ornFlick,.frameOrn .ornTw,.frameOrn .ornSway,.frameOrn .ornRise,.frameOrn .ornBeat,.frameOrn .ornSwayD,.avwrap[class*="frame-"]::after,.lvEnter{animation:none!important}}
 </style>
 
@@ -1587,7 +1605,7 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 
 <!-- LIVE ROOM (Oun 2026-12-20, Bigo-style) -->
 <div id="liveView" class="hide">
-<div class="lvTop"><span class="lvPill red" id="lvLivePill">🔴 LIVE</span><div class="ttl" id="lvTitle">MovChat Live</div><span class="lvPill" id="lvViewers">👁 0</span><span class="lvPill" id="lvHearts">❤️ 0</span><button class="lvPill" id="lvCoins" title="Wallet កាត">🃏 0</button><button class="lvX" id="lvClose" aria-label="បិទ">✕</button></div>
+<div class="lvTop"><span class="lvPill red" id="lvLivePill">🔴 LIVE</span><div class="ttl" id="lvTitle">MovChat Live</div><button id="lvTopViewers" title="អ្នកមើលទាំងអស់"><span class="tvAvs" id="lvTopAvs"></span><span class="tvN" id="lvViewers">👁 0</span></button><span class="lvPill" id="lvHearts">❤️ 0</span><button class="lvPill" id="lvCoins" title="Wallet កាត">🃏 0</button><button class="lvX" id="lvClose" aria-label="បិទ">✕</button></div>
 <div class="lvBody" id="lvLobby">
 <div class="lvCard"><h3>🔴 ចាប់ផ្តើម Live របស់អ្នក</h3>
 <input class="lvInp" id="lvNewTitle" maxlength="80" placeholder="ចំណងជើង Live (ឧ. ច្រៀងជាមួយគ្នា 🎤)">
@@ -1618,7 +1636,7 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 <button class="lvBtn wide hide" id="lvPkBtn">⚔️ PK</button><button class="lvBtn wide hide" id="lvBotBtn" title="Bot អ្នកមើល">🤖 Bot</button>
 </div>
 </div>
-<div class="lvSheet hide" id="lvGiftSheet"></div><div class="lvSheet hide" id="lvSeatSheet"></div><div class="lvSheet hide" id="lvBotSheet"></div>
+<div class="lvSheet hide" id="lvViewerSheet"></div><div class="lvSheet hide" id="lvGiftSheet"></div><div class="lvSheet hide" id="lvSeatSheet"></div><div class="lvSheet hide" id="lvBotSheet"></div>
 <div class="lvSheet hide" id="lvMusicSheet"></div>
 <input type="file" id="lvMusicFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" multiple class="filePickInput">
 <audio id="lvMusicAudio" preload="auto" playsinline></audio><audio id="lvMusicPreload" preload="auto" playsinline style="display:none"></audio>
@@ -3666,6 +3684,11 @@ async function lvLoadList(){
 }
 function lvCoinsUI(){$('lvCoins').textContent='🃏 '+Number(LV.cards||0).toLocaleString()+(LV.receivedCards?' · 💰 '+Number(LV.receivedCards).toLocaleString():'')}
 $('lvCoins').onclick=openWallet;$('lvWalletLobby').onclick=openWallet;
+$('lvTopViewers').onclick=()=>{const r=LV.room;if(!r)return;
+  $('lvViewerSheet').innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">👁 អ្នកមើលទាំងអស់ ('+r.members.length+')</b><button class="lvX" id="lvViewerX">✕</button></div>'
+  +r.members.map(m=>'<div class="lvViewerRow">'+avHTML(m)+'<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>'+esc(m.name)+'</b>'+(m.bot?'<span class="botBadge">🤖 BOT</span>':'')+'</span><span style="font-size:11px;font-weight:900;color:#fde68a">'+(m.host?'👑 Host':m.seat>0?'🎤 កៅអី '+m.seat:'👁 មើល')+' · Lv.'+(m.level||1)+'</span></div>').join('');
+  $('lvViewerSheet').classList.remove('hide');
+  $('lvViewerX').onclick=()=>$('lvViewerSheet').classList.add('hide');};
 $('lvRoomList').addEventListener('click',async e=>{const b=e.target.closest('[data-lvjoin]');if(!b)return;
   try{const r=await api('/api/movchat/live',{id:auth.id,token:auth.token,action:'join',roomId:b.dataset.lvjoin},10000);
   if(!r.ok){toast(r.error||'ចូលបន្ទប់មិនបាន');lvLoadList();return}
@@ -3718,7 +3741,10 @@ function lvRender(){
   const r=LV.room;if(!r)return;const me=lvMe();
   lvEntranceCheck(r);
   $('lvTitle').textContent=r.title;
-  $('lvViewers').textContent='👁 '+r.members.length+(r.botCount?' (🤖'+r.botCount+')':'')+' · 🎁 '+Number(r.giftsTotal||0).toLocaleString();$('lvHearts').textContent='❤️ '+Number(r.hearts||0).toLocaleString();
+  $('lvViewers').textContent='👁 '+r.members.length+(r.members.length>4?' +'+(r.members.length-4):'');
+  const tvSig=r.members.slice(0,4).map(m=>m.id+':'+(m.avatarFrame||'')).join('|')+'#'+r.members.length;
+  if(tvSig!==LV.tvSig){LV.tvSig=tvSig;$('lvTopAvs').innerHTML=r.members.slice(0,4).map(m=>avHTML(m)).join('')}
+  $('lvHearts').textContent='❤️ '+Number(r.hearts||0).toLocaleString();
   lvCoinsUI();lvYtApply(r.yt);lvMusicApply(r.music);
   /* PK bar */
   const pk=r.pk,pkEl=$('lvPk');
