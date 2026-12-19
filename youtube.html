@@ -66,6 +66,13 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 @keyframes arrGlow{0%,100%{box-shadow:0 10px 26px rgba(236,72,153,.45)}50%{box-shadow:0 12px 40px rgba(34,211,238,.75)}}
 .arrange-note{font-size:13px;font-weight:700;opacity:.95;margin:2px 0 8px}
 body.day .arrange-btn{border-color:#fff;color:#fff}
+.audit-panel{border:2px solid rgba(34,211,238,.65);border-radius:18px;padding:14px;margin:12px 0;background:linear-gradient(160deg,rgba(8,145,178,.20),rgba(124,58,237,.18),rgba(236,72,153,.14))}
+body.day .audit-panel{background:linear-gradient(160deg,rgba(103,232,249,.35),rgba(167,139,250,.28),rgba(244,114,182,.22))}
+.rank-big{font-size:44px;font-weight:900;line-height:1}
+.audit-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:rgba(140,150,200,.15);border-radius:14px;padding:11px;margin:8px 0}
+.audit-row button{flex:none;padding:9px 13px;font-size:13px;margin:0}
+.boost-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.boost-grid button{margin:0;padding:13px 8px;font-size:14px}
 .thumb-sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
 .thumb-sizes button{margin:0;padding:10px 4px;font-size:13px;background:rgba(140,150,200,.22);color:inherit}
 .thumb-sizes button.on{background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);color:#fff}
@@ -121,6 +128,9 @@ button:disabled{opacity:.55}
 <button onclick="connectChannel()">ភ្ជាប់ Channel + ទាញទិន្នន័យពិត</button>
 <button class="ghost" onclick="markConnected()">រក្សាទុក Gmail + បើក Auto</button>
 <div id="chanOut"></div>
+<button class="arrange-btn" onclick="auditChannel()">👁 មើល Channel — Muse ពិនិត្យកន្លែងខុស/ខូច + ធ្វើឲ្យ Rank ខ្ពស់</button>
+<p class="arrange-note">មើល Channel មិនមែនមើល Video ទេ Oun — Muse ពិនិត្យ About • Logo • Subs • Videos • Title • Thumbnail • ម៉ោងផុស • គោលការណ៍ ហើយរៀបចំកន្លែងខូចឲ្យ</p>
+<div id="auditPanel"></div>
 <h3>My Channels <span class="kh">Channel របស់ខ្ញុំ (Free 2)</span></h3>
 <div id="chanList"></div>
 <h3>Add More Channels <span class="kh">បន្ថែម Channel លើស 2 ត្រូវបង់លុយ</span></h3>
@@ -130,7 +140,7 @@ button:disabled{opacity:.55}
 <div class="price-card"><span>Pro</span><b>$4.99<span style="font-size:13px">/ខែ</span></b><span class="kh">ដល់ 10 Channels<br>គ្រប់មុខងារ</span><br><button class="ghost" onclick="buyPlan('Pro $4.99/ខែ (10 Channels)')">ទិញ Pro</button></div>
 </div>
 <p class="kh honest" id="planState">ចុចទិញ រួចប្រាប់ Muse ក្នុងឆាត — Muse ផ្ញើ KHQR ឲ្យបង់ និងបើកឲ្យភ្លាមក្រោយបង់។ មិនទាន់បង់ មិនបើកទេ (មិនក្លែងក្លាយ)។</p>
-<a href="https://www.youtube.com/@TheWarTeacher" target="_blank" rel="noopener"><button class="ghost">បើក Channel</button></a>
+<button class="ghost" onclick="auditChannel()">👁 មើល Channel ពិនិត្យ + រៀបចំ</button> <a href="https://www.youtube.com/@TheWarTeacher" target="_blank" rel="noopener"><button class="ghost">បើកក្នុង YouTube ↗</button></a>
 <p id="connState" class="kh"></p>
 <div id="autoToggles">
 <label style="display:block;margin-top:8px"><input type="checkbox" id="autoPostT" style="width:auto" onchange="saveAuto()"> 🤖 Auto ផុសតាមម៉ោងកំណត់</label>
@@ -540,7 +550,8 @@ function renderChannel(c){
  +'<div class="chan-stats"><div><b>'+esc(c.subscribers||'—')+'</b><span class="kh">Subscribers</span></div><div><b>'+esc(c.videos||'—')+'</b><span class="kh">Videos</span></div><div><b>'+esc(c.views||'—')+'</b><span class="kh">Total Views</span></div></div>'
  +'<h3>About</h3><div class="out">'+esc(c.description||'គ្មាន About ទេ')+'</div>'
  +'<button class="ghost" onclick="aiCheckAbout()">✦ Muse ពិនិត្យ About ត្រឹមត្រូវអត់ + សរសេរឲ្យថ្មី</button>'
- +'<a href="'+esc(c.url)+'" target="_blank" rel="noopener"><button>បើក Channel ក្នុង YouTube</button></a>'
+ +'<button class="arrange-btn" onclick="auditChannel()">👁 មើល Channel — ពិនិត្យកន្លែងខុស/ខូច + Rank</button>'
+ +'<a href="'+esc(c.url)+'" target="_blank" rel="noopener"><button class="ghost">បើកក្នុង YouTube ↗</button></a>'
  +embed+(vids?'<h3>Latest Videos</h3>'+vids:'')
  +'<p class="kh honest">ទិន្នន័យពិតពី YouTube • '+esc(c.fetchedAt||'')+'</p>';
  const n=parseInt(String(c.subscribers||'').replace(/[^0-9]/g,''),10);
@@ -584,6 +595,51 @@ function museHelp(q){askTop(q)}
 
 ['askTop','ask'].forEach(id=>{$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askTop($(id).value)}})});
 
+
+
+/* ---- Muse Channel Audit: view channel = inspect broken/wrong + boost rank ---- */
+async function auditChannel(){
+ const panel=$('auditPanel');
+ panel.innerHTML='<div class="audit-panel"><div class="out">✦ Muse កំពុងពិនិត្យ Channel ទាំងអស់… ⏳</div></div>';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
+ if(!getChannels().length){try{await connectChannel()}catch(e){}}
+ const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
+ const rows=[];let score=0,max=0;
+ const add=(pts,ok,title,detail,fixLabel,fixFn)=>{max+=pts;if(ok)score+=pts;rows.push({ok,title,detail,fixLabel,fixFn})};
+ const subs=c?parseInt(String(c.subscribers||'').replace(/[^0-9]/g,''),10):NaN;
+ const vids=c?parseInt(String(c.videos||'').replace(/[^0-9]/g,''),10):NaN;
+ const about=(c&&c.description)||'';
+ const latest=c&&c.latestVideos&&c.latestVideos[0];
+ add(15,!!(c&&c.avatar),'Logo Channel',c&&c.avatar?'មាន Logo ពិត ✓':'គ្មាន Logo — អ្នកមើលមិនចាំ Channel','រៀបចំ Channel',"arrangeChannel('arrangeChanOut')");
+ add(10,!!(c&&c.banner),'Banner Channel',c&&c.banner?'មាន Banner ✓':'គ្មាន Banner — Channel មើលទៅទទេ','រៀបចំ Channel',"arrangeChannel('arrangeChanOut')");
+ add(15,about.length>=120,'About',about?('មាន '+about.length+' អក្សរ'+(about.length>=120?' ✓':' — ខ្លីពេក ត្រូវសរសេរឲ្យវែង ច្បាស់')):'គ្មាន About ទេ — ខូច','Muse សរសេរ About ថ្មី','aiCheckAbout()');
+ add(10,/subscribe/i.test(about),'About មាន Subscribe call',/subscribe/i.test(about)?'មាន ✓':'គ្មានពាក្យ Subscribe — បាត់អ្នកតាមដាន','កែ About','aiCheckAbout()');
+ add(15,!isNaN(subs)&&subs>=100,'Subscribers',isNaN(subs)?'មិនដឹងចំនួន':(subs+' Subs — គោលដៅ 1,000 នៅខ្វះ '+Math.max(0,1000-subs)),'រៀបចំ Goals','arrangeGoals()');
+ add(15,!isNaN(vids)&&vids>=4,'ចំនួន Videos',isNaN(vids)?'មិនដឹងចំនួន':(vids+' Videos — ផុសរាល់សប្តាហ៍ឲ្យដល់ 4+ ទើប Rank ឡើង'),'រៀបចំ Video បន្ទាប់','arrangeCreate()');
+ add(10,!!(latest&&latest.title&&latest.title.length>=30&&latest.title.length<=70),'Title Video ចុងក្រោយ',latest?('"'+latest.title+'" ('+latest.title.length+' អក្សរ)'):'គ្មាន Video','ធ្វើ Title ឲ្យ Rank','arrangeCreate()');
+ add(10,!!(latest&&latest.thumbnail),'Thumbnail Video ចុងក្រោយ',latest&&latest.thumbnail?'មាន Thumbnail ✓':'គ្មាន Thumbnail — គ្មានអ្នកចុចមើល','ធ្វើ Thumbnail 4K',"goTab('thumb');arrangeThumb()");
+ const sched=store.get('schedules',[]);const auto=store.get('autoWork',{});
+ add(10,sched.length>0&&!!auto.post,'ម៉ោងផុស + Auto Post',sched.length?('មាន Schedule '+sched.length+' • Auto '+(auto.post?'បើក ✓':'បិទ — ខូច')):'គ្មាន Schedule — ផុសមិនទៀង Rank ធ្លាក់','រៀបចំម៉ោង + Auto',"goTab('schedule');arrangeSchedule()");
+ const pkgScore=$('ckTitle').value.trim()?check():0;
+ add(10,pkgScore>=80,'គោលការណ៍ + Error Checker',pkgScore?('ពិន្ទុ Package '+pkgScore+'/100'+(pkgScore>=80?' ✓':' — មានកំហុសត្រូវកែ')):'មិនទាន់ពិនិត្យ Package','ពិនិត្យ + កែ',"goTab('policies');arrangePolicies()");
+ const rank=max?Math.round(score/max*100):0;
+ const broken=rows.filter(r=>!r.ok);
+ const rankWord=rank>=80?'🟢 Rank ខ្ពស់':rank>=55?'🟡 Rank មធ្យម — កែខាងក្រោមឲ្យខ្ពស់ទៀត':'🔴 Rank ទាប — កែឥឡូវនេះ Oun';
+ panel.innerHTML='<div class="audit-panel"><h3>✦ Muse ពិនិត្យ Channel'+(c?' — '+esc(c.name)+' '+esc(c.handle||''):'')+'</h3>'
+ +'<div class="rank-big">'+rank+'<span style="font-size:20px">/100</span></div><p class="shield">'+rankWord+'</p>'
+ +'<div class="bar"><i style="width:'+rank+'%"></i></div>'
+ +'<p class="kh">'+(broken.length?'រកឃើញកន្លែងខុស/ខូច <b>'+broken.length+'</b> កន្លែង — ចុចប៊ូតុងកែ Muse រៀបចំឲ្យភ្លាម៖':'គ្រប់យ៉ាងល្អ ✓ គ្មានកន្លែងខូចទេ')+'</p>'
+ +rows.map(r=>'<div class="audit-row"><span>'+(r.ok?'✅':'❌')+' <b>'+esc(r.title)+'</b><br><small>'+esc(r.detail)+'</small></span>'+(r.ok?'':'<button onclick="'+r.fixFn+'">'+esc(r.fixLabel)+'</button>')+'</div>').join('')
+ +'<h3>🚀 ធ្វើឲ្យ Video Rank ខ្ពស់ខ្លាំង</h3><div class="boost-grid">'
+ +'<button onclick="arrangeCreate()">✦ Title Rank ខ្ពស់</button>'
+ +'<button onclick="goTab(\'thumb\');arrangeThumb()">✦ Thumbnail ទាក់ទាញចុច</button>'
+ +'<button onclick="goTab(\'schedule\');arrangeSchedule()">✦ ម៉ោងផុសល្អបំផុត</button>'
+ +'<button onclick="arrangeChannel(\'arrangeChanOut\')">✦ រៀបចំទាំងអស់</button></div>'
+ +'<div id="auditLive"></div></div>';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
+ arrangeLive('ពិនិត្យ Channel War Teacher ឲ្យខ្ញុំ។ ពិន្ទុ Rank Website គណនា '+rank+'/100។ កន្លែងខុស/ខូច៖ '+(broken.length?broken.map(r=>r.title+' ('+r.detail+')').join('; '):'គ្មាន')+'។ ទិន្នន័យពិត៖ '+(c?(c.name+' '+c.handle+', Subs '+c.subscribers+', Videos '+c.videos+', About: "'+about+'"'):'គ្មាន')+'។ ប្រាប់ខ្ញុំជំហានកែតាមលំដាប់សំខាន់បំផុត ឲ្យ Video Rank ខ្ពស់ខ្លាំង និងអ្នកមើលច្រើន។ ខ្លី ច្បាស់ ជាខ្មែរ។','auditLive',
+  ['ពិនិត្យ About • Logo • Banner • Subs • Videos • Title • Thumbnail • ម៉ោងផុស • គោលការណ៍ រួច','ពិន្ទុ Rank៖ '+rank+'/100','កន្លែងខុស/ខូច៖ '+broken.length+' កន្លែង មានប៊ូតុងកែគ្រប់មួយ']);
+}
 
 /* ---- Muse AI Arrange: tap = does the work immediately, then live answer ---- */
 async function arrangeLive(q,outId,checklist){
