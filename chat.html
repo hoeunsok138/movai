@@ -127,6 +127,12 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 #storyView{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
 #storyMedia{flex:1;display:grid;place-items:center;overflow:hidden}
 #storyMedia img,#storyMedia video{max-width:100%;max-height:100%;object-fit:contain}
+.svFoot{display:flex;align-items:center;gap:8px;padding:8px 12px calc(12px + env(safe-area-inset-bottom));color:#fff}
+.svBtn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.13);color:#fff;border-radius:999px;padding:8px 13px;font-weight:900;font-size:13px;backdrop-filter:blur(8px)}
+.svBtn .heart{font-size:19px;line-height:1;color:#fff;transition:.18s}.svBtn.liked .heart{color:#fb2c7d;transform:scale(1.22);text-shadow:0 0 14px rgba(251,44,125,.9)}
+.svSheet{position:absolute;left:0;right:0;bottom:0;max-height:72%;overflow:auto;background:rgba(24,8,48,.97);border-top:1px solid rgba(255,255,255,.22);border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));color:#fff;z-index:3}
+.svSheet h3{margin:4px 0 10px;font-size:16px}.svPerson{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.1)}
+.svPerson .avwrap{padding:1.5px}.svPerson .av{width:34px;height:34px}.svPerson small{opacity:.7;display:block}
 .sbar{display:flex;gap:5px;padding:calc(12px + env(safe-area-inset-top)) 12px 8px}
 .sbar i{flex:1;height:3.5px;border-radius:4px;background:rgba(255,255,255,.35);overflow:hidden;position:relative}
 .sbar i b{position:absolute;inset:0;width:0;background:#fff;border-radius:4px}
@@ -959,7 +965,9 @@ h1{font-size:16px}.sub{display:none}
 <button class="iconbtn" id="svClose" style="background:rgba(255,255,255,.15);color:#fff;border:0">✕</button>
 </div>
 <div id="storyMedia"></div>
-<div id="svCaption" style="color:#fff;text-align:center;padding:12px 18px calc(16px + env(safe-area-inset-bottom));font-size:15px"></div>
+<div id="svCaption" style="color:#fff;text-align:center;padding:8px 18px 2px;font-size:15px"></div>
+<div class="svFoot"><button class="svBtn" id="svLike"><span class="heart">♥</span><span id="svLikeCount">0</span></button><button class="svBtn" id="svViews">👁 <span id="svViewCount">0</span> Views</button><span id="svOwnerHint" style="font-size:11.5px;opacity:.8"></span></div>
+<div id="svSheet" class="svSheet hide"><div style="display:flex;align-items:center"><h3 style="flex:1">👁 អ្នកមើល Story របស់ខ្ញុំ</h3><button class="iconbtn" id="svSheetClose" style="background:rgba(255,255,255,.15);color:#fff;border:0">✕</button></div><div id="svPeople"></div></div>
 </div>
 <input type="file" id="storyFile" accept="image/*,video/*" class="hide">
 
@@ -1243,12 +1251,31 @@ function openStory(uid){
   svList=(storiesByUser()[uid]||[]).slice();if(!svList.length){if(uid===S.me.id)pickStory();return}
   svIdx=0;$('storyView').classList.remove('hide');showStory();
 }
+function svSyncCounts(s){
+  $('svLikeCount').textContent=s.likeCount||0;$('svViewCount').textContent=s.viewCount||0;
+  $('svLike').classList.toggle('liked',!!s.likedByMe);
+  const own=s.userId===S.me.id;
+  $('svOwnerHint').textContent=own?'ចុច Views មើលអ្នកមើល + អ្នកចុចបេះដូង':'ចុចបេះដូងឲ្យ Story នេះ';
+}
+function svApply(r){
+  const s=svList[svIdx];if(!s||!r||!r.ok)return;
+  s.viewCount=r.viewCount;s.likeCount=r.likeCount;s.likedByMe=r.likedByMe;
+  if(r.viewers)s.viewers=r.viewers;if(r.likers)s.likers=r.likers;
+  const inS=(S.stories||[]).find(x=>x.id===s.id);if(inS)Object.assign(inS,{viewCount:s.viewCount,likeCount:s.likeCount,likedByMe:s.likedByMe,viewers:s.viewers,likers:s.likers});
+  svSyncCounts(s);
+}
+async function svMarkView(s){
+  if(!s||s.userId===S.me.id||s._viewSent)return;s._viewSent=true;
+  try{svApply(await api('/api/movchat/story-view',{id:auth.id,token:auth.token,storyId:s.id}))}catch(e){}
+}
 function showStory(){
   const s=svList[svIdx];if(!s){closeStory();return}
   const u=userById(s.userId);
-  $('storyBars').innerHTML=svList.map((_,i)=>'<i><b style="width:'+(i<svIdx?100:0)+'%"></b></i>').join('');
+  $('svSheet').classList.add('hide');
+  $('storyBars').innerHTML=svList.map((_,i)=>'<i><b style="width:'+(i<svIdx?100:0)+'%\"></b></i>').join('');
   $('svAv').innerHTML=avHTML(u,'sm');$('svName').innerHTML=u?esc(u.name)+premBadge(u):'';
   $('svTime').textContent=fmtDay(s.at);$('svCaption').textContent=s.caption||'';
+  svSyncCounts(s);svMarkView(s);
   $('storyMedia').innerHTML=s.kind==='video'
     ?'<video src="'+esc(s.url)+'" autoplay playsinline controls></video>'
     :'<img src="'+esc(s.url)+'">';
@@ -1257,8 +1284,26 @@ function showStory(){
   requestAnimationFrame(()=>{bar.style.transition='width 5s linear';bar.style.width='100%'});
   svTimer=setTimeout(()=>{svIdx++;if(svIdx>=svList.length)closeStory();else showStory()},5200);
 }
-function closeStory(){$('storyView').classList.add('hide');$('storyMedia').innerHTML='';clearTimeout(svTimer)}
+function closeStory(){$('storyView').classList.add('hide');$('svSheet').classList.add('hide');$('storyMedia').innerHTML='';clearTimeout(svTimer)}
 $('svClose').onclick=closeStory;
+$('svLike').onclick=async()=>{
+  const s=svList[svIdx];if(!s)return;
+  if(s.userId===S.me.id){svOpenPeople();return}
+  s.likedByMe=!s.likedByMe;s.likeCount=Math.max(0,(s.likeCount||0)+(s.likedByMe?1:-1));svSyncCounts(s);
+  try{const r=await api('/api/movchat/story-like',{id:auth.id,token:auth.token,storyId:s.id});if(r&&r.ok)svApply(r);else toast((r&&r.error)||'Like មិនបានទេ')}catch(e){toast('Like មិនបានទេ — ពិនិត្យ Internet')}
+};
+function svOpenPeople(){
+  const s=svList[svIdx];if(!s)return;
+  if(s.userId!==S.me.id){toast('👁 '+(s.viewCount||0)+' Views · ♥ '+(s.likeCount||0));return}
+  clearTimeout(svTimer);
+  const viewers=s.viewers||[],likers=s.likers||[];
+  const row=(x,heart)=>'<div class="svPerson">'+avHTML(x.user)+'<div style="flex:1"><b>'+esc(x.user.name)+premBadge(x.user)+(heart?' <span style="color:#fb2c7d">♥</span>':'')+'</b><small>'+fmtDay(x.at)+'</small></div>'+(x.liked?'<span style="color:#fb2c7d;font-size:20px">♥</span>':'')+'</div>';
+  $('svPeople').innerHTML='<h3>♥ អ្នកចុចបេះដូង ('+likers.length+')</h3>'+(likers.length?likers.map(x=>row(x,true)).join(''):'<p style="opacity:.75">មិនទាន់មានអ្នកចុចបេះដូងទេ</p>')
+    +'<h3 style="margin-top:16px">👁 អ្នកមើល Views ('+viewers.length+')</h3>'+(viewers.length?viewers.map(x=>row(x,false)).join(''):'<p style="opacity:.75">មិនទាន់មានអ្នកមើលទេ</p>');
+  $('svSheet').classList.remove('hide');
+}
+$('svViews').onclick=svOpenPeople;
+$('svSheetClose').onclick=()=>{$('svSheet').classList.add('hide');showStory()};
 $('storyMedia').addEventListener('click',e=>{if(e.target.tagName==='VIDEO')return;const r=$('storyView').getBoundingClientRect();if(e.clientX<r.left+r.width*0.35){svIdx=Math.max(0,svIdx-1)}else{svIdx++;if(svIdx>=svList.length){closeStory();return}}showStory()});
 /* ---------- chat list ---------- */
 function lastMsgWith(uid){const ms=(S.messages||[]).filter(m=>m.from===uid||m.to===uid);return ms[ms.length-1]||null}
