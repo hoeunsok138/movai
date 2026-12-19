@@ -1821,7 +1821,7 @@ function saveBeauty(){try{localStorage.setItem('movchat-beauty',JSON.stringify(b
 function beautyPreset(){return BEAUTY_PRESETS.find(x=>x.id===beauty.preset)||BEAUTY_PRESETS[1]}
 function drawBeautyFrame(){
   if(!call||call.kind!=='video'||call.camOff||document.hidden)return false;
-  const src=$('localVideo'),cv=$('localCanvas');if(!src||!cv||src.readyState<2||!src.videoWidth)return false;
+  const src=$('localVideo'),cv=$('localCanvas');if(!src||!cv||src.readyState<2||!src.videoWidth||src.paused||!src.currentTime||src.currentTime===call.lastSrcTime)return false;call.lastSrcTime=src.currentTime;
   try{
   const W=cv.width,H=cv.height,ctx=cv.getContext('2d');if(!ctx)return;
   const pr=beautyPreset(),smooth=beauty.smooth/100,bright=.78+(beauty.bright/100)*.62;
@@ -1853,15 +1853,14 @@ function drawBeautyFrame(){
   if(pr.sparkle){const t=Date.now()/900;ctx.fillStyle='rgba(255,255,255,.9)';
     for(let i=0;i<14;i++){const x=((i*97)%W),y=H-(((i*61)+t*22*(1+(i%3)*.35))%(H+30));const r=1.1+((i*7)%3)*.7;ctx.globalAlpha=.35+.55*Math.abs(Math.sin(t*2+i));ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
     ctx.globalAlpha=1}
-  call.beautyFrameAt=Date.now();return true;
+  call.beautyFrameAt=Date.now();call.beautyFrames=(call.beautyFrames||0)+1;return true;
   }catch(e){return false}
 }
 function updateLocalPreview(){
   const lv=$('localVideo'),cv=$('localCanvas');if(!lv||!call||call.kind!=='video')return;
   if(call.camOff){lv.classList.add('hide');if(cv)cv.classList.add('hide');return}
-  const canvasOk=!!(call.beautyOn&&cv&&call.beautyFrameAt&&Date.now()-call.beautyFrameAt<700);
-  const canvasWait=!!(call.beautyOn&&cv&&!call.beautyFrameAt&&Date.now()-(call.beautyStartAt||0)<1200);
-  if(canvasOk||canvasWait){ /* ONE visible preview: canvas; raw source invisible behind it */
+  const canvasOk=!!(call.beautyOn&&cv&&(call.beautyFrames||0)>=8&&call.beautyFrameAt&&Date.now()-call.beautyFrameAt<700);
+  if(canvasOk){ /* canvas ONLY after real frames proven; raw video visible first */
     lv.classList.add('beautySrc');lv.classList.remove('hide');lv.style.filter='';
     cv.classList.remove('hide');
   }else{ /* canvas failed/no frames: fall back to raw video preview */
@@ -1878,10 +1877,10 @@ function setupSendStream(raw,kind){
   try{
     if(!cv||!cv.captureStream)throw new Error('no-capture');
     if(lv){lv.muted=true;lv.defaultMuted=true;lv.autoplay=true;lv.playsInline=true;lv.setAttribute('playsinline','');lv.setAttribute('webkit-playsinline','');
-      lv.classList.add('beautySrc');lv.classList.remove('hide');
+      lv.classList.remove('beautySrc');lv.classList.remove('hide'); /* raw visible full first */
       if(lv.srcObject!==raw)lv.srcObject=raw;
       const pr=lv.play();if(pr&&pr.catch)pr.catch(()=>{})}
-    call.beautyStartAt=Date.now();call.beautyFrameAt=0;
+    call.beautyStartAt=Date.now();call.beautyFrameAt=0;call.beautyFrames=0;call.lastSrcTime=0;
     drawBeautyFrame();
     const cs=cv.captureStream(24),vt=cs.getVideoTracks()[0];
     if(!vt)throw new Error('no-track');
