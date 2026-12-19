@@ -469,7 +469,12 @@ body[data-premium-theme="gold"]{--acc:#f59e0b;--acc2:#fbbf24;--grad:linear-gradi
 body[data-premium-theme="cyan"]{--acc:#06b6d4;--acc2:#22d3ee;--grad:linear-gradient(135deg,#06b6d4,#2563eb 55%,#22d3ee)}
 body[data-premium-theme="rose"]{--acc:#f43f5e;--acc2:#fb7185;--grad:linear-gradient(135deg,#f43f5e,#db2777 55%,#fb923c)}
 </style>
-</head>
+<style>/* heat fix: pause heavy anims, lighter blur on phone */
+body.paused *,body.paused *::before,body.paused *::after{animation-play-state:paused!important}
+.emgrid button{animation:none}
+@media(max-width:480px){.thead,.msg.them,.cinput,.datesep,.card,header,.tabs{backdrop-filter:blur(8px)!important}.msg.me,.msg.them{box-shadow:0 4px 14px rgba(0,0,0,.18)}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style></head>
 <body>
 <header><div class="hbar">
 <img class="hlogo" src="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png" alt="MovChat logo">
@@ -928,12 +933,12 @@ async function loadState(first){
   }catch(e){if(first){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
 }
 function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').classList.add('hide');$('signupView').classList.remove('hide');$('tabs').classList.add('hide');['homeView','peopleView','profileView'].forEach(i=>$(i).classList.add('hide'))}
-setInterval(()=>{if(auth&&!document.hidden)loadState()},5000);
+let _lsTick=0;setInterval(()=>{if(!auth||document.hidden)return;_lsTick++;const inThread=!$('threadView').classList.contains('hide');if(inThread||_lsTick%3===0)loadState()},6000);
 setInterval(()=>{if(auth&&!document.hidden)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},10000);
-document.addEventListener('visibilitychange',()=>{if(auth&&!document.hidden){api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{});loadState()}});
+document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(auth&&!document.hidden){api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{});loadState()}});
 /* presence tick: offline seconds count up live */
 setInterval(()=>{
-  if(!S)return;
+  if(!S||document.hidden)return;
   document.querySelectorAll('[data-pres]').forEach(el=>{const u=userById(el.dataset.pres);if(u){el.textContent=presText(u);el.className='pres '+(isOnline(u)?'on':'off')}});
   document.querySelectorAll('[data-dot]').forEach(el=>{const u=userById(el.dataset.dot);if(u)el.classList.toggle('on',isOnline(u))});
 },1000);
@@ -1309,7 +1314,7 @@ $('micBtn').onclick=async()=>{
   if(!navigator.mediaDevices||!window.MediaRecorder){toast('ទូរស័ព្ទនេះថតសំឡេងក្នុង Browser មិនបានទេ');return}
   try{
     recStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    recChunks=[];recorder=new MediaRecorder(recStream);
+    recChunks=[];const mime=['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});recorder=mime?new MediaRecorder(recStream,{mimeType:mime}):new MediaRecorder(recStream);recorder._mime=recorder.mimeType||mime||'audio/mp4';
     recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
     recorder.start();recStart=Date.now();
     $('recBar').classList.remove('hide');$('recSec').textContent='0';
@@ -1320,19 +1325,21 @@ function stopRec(send){
   clearInterval(recInt);$('recBar').classList.add('hide');
   if(!recorder)return;
   const dur=(Date.now()-recStart)/1000;
-  recorder.onstop=async()=>{
-    if(recStream)recStream.getTracks().forEach(t=>t.stop());
+  const rec=recorder,chunks=recChunks,mime=(rec&& (rec.mimeType||rec._mime))||'audio/mp4',stream=recStream;
+  recorder=null;recStream=null;
+  rec.onstop=async()=>{
+    if(stream)stream.getTracks().forEach(t=>t.stop());
     if(!send||dur<0.6){if(send)toast('សំឡេងខ្លីពេក');return}
     try{
-      const blob=new Blob(recChunks,{type:recorder.mimeType||'audio/webm'});
+      const blob=new Blob(chunks,{type:mime});
       const data=await fileToB64(blob);
       const temp={id:'tmp'+Date.now(),to:threadId,kind:'voice',caption:'',pct:0,previewUrl:''};
       pendingUploads.push(temp);renderThread(true);
-      try{await sendMsg({kind:'voice',data,mime:blob.type||'audio/webm',dur},pct=>{temp.pct=pct;renderThread(false)})}
+      try{await sendMsg({kind:'voice',data,mime:blob.type||mime,dur},pct=>{temp.pct=pct;renderThread(false)})}
       finally{pendingUploads=pendingUploads.filter(x=>x!==temp);renderThread(true)}
     }catch(err){toast(err.message||'ផ្ញើសំឡេងមិនបាន')}
   };
-  recorder.stop();recorder=null;
+  try{rec.stop()}catch(e){if(stream)stream.getTracks().forEach(t=>t.stop())}
 }
 $('recSend').onclick=()=>stopRec(true);
 $('recCancel').onclick=()=>stopRec(false);
@@ -1581,7 +1588,7 @@ async function pollCalls(){
   }catch(e){}
   callPollBusy=false;
 }
-setInterval(pollCalls,900);
+let _cpTick=0;setInterval(()=>{if(document.hidden)return;_cpTick++;if(call||_cpTick%3===0)pollCalls()},900);
 setInterval(()=>{if(call&&call.state==='connected')callUI()},1000);
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
