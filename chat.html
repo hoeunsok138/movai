@@ -1281,6 +1281,18 @@ input.filePickInput{position:absolute!important;width:1px!important;height:1px!i
 .frameOrn .ornSpinR{transform-origin:100px 100px;animation:ornSpinR 22s linear infinite}
 .frameOrn .ornFloat{animation:ornFloat 2.6s ease-in-out infinite}
 .frameOrn .ornPulse{transform-origin:100px 100px;animation:ornPulse 2.2s ease-in-out infinite}
+.frameOrn .ornFlapL,.frameOrn .ornFlapR,.frameOrn .ornBob,.frameOrn .ornFlick,.frameOrn .ornTw{transform-box:fill-box;transform-origin:center}
+.frameOrn .ornFlapL{animation:ornFlapL 1.6s ease-in-out infinite}
+.frameOrn .ornFlapR{animation:ornFlapR 1.6s ease-in-out infinite}
+.frameOrn .ornBob{animation:ornBob 2s ease-in-out infinite}
+.frameOrn .ornFlick{animation:ornFlick .55s ease-in-out infinite alternate}
+.frameOrn .ornTw{animation:ornTw 1.4s ease-in-out infinite}
+@keyframes ornFlapL{0%,100%{transform:rotate(0)}50%{transform:rotate(-6deg) translateY(-2px)}}
+@keyframes ornFlapR{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg) translateY(-2px)}}
+@keyframes ornBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes ornFlick{from{transform:scale(.94) rotate(-1.5deg);opacity:.88}to{transform:scale(1.07) rotate(1.5deg);opacity:1}}
+@keyframes ornTw{0%,100%{transform:scale(.65);opacity:.45}50%{transform:scale(1.2);opacity:1}}
+.pkgFramePrev .frameOrn *{animation:none!important}
 @keyframes ornSpin{to{transform:rotate(360deg)}}
 @keyframes ornSpinR{to{transform:rotate(-360deg)}}
 @keyframes ornFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
@@ -1311,7 +1323,7 @@ input.filePickInput{position:absolute!important;width:1px!important;height:1px!i
 #walFrameFilter::-webkit-scrollbar{display:none}
 #walFrameFilter button{flex:none;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;font-weight:900;font-size:11.5px}
 #walFrameFilter button.on{background:linear-gradient(135deg,#f59e0b,#ec4899,#7c3aed);border-color:#fde68a;box-shadow:0 4px 14px rgba(236,72,153,.5)}
-@media(prefers-reduced-motion:reduce){.frameOrn .ornSpin,.frameOrn .ornSpinR,.frameOrn .ornFloat,.frameOrn .ornPulse,.avwrap[class*="frame-"]::after,.lvEnter{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.frameOrn .ornSpin,.frameOrn .ornSpinR,.frameOrn .ornFloat,.frameOrn .ornPulse,.frameOrn .ornFlapL,.frameOrn .ornFlapR,.frameOrn .ornBob,.frameOrn .ornFlick,.frameOrn .ornTw,.avwrap[class*="frame-"]::after,.lvEnter{animation:none!important}}
 </style>
 
 </head>
@@ -2033,101 +2045,208 @@ const FRAME_ART={
  'pkg-titan':{c:['#94a3b8','#f59e0b','#ffffff'],m:'titan',t:4},'pkg-empire':{c:['#dc2626','#fbbf24','#fff7cc'],m:'castle',t:5},
  'pkg-supreme-power':{c:['#f59e0b','#ec4899','#22d3ee'],m:'trident',t:5}};
 
-/* 150 frames Lv.1-150 (Oun 2026-12-20): procedural ornament by level —
-   decade theme/palette, power grows with level, milestone every 10
-   extra elaborate, Lv.150 SUPREME MAX most ornate. */
-const FRAME_DECADES=[
- {m:'leaf',icon:'🌱',c:['#16a34a','#84cc16','#fef9c3']},{m:'bubble',icon:'🫧',c:['#0284c7','#38bdf8','#e0f2fe']},
- {m:'star',icon:'⭐',c:['#d97706','#facc15','#fff7cc']},{m:'heart',icon:'💗',c:['#db2777','#f472b6','#fbcfe8']},
- {m:'wave',icon:'🌊',c:['#0369a1','#22d3ee','#a5f3fc']},{m:'gemleaf',icon:'💚',c:['#047857','#34d399','#a7f3d0']},
- {m:'flame',icon:'🔥',c:['#dc2626','#f97316','#fde68a']},{m:'wings',icon:'🪽',c:['#93c5fd','#e9d5ff','#ffffff']},
- {m:'bolt',icon:'⚡',c:['#7c3aed','#38bdf8','#fde047']},{m:'bigcrown',icon:'👑',c:['#b45309','#fbbf24','#ec4899']},
- {m:'dragon',icon:'🐉',c:['#b91c1c','#f59e0b','#22c55e']},{m:'phoenix',icon:'🦅',c:['#ea580c','#facc15','#ef4444']},
- {m:'galaxy',icon:'🌌',c:['#6366f1','#ec4899','#67e8f9']},{m:'cosmic',icon:'☄️',c:['#4f46e5','#22d3ee','#f472b6']},
- {m:'supreme',icon:'💠',c:['#f59e0b','#ec4899','#22d3ee']}];
+/* 150 frames Lv.1-150, each matching its preview picture (Oun
+   2026-12-20 "create frames following each picture"): milestone designs
+   Lv.1 leaf vine, 10 bubble, 20 heart ribbon, 30 crown gems, 40 ocean
+   wave, 50 fire horns, 60 emerald crystal, 70 diamond wings, 80 angel
+   wings+halo, 90 galaxy nebula, 100 dragon, 110 phoenix, 120 royal
+   crown, 130 thunder, 140 cosmic stars, 150 supreme golden wings.
+   Intermediate levels grow inside their family: ornaments get bigger,
+   more gems/sparkles, accent shade shifts — every level individual. */
+const FRAME_FAMILIES=[
+ {to:1,m:'leaf',icon:'🌱',c:['#15803d','#4ade80','#fef9c3']},
+ {to:10,m:'bubble',icon:'🫧',c:['#0284c7','#38bdf8','#e0f2fe']},
+ {to:20,m:'heart',icon:'💗',c:['#db2777','#f472b6','#fbcfe8']},
+ {to:30,m:'crowngems',icon:'👑',c:['#b45309','#fbbf24','#fff7cc']},
+ {to:40,m:'ocean',icon:'🌊',c:['#0369a1','#22d3ee','#e0f2fe']},
+ {to:50,m:'firehorns',icon:'🔥',c:['#dc2626','#f97316','#fde68a']},
+ {to:60,m:'emerald',icon:'💚',c:['#047857','#34d399','#a7f3d0']},
+ {to:70,m:'diamondwings',icon:'💎',c:['#0891b2','#a5f3fc','#ffffff']},
+ {to:80,m:'angel',icon:'🪽',c:['#93c5fd','#fbcfe8','#ffffff']},
+ {to:90,m:'galaxy',icon:'🌌',c:['#7c3aed','#ec4899','#67e8f9']},
+ {to:100,m:'dragon',icon:'🐉',c:['#b91c1c','#f59e0b','#fde68a']},
+ {to:110,m:'phoenix',icon:'🦅',c:['#ea580c','#facc15','#ef4444']},
+ {to:120,m:'royal',icon:'⚜️',c:['#7c3aed','#fbbf24','#fff7cc']},
+ {to:130,m:'thunder',icon:'⚡',c:['#6d28d9','#38bdf8','#fde047']},
+ {to:140,m:'cosmic',icon:'☄️',c:['#4f46e5','#f472b6','#fde68a']},
+ {to:150,m:'supreme',icon:'💠',c:['#d97706','#fbbf24','#e9d5ff']}];
+const FRAME_DECADES=FRAME_FAMILIES.slice(1).map(f=>({m:f.m,icon:f.icon,c:f.c}));
 const FRAME_LEVEL={sprout:1,bubble:8,star:16,heart:24,gold:32,ocean:40,fire:48,emerald:56,diamond:64,wings:72,crown:80,galaxy:88,dragon:96,phoenix:104,crystal:112,royal:120,thunder:128,cosmic:136,legend:143,supreme:150};
 function frameLevelOf(fr){const m=/^lv(\d+)$/.exec(String(fr||''));return m?Number(m[1]):(FRAME_LEVEL[fr]||0)}
-function frameIcon(fr){if(FRAME_ICON[fr])return FRAME_ICON[fr];const lv=frameLevelOf(fr);return lv?FRAME_DECADES[Math.ceil(lv/10)-1].icon:'🖼️'}
+function frameIcon(fr){if(FRAME_ICON[fr])return FRAME_ICON[fr];const lv=frameLevelOf(fr);return lv?(FRAME_FAMILIES.find(f=>lv<=f.to)||FRAME_FAMILIES[15]).icon:'🖼️'}
 function frameArtCfg(fr){
-  if(FRAME_ART[fr])return Object.assign({},FRAME_ART[fr],{level:frameLevelOf(fr),milestone:frameLevelOf(fr)%10===0&&frameLevelOf(fr)>0});
-  const lv=frameLevelOf(fr);if(!lv)return null;
-  const d=FRAME_DECADES[Math.ceil(lv/10)-1];
-  return {c:d.c,m:d.m,t:Math.min(6,1+Math.floor((lv-1)/25)),level:lv,milestone:lv%10===0};
+  const lv=frameLevelOf(fr);
+  if(FRAME_ART[fr]){
+    const base=Object.assign({},FRAME_ART[fr]);
+    if(fr==='diamond')base.m='diamondwings';
+    if(fr==='wings')base.m='angel';
+    if(fr==='gold')base.m='crowngems';
+    if(fr==='fire')base.m='firehorns';
+    if(fr==='emerald')base.m='emerald';
+    return Object.assign(base,{level:lv,milestone:lv>0&&lv%10===0,p:lv?((lv-1)%10)/9:1});
+  }
+  if(!lv)return null;
+  const fam=FRAME_FAMILIES.find(f=>lv<=f.to)||FRAME_FAMILIES[15];
+  return {c:fam.c,m:fam.m,t:Math.min(6,1+Math.floor((lv-1)/25)),level:lv,
+    milestone:lv===1||lv%10===0,p:lv===1?1:((lv-1)%10)/9};
 }
 let __frUid=0;
 function frameOrnamentSVG(fr){
   const cfg=frameArtCfg(fr);if(!cfg)return '';
-  const id='fr'+(++__frUid),[a,b,c]=cfg.c,t=cfg.t;
-  const spark=(x,y,s,f)=>'<path d="M'+x+' '+(y-s)+' L'+(x+s*.28)+' '+(y-s*.28)+' L'+(x+s)+' '+y+' L'+(x+s*.28)+' '+(y+s*.28)+' L'+x+' '+(y+s)+' L'+(x-s*.28)+' '+(y+s*.28)+' L'+(x-s)+' '+y+' L'+(x-s*.28)+' '+(y-s*.28)+' Z" fill="'+f+'"/>';
-  const gem=(x,y,s,f)=>'<path d="M'+x+' '+(y-s)+' L'+(x+s*.75)+' '+(y-s*.25)+' L'+x+' '+(y+s)+' L'+(x-s*.75)+' '+(y-s*.25)+' Z" fill="'+f+'" stroke="#fff" stroke-width="1.4"/><path d="M'+(x-s*.75)+' '+(y-s*.25)+' H'+(x+s*.75)+' M'+x+' '+(y-s)+' L'+(x-s*.3)+' '+(y-s*.25)+' L'+x+' '+(y+s)+' L'+(x+s*.3)+' '+(y-s*.25)+' Z" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1"/>';
-  const crown=(x,y,s,f)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-26 12 L-30 -14 L-12 -2 L0 -22 L12 -2 L30 -14 L26 12 Z" fill="'+f+'" stroke="#92400e" stroke-width="2.4" stroke-linejoin="round"/><rect x="-26" y="12" width="52" height="8" rx="3.5" fill="'+f+'" stroke="#92400e" stroke-width="2.2"/><circle cx="-30" cy="-17" r="5" fill="#fde68a" stroke="#92400e" stroke-width="1.8"/><circle cx="0" cy="-26" r="6" fill="#fde68a" stroke="#92400e" stroke-width="1.8"/><circle cx="30" cy="-17" r="5" fill="#fde68a" stroke="#92400e" stroke-width="1.8"/><circle cx="-13" cy="4" r="4" fill="#ec4899"/><circle cx="0" cy="1" r="5" fill="#22d3ee"/><circle cx="13" cy="4" r="4" fill="#a855f7"/></g>';
-  const wing=(side,f1,f2)=>{const d=side<0?-1:1;let g='<g transform="translate(100 104) scale('+d+' 1)">';
-    g+='<path d="M42 -6 C66 -30 86 -34 98 -30 C88 -18 84 -12 84 -4 C74 -8 66 -6 60 0 C70 0 78 4 84 10 C70 16 54 12 44 6 Z" fill="'+f1+'" opacity=".95"/>';
-    g+='<path d="M44 2 C62 -14 78 -18 90 -15 C82 -6 78 -1 78 5 C70 2 62 4 56 9 C64 9 71 12 76 17 C64 21 52 17 45 11 Z" fill="'+f2+'" opacity=".9"/>';
-    g+='<path d="M46 10 C58 0 70 -2 80 1 C73 7 70 12 71 17 C64 14 57 16 52 20 C58 20 63 23 67 27 C58 29 50 25 46 19 Z" fill="#ffffff" opacity=".85"/>';
-    return g+'</g>'};
-  const flame=(x,y,s,f1,f2)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M0 -26 C5 -12 16 -6 16 6 A16 16 0 0 1 -16 6 C-16 -3 -9 -8 -6 -15 C-3 -10 -1 -8 1 -7 C-1 -14 -1 -20 0 -26 Z" fill="'+f1+'"/><path d="M0 -6 C3 0 8 3 8 9 A8 8 0 0 1 -8 9 C-8 3 -3 0 0 -6 Z" fill="'+f2+'"/></g>';
-  const leaf=(x,y,s,r,f)=>'<path d="M0 0 C10 -14 24 -16 32 -14 C30 -2 20 8 6 8 C2 8 0 4 0 0 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'"/><path d="M2 2 C12 -4 22 -9 30 -13" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" stroke="rgba(255,255,255,.7)" stroke-width="1.6" fill="none"/>';
-  const bolt=(x,y,s,r,f)=>'<path d="M4 -24 L-12 4 L-1 4 L-6 24 L14 -6 L2 -6 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" stroke="#92400e" stroke-width="1.6" stroke-linejoin="round"/>';
-  const heart=(x,y,s,f)=>'<path d="M0 14 C-16 2 -20 -6 -20 -13 A10 10 0 0 1 0 -18 A10 10 0 0 1 20 -13 C20 -6 16 2 0 14 Z" transform="translate('+x+' '+y+') scale('+s+')" fill="'+f+'" stroke="rgba(255,255,255,.8)" stroke-width="1.6"/>';
-  const star5=(x,y,s,r,f)=>'<path d="M0 -20 L5 -6 L20 -5 L8 4 L12 18 L0 10 L-12 18 L-8 4 L-20 -5 L-5 -6 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/>';
-  const shard=(x,y,s,r,f)=>'<path d="M0 -30 L11 8 L0 30 L-11 8 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" opacity=".92" stroke="#fff" stroke-width="1.4"/><path d="M0 -30 L0 30" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" stroke="rgba(255,255,255,.8)" stroke-width="1.2"/>';
-  const halo='<ellipse cx="100" cy="24" rx="30" ry="8.5" fill="none" stroke="url(#'+id+'g)" stroke-width="5" opacity=".95"/><ellipse cx="100" cy="24" rx="30" ry="8.5" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>';
-  const ribbon=(f)=>'<path d="M52 158 C70 176 130 176 148 158 L142 178 L100 168 L58 178 Z" fill="'+f+'" stroke="rgba(255,255,255,.65)" stroke-width="1.6" stroke-linejoin="round"/>';
+  const id='fr'+(++__frUid),[a,b,c]=cfg.c,t=cfg.t,lv=cfg.level||0,p=(cfg.p==null?1:cfg.p);
+  const sc=(0.86+0.26*p).toFixed(3);
+  const acc=['#ffffff',c,b][lv%3];
+  const spark=(x,y,s,f,d)=>'<path class="ornTw" style="animation-delay:'+(d||0)+'s" d="M'+x+' '+(y-s)+' L'+(x+s*.28)+' '+(y-s*.28)+' L'+(x+s)+' '+y+' L'+(x+s*.28)+' '+(y+s*.28)+' L'+x+' '+(y+s)+' L'+(x-s*.28)+' '+(y+s*.28)+' L'+(x-s)+' '+y+' L'+(x-s*.28)+' '+(y-s*.28)+' Z" fill="'+f+'"/>';
+  const gem=(x,y,s,f)=>'<path d="M'+x+' '+(y-s)+' L'+(x+s*.78)+' '+(y-s*.22)+' L'+x+' '+(y+s)+' L'+(x-s*.78)+' '+(y-s*.22)+' Z" fill="'+f+'" stroke="#fff" stroke-width="1.3"/><path d="M'+(x-s*.78)+' '+(y-s*.22)+' H'+(x+s*.78)+' M'+x+' '+(y-s)+' L'+(x-s*.3)+' '+(y-s*.22)+' L'+x+' '+(y+s)+' L'+(x+s*.3)+' '+(y-s*.22)+' Z" fill="none" stroke="rgba(255,255,255,.8)" stroke-width=".9"/>';
+  const crown=(x,y,s,f,gemF)=>'<g class="ornBob" transform="translate('+x+' '+y+') scale('+s+')"><path d="M-27 13 L-32 -15 L-13 -3 L0 -24 L13 -3 L32 -15 L27 13 Z" fill="'+f+'" stroke="#92400e" stroke-width="2.4" stroke-linejoin="round"/><rect x="-27" y="13" width="54" height="8.5" rx="3.5" fill="'+f+'" stroke="#92400e" stroke-width="2.2"/><circle cx="-32" cy="-18" r="5" fill="#fde68a" stroke="#92400e" stroke-width="1.7"/><circle cx="0" cy="-28" r="6.2" fill="#fde68a" stroke="#92400e" stroke-width="1.7"/><circle cx="32" cy="-18" r="5" fill="#fde68a" stroke="#92400e" stroke-width="1.7"/><path d="M0 -14 L6 -4 L0 7 L-6 -4 Z" fill="'+(gemF||'#a855f7')+'" stroke="#fff" stroke-width="1.2"/><circle cx="-14" cy="4" r="4" fill="#ec4899"/><circle cx="14" cy="4" r="4" fill="#22d3ee"/></g>';
+  const feathers=(side,cols,big)=>{
+    const d=side<0?-1:1;let g='<g class="'+(side<0?'ornFlapL':'ornFlapR')+'" transform="translate(100 102) scale('+(d*(big?1.22:1))+' '+(big?1.22:1)+')">';
+    const rows=big?4:3;
+    for(let r=0;r<rows;r++){
+      const n=5-r;
+      for(let i=0;i<n;i++){
+        const ang=-58+i*17+r*7,len=52-r*9-i*2.2,x=40+Math.cos(ang*Math.PI/180)*10,y=Math.sin(ang*Math.PI/180)*26+r*13;
+        g+='<path d="M0 0 Q '+(len*.55)+' '+(-9)+' '+len+' 0 Q '+(len*.55)+' 9 0 0 Z" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+ang+')" fill="'+cols[r%cols.length]+'" stroke="rgba(255,255,255,.75)" stroke-width="1.1" opacity="'+(0.98-r*0.1)+'"/>';
+      }
+    }
+    return g+'</g>';
+  };
+  const flame=(x,y,s,f1,f2,d)=>'<g class="ornFlick" style="animation-delay:'+(d||0)+'s" transform="translate('+x+' '+y+') scale('+s+')"><path d="M0 -28 C6 -13 17 -6 17 7 A17 17 0 0 1 -17 7 C-17 -3 -10 -9 -6 -16 C-3 -11 -1 -9 1 -8 C-1 -15 -1 -21 0 -28 Z" fill="'+f1+'"/><path d="M0 -7 C3 0 8 3 8 10 A8.5 8.5 0 0 1 -8 10 C-8 3 -3 0 0 -7 Z" fill="'+f2+'"/></g>';
+  const leaf=(x,y,s,r,f)=>'<g transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')"><path d="M0 0 C10 -15 25 -17 34 -15 C32 -2 21 9 6 9 C2 9 0 4 0 0 Z" fill="'+f+'"/><path d="M2 2 C13 -4 23 -9 32 -14" stroke="rgba(255,255,255,.75)" stroke-width="1.6" fill="none"/></g>';
+  const bolt=(x,y,s,r,f)=>'<path d="M5 -26 L-13 4 L-1 4 L-7 26 L15 -7 L2 -7 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>';
+  const heart=(x,y,s,f)=>'<path d="M0 15 C-17 2 -21 -6 -21 -14 A10.5 10.5 0 0 1 0 -19 A10.5 10.5 0 0 1 21 -14 C21 -6 17 2 0 15 Z" transform="translate('+x+' '+y+') scale('+s+')" fill="'+f+'" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/><ellipse cx="'+(x-7*s)+'" cy="'+(y-11*s)+'" rx="'+(4.4*s)+'" ry="'+(2.8*s)+'" fill="#fff" opacity=".75" transform="rotate(-24 '+(x-7*s)+' '+(y-11*s)+')"/>';
+  const star5=(x,y,s,r,f)=>'<path d="M0 -21 L5.5 -6.5 L21 -5 L8.5 4 L12.5 19 L0 10.5 L-12.5 19 L-8.5 4 L-21 -5 L-5.5 -6.5 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/>';
+  const shard=(x,y,s,r,f)=>'<path d="M0 -32 L12 8 L0 32 L-12 8 Z" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" fill="'+f+'" opacity=".94" stroke="#fff" stroke-width="1.4"/><path d="M0 -32 L0 32 M-12 8 H12" transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')" stroke="rgba(255,255,255,.85)" stroke-width="1.1" fill="none"/>';
+  const halo='<g class="ornBob"><ellipse cx="100" cy="22" rx="31" ry="8.5" fill="none" stroke="url(#'+id+'g)" stroke-width="5.5"/><ellipse cx="100" cy="22" rx="31" ry="8.5" fill="none" stroke="#fff" stroke-width="1.7" opacity=".9"/></g>';
+  const bow=(x,y,s,f)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M0 0 L-30 -13 C-38 -4 -38 10 -29 15 Z M0 0 L30 -13 C38 -4 38 10 29 15 Z" fill="'+f+'" stroke="rgba(255,255,255,.8)" stroke-width="1.6" stroke-linejoin="round"/><path d="M-6 8 L-14 30 L-2 24 L4 32 L6 9 Z" fill="'+f+'" stroke="rgba(255,255,255,.7)" stroke-width="1.4" stroke-linejoin="round"/><circle cx="0" cy="1" r="7.5" fill="'+f+'" stroke="#fff" stroke-width="1.8"/></g>';
+  const planet=(x,y,r,f,ringF)=>'<g class="ornBob"><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/><ellipse cx="'+(x-r*.35)+'" cy="'+(y-r*.4)+'" rx="'+(r*.42)+'" ry="'+(r*.26)+'" fill="#fff" opacity=".55"/><ellipse cx="'+x+'" cy="'+y+'" rx="'+(r*1.85)+'" ry="'+(r*.52)+'" fill="none" stroke="'+ringF+'" stroke-width="3.2" transform="rotate(-17 '+x+' '+y+')"/></g>';
+  const shell=(x,y,s,f)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M0 14 L-20 -8 A22 22 0 0 1 20 -8 Z" fill="'+f+'" stroke="#fff" stroke-width="1.6"/><path d="M0 14 L-13 -12 M0 14 V-16 M0 14 L13 -12" stroke="rgba(255,255,255,.8)" stroke-width="1.6"/></g>';
   let motif='';
   switch(cfg.m){
-    case 'leaf':motif=leaf(66,44,1,-32,a)+leaf(134,44,1,212,b)+leaf(100,34,.9,-90,'#4ade80')+spark(38,66,8,c)+spark(162,66,8,c);break;
-    case 'bubble':motif='<circle cx="52" cy="40" r="13" fill="rgba(186,230,253,.35)" stroke="#e0f2fe" stroke-width="2.4"/><circle cx="148" cy="36" r="10" fill="rgba(186,230,253,.35)" stroke="#e0f2fe" stroke-width="2.2"/><circle cx="164" cy="70" r="7" fill="rgba(186,230,253,.4)" stroke="#fff" stroke-width="2"/><circle cx="36" cy="74" r="6" fill="rgba(186,230,253,.4)" stroke="#fff" stroke-width="2"/><circle cx="47" cy="35" r="3.4" fill="#fff"/><circle cx="144" cy="32" r="2.6" fill="#fff"/>'+spark(100,26,9,'#e0f2fe');break;
-    case 'star':motif=star5(100,30,1.15,0,'#facc15')+star5(38,62,.7,-18,b)+star5(162,62,.7,18,b)+spark(48,140,8,c)+spark(152,140,8,c);break;
-    case 'heart':motif=heart(100,32,1.05,'#ec4899')+heart(36,72,.65,'#f472b6')+heart(164,72,.65,'#f472b6')+spark(52,142,8,'#fbcfe8')+spark(148,142,8,'#fbcfe8')+ribbon('#be185d');break;
-    case 'crown':motif=crown(100,34,1.05,'#fbbf24')+gem(36,86,11,'#f59e0b')+gem(164,86,11,'#f59e0b')+spark(48,142,8,c)+spark(152,142,8,c);break;
-    case 'wave':motif='<path d="M18 128 C40 108 58 140 80 122 C102 104 120 138 142 120 C158 108 172 116 184 108 L184 138 C160 152 140 128 118 144 C96 160 76 130 54 146 C38 158 26 150 18 142 Z" fill="'+a+'" opacity=".9"/><path d="M24 120 C46 104 62 130 84 114 C106 98 124 128 146 112" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round"/>'+spark(52,44,9,c)+spark(148,44,9,c)+gem(100,30,10,'#22d3ee');break;
-    case 'flame':motif=flame(100,34,1.25,'#f97316','#fde68a')+flame(34,84,.95,'#ef4444','#facc15')+flame(166,84,.95,'#ef4444','#facc15')+flame(58,158,.8,'#f97316','#fde68a')+flame(142,158,.8,'#f97316','#fde68a');break;
-    case 'gemleaf':motif=gem(100,30,15,'#10b981')+leaf(52,52,.95,-40,a)+leaf(148,52,.95,220,b)+gem(34,104,10,'#34d399')+gem(166,104,10,'#34d399')+spark(58,152,8,c)+spark(142,152,8,c);break;
-    case 'gem':motif=gem(100,28,17,'#67e8f9')+gem(34,78,12,'#22d3ee')+gem(166,78,12,'#22d3ee')+gem(56,156,10,'#a5f3fc')+gem(144,156,10,'#a5f3fc')+spark(52,44,9,'#fff')+spark(148,44,9,'#fff');break;
-    case 'wings':motif=wing(-1,'#93c5fd','#f9a8d4')+wing(1,'#93c5fd','#f9a8d4')+halo+spark(100,150,9,'#fff');break;
-    case 'bigcrown':motif=crown(100,30,1.3,'#fbbf24')+wing(-1,'#7c3aed','#ec4899')+wing(1,'#7c3aed','#ec4899')+ribbon('#7c3aed')+gem(100,166,11,'#ec4899');break;
-    case 'galaxy':motif='<circle cx="44" cy="42" r="13" fill="#818cf8"/><ellipse cx="44" cy="42" rx="24" ry="7" fill="none" stroke="#f472b6" stroke-width="3.4" transform="rotate(-18 44 42)"/><circle cx="158" cy="52" r="9" fill="#22d3ee"/><ellipse cx="158" cy="52" rx="17" ry="5" fill="none" stroke="#facc15" stroke-width="2.6" transform="rotate(14 158 52)"/>'+spark(100,26,10,'#fff')+spark(36,120,8,c)+spark(164,120,8,c)+spark(70,162,7,'#f9a8d4')+spark(130,162,7,'#67e8f9');break;
-    case 'dragon':motif='<path d="M58 44 C44 26 34 16 20 12 C30 26 34 38 36 52 C44 44 52 42 58 44 Z" fill="#991b1b" stroke="#f59e0b" stroke-width="2"/><path d="M142 44 C156 26 166 16 180 12 C170 26 166 38 164 52 C156 44 148 42 142 44 Z" fill="#991b1b" stroke="#f59e0b" stroke-width="2"/><path d="M30 128 L14 142 L32 146 L20 162 L44 154 C38 144 34 136 30 128 Z" fill="#16a34a"/><path d="M170 128 L186 142 L168 146 L180 162 L156 154 C162 144 166 136 170 128 Z" fill="#16a34a"/>'+flame(100,30,1.1,'#dc2626','#facc15')+gem(100,168,11,'#22c55e');break;
-    case 'phoenix':motif=wing(-1,'#f97316','#facc15')+wing(1,'#f97316','#facc15')+flame(100,30,1.3,'#ef4444','#fde68a')+'<path d="M78 162 C88 178 96 186 100 194 C104 186 112 178 122 162 C112 166 106 164 100 158 C94 164 88 166 78 162 Z" fill="#f97316"/>';break;
-    case 'crystal':motif=shard(100,30,1,0,'#c084fc')+shard(46,52,.8,-32,'#a855f7')+shard(154,52,.8,32,'#22d3ee')+shard(34,116,.65,-64,'#e9d5ff')+shard(166,116,.65,64,'#67e8f9')+spark(66,158,8,'#fff')+spark(134,158,8,'#fff');break;
-    case 'royal':motif=crown(100,28,1.25,'#fbbf24')+wing(-1,'#1d4ed8','#93c5fd')+wing(1,'#1d4ed8','#93c5fd')+'<path d="M100 148 L124 158 V178 C124 192 112 200 100 204 C88 200 76 192 76 178 V158 Z" fill="#1d4ed8" stroke="#fbbf24" stroke-width="3"/>'+gem(100,176,10,'#fbbf24');break;
-    case 'bolt':motif=bolt(100,32,1.25,0,'#facc15')+bolt(36,84,.95,-16,'#fde047')+bolt(164,84,.95,16,'#38bdf8')+bolt(60,158,.75,-24,'#facc15')+bolt(140,158,.75,24,'#facc15')+spark(52,44,8,'#fff')+spark(148,44,8,'#fff');break;
-    case 'cosmic':motif='<circle cx="152" cy="44" r="14" fill="#6366f1"/><ellipse cx="152" cy="44" rx="27" ry="8" fill="none" stroke="#22d3ee" stroke-width="3.6" transform="rotate(-16 152 44)"/><path d="M40 34 L84 66" stroke="#f472b6" stroke-width="5" stroke-linecap="round"/><circle cx="36" cy="30" r="9" fill="#f9a8d4"/>'+spark(100,24,10,'#fff')+spark(34,118,9,c)+spark(166,118,9,c)+gem(100,170,11,'#818cf8');break;
-    case 'trophy':motif='<g transform="translate(100 30)"><path d="M-18 -16 H18 V2 A18 18 0 0 1 -18 2 Z" fill="#fbbf24" stroke="#92400e" stroke-width="2.4"/><path d="M-18 -12 C-32 -14 -34 2 -20 6 M18 -12 C32 -14 34 2 20 6" fill="none" stroke="#f59e0b" stroke-width="4.4"/><rect x="-4" y="18" width="8" height="10" fill="#d97706"/><rect x="-14" y="28" width="28" height="6" rx="3" fill="#92400e"/>'+star5(0,0,.55,0,'#fff7cc')+'</g>'+leaf(40,120,.95,-64,'#d97706')+leaf(160,120,.95,244,'#d97706')+leaf(48,152,.85,-30,'#f59e0b')+leaf(152,152,.85,210,'#f59e0b');break;
-    case 'supreme':motif=halo+crown(100,40,1.15,'#fbbf24')+wing(-1,'#a855f7','#ec4899')+wing(1,'#22d3ee','#a855f7')+gem(34,70,11,'#ec4899')+gem(166,70,11,'#22d3ee')+ribbon('#7c3aed')+gem(100,166,12,'#fbbf24')+spark(52,140,8,'#fff')+spark(148,140,8,'#fff');break;
-    case 'prism':motif=shard(100,30,.95,0,'#22d3ee')+shard(48,54,.75,-36,'#a855f7')+shard(152,54,.75,36,'#ec4899')+shard(38,122,.6,-70,'#facc15')+shard(162,122,.6,70,'#22c55e')+spark(100,168,9,'#fff');break;
-    case 'circuit':motif='<path d="M100 40 V22 H74 M100 40 V22 H126 M36 100 H18 V76 M164 100 H182 V76 M64 158 L48 176 H30 M136 158 L152 176 H170" fill="none" stroke="'+b+'" stroke-width="3.4" stroke-linecap="round"/><circle cx="74" cy="22" r="5.5" fill="#a5f3fc"/><circle cx="126" cy="22" r="5.5" fill="#a5f3fc"/><circle cx="18" cy="76" r="5.5" fill="#22d3ee"/><circle cx="182" cy="76" r="5.5" fill="#22d3ee"/><circle cx="30" cy="176" r="5.5" fill="#67e8f9"/><circle cx="170" cy="176" r="5.5" fill="#67e8f9"/>'+gem(100,28,10,'#22d3ee');break;
-    case 'pulse':motif='<g fill="none" stroke="'+b+'" stroke-width="4" stroke-linecap="round"><path d="M28 78 A78 78 0 0 1 72 28"/><path d="M172 78 A78 78 0 0 0 128 28"/><path d="M28 122 A78 78 0 0 0 72 172"/><path d="M172 122 A78 78 0 0 1 128 172"/></g><path d="M62 100 H86 L94 82 L106 118 L114 100 H138" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".0"/>'+spark(100,26,10,'#e0e7ff')+gem(100,172,10,'#ec4899');break;
-    case 'aurora':motif='<path d="M16 66 C52 30 84 74 118 40 C142 16 166 30 186 18 L186 44 C158 58 140 40 114 64 C84 92 50 58 16 92 Z" fill="'+a+'" opacity=".55"/><path d="M16 84 C52 50 86 92 120 58 C144 34 168 48 186 38 L186 58 C160 72 142 56 116 80 C86 108 52 76 16 108 Z" fill="'+c+'" opacity=".45"/>'+spark(52,140,8,'#fff')+spark(148,140,8,'#fff')+gem(100,168,10,'#34d399');break;
-    case 'atom':motif='<g fill="none" stroke="'+b+'" stroke-width="3.2"><ellipse cx="100" cy="100" rx="86" ry="34"/><ellipse cx="100" cy="100" rx="86" ry="34" transform="rotate(60 100 100)"/><ellipse cx="100" cy="100" rx="86" ry="34" transform="rotate(120 100 100)"/></g><circle cx="186" cy="100" r="7" fill="#38bdf8"/><circle cx="57" cy="26" r="7" fill="#a855f7"/><circle cx="57" cy="174" r="7" fill="#ec4899"/>'+spark(100,20,9,'#fff');break;
-    case 'titan':motif='<path d="M56 46 C40 30 28 24 14 24 C24 36 30 48 32 60 C40 52 48 48 56 46 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/><path d="M144 46 C160 30 172 24 186 24 C176 36 170 48 168 60 C160 52 152 48 144 46 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/><path d="M100 146 L128 158 V180 C128 196 114 205 100 209 C86 205 72 196 72 180 V158 Z" fill="#334155" stroke="#f59e0b" stroke-width="3.4"/>'+gem(100,178,11,'#f59e0b')+crown(100,34,.95,'#e2e8f0');break;
-    case 'castle':motif='<g fill="#991b1b" stroke="#fbbf24" stroke-width="2.2"><rect x="24" y="66" width="22" height="52"/><rect x="154" y="66" width="22" height="52"/><path d="M20 66 L35 44 L50 66 Z" fill="#dc2626"/><path d="M150 66 L165 44 L180 66 Z" fill="#dc2626"/></g><rect x="31" y="82" width="8" height="13" rx="4" fill="#fde68a"/><rect x="161" y="82" width="8" height="13" rx="4" fill="#fde68a"/>'+crown(100,32,1.2,'#fbbf24')+ribbon('#991b1b')+gem(100,166,11,'#fbbf24');break;
-    case 'trident':motif=halo+wing(-1,'#7c3aed','#ec4899')+wing(1,'#0891b2','#a855f7')+'<g stroke="#fbbf24" stroke-width="5" fill="none" stroke-linecap="round"><path d="M100 18 V58 M78 26 V44 C78 56 88 60 100 60 C112 60 122 56 122 44 V26"/></g><path d="M100 6 L108 20 H92 Z M78 14 L86 28 H70 Z M122 14 L130 28 H114 Z" fill="#fde68a"/>'+gem(34,72,11,'#ec4899')+gem(166,72,11,'#22d3ee')+ribbon('#581c87')+gem(100,166,12,'#fbbf24');break;
-    default:motif=spark(100,28,10,c);
+    case 'leaf':{ // Lv.1 green vine + sprout leaves (picture 1)
+      let leaves='';const n=6+Math.round(p*4);
+      for(let i=0;i<n;i++){const ang=i/n*Math.PI*2;leaves+=leaf(+(100+Math.cos(ang)*64).toFixed(1),+(100+Math.sin(ang)*64).toFixed(1),.62,Math.round(ang*180/Math.PI+38),i%2?a:b)}
+      motif='<circle cx="100" cy="100" r="63" fill="none" stroke="#365314" stroke-width="4.5" stroke-dasharray="7 5" stroke-linecap="round"/>'+leaves
+        +leaf(88,36,1.05,-118,'#22c55e')+leaf(112,36,1.05,-62,'#4ade80')+leaf(100,30,.8,-90,'#86efac')
+        +'<circle cx="42" cy="58" r="3.4" fill="#fef9c3"/><circle cx="158" cy="58" r="3.4" fill="#fef9c3"/>'+spark(38,132,7,'#bbf7d0',0)+spark(162,132,7,'#bbf7d0',.7);break}
+    case 'bubble':{ // Lv.10 blue water bubble ring, big bubble top
+      const bub=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="rgba(125,211,252,.30)" stroke="#e0f2fe" stroke-width="2.4"/><ellipse cx="'+(x-r*.36)+'" cy="'+(y-r*.42)+'" rx="'+(r*.34)+'" ry="'+(r*.2)+'" fill="#fff" opacity=".9" transform="rotate(-28 '+(x-r*.36)+' '+(y-r*.42)+')"/>';
+      motif=bub(100,30,19)+bub(46,48,11)+bub(154,48,11)+bub(28,92,8)+bub(172,92,8)+bub(52,152,9)+bub(148,152,9)+bub(100,172,7)
+        +'<path d="M40 66 A66 66 0 0 1 84 38" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>'+spark(66,26,7,'#fff',0)+spark(140,140,6,acc,.6);break}
+    case 'heart': // Lv.20 pink hearts + side ribbons + bow bottom
+      motif='<path d="M34 62 C14 92 22 128 46 150 M166 62 C186 92 178 128 154 150" fill="none" stroke="#f472b6" stroke-width="7" stroke-linecap="round" opacity=".9"/>'
+        +'<path d="M34 62 C14 92 22 128 46 150 M166 62 C186 92 178 128 154 150" fill="none" stroke="#fbcfe8" stroke-width="2.4" stroke-linecap="round"/>'
+        +heart(64,36,.92,'#ec4899')+heart(136,36,.92,'#ec4899')+heart(100,28,.72,'#f472b6')
+        +heart(30,104,.55,'#f9a8d4')+heart(170,104,.55,'#f9a8d4')+bow(100,164,1,'#db2777')
+        +spark(48,140,7,'#fbcfe8',0)+spark(152,140,7,'#fbcfe8',.5);break;
+    case 'star':motif=star5(100,30,1.2,0,'#facc15')+star5(36,66,.72,-18,b)+star5(164,66,.72,18,b)+spark(48,142,8,c,0)+spark(152,142,8,c,.6);break;
+    case 'crowngems':{ // Lv.30 gold crown + gem-studded ring
+      let gems='';const cols=['#ec4899','#22d3ee','#a855f7','#f472b6'];
+      for(let i=0;i<8;i++){const ang=i/8*Math.PI*2+0.4;gems+=gem(+(100+Math.cos(ang)*63).toFixed(1),+(100+Math.sin(ang)*63).toFixed(1),7,cols[i%4])}
+      motif=gems+crown(100,34,1.08,'#fbbf24','#a855f7')+spark(40,52,7,'#fff7cc',0)+spark(160,52,7,'#fff7cc',.5);break}
+    case 'crown':motif=crown(100,32,1.25,'#fbbf24','#a855f7')+feathers(-1,['#7c3aed','#a855f7','#ec4899'])+feathers(1,['#7c3aed','#a855f7','#ec4899'])+gem(100,170,11,'#ec4899');break;
+    case 'ocean':{ // Lv.40 curling ocean waves + foam + shell
+      const wave=(x,y,s,r)=>'<g transform="translate('+x+' '+y+') rotate('+r+') scale('+s+')"><path d="M-34 16 C-20 -18 22 -24 36 -4 C24 -8 14 -2 16 8 C10 2 0 4 -4 12 C-14 24 -28 24 -34 16 Z" fill="#0284c7"/><path d="M-34 16 C-20 -18 22 -24 36 -4 C26 -10 16 -6 14 2" fill="none" stroke="#e0f2fe" stroke-width="4.4" stroke-linecap="round"/><circle cx="-24" cy="-6" r="4" fill="#e0f2fe"/><circle cx="28" cy="-14" r="3.4" fill="#bae6fd"/></g>';
+      motif=wave(52,42,1,-14)+wave(148,158,1,166)+wave(160,58,.72,38)+wave(40,146,.72,218)
+        +shell(100,168,.9,'#f9a8d4')+gem(100,30,9,'#22d3ee')+spark(52,104,7,'#e0f2fe',0)+spark(148,104,7,'#e0f2fe',.6);break}
+    case 'firehorns':{ // Lv.50 demon horns + flames all around
+      const horn=(side)=>{const d=side<0?-1:1;return '<g transform="translate(100 100) scale('+d+' 1)"><path d="M38 -38 C52 -62 62 -76 60 -94 C74 -76 76 -56 66 -38 C58 -26 46 -28 38 -38 Z" fill="#292524" stroke="#f59e0b" stroke-width="2.6"/><path d="M46 -44 C54 -58 58 -68 58 -80 M54 -40 C62 -52 66 -62 66 -72" stroke="#f59e0b" stroke-width="2" fill="none" opacity=".8"/></g>'};
+      motif=horn(-1)+horn(1)+flame(100,26,1.15,'#f97316','#fde68a',0)+flame(30,86,1,'#ef4444','#facc15',.2)+flame(170,86,1,'#ef4444','#facc15',.35)
+        +flame(52,156,.9,'#f97316','#fde68a',.1)+flame(148,156,.9,'#f97316','#fde68a',.45)+flame(100,174,.8,'#dc2626','#facc15',.3)+gem(100,44,9,'#dc2626');break}
+    case 'emerald':{ // Lv.60 emerald crystal crown ring + gold vine
+      let shards='';const angs=[-90,-58,-122,-26,-154,14,166,52,128];
+      angs.forEach((dg,i)=>{const r=dg*Math.PI/180;shards+=shard(+(100+Math.cos(r)*66).toFixed(1),+(100+Math.sin(r)*66).toFixed(1),i===0?1.05:.78,dg+90,i%2?'#10b981':'#34d399')});
+      motif=shards+leaf(48,146,.85,-34,'#059669')+leaf(152,146,.85,214,'#059669')
+        +'<path d="M44 158 C70 176 130 176 156 158" fill="none" stroke="#fbbf24" stroke-width="3.4" stroke-linecap="round"/>'+gem(100,172,10,'#10b981')+spark(36,64,7,'#a7f3d0',0)+spark(164,64,7,'#a7f3d0',.6);break}
+    case 'gemleaf':motif=shard(100,28,1,0,'#10b981')+leaf(50,50,.95,-40,a)+leaf(150,50,.95,220,b)+gem(32,106,10,'#34d399')+gem(168,106,10,'#34d399');break;
+    case 'diamondwings': // Lv.70 silver diamond feather wings + crystal top
+      motif=feathers(-1,['#e0f2fe','#bae6fd','#7dd3fc'],true)+feathers(1,['#e0f2fe','#bae6fd','#7dd3fc'],true)
+        +shard(100,26,.95,0,'#e0f2fe')+shard(72,36,.62,-28,'#a5f3fc')+shard(128,36,.62,28,'#a5f3fc')
+        +gem(100,172,12,'#67e8f9')+spark(44,140,7,'#fff',0)+spark(156,140,7,'#fff',.5);break;
+    case 'angel':{ // Lv.80 white angel wings + halo + pearl arc
+      let pearls='';for(let i=0;i<9;i++){const ang=(20+i*17.5)*Math.PI/180;pearls+='<circle cx="'+(100+Math.cos(ang)*64).toFixed(1)+'" cy="'+(100+Math.sin(ang)*64).toFixed(1)+'" r="3.6" fill="#fff" stroke="#fbcfe8" stroke-width="1.2"/>'}
+      motif=feathers(-1,['#ffffff','#fbcfe8','#e0e7ff'],true)+feathers(1,['#ffffff','#fbcfe8','#e0e7ff'],true)+halo+pearls+spark(48,52,7,'#fff',0)+spark(152,52,7,'#fff',.6);break}
+    case 'wings':motif=feathers(-1,['#fff','#fbcfe8','#93c5fd'],true)+feathers(1,['#fff','#fbcfe8','#93c5fd'],true)+halo;break;
+    case 'galaxy': // Lv.90 nebula orbit + ringed planet
+      motif='<g class="ornSpin"><ellipse cx="100" cy="100" rx="88" ry="40" fill="none" stroke="#c084fc" stroke-width="3.6" transform="rotate(-18 100 100)" opacity=".95"/><ellipse cx="100" cy="100" rx="88" ry="40" fill="none" stroke="#67e8f9" stroke-width="1.8" stroke-dasharray="4 9" transform="rotate(-18 100 100)"/></g>'
+        +planet(42,44,15,'#a855f7','#f472b6')+planet(162,66,9,'#22d3ee','#facc15')
+        +spark(100,24,10,'#fff',0)+spark(34,122,8,'#f9a8d4',.4)+spark(166,122,8,'#67e8f9',.8)+spark(70,166,7,'#e9d5ff',.2)+spark(132,166,7,'#fbcfe8',1);break;
+    case 'dragon':{ // Lv.100 golden dragon curling around + head + tail flame
+      let spikes='';for(let i=0;i<14;i++){const ang=(35+i*22)*Math.PI/180,x=100+Math.cos(ang)*66,y=100+Math.sin(ang)*66;
+        spikes+='<path d="M0 -13 L7 4 L-7 4 Z" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+(35+i*22+90)+')" fill="#dc2626" stroke="#f59e0b" stroke-width="1.4"/>'}
+      motif=spikes+'<path d="M52 46 A66 66 0 1 0 148 46" fill="none" stroke="#b45309" stroke-width="17" stroke-linecap="round"/>'
+        +'<path d="M52 46 A66 66 0 1 0 148 46" fill="none" stroke="#f59e0b" stroke-width="11" stroke-dasharray="7 6" stroke-linecap="round"/>'
+        +'<path d="M52 46 A66 66 0 1 0 148 46" fill="none" stroke="#fde68a" stroke-width="3.4" stroke-dasharray="2 11" stroke-linecap="round"/>'
+        +'<g class="ornBob" transform="translate(48 38) scale(1.32)"><path d="M-6 -16 L-20 -34 L-2 -28 L2 -44 L10 -26 L24 -34 L16 -16 C24 -6 20 8 8 12 L-14 12 C-24 4 -18 -10 -6 -16 Z" fill="#d97706" stroke="#92400e" stroke-width="2.2" stroke-linejoin="round"/><path d="M-16 12 L-26 24 L-8 20 L-12 32 L2 18" fill="#f59e0b" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/><circle cx="4" cy="-8" r="4" fill="#dc2626" stroke="#fff" stroke-width="1.4"/><path d="M14 4 q8 2 12 -3" stroke="#7f1d1d" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M18 2 l2 7 l4 -6" fill="#fff"/></g>'
+        +flame(152,52,.85,'#dc2626','#facc15',0)+flame(100,176,.75,'#f97316','#fde68a',.3)+gem(100,168,9,'#dc2626');break}
+    case 'phoenix': // Lv.110 phoenix fire wings up + crest + tail
+      motif=feathers(-1,['#ef4444','#f97316','#facc15'],true)+feathers(1,['#ef4444','#f97316','#facc15'],true)
+        +flame(100,28,1.3,'#ef4444','#fde68a',0)+flame(72,40,.8,'#f97316','#facc15',.25)+flame(128,40,.8,'#f97316','#facc15',.4)
+        +'<path d="M72 158 C82 180 92 190 100 198 C108 190 118 180 128 158 C116 166 108 162 100 154 C92 162 84 166 72 158 Z" fill="#f97316"/><path d="M84 164 C90 178 96 184 100 190 C104 184 110 178 116 164 C108 168 104 166 100 162 C96 166 92 168 84 164 Z" fill="#facc15"/>';break;
+    case 'crystal':motif=shard(100,28,1,0,'#c084fc')+shard(46,50,.8,-32,'#a855f7')+shard(154,50,.8,32,'#22d3ee')+shard(32,116,.65,-64,'#e9d5ff')+shard(168,116,.65,64,'#67e8f9')+spark(66,160,8,'#fff',0)+spark(134,160,8,'#fff',.6);break;
+    case 'royal':{ // Lv.120 big purple-gold crown + hanging jewel chains
+      const chain=(x)=>'<path d="M'+x+' 52 V96" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 4"/><circle cx="'+x+'" cy="66" r="3.4" fill="#e9d5ff"/><circle cx="'+x+'" cy="82" r="3.4" fill="#fbcfe8"/>'+gem(x,102,8,'#a855f7');
+      motif=chain(26)+chain(174)+crown(100,36,1.42,'#fbbf24','#7c3aed')
+        +'<path d="M44 154 C70 174 130 174 156 154" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>'+gem(100,172,12,'#a855f7')
+        +spark(48,128,7,'#fde68a',0)+spark(152,128,7,'#fde68a',.5);break}
+    case 'thunder':{ // Lv.130 electric purple-blue ring + bolts + crystals
+      let zig='';for(let i=0;i<28;i++){const ang=i/28*Math.PI*2,r=i%2?72:61;zig+=(i?'L':'M')+(100+Math.cos(ang)*r).toFixed(1)+' '+(100+Math.sin(ang)*r).toFixed(1)+' '}
+      motif='<path d="'+zig+'Z" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" opacity=".95"/>'
+        +'<path d="'+zig+'Z" fill="none" stroke="#c084fc" stroke-width="1.6" stroke-linejoin="round" transform="rotate(6 100 100)"/>'
+        +bolt(100,30,1.2,0,'#fde047')+bolt(30,88,.95,-18,'#38bdf8')+bolt(170,88,.95,18,'#c084fc')
+        +shard(58,162,.62,-24,'#a855f7')+shard(142,162,.62,24,'#38bdf8')+gem(100,170,10,'#7c3aed');break}
+    case 'cosmic': // Lv.140 tilted orbit + planets + stars
+      motif='<g class="ornSpinR"><ellipse cx="100" cy="100" rx="90" ry="42" fill="none" stroke="#fbbf24" stroke-width="3" transform="rotate(-24 100 100)"/><ellipse cx="100" cy="100" rx="90" ry="42" fill="none" stroke="#818cf8" stroke-width="1.7" stroke-dasharray="3 8" transform="rotate(18 100 100)"/></g>'
+        +planet(158,48,13,'#6366f1','#22d3ee')+planet(40,140,8,'#f472b6','#fde68a')
+        +star5(52,44,.62,-14,'#fde68a')+spark(100,22,10,'#fff',0)+spark(30,96,8,'#f9a8d4',.4)+spark(170,104,8,'#67e8f9',.8)+gem(100,172,11,'#818cf8');break;
+    case 'trophy':motif='<g class="ornBob" transform="translate(100 32)"><path d="M-19 -17 H19 V2 A19 19 0 0 1 -19 2 Z" fill="#fbbf24" stroke="#92400e" stroke-width="2.4"/><path d="M-19 -13 C-34 -15 -36 3 -21 7 M19 -13 C34 -15 36 3 21 7" fill="none" stroke="#f59e0b" stroke-width="4.6"/><rect x="-4" y="19" width="8" height="10" fill="#d97706"/><rect x="-15" y="29" width="30" height="6.5" rx="3" fill="#92400e"/></g>'+leaf(38,122,.95,-64,'#d97706')+leaf(162,122,.95,244,'#d97706')+leaf(48,154,.85,-30,'#f59e0b')+leaf(152,154,.85,210,'#f59e0b');break;
+    case 'supreme':{ // Lv.150 huge golden wings + crown + hanging crystals + aura
+      let rays='';for(let i=0;i<12;i++){const ang=i/12*Math.PI*2;rays+='<path d="M100 100 L'+(100+Math.cos(ang)*96).toFixed(1)+' '+(100+Math.sin(ang)*96).toFixed(1)+'" stroke="#fde68a" stroke-width="2.4" opacity=".35" stroke-linecap="round"/>'}
+      const drop=(x,y)=>'<path d="M'+x+' '+y+' V'+(y+22)+'" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="3 3"/>'+gem(x,y+32,8,'#c084fc');
+      motif='<g class="ornSpin">'+rays+'</g>'
+        +feathers(-1,['#f59e0b','#fbbf24','#fde68a'],true)+feathers(1,['#f59e0b','#fbbf24','#fde68a'],true)
+        +drop(30,58)+drop(170,58)+crown(100,38,1.5,'#fbbf24','#7c3aed')
+        +shard(66,164,.78,-22,'#a855f7')+shard(134,164,.78,22,'#a855f7')+shard(100,172,.9,0,'#c084fc')
+        +gem(38,116,10,'#ec4899')+gem(162,116,10,'#22d3ee')
+        +spark(52,44,9,'#fff',0)+spark(148,44,9,'#fff',.5)+spark(28,150,7,'#fde68a',.9)+spark(172,150,7,'#fde68a',.3);break}
+    case 'prism':motif=shard(100,28,.95,0,'#22d3ee')+shard(46,52,.75,-36,'#a855f7')+shard(154,52,.75,36,'#ec4899')+shard(36,122,.6,-70,'#facc15')+shard(164,122,.6,70,'#22c55e')+spark(100,170,9,'#fff',0);break;
+    case 'circuit':motif='<path d="M100 42 V20 H70 M100 42 V20 H130 M34 100 H14 V72 M166 100 H186 V72 M62 158 L44 178 H24 M138 158 L156 178 H176" fill="none" stroke="'+b+'" stroke-width="3.6" stroke-linecap="round"/><circle cx="70" cy="20" r="6" fill="#a5f3fc"/><circle cx="130" cy="20" r="6" fill="#a5f3fc"/><circle cx="14" cy="72" r="6" fill="#22d3ee"/><circle cx="186" cy="72" r="6" fill="#22d3ee"/><circle cx="24" cy="178" r="6" fill="#67e8f9"/><circle cx="176" cy="178" r="6" fill="#67e8f9"/>'+gem(100,28,11,'#22d3ee')+spark(52,140,7,'#a5f3fc',0)+spark(148,140,7,'#a5f3fc',.6);break;
+    case 'pulse':motif='<g fill="none" stroke="'+b+'" stroke-width="4.4" stroke-linecap="round"><path d="M26 76 A80 80 0 0 1 70 26"/><path d="M174 76 A80 80 0 0 0 130 26"/><path d="M26 124 A80 80 0 0 0 70 174"/><path d="M174 124 A80 80 0 0 1 130 174"/></g><path d="M40 100 H72 L82 78 L96 124 L106 92 L114 100 H160" fill="none" stroke="#ec4899" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>'+spark(100,24,10,'#e0e7ff',0)+gem(100,174,10,'#ec4899');break;
+    case 'aurora':motif='<path d="M12 62 C50 24 84 72 120 36 C146 10 170 26 190 12 L190 42 C160 58 142 38 114 64 C82 94 48 56 12 92 Z" fill="'+a+'" opacity=".55"/><path d="M12 84 C50 48 86 94 122 56 C148 30 172 46 190 34 L190 58 C162 74 144 54 116 82 C84 112 50 74 12 110 Z" fill="'+c+'" opacity=".45"/><path d="M12 104 C52 72 88 112 124 76" fill="none" stroke="#67e8f9" stroke-width="3.4" opacity=".7" stroke-linecap="round"/>'+spark(52,142,8,'#fff',0)+spark(148,142,8,'#fff',.6)+gem(100,170,10,'#34d399');break;
+    case 'atom':motif='<g class="ornSpin"><g fill="none" stroke="'+b+'" stroke-width="3.4"><ellipse cx="100" cy="100" rx="88" ry="35"/><ellipse cx="100" cy="100" rx="88" ry="35" transform="rotate(60 100 100)"/><ellipse cx="100" cy="100" rx="88" ry="35" transform="rotate(120 100 100)"/></g><circle cx="188" cy="100" r="7.5" fill="#38bdf8"/><circle cx="56" cy="24" r="7.5" fill="#a855f7"/><circle cx="56" cy="176" r="7.5" fill="#ec4899"/></g>'+spark(100,18,9,'#fff',0);break;
+    case 'titan':{const horn=(side)=>{const d=side<0?-1:1;return '<g transform="translate(100 100) scale('+d+' 1)"><path d="M40 -36 C56 -58 68 -70 70 -88 C82 -68 80 -46 68 -32 C58 -22 46 -26 40 -36 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2.4"/></g>'};
+      motif=horn(-1)+horn(1)+crown(100,36,1,'#e2e8f0','#f59e0b')
+        +'<path d="M100 144 L130 157 V181 C130 198 115 207 100 211 C85 207 70 198 70 181 V157 Z" fill="#334155" stroke="#f59e0b" stroke-width="3.6"/>'+gem(100,179,11,'#f59e0b')
+        +spark(38,120,7,'#e2e8f0',0)+spark(162,120,7,'#e2e8f0',.6);break}
+    case 'castle':motif='<g fill="#991b1b" stroke="#fbbf24" stroke-width="2.4"><rect x="20" y="64" width="24" height="56"/><rect x="156" y="64" width="24" height="56"/><path d="M15 64 L32 40 L49 64 Z" fill="#dc2626"/><path d="M151 64 L168 40 L185 64 Z" fill="#dc2626"/><path d="M32 40 V24 L48 29 L32 35" fill="#fbbf24"/><path d="M168 40 V24 L152 29 L168 35" fill="#fbbf24"/></g><rect x="28" y="82" width="9" height="14" rx="4.5" fill="#fde68a"/><rect x="163" y="82" width="9" height="14" rx="4.5" fill="#fde68a"/>'+crown(100,34,1.22,'#fbbf24','#dc2626')+bow(100,166,.85,'#991b1b')+gem(100,166,9,'#fbbf24');break;
+    case 'trident':motif=feathers(-1,['#7c3aed','#a855f7','#ec4899'],true)+feathers(1,['#0891b2','#22d3ee','#a855f7'],true)+halo
+      +'<g class="ornBob"><g stroke="#fbbf24" stroke-width="5.4" fill="none" stroke-linecap="round"><path d="M100 22 V62 M76 30 V48 C76 60 87 65 100 65 C113 65 124 60 124 48 V30"/></g><path d="M100 8 L109 24 H91 Z M76 16 L85 32 H67 Z M124 16 L133 32 H115 Z" fill="#fde68a" stroke="#92400e" stroke-width="1.6"/></g>'
+      +gem(32,78,11,'#ec4899')+gem(168,78,11,'#22d3ee')+bow(100,166,.9,'#581c87')+gem(100,166,11,'#fbbf24');break;
+    case 'gem':motif=gem(100,26,17,'#67e8f9')+gem(32,80,12,'#22d3ee')+gem(168,80,12,'#22d3ee')+gem(56,158,10,'#a5f3fc')+gem(144,158,10,'#a5f3fc');break;
+    default:motif=spark(100,28,10,c,0);
   }
-  let extra='';
-  const flv=cfg.level||0;
-  if(flv>=70&&cfg.m!=='wings'&&cfg.m!=='phoenix'&&cfg.m!=='supreme'&&cfg.m!=='trident')extra+=wing(-1,a,b)+wing(1,a,b);
-  if(flv>=100&&cfg.m!=='supreme'&&cfg.m!=='trident'&&cfg.m!=='wings')extra+=halo;
-  if(flv>=130&&cfg.m!=='supreme'&&cfg.m!=='bigcrown'&&cfg.m!=='royal')extra+=crown(100,36,.8,'#fbbf24');
-  if(cfg.milestone)extra+=ribbon(a)+gem(100,168,13,b)+spark(24,100,9,'#ffffff')+spark(176,100,9,'#ffffff');
-  motif=extra+motif;
-  let ringGems='';const n=4+t*2;
-  for(let i=0;i<n;i++){const ang=(i/n)*Math.PI*2-Math.PI/2;ringGems+=gem(+(100+Math.cos(ang)*63).toFixed(1),+(100+Math.sin(ang)*63).toFixed(1),t>=4?6:5,i%2?b:c)}
+  /* per-level individuality: seeded sparkles + growing motif scale */
+  let seed=(lv*2654435761)>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  let extraSpark='';const ns=lv?2+Math.round(p*5):3;
+  for(let i=0;i<ns;i++){const ang=rnd()*Math.PI*2,r=76+rnd()*16;
+    extraSpark+=spark(+(100+Math.cos(ang)*r).toFixed(1),+(100+Math.sin(ang)*r).toFixed(1),+(4.5+rnd()*4).toFixed(1),i%2?acc:'#ffffff',(rnd()*1.2).toFixed(2))}
+  let ringGems='';const n=6+Math.round(p*8)+(cfg.milestone?4:0);
+  for(let i=0;i<n;i++){const ang=(i/n)*Math.PI*2-Math.PI/2+(lv%10)*0.07;
+    ringGems+=gem(+(100+Math.cos(ang)*63).toFixed(1),+(100+Math.sin(ang)*63).toFixed(1),cfg.milestone?6.4:5.2,i%3===0?acc:(i%2?b:c))}
   return '<svg class="frameOrn" viewBox="0 0 200 200" aria-hidden="true"><defs>'
     +'<linearGradient id="'+id+'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset=".5" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient></defs>'
-    +'<circle cx="100" cy="100" r="66" fill="none" stroke="'+a+'" stroke-width="'+(7+t*2)+'" opacity=".28"/>'
-    +'<g class="ornSpin"><circle cx="100" cy="100" r="64" fill="none" stroke="url(#'+id+'g)" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round" opacity=".95"/></g>'
-    +'<g class="ornSpinR"><circle cx="100" cy="100" r="70" fill="none" stroke="'+c+'" stroke-width="2" stroke-dasharray="14 22" stroke-linecap="round" opacity=".65"/></g>'
-    +'<circle cx="100" cy="100" r="57" fill="none" stroke="url(#'+id+'g)" stroke-width="'+(6+t)+'" />'
+    +'<circle cx="100" cy="100" r="67" fill="none" stroke="'+a+'" stroke-width="'+(8+t*2)+'" opacity=".30"/>'
+    +'<g class="ornSpin"><circle cx="100" cy="100" r="65" fill="none" stroke="url(#'+id+'g)" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round" opacity=".95"/></g>'
+    +'<g class="ornSpinR"><circle cx="100" cy="100" r="71" fill="none" stroke="'+c+'" stroke-width="2" stroke-dasharray="14 22" stroke-linecap="round" opacity=".65"/></g>'
+    +'<circle cx="100" cy="100" r="57" fill="none" stroke="url(#'+id+'g)" stroke-width="'+(6.5+t+p*2.5).toFixed(1)+'"/>'
     +'<circle cx="100" cy="100" r="51.5" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".85"/>'
     +'<path d="M58 62 A52 52 0 0 1 96 48" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity=".9"/>'
     +ringGems
-    +'<g class="ornFloat">'+motif+'</g>'
-    +spark(30,44,7,'#ffffff')+spark(170,44,7,'#ffffff')+spark(34,158,6,c)+spark(166,158,6,c)
+    +'<g transform="translate(100 100) scale('+sc+') translate(-100 -100)">'+motif+'</g>'
+    +extraSpark
     +'</svg>';
 }
+
 
 /* Bot human profile picture (Oun 2026-12-20): each bot own distinct
    illustrated human face, profile-photo style, SVG drawn from its seed:
