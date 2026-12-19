@@ -68,6 +68,9 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 .chan-stats b{display:block;font-size:17px}
 .vid-row{display:flex;gap:10px;align-items:center;margin:8px 0}
 .vid-row img{width:112px;height:63px;object-fit:cover;border-radius:10px;flex:none}
+.vid-click{cursor:pointer;border:1px solid rgba(150,150,200,.35);border-radius:14px;padding:8px}
+.vid-click:active{transform:scale(.99)}
+.diag-thumb{width:100%;border-radius:14px;display:block}
 .price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
 .price-card{border:1px solid rgba(150,150,200,.4);border-radius:14px;padding:12px;text-align:center}
 .price-card b{font-size:19px;display:block}
@@ -203,6 +206,8 @@ html[data-device="computer"] .tabs button{padding:11px 18px;font-size:14px}
 <div id="chanOut"></div>
 <button class="arrange-btn" onclick="auditChannel()">👁 មើល Channel — Muse ពិនិត្យកន្លែងខុស/ខូច + ធ្វើឲ្យ Rank ខ្ពស់</button>
 <p class="arrange-note">មើល Channel មិនមែនមើល Video ទេ Oun — Muse ពិនិត្យ About • Logo • Subs • Videos • Title • Thumbnail • ម៉ោងផុស • គោលការណ៍ ហើយរៀបចំកន្លែងខូចឲ្យ</p>
+<label style="display:block;margin-top:10px"><input type="checkbox" id="autoCheckT" style="width:auto" onchange="saveAutoCheck()"> 🔍 Auto ពិនិត្យ Video/Channel — Muse ពិនិត្យខ្លួនឯងពេលភ្ជាប់ និងរាល់ 30 នាទី បង្ហាញកន្លែងខុស</label>
+<div id="videoDiag"></div>
 <div id="auditPanel"></div>
 <h3>My Channels <span class="kh">Channel របស់ខ្ញុំ (Free 2)</span></h3>
 <div id="chanList"></div>
@@ -722,8 +727,8 @@ async function fetchChannelData(handle){
  if(!j||!j.ok)throw new Error((j&&j.error)||'ទាញទិន្នន័យមិនបាន');
  return j.channel}
 function renderChannel(c){
- const vids=(c.latestVideos||[]).map(v=>'<div class="vid-row"><img src="'+esc(v.thumbnail)+'" alt=""><div><b>'+esc(v.title)+'</b><br><span class="kh">'+esc(v.views||'')+' • '+esc(v.published||'')+'</span><br><a href="'+esc(v.url)+'" target="_blank" rel="noopener">មើល Video</a></div></div>').join('');
- const embed=c.latestVideos&&c.latestVideos[0]?'<iframe width="100%" height="210" style="border:0;border-radius:14px;margin-top:10px" src="https://www.youtube-nocookie.com/embed/'+esc(c.latestVideos[0].id)+'" allowfullscreen loading="lazy" title="Latest video"></iframe>':'';
+ const vids=(c.latestVideos||[]).map((v,i)=>'<div class="vid-row vid-click" onclick="diagnoseVideo('+i+')" title="Muse ពិនិត្យ Video នេះ"><img src="'+esc(v.thumbnail)+'" alt=""><div style="flex:1"><b>'+esc(v.title)+'</b><br><span class="kh">'+esc(v.views||'')+' • '+esc(v.published||'')+'</span><br><span class="kh"><b>✦ ចុចលើ Video — Muse ពិនិត្យហេតុអ្វីគ្មានអ្នកមើល + រៀបចំកែ</b> (មិនមែនចូលមើល Video ទេ)</span></div></div>').join('');
+ const embed='';
  $('chanOut').innerHTML=(c.banner?'<img class="chan-banner" src="'+esc(c.banner)+'" alt="">':'')
  +'<div class="chan-head">'+(c.avatar?'<img class="chan-ava" src="'+esc(c.avatar)+'" alt="Channel logo">':'')
  +'<div><h3 style="margin:34px 0 2px">'+esc(c.name)+'</h3><span class="kh">'+esc(c.handle||'')+(c.joined?' • '+esc(c.joined):'')+(c.country?' • '+esc(c.country):'')+'</span></div></div>'
@@ -732,7 +737,7 @@ function renderChannel(c){
  +'<button class="ghost" onclick="aiCheckAbout()">✦ Muse ពិនិត្យ About ត្រឹមត្រូវអត់ + សរសេរឲ្យថ្មី</button>'
  +'<button class="arrange-btn" onclick="auditChannel()">👁 មើល Channel — ពិនិត្យកន្លែងខុស/ខូច + Rank</button>'
  +'<a href="'+esc(c.url)+'" target="_blank" rel="noopener"><button class="ghost">បើកក្នុង YouTube ↗</button></a>'
- +embed+(vids?'<h3>Latest Videos</h3>'+vids:'')
+ +embed+(vids?'<h3>Latest Videos — ចុចលើ Video ឲ្យ Muse ពិនិត្យ</h3>'+vids:'')
  +'<p class="kh honest">ទិន្នន័យពិតពី YouTube • '+esc(c.fetchedAt||'')+'</p>';
  const n=parseInt(String(c.subscribers||'').replace(/[^0-9]/g,''),10);
  if(!isNaN(n)&&$('subs')){$('subs').value=n;if(typeof saveGoals==='function')saveGoals()}
@@ -762,7 +767,7 @@ async function connectChannel(){
   if(exist>=0){list[exist]=entry;store.set('activeChan',exist)}else{list.push(entry);store.set('activeChan',list.length-1)}
   store.set('channels',list);store.set('gmail',g);store.set('connected',true);
   if(!store.get('autoWork',null))store.set('autoWork',{post:true,reply:true,policy:true});
-  renderConn();renderChannel(data);renderChanList();
+  renderConn();renderChannel(data);renderChanList();setTimeout(()=>autoCheckRun('connect'),600);
  }catch(e){$('chanOut').innerHTML='<div class="out">❌ '+esc(e.message||e)+'<br>សាកម្តងទៀតបន្តិចទៀត Oun (Server អាចកំពុងភ្ញាក់)។</div>'}
 }
 function museHelp(q){askTop(q)}
@@ -776,6 +781,77 @@ function museHelp(q){askTop(q)}
 ['askTop','ask'].forEach(id=>{$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askTop($(id).value)}})});
 
 
+
+
+/* ---- Muse Video Diagnosis: tap video = why no views + arrange fixes (not watch) ---- */
+let _diagIdx=0;
+function diagVideoData(i){const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;return{c,v:c&&c.latestVideos&&c.latestVideos[i||0]}}
+function diagnoseVideo(i,opts){
+ opts=opts||{};_diagIdx=i||0;
+ const {c,v}=diagVideoData(_diagIdx);const panel=$('videoDiag');if(!panel)return;
+ if(!v){panel.innerHTML='<div class="audit-panel"><div class="out">នៅគ្មាន Video ឲ្យពិនិត្យទេ Oun — ភ្ជាប់ Channel សិន។</div></div>';return}
+ const views=parseInt(String(v.views||'').replace(/[^0-9]/g,''),10);
+ const subs=c?parseInt(String(c.subscribers||'').replace(/[^0-9]/g,''),10):NaN;
+ const vids=c?parseInt(String(c.videos||'').replace(/[^0-9]/g,''),10):NaN;
+ const title=v.title||'';
+ const rows=[];let score=0,max=0;
+ const add=(pts,ok,name,detail,fix)=>{max+=pts;if(ok)score+=pts;rows.push({ok,pts,name,detail,fix})};
+ add(20,!isNaN(views)&&views>=100,'អ្នកមើល (Views)',isNaN(views)?'មិនដឹងចំនួន Views':views+' Views'+(views===0?' — គ្មានអ្នកមើលសោះ ត្រូវកែ Title/Thumbnail/ម៉ោងផុស':views<100?' — តិចណាស់ YouTube នៅមិនទាន់រុញ Video នេះ':' ✓'),'title');
+ add(15,title.length>=35&&title.length<=65,'ចំណងជើង (Title)','"'+title+'" ('+title.length+' អក្សរ)'+(title.length<35?' — ខ្លីពេក គ្មានពាក្យស្វែងរកគ្រប់':title.length>65?' — វែងពេក ត្រូវកាត់ឲ្យចំ':' — ប្រវែងល្អ ✓'),'title');
+ add(10,/war|history|explained|battle|conflict/i.test(title),'Title មានពាក្យស្វែងរក',/war|history|explained|battle|conflict/i.test(title)?'មានពាក្យ War/History/Explained ✓':'គ្មានពាក្យស្វែងរក — គេស្វែងរកមិនឃើញ','title');
+ add(10,/\?|why|how|inside|untold|secret|really|never|first/i.test(title),'Title ទាក់ទាញចុច (Curiosity)',/\?|why|how|inside|untold|secret|really|never|first/i.test(title)?'មានពាក្យទាក់ទាញ ✓':'Title ធម្មតាពេក គ្មានហេតុឲ្យចុច','title');
+ add(15,!!v.thumbnail,'Thumbnail',v.thumbnail?'មានរូប Thumbnail — បើអក្សរតូច/រូបមិនច្បាស់ គ្មានអ្នកចុច (Muse ធ្វើថ្មី 4K ឲ្យបាន)':'គ្មាន Thumbnail — ខូច គ្មានអ្នកចុច','thumb');
+ add(10,false,'Description + Tags','មើលពីខាងក្រៅមិនឃើញ Description/Tags ពិតទេ — Muse សរសេរថ្មីឲ្យមាន Chapters + AI Disclosure + Hashtags ចំៗ','desc');
+ add(10,false,'Hook 30 វិនាទីដំបូង','បើបើក Video មិនទាក់ទាញ អ្នកមើលចេញភ្លាម YouTube ឈប់រុញ — Muse សរសេរ Hook ឲ្យ','desc');
+ const sched=store.get('schedules',[]);const auto=store.get('autoWork',{});
+ add(10,sched.length>0&&!!auto.post,'ម៉ោងផុស + Auto',sched.length?'មាន Schedule '+sched.length+' • Auto '+(auto.post?'បើក ✓':'បិទ'):'គ្មាន Schedule — ផុសមិនចំម៉ោងអ្នកមើល USA','sched');
+ add(10,!isNaN(subs)&&subs>=100,'ទំហំ Channel',isNaN(subs)?'មិនដឹង Subs':subs+' Subs • '+(isNaN(vids)?'?':vids)+' Videos — Channel នៅតូច YouTube សាកល្បងរុញតិច ត្រូវផុសទៀងរាល់សប្តាហ៍','all');
+ const pct=max?Math.round(score/max*100):0;
+ const bad=rows.filter(r=>!r.ok),good=rows.filter(r=>r.ok);
+ panel.innerHTML='<div class="audit-panel"><h3>✦ Muse ពិនិត្យ Video នេះ — ហេតុអ្វីគ្មានអ្នកមើល</h3>'
+ +(opts.auto?'<p class="kh">🔍 <b>Auto ពិនិត្យ</b> ('+esc(opts.reason||'')+') — Muse ពិនិត្យខ្លួនឯង បង្ហាញកន្លែងខុសខាងក្រោម</p>':'')
+ +(v.thumbnail?'<img class="diag-thumb" src="'+esc(v.thumbnail)+'" alt="">':'')
+ +'<p><b>'+esc(title)+'</b><br><span class="kh">'+esc(v.views||'')+' • '+esc(v.published||'')+' • '+(c?esc(c.name)+' '+esc(c.handle||''):'')+'</span></p>'
+ +'<div class="rank-big">'+pct+'<span style="font-size:20px">/100</span></div>'
+ +'<p class="shield">'+(pct>=70?'🟡 Video ល្អគួរសម — កែចំណុចខាងក្រោមឲ្យមានអ្នកមើលច្រើន':pct>=45?'🟠 Video នៅខ្សោយ — នេះហើយហេតុគ្មានអ្នកមើល':'🔴 Video ខ្សោយខ្លាំង — កែឥឡូវនេះ Oun')+'</p>'
+ +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
+ +bad.map((r,i)=>'<div class="audit-row"><span>❌ <b>'+(i+1)+'. '+esc(r.name)+'</b><br><small>'+esc(r.detail)+'</small></span><button onclick="diagFix(\''+r.fix+'\')">✦ Muse កែឲ្យ</button></div>').join('')
+ +(good.length?'<details class="power-item"><summary><span><b>✅ ល្អហើយ '+good.length+' ចំណុច</b><br><small>ចុចបើកមើល</small></span></summary><div class="power-detail">'+good.map(r=>'<p>✅ <b>'+esc(r.name)+'</b> — '+esc(r.detail)+'</p>').join('')+'</div></details>':'')
+ +'<button class="arrange-btn" onclick="diagFix(\'all\')">✦ Muse AI រៀបចំកែ Video នេះទាំងអស់ឲ្យ</button>'
+ +'<div class="boost-grid"><button onclick="diagFix(\'title\')">✦ កែ Title</button><button onclick="diagFix(\'thumb\')">✦ កែ Thumbnail</button><button onclick="diagFix(\'desc\')">✦ កែ Description</button><button onclick="diagFix(\'sched\')">✦ កែម៉ោងផុស</button></div>'
+ +(v.url?'<a href="'+esc(v.url)+'" target="_blank" rel="noopener"><button class="ghost">បើកក្នុង YouTube ↗ (បន្ទាប់បន្សំ)</button></a>':'')
+ +'<div id="videoDiagLive"></div></div>';
+ if(!opts.quiet)panel.scrollIntoView({behavior:'smooth',block:'start'});
+ store.set('lastDiag',{at:Date.now(),title:title,views:v.views||'',score:pct,issues:bad.map(r=>r.name)});
+ if(!opts.localOnly){
+  arrangeLive('Video របស់ខ្ញុំគ្មានអ្នកមើល ជួយវិភាគហេតុអ្វី និងរៀបចំកែឲ្យ។ Video ពិត៖ Title "'+title+'", Views '+(v.views||'មិនដឹង')+', ផុស '+(v.published||'មិនដឹង')+', Channel '+(c?c.name+' '+c.handle+', Subs '+c.subscribers+', Videos '+c.videos:'')+'។ ពិន្ទុ Website ពិនិត្យ '+pct+'/100។ កន្លែងខុស៖ '+bad.map(r=>r.name+' ('+r.detail+')').join('; ')+'។ Description/Tags/Hook ពិតមើលពីខាងក្រៅមិនឃើញ ហាមស្មានថាមាន/គ្មាន។ ប្រាប់៖ ហេតុអ្វីគ្មានអ្នកមើលតាមលំដាប់សំខាន់, Title ថ្មី English ល្អបំផុត 1, Thumbnail Text + រូបបែបណា, Description ត្រូវមានអ្វី, Hook 30 វិនាទី, ម៉ោងផុសឡើងវិញ/ផុស Video បន្ទាប់។ ឆ្លើយជាខ្មែរតែប៉ុណ្ណោះ ហាមភាសាវៀតណាមដាច់ខាត។ ខ្លី ច្បាស់។','videoDiagLive',
+  ['ពិនិត្យ Title • Thumbnail • Views • ម៉ោងផុស • ទំហំ Channel រួច','ពិន្ទុ Video៖ '+pct+'/100 • កន្លែងខុស '+bad.length+' មានប៊ូតុងកែគ្រប់មួយ','ចុច ✦ Muse កែឲ្យ — Muse រៀបចំភ្លាម'],true);
+ }
+}
+function diagFix(kind){
+ const {v}=diagVideoData(_diagIdx);const title=(v&&v.title)||'';
+ if(title)$('topic').value=title;
+ if(kind==='thumb'){goTab('thumb');arrangeThumb();return}
+ if(kind==='sched'){goTab('schedule');arrangeSchedule();return}
+ if(kind==='all'){arrangeChannel('videoDiagLive');return}
+ goTab('create');arrangeCreate();
+}
+/* ---- Auto check: diagnose on connect + periodically ---- */
+function autoCheckOn(){return store.get('autoCheck',true)!==false}
+function saveAutoCheck(){store.set('autoCheck',$('autoCheckT').checked);if($('autoCheckT').checked)autoCheckRun('បើក Auto ពិនិត្យ')}
+async function autoCheckRun(reason){
+ if(!autoCheckOn())return;
+ const ch=getChannels()[store.get('activeChan',0)];if(!ch||!ch.data)return;
+ diagnoseVideo(0,{auto:true,localOnly:true,quiet:true,reason:reason||'Auto'});
+}
+setInterval(async()=>{
+ if(!autoCheckOn()||document.hidden)return;
+ const ch=getChannels()[store.get('activeChan',0)];if(!ch)return;
+ try{const data=await fetchChannelData(ch.handle);const list=getChannels();const i=store.get('activeChan',0);if(list[i]){list[i].data=data;list[i].at=Date.now();store.set('channels',list);renderChannel(data)}}catch(e){}
+ autoCheckRun('រាល់ 30 នាទី');
+},30*60*1000);
+(function(){const t=$('autoCheckT');if(t)t.checked=autoCheckOn();
+ setTimeout(()=>autoCheckRun('បើក Website'),1200)})();
 
 /* ---- Muse Channel Audit: view channel = inspect broken/wrong + boost rank ---- */
 async function auditChannel(){
@@ -1513,6 +1589,7 @@ _wrapWork('arrangeSchedule','Muse AI កំពុងរៀបចំម៉ោង�
 _wrapWork('arrangeComments','Muse AI កំពុងរៀបចំចម្លើយ Comment ឲ្យ…',['កំពុងអាន Comment','ដឹងភាសា + អារម្មណ៍គេ','Muse កំពុងសរសេរចម្លើយ','ដាក់ចូល Queue អនុម័ត']);
 _wrapWork('arrangePolicies','Muse AI កំពុងពិនិត្យគោលការណ៍ + ការពារ Channel ឲ្យ…',['កំពុងស្កេនហានិភ័យគោលការណ៍','ពិនិត្យ AI Disclosure / Copyright','Muse កំពុងប្រាប់កែអ្វីមុនគេ','បើកពន្លឺការពារ Channel']);
 _wrapWork('generatePowerPlan','Muse AI កំពុងធ្វើ Power Plan 10 Videos…',['កំពុងវិភាគ Channel ពិត','Muse កំពុងរើសប្រធានបទ Rank ខ្ពស់','សរសេរ Title / Hook / Thumbnail 10 Videos','រៀប Schedule ឆ្ពោះទៅ Rank 1 🏆']);
+_wrapWork('diagnoseVideo','Muse AI កំពុងពិនិត្យ Video — ហេតុអ្វីគ្មានអ្នកមើល…',['កំពុងអាន Title / Views / Thumbnail','វិភាគហេតុគ្មានអ្នកមើល','Muse កំពុងរៀបរបៀបកែ','ពិនិត្យមុនរួច'],0,(i,o)=>!(o&&o.auto));
 _wrapWork('auditChannel','Muse AI កំពុងពិនិត្យ Channel ទាំងអស់…',['កំពុងទាញទិន្នន័យ Channel ពិត','ពិនិត្យ Logo / About / Subs / Videos','រកកន្លែងខុស / ខូច','គណនាពិន្ទុ Rank + របៀបកែ']);
 _wrapWork('connectChannel','Muse AI កំពុងភ្ជាប់ Channel + ទាញទិន្នន័យពិត…',['កំពុងពិនិត្យ Gmail + Handle','កំពុងទាញ Logo / Subs / Videos ពិត','អាន About + Video ចុងក្រោយ','រក្សាទុក Channel + បើក Auto'],0,
  ()=>/^[^\s@]+@gmail\.com$/.test(($('gmail').value||'').trim().toLowerCase())&&/^@?[A-Za-z0-9._-]{3,30}$/.test(($('handle').value||'').trim()));
