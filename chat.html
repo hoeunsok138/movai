@@ -4392,7 +4392,10 @@ $('lvYtClose').onclick=async()=>{const r=await lvApi('yt-set',{clear:true});if(r
    hears the same song at the same position, clear full volume.
    Server holds queue+position; each phone plays the file itself
    and drift-corrects to the room position (like YouTube sync). ---- */
-let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false,preloadedId:null,playTriedFor:null};
+let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false,preloadedId:null,playTriedFor:null,bufferWaitSince:0,retries:0};
+function lvMuBufferedPct(a){try{if(!a.duration||!isFinite(a.duration)||!a.buffered.length)return 0;return Math.min(100,Math.round(a.buffered.end(a.buffered.length-1)/a.duration*100))}catch(e){return 0}}
+function lvMuAheadSec(a){try{if(!a.buffered.length)return 0;return Math.max(0,a.buffered.end(a.buffered.length-1)-(a.currentTime||0))}catch(e){return 0}}
+function lvMuBufferUI(txt){const s=$('lvMusicSub');if(s&&txt)s.textContent=txt}
 function lvMuCtl(){return lvIsHost()||lvSeated()}
 function lvMuExpected(mu){return (mu.pos||0)+(mu.playing?Math.max(0,(nowMs()-mu.updatedAt)/1000):0)}
 function lvMuFmt(sec){sec=Math.max(0,Math.floor(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
@@ -4466,12 +4469,25 @@ function lvMusicApply(mu){
     if(Math.abs(drift)>4){try{a.currentTime=exp;a.playbackRate=1}catch(e){}} /* big drift only */
     a.playbackRate=1; /* direct original file: never rate-shift (pitch/echo) */
   }else if(!mu.playing)a.playbackRate=1;
-  if(mu.playing&&a.paused&&lvMu.playTriedFor!==track.id+':'+mu.playId){
-    lvMu.playTriedFor=track.id+':'+mu.playId;
-    const pr=a.play();
-    if(pr&&pr.catch)pr.catch(()=>{lvMu.soundOn=false;lvMu.playTriedFor=null;$('lvMusicSound').classList.remove('hide')});
-    else lvMu.soundOn=true;
-  }
+  if(mu.playing&&a.paused){
+    /* Buffer-ahead gate (weak internet = stutter/unclear): wait until
+       >=12s buffered ahead (or whole short song), max 5s wait, then play
+       at exact room position. Show buffering % meanwhile. */
+    const pct=lvMuBufferedPct(a),ahead=lvMuAheadSec(a);
+    if(!lvMu.bufferWaitSince)lvMu.bufferWaitSince=Date.now();
+    const waited=Date.now()-lvMu.bufferWaitSince;
+    const ready=ahead>=12||pct>=95||a.readyState>=4||waited>5000;
+    if(!ready){
+      lvMuBufferUI('⏳ កំពុងទាញបទទុកមុន '+pct+'% — រង់ចាំបន្តិច សំឡេងនឹងច្បាស់មិនដាច់ 🎧');
+    }else if(lvMu.playTriedFor!==track.id+':'+mu.playId){
+      lvMu.playTriedFor=track.id+':'+mu.playId;lvMu.bufferWaitSince=0;
+      try{const e2=lvMuExpected(mu);if(Math.abs((a.currentTime||0)-e2)>1.5)a.currentTime=e2}catch(e){}
+      a.volume=1;a.muted=false;a.playbackRate=1;
+      const pr=a.play();
+      if(pr&&pr.catch)pr.catch(()=>{lvMu.soundOn=false;lvMu.playTriedFor=null;$('lvMusicSound').classList.remove('hide')});
+      else lvMu.soundOn=true;
+    }
+  }else lvMu.bufferWaitSince=0;
   if(mu.playing&&!a.paused){lvMu.soundOn=true;$('lvMusicSound').classList.add('hide')}
   if(!mu.playing&&!a.paused)try{a.pause()}catch(e){}
   lvMusicMicGuard(!!mu.playing);
@@ -4483,8 +4499,20 @@ setInterval(()=>{ /* progress bar + sheet time, no rebuild */
   const cur=a.currentTime||0,pct=dur?Math.min(100,cur/dur*100):0;
   const bar=$('lvMusicProg');if(bar)bar.style.width=pct+'%';
   const seek=$('lvMuSeek');if(seek&&document.activeElement!==seek){seek.max=dur||100;seek.value=cur}
-  const tm=$('lvMuTime');if(tm)tm.textContent=lvMuFmt(cur)+' / '+lvMuFmt(dur);
+  const tm=$('lvMuTime');if(tm)tm.textContent=lvMuFmt(cur)+' / '+lvMuFmt(dur)+' · ⬇ '+lvMuBufferedPct(a)+'%';
 },500);
+['waiting','stalled'].forEach(ev=>$('lvMusicAudio').addEventListener(ev,()=>{
+  const a=$('lvMusicAudio'),mu=LV.room&&LV.room.music;
+  if(mu&&mu.playing)lvMuBufferUI('⏳ Internet ខ្សោយ — កំពុងទាញបន្ត '+lvMuBufferedPct(a)+'% រួចចាក់បន្តច្បាស់ដដែល 🎧');
+}));
+$('lvMusicAudio').addEventListener('error',()=>{
+  const a=$('lvMusicAudio'),mu=LV.room&&LV.room.music;
+  if(!mu||!mu.playing||lvMu.retries>=3)return;lvMu.retries++;
+  const pos=a.currentTime||lvMuExpected(mu);
+  lvMuBufferUI('↻ បទដាច់ — កំពុងភ្ជាប់ឡើងវិញលើក '+lvMu.retries+'/3 (គុណភាពដើមដដែល)');
+  setTimeout(()=>{try{a.load();a.addEventListener('loadedmetadata',function h(){a.removeEventListener('loadedmetadata',h);try{a.currentTime=pos}catch(e){}a.play().catch(()=>{})})}catch(e){}},1200*lvMu.retries);
+});
+$('lvMusicAudio').addEventListener('playing',()=>{lvMu.retries=0});
 $('lvMusicAudio').addEventListener('ended',async()=>{
   if(!LV.room||!lvMuCtl())return; /* audience waits: server advances once via playId */
   const r=await lvApi('music-control',{op:'ended',playId:lvMu.playId});
