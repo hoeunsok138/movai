@@ -174,15 +174,31 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 <div class="av lg" id="suAv" style="margin:4px auto">?</div>
 <button class="btn2" id="suAvBtn" style="margin-top:10px">📷 ដាក់រូប Profile</button>
 <input type="file" id="suAvFile" accept="image/*" class="hide">
-<div style="font-size:20px;font-weight:900;margin-top:16px">បង្កើតគណនី MovChat</div>
-<div style="color:var(--mut);font-size:13px;margin-top:4px">បំពេញឈ្មោះ ភេទ និងអាយុ រួចចាប់ផ្តើមឆាត</div>
+<div class="gseg" id="authSeg" style="margin-top:16px"><button data-a="in" class="on">Sign In</button><button data-a="up">Sign Up</button></div>
+<div id="signinBox">
+<div style="font-size:20px;font-weight:900;margin-top:16px">Sign In MovChat</div>
+<div style="color:var(--mut);font-size:13px;margin-top:4px">ដាក់ឈ្មោះ និង Password រួចចុច Sign In</div>
 <div style="text-align:left">
-<label>ឈ្មោះរបស់អ្នក</label><input class="inp" id="suName" maxlength="40" placeholder="ឧ. Oun">
+<label>ឈ្មោះរបស់អ្នក</label><input class="inp" id="siName" maxlength="40" placeholder="ឧ. Oun" autocomplete="username">
+<label>Password</label><input class="inp" id="siPw" type="password" placeholder="Password របស់អ្នក" autocomplete="current-password">
+</div>
+<button class="btn" id="siBtn" style="margin-top:20px">Sign In →</button>
+<div style="color:var(--mut);font-size:13px;margin-top:12px">មិនទាន់មានគណនី? <a href="#" id="goSignup" style="color:var(--acc);font-weight:900">Sign Up</a></div>
+</div>
+<div id="signupBox" class="hide">
+<div style="font-size:20px;font-weight:900;margin-top:16px">Sign Up MovChat</div>
+<div style="color:var(--mut);font-size:13px;margin-top:4px">បំពេញឈ្មោះ ភេទ អាយុ និង Password ពីរដង</div>
+<div style="text-align:left">
+<label>ឈ្មោះរបស់អ្នក</label><input class="inp" id="suName" maxlength="40" placeholder="ឧ. Oun" autocomplete="username">
 <label>ភេទ</label>
 <div class="gseg" id="suGender"><button data-g="male">♂ ប្រុស</button><button data-g="female">♀ ស្រី</button><button data-g="other">ផ្សេងៗ</button></div>
 <label>អាយុ</label><input class="inp" id="suAge" type="number" min="5" max="120" inputmode="numeric" placeholder="ឧ. 25">
+<label>Password</label><input class="inp" id="suPw" type="password" placeholder="យ៉ាងតិច 4 តួ" autocomplete="new-password">
+<label>ដាក់ Password ម្តងទៀត</label><input class="inp" id="suPw2" type="password" placeholder="Password ដូចខាងលើ" autocomplete="new-password">
 </div>
-<button class="btn" id="suBtn" style="margin-top:20px">ចាប់ផ្តើមឆាត →</button>
+<button class="btn" id="suBtn" style="margin-top:20px">Sign Up →</button>
+<div style="color:var(--mut);font-size:13px;margin-top:12px">មានគណនីហើយ? <a href="#" id="goSignin" style="color:var(--acc);font-weight:900">Sign In</a></div>
+</div>
 <div id="suErr" style="color:var(--red);font-size:13px;font-weight:700;margin-top:10px"></div>
 </div>
 <div class="card" style="margin-top:14px">
@@ -230,6 +246,13 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 <label>អាយុ</label><input class="inp" id="pfAge" type="number" min="5" max="120" inputmode="numeric">
 <label>Bio (អំពីខ្ញុំ)</label><input class="inp" id="pfBio" maxlength="160" placeholder="សរសេរអំពីអ្នក...">
 </div>
+<div style="text-align:left;margin-top:8px">
+<div id="pfPwNote" style="color:var(--acc);font-size:13px;font-weight:800;margin-top:10px"></div>
+<div id="pfPwCurBox"><label>Password ចាស់</label><input class="inp" id="pfPwCur" type="password" autocomplete="current-password"></div>
+<label>Password ថ្មី</label><input class="inp" id="pfPw" type="password" placeholder="យ៉ាងតិច 4 តួ" autocomplete="new-password">
+<label>ដាក់ Password ថ្មីម្តងទៀត</label><input class="inp" id="pfPw2" type="password" autocomplete="new-password">
+</div>
+<button class="btn2 acc" id="pfPwBtn" style="margin-top:14px;width:100%;padding:12px">🔑 ដាក់ / ប្តូរ Password</button>
 <button class="btn" id="pfSave" style="margin-top:18px">រក្សាទុក Profile</button>
 </div>
 <div class="card" style="margin-top:14px">
@@ -396,18 +419,35 @@ segPick('suGender',g=>suGender=g); segPick('pfGender',g=>pfGender=g);
 $('suAvBtn').onclick=()=>$('suAvFile').click();
 $('suAvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;suAvatarData=await imageToB64(f,512);$('suAv').innerHTML='<img src="data:image/jpeg;base64,'+suAvatarData+'">';};
 $('suName').addEventListener('input',e=>{if(!suAvatarData)$('suAv').textContent=(e.target.value.trim().charAt(0)||'?').toUpperCase()});
+function authMode(m){[...$('authSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.a===m));$('signinBox').classList.toggle('hide',m!=='in');$('signupBox').classList.toggle('hide',m!=='up');$('suErr').textContent=''}
+$('authSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)authMode(b.dataset.a)});
+$('goSignup').onclick=e=>{e.preventDefault();authMode('up')};
+$('goSignin').onclick=e=>{e.preventDefault();authMode('in')};
+async function afterAuth(r,name){
+    await afterAuth(r,name);
+}
+$('siBtn').onclick=async()=>{
+  const name=$('siName').value.trim(),password=$('siPw').value;
+  if(!name||password.length<4){$('suErr').textContent='សូមដាក់ឈ្មោះ និង Password ឲ្យត្រឹមត្រូវ';return}
+  $('siBtn').disabled=true;work(true,'កំពុង Sign In...');
+  try{
+    const r=await api('/api/movchat/login',{name,password});
+    if(!r.ok)throw new Error(r.error||'Sign In មិនបាន');
+    if(r.passwordSetNow)toast('ដាក់ Password ឲ្យគណនីចាស់រួច 🔑');
+    await afterAuth(r,r.me.name);
+  }catch(err){$('suErr').textContent=err.message||'Server មិនឆ្លើយ — សូមព្យាយាមម្ដងទៀត'}
+  work(false);$('siBtn').disabled=false;
+};
 $('suBtn').onclick=async()=>{
-  const name=$('suName').value.trim(),age=Number($('suAge').value);
+  const name=$('suName').value.trim(),age=Number($('suAge').value),password=$('suPw').value,password2=$('suPw2').value;
   if(!name||!suGender||!(age>=5&&age<=120)){$('suErr').textContent='សូមបំពេញឈ្មោះ ភេទ និងអាយុឲ្យត្រឹមត្រូវ';return}
+  if(password.length<4){$('suErr').textContent='Password ត្រូវមានយ៉ាងតិច 4 តួ';return}
+  if(password!==password2){$('suErr').textContent='Password ទាំងពីរមិនដូចគ្នាទេ';return}
   $('suBtn').disabled=true;work(true,'កំពុងបង្កើតគណនី...');
   try{
-    const r=await api('/api/movchat/register',{name,gender:suGender,age,avatarData:suAvatarData});
+    const r=await api('/api/movchat/register',{name,gender:suGender,age,password,password2,avatarData:suAvatarData});
     if(!r.ok)throw new Error(r.error||'បង្កើតមិនបាន');
-    auth={id:r.id,token:r.token};localStorage.setItem('movchat-auth',JSON.stringify(auth));
-    toast('សូមស្វាគមន៍មក MovChat, '+name+'! 🎉');
-    await loadState(true);
-    const add=new URLSearchParams(location.search).get('add');
-    if(add){const u=(S.users||[]).find(x=>x.code===add.toUpperCase());if(u)await friendAction(u.id,'request');}
+    await afterAuth(r,name);
   }catch(err){$('suErr').textContent=err.message||'Server មិនឆ្លើយ — សូមព្យាយាមម្ដងទៀត'}
   work(false);$('suBtn').disabled=false;
 };
@@ -576,11 +616,26 @@ function renderProfile(){
   if(document.activeElement!==$('pfBio'))$('pfBio').value=me.bio||'';
   pfGender=me.gender;
   [...$('pfGender').children].forEach(x=>x.classList.toggle('on',x.dataset.g===me.gender));
+  $('pfPwNote').textContent=me.hasPassword?'🔑 គណនីមាន Password ហើយ':'⚠️ គណនីចាស់មិនទាន់មាន Password — ដាក់ឥឡូវនេះ';
+  $('pfPwCurBox').style.display=me.hasPassword?'':'none';
   $('pfStoryCount').textContent=(S.myStoriesToday||0)+' / 5';
   $('pfFriendCount').textContent=(S.friends||[]).length;
 }
 $('pfAvBtn').onclick=()=>$('pfAvFile').click();
 $('pfAvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;pfAvatarData=await imageToB64(f,512);$('pfAv').innerHTML='<div class="av lg"><img src="data:image/jpeg;base64,'+pfAvatarData+'"></div>';toast('ចុច រក្សាទុក Profile ដើម្បីបញ្ជាក់')};
+$('pfPwBtn').onclick=async()=>{
+  const newPassword=$('pfPw').value,newPassword2=$('pfPw2').value;
+  if(newPassword.length<4){toast('Password ត្រូវមានយ៉ាងតិច 4 តួ');return}
+  if(newPassword!==newPassword2){toast('Password ទាំងពីរមិនដូចគ្នាទេ');return}
+  work(true,'កំពុងដាក់ Password...');
+  try{
+    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,name:S.me.name,gender:pfGender,age:S.me.age,bio:S.me.bio||'',currentPassword:$('pfPwCur').value,newPassword,newPassword2});
+    if(!r.ok)throw new Error(r.error||'ដាក់ Password មិនបាន');
+    $('pfPw').value='';$('pfPw2').value='';$('pfPwCur').value='';
+    toast('ដាក់ Password រួច 🔑');await loadState();
+  }catch(err){toast(err.message||'ដាក់ Password មិនបាន')}
+  work(false);
+};
 $('pfSave').onclick=async()=>{
   work(true,'កំពុងរក្សាទុក...');
   try{
