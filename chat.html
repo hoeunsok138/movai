@@ -1543,11 +1543,11 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 <section id="profileView" class="hide">
 <div class="card" style="margin-top:18px;text-align:center">
 <div id="pfAv" style="display:flex;justify-content:center"></div>
-<label class="btn2 filePickBtn" id="pfAvBtn" for="pfAvFile" style="margin-top:10px">📷 ប្តូររូប Profile</label>
+<label class="btn2 filePickBtn" id="pfAvBtn" for="pfAvFile" style="margin-top:10px">📷 ប្តូររូប Profile</label><div id="pfAvStatus" style="margin-top:8px;font-size:12.5px;font-weight:800;min-height:18px"></div>
 <div style="margin-top:13px;font-weight:900;font-size:13.5px">✨ រូប Profile មានចលនា — ជ្រើស Effect</div>
 <div class="fxPick" id="pfFxPick"></div>
 <div style="color:var(--mut);font-size:11.5px;margin-top:6px">ចុច Effect ណាមួយ រូប Profile នឹងលេងចលនានោះគ្រប់កន្លែង (Chats · People · Story · Thread) — រក្សាទុកភ្លាម</div>
-<input type="file" id="pfAvFile" accept="image/*" class="filePickInput">
+<input type="file" id="pfAvFile" accept="image/*,.heic,.heif" class="filePickInput">
 <div id="pfName" style="font-size:21px;font-weight:900;margin-top:12px"></div>
 <div class="code" id="pfCode"></div>
 <div id="pfLevel" style="font-size:12px;font-weight:900;margin-top:5px"></div>
@@ -2873,18 +2873,28 @@ function renderFxPick(me){
   }
   [...el.children].forEach(x=>x.classList.toggle('on',x.dataset.fx===cur));
 }
+let pfAvatarMime='image/jpeg';
+function pfAvStatus(tx,color){const el=$('pfAvStatus');if(el){el.textContent=tx||'';el.style.color=color||''}}
 $('pfAvFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{pfAvatarData=await imageToB64(f,512);}catch(err){toast('ប្តូររូប Profile មិនបាន: '+(err.message||err));return}
-  $('pfAv').innerHTML='<div class="av lg"><img src="data:image/jpeg;base64,'+pfAvatarData+'"></div>';
-  /* Oun 2026-12-20: photo must stick — save to account immediately on
-     pick, no separate Save tap to forget. */
+  pfAvStatus('⏳ កំពុងអានរូប...','#facc15');
+  try{pfAvatarData=await imageToB64(f,512);pfAvatarMime='image/jpeg';
+    $('pfAv').innerHTML='<div class="av lg"><img src="data:image/jpeg;base64,'+pfAvatarData+'"></div>';
+  }catch(err){/* iPhone HEIC decode fail: send raw file, server converts */
+    try{pfAvatarData=await fileToB64(f);pfAvatarMime=f.type||(/\.hei[cf]$/i.test(f.name||'')?'image/heic':'image/jpeg');
+      const u=URL.createObjectURL(f);$('pfAv').innerHTML='<div class="av lg"><img src="'+u+'"></div>';
+    }catch(e2){pfAvStatus('❌ ប្តូររូប Profile មិនបាន: '+(err.message||err),'#f87171');toast('ប្តូររូប Profile មិនបាន: '+(err.message||err),6000);return}
+  }
   work(true,'កំពុងរក្សាទុករូប Profile...');
-  try{
-    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,avatarData:pfAvatarData},90000);
-    if(!r.ok||!r.me||!r.me.avatar)throw new Error((r&&r.error)||'រក្សាទុករូបមិនបាន សូមព្យាយាមម្ដងទៀត');
-    pfAvatarData='';if(S&&S.me)S.me.avatar=r.me.avatar;
-    renderProfile();toast('ប្តូររូប Profile រួច ✓ ជាប់ហើយ');loadState(true);
-  }catch(err){toast('រក្សាទុករូបមិនបាន: '+(err.message||err)+' — ចុច រក្សាទុក Profile ដើម្បីសាកម្ដងទៀត')}
+  let lastErr=null;
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await apiProgress('/api/movchat/profile',{id:auth.id,token:auth.token,avatarData:pfAvatarData,avatarMime:pfAvatarMime},pc=>pfAvStatus('⏳ កំពុងផ្ទុករូប '+pc+'% ...','#facc15'));
+      if(!r.ok||!r.me||!r.me.avatar)throw new Error((r&&r.error)||'រក្សាទុករូបមិនបាន សូមព្យាយាមម្ដងទៀត');
+      pfAvatarData='';if(S&&S.me)S.me.avatar=r.me.avatar;
+      renderProfile();pfAvStatus('✅ ប្តូររូប Profile រួច ជាប់ហើយ','#4ade80');toast('ប្តូររូប Profile រួច ✓ ជាប់ហើយ',5000);loadState(true);lastErr=null;break;
+    }catch(err){lastErr=err;if(attempt===0)pfAvStatus('⏳ សាកផ្ទុកម្ដងទៀត...','#facc15')}
+  }
+  if(lastErr){pfAvStatus('❌ រក្សាទុករូបមិនបាន: '+(lastErr.message||lastErr)+' — ចុចប្តូររូបសាកម្ដងទៀត','#f87171');toast('រក្សាទុករូបមិនបាន: '+(lastErr.message||lastErr),7000)}
   work(false);
 };
 $('pfPwBtn').onclick=async()=>{
