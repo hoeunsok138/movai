@@ -31,6 +31,13 @@
 <link rel="apple-touch-icon-precomposed" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
 <link rel="icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
 <link rel="shortcut icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
+<style>/* heat protection (Oun 2026-12-20) */
+#heatBadge{position:fixed;left:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:65;background:rgba(124,45,18,.92);color:#ffedd5;border:1px solid rgba(251,146,60,.8);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:900;pointer-events:none}
+body.heat-on *,body.heat-on *::before,body.heat-on *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}
+body.heat-on .frameImg,body.heat-on .frameImgWrap::before,body.heat-on .frameImgWrap::after,body.heat-on .frameOrn *,body.heat-on .avwrap[class*="fx-"],body.heat-on .avwrap[class*="fx-"]::before,body.heat-on .avwrap[class*="fx-"]::after,body.heat-on .proBadge,body.heat-on .lvEnter,body.heat-on .anim-spin,body.heat-on .anim-heart,body.heat-on .callav{animation:none!important}
+body.heat-on .lvBurst{animation-duration:1.2s!important}
+body.heat-scroll *,body.heat-scroll *::before,body.heat-scroll *::after{animation-play-state:paused!important}
+</style>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--bg:#0b0614;--bg2:#150a26;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.1);--tx:#f5f0ff;--mut:#b8a8d9;--line:rgba(168,85,247,.25);--acc:#a855f7;--acc2:#ec4899;--grad:linear-gradient(135deg,#a855f7,#7c3aed 55%,#ec4899);--green:#22c55e;--gray:#8b8b9e;--red:#ef4444;--shadow:0 10px 34px rgba(0,0,0,.45)}
@@ -1572,6 +1579,8 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 <div class="card" style="margin-top:14px">
 <div style="font-weight:900;font-size:16px">⚙️ Settings</div>
 <div class="kv" style="align-items:center"><b>Theme</b><div class="seg themeseg" id="themeSeg"><button data-t="day">☀ Day</button><button data-t="night">🌙 Night</button><button data-t="auto">Auto</button></div></div>
+<div class="kv" style="align-items:center"><b>🔥 ការពារកំដៅ</b><div class="seg themeseg" id="heatSeg"><button data-h="auto">Auto</button><button data-h="on">បើក</button><button data-h="off">បិទ</button></div></div>
+<div id="heatNote" style="font-size:11px;color:var(--mut);margin:2px 0 6px;line-height:1.6">Auto៖ ទូរស័ព្ទតូច / ថ្មទាប / Live យូរ → បន្ថយចលនាស៊ុម ព្រិលផ្ទៃខាងក្រោយ និង Video ការពារទូរស័ព្ទកុំឲ្យក្តៅ</div>
 <div class="ringBox"><div class="bgBlurTop"><b>🎵 សំឡេងរោទ៍ Ringtone</b><span style="font-size:11px;color:var(--mut);font-weight:800">កំណត់ខ្លួនឯង</span></div>
 <div class="ringRow"><label>📞 ខលចូល</label><select id="ringInSel" aria-label="Ringtone ខលចូល"></select><button class="ringPrev" id="ringInPrev" type="button" title="សាកស្តាប់">▶</button></div>
 <div class="ringRow"><label>📲 ខលចេញ</label><select id="ringOutSel" aria-label="Ringtone ខលចេញ"></select><button class="ringPrev" id="ringOutPrev" type="button" title="សាកស្តាប់">▶</button></div>
@@ -2595,8 +2604,8 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
    throttles background timers itself, and gating made presence fall off
    and invites arrive after they expired. Wake hooks poll immediately. */
 function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
-setInterval(()=>{if(auth)loadState()},3000);
-setInterval(beat,3000);beat();
+setInterval(()=>{if(auth&&!(window.heatSkip&&heatSkip('state')))loadState()},3000); /* heat: state 6s */
+setInterval(()=>{if(!(window.heatSkip&&heatSkip('beat')))beat()},3000);beat(); /* heat: heartbeat 6s, online grace 90s */
 function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
 addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEventListener('online',wakePoll);
@@ -3552,7 +3561,7 @@ async function getCallStream(kind){
   const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
   if(kind!=='video')return navigator.mediaDevices.getUserMedia({audio});
   const tries=[
-    {audio,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}}},
+    {audio,video:(window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}})},
     {audio:true,video:true},
     {video:true},
     {video:{facingMode:'user'}}
@@ -3572,7 +3581,7 @@ function callErrText(e){return 'កាមេរ៉ាបើកមិនបាន
 function tuneSenders(pc){
   pc.getSenders().forEach(sn=>{
     try{const p=sn.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];
-      if(sn.track&&sn.track.kind==='video'){p.encodings[0].maxBitrate=800000;p.encodings[0].maxFramerate=24;p.degradationPreference='maintain-framerate'}
+      if(sn.track&&sn.track.kind==='video'){p.encodings[0].maxBitrate=window.HEAT_ON?300000:800000;p.encodings[0].maxFramerate=window.HEAT_ON?15:24;p.degradationPreference='maintain-framerate'}
       if(sn.track&&sn.track.kind==='audio')p.encodings[0].maxBitrate=64000;
       sn.setParameters(p).catch(()=>{})}catch(e){}
   });
@@ -3682,7 +3691,7 @@ async function pollCalls(force){
   }catch(e){}
   finally{if(gen===_cpGen)callPollBusy=false}
 }
-setInterval(pollCalls,1000);pollCalls(true); /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
+setInterval(()=>{if(!(window.heatSkip&&heatSkip('call')))pollCalls()},1000);pollCalls(true); /* heat: call poll 2s only when no call */ /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
 setInterval(()=>{if(call&&call.state==='connected')callUI()},1000);
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
@@ -3737,7 +3746,7 @@ $('lvStart').onclick=async()=>{
 function lvEnterRoom(r){
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
   lvShowRoom();lvRender();lvEnsureStream();
-  clearInterval(LV.poll);LV.poll=setInterval(lvPoll,1500);lvPoll();
+  clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1500);lvPoll(); /* heat: live poll 3s */
 }
 async function lvPoll(){
   if(!LV.room||!auth)return;
@@ -3850,7 +3859,7 @@ async function lvEnsureStream(){
   LV.startingStream=true;
   const wantVideo=LV.room.mode==='video';
   try{
-    try{LV.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:wantVideo?{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}:false})}
+    try{LV.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:wantVideo?(window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}):false})}
     catch(e){LV.stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});if(wantVideo)toast('បើក Camera មិនបាន — Live សំឡេងជំនួស 🎤')}
     const me=lvMe();
     LV.stream.getAudioTracks().forEach(t=>t.enabled=!!(me&&me.mic));
@@ -3967,7 +3976,7 @@ async function lvSendChat(){const t=$('lvChatInp').value.trim();if(!t)return;$('
 $('lvSend').onclick=lvSendChat;
 $('lvChatInp').addEventListener('keydown',e=>{if(e.key==='Enter')lvSendChat()});
 function lvBurst(x,y,txt){const h=document.createElement('div');h.className='lvBurst';h.innerHTML=txt;h.style.left=x+'px';h.style.top=y+'px';$('liveView').appendChild(h);setTimeout(()=>h.remove(),1200);
-  for(let i=0;i<5;i++){const s=document.createElement('div');s.className='lvBurst';s.textContent='❤️';s.style.fontSize=(16+Math.random()*16)+'px';s.style.left=(x+(Math.random()*90-45))+'px';s.style.top=(y+(Math.random()*40-20))+'px';$('liveView').appendChild(s);setTimeout(()=>s.remove(),1200)}}
+  for(let i=0;i<(window.HEAT_ON?1:5);i++){if(window.HEAT_ON&&document.querySelectorAll('.lvBurst').length>6)break;const s=document.createElement('div');s.className='lvBurst';s.textContent='❤️';s.style.fontSize=(16+Math.random()*16)+'px';s.style.left=(x+(Math.random()*90-45))+'px';s.style.top=(y+(Math.random()*40-20))+'px';$('liveView').appendChild(s);setTimeout(()=>s.remove(),1200)}}
 async function lvSendHeart(x,y){
   if(!LV.room||Date.now()-LV.lastHeartAt<250)return;LV.lastHeartAt=Date.now();
   lvBurst(x||innerWidth-50,y||innerHeight-140,'❤️');
@@ -4316,6 +4325,74 @@ $('lvMusicFile').addEventListener('change',async e=>{
   toast('🎵 Add បទរួច — គ្រប់គ្នាលឺដូចគ្នា');
 });
 
+</script>
+<script>/* 🔥 Heat protection (Oun 2026-12-20): protect phone from getting hot.
+   Auto detects small phone / low battery / long Live-video / many animated
+   frames, then: frame+sparkle animations off, blur+shadows off, polling
+   longer (safe minimums), Live/call video 320x240@15, fewer flying hearts,
+   lazy images, animations paused while scrolling/hidden. Calls, messages
+   and presence are never blocked: call poll stays 1s during a call,
+   heartbeat 6s is far inside the 90s online grace, wake polls immediate. */
+(function(){
+var mode='auto';try{mode=localStorage.getItem('movchat-heat')||'auto'}catch(e){}
+if(['auto','on','off'].indexOf(mode)<0)mode='auto';
+var active=false,batt=null,liveSince=0,callSince=0,ticks={};
+var badge=document.createElement('div');badge.id='heatBadge';badge.textContent='🔥 ការពារកំដៅ';badge.style.display='none';document.body.appendChild(badge);
+function smallDevice(){return Math.min(screen.width||999,innerWidth||999)<=400||(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)}
+function frameCount(){try{return document.querySelectorAll('.frameImg,.avwrap[class*="frame-"]').length}catch(e){return 0}}
+function reasons(){
+  var r=[],now=Date.now();
+  var inLive=typeof LV!=='undefined'&&LV&&LV.room;
+  var inCall=typeof call!=='undefined'&&call&&(call.state==='connected'||call.state==='calling'||call.state==='ringing');
+  if(inLive){if(!liveSince)liveSince=now}else liveSince=0;
+  if(inCall){if(!callSince)callSince=now}else callSince=0;
+  if(batt&&!batt.charging&&batt.level<=0.25)r.push('ថ្មទាប '+Math.round(batt.level*100)+'%');
+  if(navigator.connection&&navigator.connection.saveData)r.push('Save Data');
+  if(liveSince&&now-liveSince>10*60000)r.push('Live យូរ');
+  if(callSince&&now-callSince>10*60000)r.push('ខល Video យូរ');
+  if(smallDevice()&&liveSince&&now-liveSince>3*60000)r.push('ទូរស័ព្ទតូច + Live');
+  if(smallDevice()&&frameCount()>15)r.push('ស៊ុមចលនាច្រើន');
+  return r;
+}
+function applyTracks(){
+  var c=active?{width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:15}}:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}};
+  try{if(typeof LV!=='undefined'&&LV&&LV.stream)LV.stream.getVideoTracks().forEach(function(t){if(t.applyConstraints)t.applyConstraints(c).catch(function(){})})}catch(e){}
+  try{if(typeof call!=='undefined'&&call&&call.rawStream)call.rawStream.getVideoTracks().forEach(function(t){if(t.applyConstraints)t.applyConstraints(c).catch(function(){})})}catch(e){}
+}
+function lazyImgs(){if(!active)return;document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async'})}
+function setActive(on,why){
+  if(on===active){updNote(why);return}
+  active=on;window.HEAT_ON=on;
+  document.body.classList.toggle('heat-on',on);
+  badge.style.display=on?'block':'none';
+  applyTracks();lazyImgs();updNote(why);
+}
+function updNote(why){
+  var n=document.getElementById('heatNote');if(!n)return;
+  n.textContent=active?('🔥 ការពារកំដៅកំពុងដំណើរការ'+(why&&why.length?' ('+why.join(' · ')+')':'')+' — បន្ថយចលនា/ព្រិល/Video ទូរស័ព្ទត្រជាក់ជាងមុន')
+    :(mode==='off'?'បិទ — ចលនា និង Video ពេញលេញដូចធម្មតា':'Auto៖ ទូរស័ព្ទតូច / ថ្មទាប / Live យូរ → បន្ថយចលនាស៊ុម ព្រិលផ្ទៃខាងក្រោយ និង Video ការពារទូរស័ព្ទកុំឲ្យក្តៅ');
+  document.querySelectorAll('#heatSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.h===mode)});
+}
+function evaluate(){
+  if(mode==='on'){setActive(true,['បើកដោយដៃ']);return}
+  if(mode==='off'){setActive(false,[]);return}
+  var r=reasons();setActive(r.length>0,r);if(active)lazyImgs();
+}
+window.heatSkip=function(kind){
+  if(!active)return false;
+  if(kind==='call'&&typeof call!=='undefined'&&call)return false; /* never slow an active/ringing call */
+  ticks[kind]=(ticks[kind]||0)+1;return ticks[kind]%2===0; /* every other tick */
+};
+window.heatVideo=function(){return active?{facingMode:'user',width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:15}}:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}};
+window.HEAT_ON=false;
+var seg=document.getElementById('heatSeg');
+if(seg)seg.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;mode=b.dataset.h;try{localStorage.setItem('movchat-heat',mode)}catch(err){}evaluate();if(typeof toast==='function')toast(mode==='on'?'🔥 ការពារកំដៅ៖ បើក':mode==='off'?'🔥 ការពារកំដៅ៖ បិទ':'🔥 ការពារកំដៅ៖ Auto')});
+if(navigator.getBattery)navigator.getBattery().then(function(b){batt=b;b.addEventListener('levelchange',evaluate);b.addEventListener('chargingchange',evaluate);evaluate()}).catch(function(){});
+var scrollT=null;
+addEventListener('scroll',function(){document.body.classList.add('heat-scroll');clearTimeout(scrollT);scrollT=setTimeout(function(){document.body.classList.remove('heat-scroll')},160)},{passive:true,capture:true});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)evaluate()});
+setInterval(evaluate,15000);evaluate();
+})();
 </script>
 </body>
 </html>
