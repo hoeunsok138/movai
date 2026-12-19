@@ -218,6 +218,16 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 #callView.selfFull .callmid{z-index:4;justify-content:flex-end;padding-bottom:18px}
 #callView.selfFull .callav{display:none}
 .cbtn.beautyOn{background:linear-gradient(145deg,#f43f8e,#7c3aed);border-color:rgba(255,255,255,.6);box-shadow:0 8px 22px rgba(217,70,239,.55)}
+#callPopup{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:130;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:22px;background:linear-gradient(135deg,rgba(88,28,135,.96),rgba(190,24,93,.94));border:1px solid rgba(255,255,255,.45);box-shadow:0 18px 45px rgba(0,0,0,.55),0 0 0 1px rgba(240,171,252,.25),0 10px 30px rgba(217,70,239,.45);color:#fff;backdrop-filter:blur(18px);animation:callPop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes callPop{from{transform:translateY(-130%);opacity:0}to{transform:translateY(0);opacity:1}}
+#callPopup .av{width:44px;height:44px}#callPopup .cpAv{flex:none;animation:heartbeat 1s infinite}
+#callPopup .cpTx{flex:1;min-width:0}
+#callPopup .cpName{font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#callPopup .cpStat{font-size:12px;font-weight:800;opacity:.92;margin-top:2px}
+#callPopup .cpBtn{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;border:0;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+#callPopup .cpBtn svg{width:22px;height:22px}
+#callPopup .cpReject{background:#ef4444;transform:rotate(135deg)}
+#callPopup .cpAccept{background:#22c55e;animation:heartbeat 1s infinite}
 .inviteCard{margin-top:16px;text-align:center}
 
 /* MovChat Telegram-clean: no top logo/theme, theme in Profile, clean rows/thread */
@@ -1024,6 +1034,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(env(sa
 <div class="beautyPanel hide" id="beautyPanel"></div>
 <div class="callbar" id="callBar"></div>
 </div>
+<div id="callPopup" class="hide"><div class="cpAv" id="cpAv"></div><div class="cpTx"><div class="cpName" id="cpName"></div><div class="cpStat" id="cpStat"></div></div><button class="cpBtn cpReject" id="cpReject" aria-label="បដិសេធ"></button><button class="cpBtn cpAccept" id="cpAccept" aria-label="ទទួល"></button></div>
 <div id="toast" class="toast hide"></div>
 <div id="work" class="work hide"><div class="box"><div class="spin" style="margin:0 auto 12px"></div><div id="workTx">កំពុងធ្វើការ...</div></div></div>
 <script>
@@ -1855,10 +1866,15 @@ function attachLocalVideo(){
   play();setTimeout(play,300);setTimeout(play,900);
   renderBeautyPanel();
 }
+let ringAlertTimer=null,ringAudio=null;
+function startRingAlert(){stopRingAlert();const buzz=()=>{try{if(navigator.vibrate)navigator.vibrate([350,150,350,150,500])}catch(e){}};buzz();ringAlertTimer=setInterval(buzz,2200);
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){ringAudio=new AC();const beep=()=>{if(!ringAudio)return;try{const o=ringAudio.createOscillator(),g=ringAudio.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.0001,ringAudio.currentTime);g.gain.exponentialRampToValueAtTime(.08,ringAudio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,ringAudio.currentTime+.45);o.connect(g);g.connect(ringAudio.destination);o.start();o.stop(ringAudio.currentTime+.5)}catch(e){}};beep();call._beepTimer=setInterval(beep,2200)}}catch(e){}}
+function stopRingAlert(){if(ringAlertTimer){clearInterval(ringAlertTimer);ringAlertTimer=null}if(call&&call._beepTimer){clearInterval(call._beepTimer);call._beepTimer=null}try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}if(ringAudio){try{ringAudio.close()}catch(e){}ringAudio=null}}
+function renderCallPopup(){const pop=$('callPopup');if(!call||call.state!=='ringing'||call.expanded){pop.classList.add('hide');return}const u=userById(call.peerId)||{name:call.peerName||'MovChat'};$('cpAv').innerHTML=avHTML(u,'md');$('cpName').textContent=u.name;$('cpStat').textContent=(call.kind==='video'?'📹 Video Call ចូលមក...':'📞 ខលចូលមក...');$('cpReject').innerHTML=phoneSVG;$('cpAccept').innerHTML=phoneSVG;$('cpReject').onclick=e=>{e.stopPropagation();endCall(true,'reject')};$('cpAccept').onclick=e=>{e.stopPropagation();acceptCall()};pop.onclick=()=>{if(call){call.expanded=true;callUI()}};pop.classList.remove('hide')}
 function callUI(){
-  if(!call){$('callView').classList.add('hide');$('callView').classList.remove('selfFull');return}
+  if(!call){$('callView').classList.add('hide');$('callView').classList.remove('selfFull');$('callPopup').classList.add('hide');return}
   const u=userById(call.peerId)||{name:call.peerName||'MovChat'};
-  $('callView').classList.remove('hide');
+  renderCallPopup();if(call.state==='ringing'&&!call.expanded){$('callView').classList.add('hide');return}$('callView').classList.remove('hide');
   $('callView').classList.toggle('selfFull',call.kind==='video'&&call.state!=='connected'&&!!call.rawStream);
   $('callName').textContent=u.name;
   $('callAv').innerHTML=avHTML(u,'lg');
@@ -1955,7 +1971,7 @@ async function startCall(kind){
 }
 async function acceptCall(){
   if(!call||call.state!=='ringing')return;
-  call.state='connecting';callUI();
+  stopRingAlert();call.state='connecting';callUI();
   try{
     call.rawStream=await getCallStream(call.kind);
     call.localStream=setupSendStream(call.rawStream,call.kind);
@@ -1974,6 +1990,7 @@ async function acceptCall(){
 }
 function endCall(notify,type){
   if(!call)return;
+  stopRingAlert();
   const peer=call.peerId;
   if(notify)sig(peer,type||'end',null);
   clearTimeout(call.ringTimer);
@@ -1990,7 +2007,7 @@ async function onSignal(x){
     if(Date.now()-x.at>60000)return;
     const u=userById(x.from);
     call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind,state:'ringing',offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[]};
-    if(navigator.vibrate)navigator.vibrate([300,150,300,150,300]);
+    startRingAlert();
     call.ringTimer=setTimeout(()=>{if(call&&call.state==='ringing')endCall(true,'reject')},45000);
     callUI();return;
   }
