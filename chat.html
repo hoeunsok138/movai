@@ -700,9 +700,16 @@ h1{font-size:16px}.sub{display:none}
 #threadView .send svg{transform:translateX(-.5px)}
 @media(max-width:380px){#threadView .composer{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}#threadView .crow{gap:4px;padding:4px 5px}}
 </style><style>/* MovChat thread logo artwork background: Oun exact logo, subtle watermark */
-#threadView::after{content:"";position:absolute;left:50%;top:54%;width:min(76vw,360px);aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none;z-index:0;opacity:.10;background:url("https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png") center/contain no-repeat;filter:saturate(1.15) drop-shadow(0 0 42px rgba(217,70,239,.35));-webkit-mask-image:radial-gradient(circle at center,#000 0 52%,transparent 73%);mask-image:radial-gradient(circle at center,#000 0 52%,transparent 73%)}
+#threadView::after{content:"";position:absolute;left:50%;top:54%;width:min(76vw,360px);aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none;z-index:0;opacity:.10;background:url("https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png") center/contain no-repeat;filter:blur(var(--mc-bg-blur,9px)) saturate(1.15) drop-shadow(0 0 42px rgba(217,70,239,.35));-webkit-mask-image:radial-gradient(circle at center,#000 0 52%,transparent 73%);mask-image:radial-gradient(circle at center,#000 0 52%,transparent 73%)}
 #threadView>*{position:relative;z-index:1}
 @media(max-width:380px){#threadView::after{width:72vw;opacity:.09}}
+</style><style>/* MovChat background blur slider in Profile Settings */
+.bgBlurBox{padding:9px 1px;border-bottom:1px solid var(--line)}
+.bgBlurTop{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.bgBlurTop b{color:var(--mut);font-weight:700}
+#bgBlurVal{font-weight:900;color:#e879f9;min-width:42px;text-align:right}
+#bgBlurRange{width:100%;height:28px;margin:2px 0 0;accent-color:#d946ef;cursor:pointer}
+.bgBlurEnds{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:-2px}
 </style></head>
 <body>
 <header><div class="hbar">
@@ -813,6 +820,7 @@ h1{font-size:16px}.sub{display:none}
 <div class="card" style="margin-top:14px">
 <div style="font-weight:900;font-size:16px">⚙️ Settings</div>
 <div class="kv" style="align-items:center"><b>Theme</b><div class="seg themeseg" id="themeSeg"><button data-t="day">☀ Day</button><button data-t="night">🌙 Night</button><button data-t="auto">Auto</button></div></div>
+<div class="bgBlurBox"><div class="bgBlurTop"><b>ព្រិលផ្ទៃខាងក្រោយឆាត</b><span id="bgBlurVal">30%</span></div><input type="range" id="bgBlurRange" min="0" max="100" step="1" value="30" aria-label="ព្រិលផ្ទៃខាងក្រោយឆាត"><div class="bgBlurEnds"><span>0 ច្បាស់</span><span>100 ព្រិលខ្លាំង</span></div></div>
 <div class="kv"><b>Story ថ្ងៃនេះ</b><span id="pfStoryCount">0 / 5</span></div>
 <div class="kv"><b>មិត្តភក្តិ</b><span id="pfFriendCount">0</span></div>
 <div style="font-weight:900;margin-top:16px">📱 MovChat App</div>
@@ -990,6 +998,10 @@ function applyTheme(t){
 $('themeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)applyTheme(b.dataset.t)});
 applyTheme(localStorage.getItem('movchat-theme')||'night');
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if((localStorage.getItem('movchat-theme')||'night')==='auto')applyTheme('auto')});
+/* chat background blur: 0 clear -> 100 strong blur, saved on device */
+function applyBgBlur(v){v=Math.max(0,Math.min(100,Math.round(+v||0)));document.documentElement.style.setProperty('--mc-bg-blur',(v*0.3)+'px');const r=$('bgBlurRange'),lab=$('bgBlurVal');if(r)r.value=v;if(lab)lab.textContent=v+'%';localStorage.setItem('movchat-bg-blur',String(v))}
+$('bgBlurRange').addEventListener('input',e=>applyBgBlur(e.target.value));
+applyBgBlur(localStorage.getItem('movchat-bg-blur')??30);
 /* presence: green online, gray + seconds counting since last seen */
 const ONLINE_MS=30000;
 function isOnline(u){return u&&u.lastSeen&&(Date.now()-u.lastSeen<ONLINE_MS)}
