@@ -1434,7 +1434,7 @@ input.filePickInput{position:absolute!important;width:1px!important;height:1px!i
 <div id="lvRoomList"><div style="opacity:.8;font-size:13px;padding:8px 2px">កំពុងផ្ទុក...</div></div>
 </div>
 <div id="lvRoom" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
-<div class="lvStage" id="lvStage"></div><div id="lvYtBox" class="hide" style="margin:8px 12px 0;flex:none"><div style="position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;border:1px solid rgba(255,80,80,.5)"><div id="lvYtPlayer" style="position:absolute;inset:0"></div></div><div style="display:flex;gap:7px;margin-top:7px"><button class="lvBtn wide" id="lvYtSound" style="flex:1">🔊 បើកសំឡេងច្បាស់</button><button class="lvBtn wide hide" id="lvYtPlayPause">⏸ ឈប់</button><button class="lvBtn wide hide" id="lvYtClose">✕ បិទ YouTube</button></div></div>
+<div class="lvStage" id="lvStage"></div><div id="lvYtBox" class="hide" style="margin:6px 10px 0;flex:none"><div id="lvYtFrame" style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:34dvh;margin:0 auto;border:1px solid rgba(255,80,80,.5)"><div id="lvYtPlayer" style="position:absolute;inset:0"></div></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="lvBtn wide" id="lvYtSound" style="flex:1;min-width:130px">🔊 បើកសំឡេងច្បាស់ 100%</button><button class="lvBtn wide" id="lvYtFull" title="ពេញអេក្រង់">⛶ ពេញអេក្រង់</button><button class="lvBtn wide" id="lvYtQuality" title="គុណភាព">HD</button><label style="display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900">🔊<input type="range" id="lvYtVol" min="0" max="100" value="100" style="width:64px;accent-color:#f43f5e"></label><button class="lvBtn wide hide" id="lvYtPlayPause">⏸ ឈប់</button><button class="lvBtn wide hide" id="lvYtChange">📺 ដាក់ថ្មី</button><button class="lvBtn wide hide" id="lvYtClose">✕ បិទ</button></div><div style="font-size:10.5px;opacity:.85;margin-top:4px;text-align:center">ចុច ▶ លើ YouTube ដើម្បីមើល/ស្តាប់ · ចុច 🔊 ម្តង សំឡេងច្បាស់ពេញ 100% · សមកាលគ្នាគ្រប់គ្នាក្នុងបន្ទប់</div></div>
 <div class="lvMusicBar hide" id="lvMusicBar"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:19px">🎵</span><div style="flex:1;min-width:0"><div class="t" id="lvMusicTitle">—</div><div class="sub" id="lvMusicSub"></div></div><button class="lvBtn wide hide" id="lvMusicSound" style="flex:none">🔊 បើកសំឡេង</button><button class="lvBtn hide" id="lvMusicBarPlay" style="flex:none;width:36px;height:36px">⏸</button></div><div class="lvProg"><i id="lvMusicProg"></i></div></div>
 <div class="lvPk hide" id="lvPk"></div>
 <div class="lvSeats" id="lvSeats"></div><div class="lvAudience" id="lvAudience"></div>
@@ -1454,7 +1454,7 @@ input.filePickInput{position:absolute!important;width:1px!important;height:1px!i
 <div class="lvSheet hide" id="lvGiftSheet"></div><div class="lvSheet hide" id="lvSeatSheet"></div><div class="lvSheet hide" id="lvBotSheet"></div>
 <div class="lvSheet hide" id="lvMusicSheet"></div>
 <input type="file" id="lvMusicFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" multiple class="filePickInput">
-<audio id="lvMusicAudio" preload="auto" playsinline></audio>
+<audio id="lvMusicAudio" preload="auto" playsinline></audio><audio id="lvMusicPreload" preload="auto" playsinline style="display:none"></audio>
 </div>
 <!-- THREAD -->
 <div id="threadView" class="hide">
@@ -3564,7 +3564,7 @@ $('lvGiftSheet').addEventListener('click',e=>{
 });
 /* ---- YouTube in Live room: synced play/pause/seek for everyone,
    clear sound after one tap (browser autoplay rule) ---- */
-let lvYt={player:null,ready:false,videoId:null,apiLoading:false,soundOn:false,lastSyncAt:0};
+let lvYt={player:null,ready:false,videoId:null,apiLoading:false,soundOn:false,lastSyncAt:0,quality:'hd1080',vol:100};
 function lvYtIdFrom(text){
   const t=String(text||'').trim();
   const m=t.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/)||t.match(/^([A-Za-z0-9_-]{11})$/);
@@ -3583,15 +3583,24 @@ function lvYtApply(yt){
   const canControl=lvIsHost()||lvSeated();
   $('lvYtPlayPause').classList.toggle('hide',!canControl);
   $('lvYtClose').classList.toggle('hide',!canControl);
+  $('lvYtChange').classList.toggle('hide',!canControl);
   if(!yt||!yt.videoId){box.classList.add('hide');if(lvYt.player&&lvYt.ready)try{lvYt.player.stopVideo()}catch(e){}lvYt.videoId=null;return}
   box.classList.remove('hide');
   $('lvYtPlayPause').textContent=yt.playing?'⏸ ឈប់':'▶ ចាក់';
   lvYtLoadApi(()=>{
     if(!lvYt.player){
       lvYt.player=new YT.Player('lvYtPlayer',{width:'100%',height:'100%',videoId:yt.videoId,
-        playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,modestbranding:1},
+        playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,controls:1,fs:1,disablekb:0,iv_load_policy:3},
         events:{onReady:e=>{lvYt.ready=true;lvYt.videoId=yt.videoId;
-          try{e.target.mute();e.target.seekTo(lvYtExpected(yt),true);if(yt.playing)e.target.playVideo()}catch(err){}}}});
+          try{if(lvYt.soundOn){e.target.unMute();e.target.setVolume(lvYt.vol)}else e.target.mute();
+            try{e.target.setPlaybackQuality(lvYt.quality)}catch(q){}
+            e.target.seekTo(lvYtExpected(yt),true);if(yt.playing)e.target.playVideo()}catch(err){}},
+          onStateChange:e=>{ /* tapping YouTube's own controls syncs the room */
+            if(!(lvIsHost()||lvSeated())||!LV.room||!LV.room.yt)return;
+            const y=LV.room.yt;
+            if(e.data===1&&!y.playing)lvApi('yt-sync',{playing:true,pos:lvYt.player.getCurrentTime()||0}).then(r=>{if(r.ok){LV.room=r.room;lvRender()}});
+            if(e.data===2&&y.playing)lvApi('yt-sync',{playing:false,pos:lvYt.player.getCurrentTime()||0}).then(r=>{if(r.ok){LV.room=r.room;lvRender()}});
+          }}});
       return;
     }
     if(!lvYt.ready)return;
@@ -3602,14 +3611,14 @@ function lvYtApply(yt){
     try{
       const cur=lvYt.player.getCurrentTime?lvYt.player.getCurrentTime():0;
       const exp=lvYtExpected(yt);
-      if(Math.abs(cur-exp)>2.5)lvYt.player.seekTo(exp,true);
       const st=lvYt.player.getPlayerState?lvYt.player.getPlayerState():-1;
+      if(st!==3&&Math.abs(cur-exp)>4)lvYt.player.seekTo(exp,true); /* big drift only: no stutter */
       if(yt.playing&&st!==1&&st!==3)lvYt.player.playVideo();
       if(!yt.playing&&st===1)lvYt.player.pauseVideo();
     }catch(e){}
   });
 }
-$('lvYtBtn').onclick=async()=>{
+async function lvYtPick(){
   if(!lvIsHost()&&!lvSeated()){toast('ត្រូវឡើងកៅអីសិន ទើបដាក់ YouTube បាន 📺');return}
   const link=prompt('ដាក់ Link YouTube ឲ្យគ្រប់គ្នាមើលជាមួយគ្នា 📺\n(ឧ. https://youtu.be/...)','');
   if(link===null)return;
@@ -3617,12 +3626,46 @@ $('lvYtBtn').onclick=async()=>{
   if(!vid){toast('Link YouTube មិនត្រឹមត្រូវទេ');return}
   const r=await lvApi('yt-set',{videoId:vid,playing:true,pos:0});
   if(r.ok){LV.room=r.room;lvRender();toast('📺 YouTube ចាក់ហើយ — គ្រប់គ្នាមើលសមកាលគ្នា')}else toast(r.error||'ដាក់ YouTube មិនបាន');
+}
+$('lvYtBtn').onclick=()=>{
+  if(LV.room&&LV.room.yt&&LV.room.yt.videoId){
+    $('lvYtBox').classList.remove('hide');
+    $('lvYtBox').scrollIntoView({behavior:'smooth',block:'nearest'});
+    lvYtSoundOn(); /* this tap = sound gesture */
+    toast('📺 YouTube ក្នុងបន្ទប់ — ចុច ▶ មើល/ស្តាប់ · ⛶ ពេញអេក្រង់');
+    return;
+  }
+  lvYtPick();
 };
-$('lvYtSound').onclick=()=>{
-  lvYt.soundOn=true;
-  if(lvYt.player&&lvYt.ready){try{lvYt.player.unMute();lvYt.player.setVolume(100);lvYt.player.playVideo()}catch(e){}}
-  $('lvYtSound').textContent='🔊 សំឡេងច្បាស់ហើយ ✓';
+$('lvYtChange').onclick=lvYtPick;
+function lvYtSoundOn(){
+  lvYt.soundOn=true;lvYt.vol=100;const v=$('lvYtVol');if(v)v.value=100;
+  if(lvYt.player&&lvYt.ready){try{lvYt.player.unMute();lvYt.player.setVolume(100);try{lvYt.player.setPlaybackQuality(lvYt.quality)}catch(q){}lvYt.player.playVideo()}catch(e){}}
+  $('lvYtSound').textContent='🔊 សំឡេងច្បាស់ 100% ✓';
+}
+$('lvYtFull').onclick=()=>{
+  const f=$('lvYtFrame');
+  try{
+    const ifr=f.querySelector('iframe');
+    if(ifr&&ifr.webkitEnterFullscreen){ifr.webkitEnterFullscreen();return}
+    if(f.requestFullscreen)f.requestFullscreen();
+    else if(f.webkitRequestFullscreen)f.webkitRequestFullscreen();
+    else toast('ចុច ⛶ លើ YouTube ដើម្បីពេញអេក្រង់');
+  }catch(e){toast('ចុច ⛶ លើ YouTube ដើម្បីពេញអេក្រង់')}
 };
+$('lvYtQuality').onclick=()=>{
+  const qs=[['hd1080','HD 1080'],['hd720','HD 720'],['large','480p'],['medium','360p']];
+  const ix=qs.findIndex(q=>q[0]===lvYt.quality);
+  const nxt=qs[(ix+1)%qs.length];lvYt.quality=nxt[0];
+  $('lvYtQuality').textContent=nxt[1];
+  if(lvYt.player&&lvYt.ready)try{lvYt.player.setPlaybackQuality(nxt[0])}catch(e){}
+  toast('📺 គុណភាព '+nxt[1]);
+};
+$('lvYtVol').addEventListener('input',e=>{
+  lvYt.vol=Number(e.target.value)||0;lvYt.soundOn=lvYt.vol>0;
+  if(lvYt.player&&lvYt.ready)try{if(lvYt.vol>0)lvYt.player.unMute();lvYt.player.setVolume(lvYt.vol)}catch(err){}
+});
+$('lvYtSound').onclick=lvYtSoundOn;
 $('lvYtPlayPause').onclick=async()=>{
   const yt=LV.room&&LV.room.yt;if(!yt)return;
   let pos=lvYtExpected(yt);
@@ -3637,7 +3680,7 @@ $('lvYtClose').onclick=async()=>{const r=await lvApi('yt-set',{clear:true});if(r
    hears the same song at the same position, clear full volume.
    Server holds queue+position; each phone plays the file itself
    and drift-corrects to the room position (like YouTube sync). ---- */
-let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false};
+let lvMu={trackId:null,playId:0,soundOn:false,sheetSig:'',uploading:false,preloadedId:null,playTriedFor:null};
 function lvMuCtl(){return lvIsHost()||lvSeated()}
 function lvMuExpected(mu){return (mu.pos||0)+(mu.playing?Math.max(0,(nowMs()-mu.updatedAt)/1000):0)}
 function lvMuFmt(sec){sec=Math.max(0,Math.floor(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
@@ -3649,19 +3692,31 @@ function lvMusicApply(mu){
   bar.classList.remove('hide');
   $('lvMusicTitle').textContent=(mu.playing?'🎵 ':'⏸ ')+track.title;
   const repTxt=mu.repeat==='one'?'🔂 មួយបទវិលជុំ':mu.repeat==='all'?'🔁 វិលជុំទាំងអស់':'➡ លេងបន្ត';
-  $('lvMusicSub').textContent='បទ '+(mu.index+1)+'/'+mu.queue.length+' · '+repTxt+' · ដាក់ដោយ '+track.by;
+  $('lvMusicSub').textContent='បទ '+(mu.index+1)+'/'+mu.queue.length+' · '+repTxt+' · 🎧 គុណភាពដើម 100% · ដាក់ដោយ '+track.by;
   const bp=$('lvMusicBarPlay');bp.classList.toggle('hide',!lvMuCtl());bp.textContent=mu.playing?'⏸':'▶';
+  /* original file, full quality: plain <audio> only, NO WebAudio/EQ
+     degradation, volume 100%, preload current + next track */
+  a.volume=1;a.muted=false;a.preload='auto';
   if(lvMu.trackId!==track.id||a.dataset.url!==track.url){
-    lvMu.trackId=track.id;a.dataset.url=track.url;a.src=track.url;a.preload='auto';a.volume=1;
-    try{a.currentTime=lvMuExpected(mu)}catch(e){}
+    lvMu.trackId=track.id;lvMu.playTriedFor=null;a.dataset.url=track.url;a.src=track.url;
+    a.playbackRate=1;try{a.load()}catch(e){}
+    const seek0=lvMuExpected(mu);
+    const onMeta=()=>{a.removeEventListener('loadedmetadata',onMeta);if(Math.abs((a.currentTime||0)-seek0)>1)try{a.currentTime=seek0}catch(e){}};
+    a.addEventListener('loadedmetadata',onMeta);
   }
+  const nxt=mu.queue.length>1?mu.queue[(mu.index+1)%mu.queue.length]:null;
+  const pre=$('lvMusicPreload');
+  if(pre&&nxt&&lvMu.preloadedId!==nxt.id){lvMu.preloadedId=nxt.id;pre.preload='auto';pre.src=nxt.url;try{pre.load()}catch(e){}}
   lvMu.playId=mu.playId||0;
-  const exp=lvMuExpected(mu);
-  if(a.readyState>=1&&Math.abs((a.currentTime||0)-exp)>2.5){try{a.currentTime=exp}catch(e){}}
-  if(mu.playing&&a.paused){
-    a.volume=1;
+  const exp=lvMuExpected(mu),drift=exp-(a.currentTime||0);
+  if(mu.playing&&a.readyState>=3&&!a.seeking){
+    if(Math.abs(drift)>4){try{a.currentTime=exp;a.playbackRate=1}catch(e){}} /* big drift only */
+    else a.playbackRate=Math.abs(drift)<0.35?1:(drift>0?1.02:0.98); /* gentle catch-up, no stutter */
+  }else if(!mu.playing)a.playbackRate=1;
+  if(mu.playing&&a.paused&&lvMu.playTriedFor!==track.id+':'+mu.playId){
+    lvMu.playTriedFor=track.id+':'+mu.playId;
     const pr=a.play();
-    if(pr&&pr.catch)pr.catch(()=>{lvMu.soundOn=false;$('lvMusicSound').classList.remove('hide')});
+    if(pr&&pr.catch)pr.catch(()=>{lvMu.soundOn=false;lvMu.playTriedFor=null;$('lvMusicSound').classList.remove('hide')});
     else lvMu.soundOn=true;
   }
   if(mu.playing&&!a.paused){lvMu.soundOn=true;$('lvMusicSound').classList.add('hide')}
@@ -3681,7 +3736,7 @@ $('lvMusicAudio').addEventListener('ended',async()=>{
   const r=await lvApi('music-control',{op:'ended',playId:lvMu.playId});
   if(r.ok){LV.room=r.room;lvRender()}
 });
-$('lvMusicSound').onclick=()=>{const a=$('lvMusicAudio');a.volume=1;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>toast('ចុចម្តងទៀតដើម្បីបើកសំឡេង 🔊'));lvMu.soundOn=true;$('lvMusicSound').classList.add('hide')};
+$('lvMusicSound').onclick=()=>{const a=$('lvMusicAudio');a.volume=1;a.muted=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>toast('ចុចម្តងទៀតដើម្បីបើកសំឡេង 🔊'));lvMu.soundOn=true;$('lvMusicSound').classList.add('hide');toast('🔊 សំឡេងច្បាស់ គុណភាពដើម 100%')};
 $('lvMusicBarPlay').onclick=async()=>{
   const mu=LV.room&&LV.room.music;if(!mu)return;const a=$('lvMusicAudio');
   const r=await lvApi('music-control',{op:mu.playing?'pause':'play',pos:a.currentTime||lvMuExpected(mu)});
@@ -3703,7 +3758,7 @@ function lvMusicSheetRender(force){
         +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:11px;font-weight:800" id="lvMuTime">0:00 / 0:00</span><input type="range" id="lvMuSeek" min="0" max="100" step="1" value="0" style="flex:1;accent-color:#ec4899"></div>'
         +'<div style="display:flex;gap:8px;margin-top:10px"><label class="lvBtn wide" for="lvMusicFile" style="flex:1;height:44px;cursor:pointer">➕ Add បទពីទូរស័ព្ទ</label><button class="lvBtn wide" id="lvMuLink" style="flex:1;height:44px">🔗 Add តាម Link</button></div>'
         +'<div id="lvMuUp" style="font-size:12px;font-weight:800;color:#fde68a;margin-top:7px;text-align:center"></div>'
-        +'<div style="font-size:11px;opacity:.8;margin-top:4px;text-align:center">ជ្រើសបានច្រើនបទម្តង (MP3/M4A/WAV ≤25 MB/បទ) — Add ហើយចូល Playlist ចាក់បន្តខ្លួនឯង</div>'
+        +'<div style="font-size:11px;opacity:.8;margin-top:4px;text-align:center">ជ្រើសបានច្រើនបទម្តង (MP3/M4A/WAV ≤25 MB/បទ) — ផ្ទុកឯកសារដើម គុណភាពពេញ មិនកាត់បន្ថយ 🎧 ចាក់សំឡេង 100%</div>'
       :'<div style="text-align:center;font-size:12px;opacity:.9;margin-top:8px;line-height:1.7">អ្នកមើលលឺច្បាស់ដូចស្តាប់ផ្ទាល់ 🔊<br>បើមិនលឺ ចុច 🔊 បើកសំឡេង លើរបារបទខាងលើ</div>')
   +'<div style="font-weight:900;font-size:13px;margin:12px 0 8px">📋 Playlist</div>'
   +(mu.queue.length?mu.queue.map((t,i)=>'<div class="lvTrack'+(i===mu.index?' on':'')+'"><span>'+(i===mu.index?(mu.playing?'🎶':'⏸'):(i+1)+'.')+'</span><span class="tt">'+esc(t.title)+'<div class="by">'+esc(t.by)+(t.dur?' · '+lvMuFmt(t.dur):'')+'</div></span>'+(ctl?'<button class="lvBtn" data-lvmuplay="'+i+'" style="width:34px;height:34px;font-size:14px">▶</button><button class="lvBtn" data-lvmudel="'+i+'" style="width:34px;height:34px;font-size:13px">🗑</button>':'')+'</div>').join('')
