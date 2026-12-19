@@ -1120,34 +1120,79 @@ function chosenRing(dir){
   const dflt=S&&S.ringtoneDefaults?(dir==='incoming'?S.ringtoneDefaults.incoming:S.ringtoneDefaults.outgoing):'';
   return ringById(mine)||ringById(dflt)||BUILTIN_RINGS[dir==='incoming'?0:1];
 }
-let ringPlay=null; /* {dir,audio,ctx,timers:[],buzzTimer,preview} */
+let ringPlay=null; /* {dir,audio,timers:[],preview} */
+/* iOS: audio created at incoming-call time (no tap) stays suspended/silent.
+   Unlock ONE shared AudioContext + one HTMLAudio element on the first tap
+   anywhere, then reuse them for every ring. */
+let ringCtx=null,ringMaster=null,ringUnlocked=false,ringPrimeAudio=null;
+function ringAudioCtx(){
+  if(ringCtx&&ringCtx.state!=='closed')return ringCtx;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  try{ringCtx=new AC()}catch(e){return null}
+  try{const comp=ringCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=8;
+    ringMaster=ringCtx.createGain();ringMaster.gain.value=1;ringMaster.connect(comp);comp.connect(ringCtx.destination)}catch(e){ringMaster=ringCtx.destination}
+  return ringCtx;
+}
+function unlockRingAudio(){
+  const ctx=ringAudioCtx();
+  if(ctx){
+    if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
+    try{const b=ctx.createBuffer(1,1,22050),src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0)}catch(e){}
+    if(ctx.state==='running')ringUnlocked=true;
+  }
+  if(!ringPrimeAudio){
+    try{ringPrimeAudio=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
+      ringPrimeAudio.setAttribute('playsinline','');ringPrimeAudio.preload='auto'}catch(e){}
+  }
+  if(ringPrimeAudio&&!ringPlay){try{ringPrimeAudio.muted=true;const pr=ringPrimeAudio.play();
+    if(pr&&pr.then)pr.then(()=>{try{ringPrimeAudio.pause();ringPrimeAudio.currentTime=0;ringPrimeAudio.muted=false}catch(e){}}).catch(()=>{})}catch(e){}}
+}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockRingAudio,{passive:true}));
 function stopRingPlay(){
   if(!ringPlay)return;const rp=ringPlay;ringPlay=null;
   rp.timers.forEach(t=>{clearTimeout(t);clearInterval(t)});
+  (rp.nodes||[]).forEach(n=>{try{n.stop()}catch(e){}try{n.disconnect()}catch(e){}});
   if(rp.audio){try{rp.audio.pause();rp.audio.removeAttribute('src');rp.audio.load()}catch(e){}}
-  if(rp.ctx){try{rp.ctx.close()}catch(e){}}
   try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}
   const a=$('ringInPrev'),b=$('ringOutPrev');if(a)a.textContent='▶';if(b)b.textContent='▶';
 }
+function playRingNotes(rp,ring){
+  const ctx=ringAudioCtx();if(!ctx||!ring.notes||!ring.notes.length)return false;
+  if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
+  const vol=Math.max(.05,ringVol/100);
+  const cycle=()=>{if(ringPlay!==rp)return;
+    if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
+    let t=ctx.currentTime+.05;
+    ring.notes.forEach(n=>{
+      /* loud: triangle + sine octave through compressor (was sine at .16) */
+      [[n[0],'triangle',.85],[n[0]*2,'sine',.35]].forEach(v=>{
+        const o=ctx.createOscillator(),g=ctx.createGain();o.type=v[1];o.frequency.value=v[0];
+        g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,vol*v[2]),t+.025);
+        g.gain.exponentialRampToValueAtTime(.0001,t+n[1]);
+        o.connect(g);g.connect(ringMaster||ctx.destination);o.start(t);o.stop(t+n[1]+.05);
+        rp.nodes.push(o);o.onended=()=>{const i=rp.nodes.indexOf(o);if(i>=0)rp.nodes.splice(i,1)}});
+      t+=n[1]+.06});
+    rp.timers.push(setTimeout(cycle,Math.max(900,(t-ctx.currentTime)*1000+650)))};
+  cycle();return true;
+}
 function playRing(dir,preview){
+  unlockRingAudio();
   stopRingPlay();
   const ring=chosenRing(dir);if(!ring||ring.id==='builtin:silent'){if(preview)toast('🔇 Ringtone ស្ងាត់');return}
-  const rp={dir,audio:null,ctx:null,timers:[],preview:!!preview};ringPlay=rp;
+  const rp={dir,audio:null,nodes:[],timers:[],preview:!!preview};ringPlay=rp;
   if(dir==='incoming'&&ringVibrateOn){const buzz=()=>{try{if(navigator.vibrate)navigator.vibrate([350,150,350,150,500])}catch(e){}};buzz();rp.timers.push(setInterval(buzz,2200))}
+  const fallback=()=>{if(ringPlay!==rp||rp.fellBack)return;rp.fellBack=true;
+    if(rp.audio){try{rp.audio.pause()}catch(e){}rp.audio=null}
+    playRingNotes(rp,BUILTIN_RINGS[dir==='incoming'?0:1])};
   if(ring.url){
-    const au=new Audio(ring.url);au.loop=true;au.volume=ringVol/100;au.preload='auto';rp.audio=au;
-    au.play().catch(()=>{if(preview)toast('ចាក់ភ្លេងមិនបាន — សាកម្តងទៀត')});
-  }else if(ring.notes&&ring.notes.length){
-    try{
-      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-      const ctx=new AC();rp.ctx=ctx;if(ctx.resume)ctx.resume().catch(()=>{});
-      const cycle=()=>{if(ringPlay!==rp)return;let t=ctx.currentTime+.05;
-        ring.notes.forEach(n=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=n[0];
-          g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,ringVol/100*.16),t+.03);
-          g.gain.exponentialRampToValueAtTime(.0001,t+n[1]);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+n[1]+.05);t+=n[1]+.06});
-        rp.timers.push(setTimeout(cycle,(t-ctx.currentTime)*1000+700))};
-      cycle();
-    }catch(e){}
+    const au=new Audio(ring.url);au.loop=true;au.volume=Math.max(.05,ringVol/100);au.preload='auto';
+    au.setAttribute('playsinline','');rp.audio=au;
+    au.addEventListener('error',fallback);
+    const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{fallback();if(preview)toast('🎵 ចាក់ភ្លេងជំនួសឲ្យឮវិញ')});
+    /* uploaded file blocked/stalled on iOS -> loud WebAudio fallback */
+    rp.timers.push(setTimeout(()=>{if(ringPlay===rp&&au.paused)fallback()},1500));
+  }else if(!playRingNotes(rp,ring)){
+    if(preview)toast('ចាក់សំឡេងមិនបាន — ចុចអេក្រង់ម្តងសិន');
   }
   if(preview){const btn=$(dir==='incoming'?'ringInPrev':'ringOutPrev');if(btn)btn.textContent='⏸';rp.timers.push(setTimeout(()=>{if(ringPlay===rp)stopRingPlay()},8000))}
 }
