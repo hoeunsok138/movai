@@ -132,7 +132,6 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 <p class="kh">សរសេរប្រធានបទ រើសទំហំ Muse AI បង្កើតរូបឲ្យតាមទំហំនោះ។ Download បានឯកសារ 4K ពិត។</p>
 <label>ប្រធានបទ / Title (ខ្មែរ ឬ English)<input id="thTopic" placeholder="ឧ. សង្គ្រាមលោកលើកទី២ / World War II"></label>
 <label>អក្សរធំលើរូប (Thumbnail Text)<input id="thText" placeholder="ឧ. WORLD WAR II"></label>
-<label>Email គណនីរបស់អ្នក (ដាក់ម្តង រក្សាទុកក្នុងទូរស័ព្ទ)<input id="thEmail" type="email" inputmode="email" placeholder="Email របស់អ្នក"></label>
 <h3>ទំហំរូប</h3>
 <div class="thumb-sizes" id="thSizes">
 <button data-size="16:9" class="on" onclick="thPick(this)">16:9<br><small>3840×2160 4K</small></button>
@@ -146,7 +145,7 @@ body.day .muse-card{background:linear-gradient(160deg,rgba(167,139,250,.35),rgba
 <div id="thOut"></div>
 <canvas id="thCanvas" width="3840" height="2160" class="hidden"></canvas>
 <div id="thDl"></div>
-<p class="kh honest">ត្រង់ៗ Oun៖ រូប AI ដើមប្រហែល 1312×736 — Website ពង្រីកឲ្យដល់ទំហំ 4K ពេញ (3840×2160 សម្រាប់ 16:9) ពេល Download។ គ្មាន Logo ផ្សេងលើរូបទេ — Muse AI បង្កើតឲ្យ Oun សម្រាប់ War Teacher។ Free Thumbnail 10 រូប / 3 ថ្ងៃ តាមគណនីរបស់អ្នក។</p>
+<p class="kh honest">ត្រង់ៗ Oun៖ រូប AI ដើមប្រហែល 1312×736 — Website ពង្រីកឲ្យដល់ទំហំ 4K ពេញ (3840×2160 សម្រាប់ 16:9) ពេល Download។ គ្មាន Logo ផ្សេងលើរូបទេ — Muse AI បង្កើតឲ្យ Oun សម្រាប់ War Teacher។ Free Thumbnail 10 រូប / ថ្ងៃ មិនបាច់ Sign in ទេ។</p>
 <button class="ghost muse-help" onclick="museHelp('ជួយខ្ញុំធ្វើ Thumbnail 4K ឲ្យ Video នេះ៖ '+(document.getElementById('thTopic').value||'War Teacher'))">✦ សួរ Muse ជួយ Thumbnail</button>
 </section>
 </main>
@@ -529,7 +528,7 @@ function museHelp(q){askTop(q)}
 const TH_SIZES={'16:9':{w:3840,h:2160,gw:1920,gh:1080},'9:16':{w:2160,h:3840,gw:1080,gh:1920},'1:1':{w:2880,h:2880,gw:1440,gh:1440},'4:5':{w:2880,h:3600,gw:1440,gh:1800}};
 let thSize='16:9',thImg=null;
 function thPick(b){thSize=b.dataset.size;document.querySelectorAll('#thSizes button').forEach(x=>x.classList.toggle('on',x===b));if(thImg)thDraw()}
-function thEmail(){const e=($('thEmail').value||'').trim().toLowerCase();if(e)localStorage.setItem('wt-thumb-email',e);return e}
+function thDevice(){let d='';try{d=localStorage.getItem('wt-device')||'';if(!d){d='wt-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('wt-device',d)}}catch(e){d='wt-guest'}return d}
 function thDraw(){
  const c=$('thCanvas'),sz=TH_SIZES[thSize];c.width=sz.w;c.height=sz.h;c.classList.remove('hidden');
  const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
@@ -569,9 +568,9 @@ function thFallback(){
  thImg=null;thDraw();
  $('thOut').innerHTML='<div class="out">នេះជារូបបម្រុងបែប Canvas (មិនមែនរូប AI ទេ) ទំហំ '+TH_SIZES[thSize].w+'×'+TH_SIZES[thSize].h+'។ ចុចបង្កើត AI ខាងលើសម្រាប់រូបពិត។</div>';
 }
-async function thPoll(email,provider,jobId){
+async function thPoll(provider,jobId){
  for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,6000));
-  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,provider,jobId})});
+  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,jobId,brand:'war-teacher',isThumbnail:true,deviceId:thDevice()})});
   const j=await r.json().catch(()=>null);
   if(j&&j.ok&&(j.imageUrl||j.url))return j;
   if(j&&j.ok===false&&j.error)throw new Error(j.error);
@@ -580,19 +579,17 @@ async function thPoll(email,provider,jobId){
 }
 async function thGenerate(){
  const topic=($('thTopic').value||$('topic').value||'').trim();
- const email=thEmail();
  if(!topic){$('thOut').innerHTML='<div class="out">សរសេរប្រធានបទសិន Oun។</div>';return}
- if(!email){$('thOut').innerHTML='<div class="out">ដាក់ Email គណនីរបស់អ្នកសិន — ដាក់ម្តង រក្សាទុកក្នុងទូរស័ព្ទ។</div>';$('thEmail').focus();return}
  if(!$('thText').value.trim())$('thText').value=topic.replace(/[^\x00-\x7F]/g,'').trim().slice(0,32).toUpperCase()||'WAR TEACHER';
  const sz=TH_SIZES[thSize];
  $('thOut').innerHTML='<div class="out">✦ Muse AI កំពុងបង្កើតរូប '+thSize+'… ⏳ (អាចដល់ 1–2 នាទី)</div>';
  const prompt='YouTube thumbnail background for a war history explainer video about: '+topic+'. Dramatic cinematic scene, strong focal subject, vivid contrast, '+(thSize==='9:16'?'vertical composition':'wide composition')+', no text, no words, no letters, no gore, no blood, no bodies, highly detailed, sharp focus';
  try{
   const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),290000);
-  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({email,provider:'auto',isThumbnail:true,brand:'war-teacher',prompt,width:sz.gw,height:sz.gh})});
+  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({provider:'auto',isThumbnail:true,brand:'war-teacher',deviceId:thDevice(),prompt,width:sz.gw,height:sz.gh})});
   clearTimeout(to);
   let j=await r.json().catch(()=>null);
-  if(j&&j.ok&&!j.imageUrl&&j.jobId)j=await thPoll(email,j.provider||'auto',j.jobId);
+  if(j&&j.ok&&!j.imageUrl&&j.jobId)j=await thPoll(j.provider||'auto',j.jobId);
   if(!j||!j.ok||!(j.imageUrl||j.url))throw new Error((j&&j.error)||'បង្កើតរូបមិនបាន');
   let url=j.imageUrl||j.url;url=url.replace(/\/image\/upload\/l_fetch:[^/]+\//,'/image/upload/');
   const img=new Image();img.crossOrigin='anonymous';
@@ -604,7 +601,6 @@ async function thGenerate(){
   $('thOut').innerHTML='<div class="out">⚠️ បង្កើតរូប AI មិនបាន៖ '+esc(String(e&&e.message||e))+'\nសាកម្តងទៀត ឬចុចបង្កើតបែប Canvas បម្រុងខាងលើ។</div>';
  }
 }
-try{$('thEmail').value=localStorage.getItem('wt-thumb-email')||''}catch(e){}
 ['thText','thOverlay'].forEach(id=>{$(id).addEventListener('input',()=>{if(thImg||!$('thCanvas').classList.contains('hidden'))thDraw()});$(id).addEventListener('change',()=>{if(thImg)thDraw()})});
 
 </script></body></html>
