@@ -1053,6 +1053,17 @@ function arrangePolicies(){seenUpdates();if($('ckTitle').value.trim())checkRaw()
 
 /* ---- AI ជំនួយការ Power Plan: stronger, clean, details behind taps ---- */
 let powerPlan=store.get('powerPlan',null);
+/* Residual saved subtitle (Oun 2026-12-19): a plan saved before the honest
+   rename carries source "✦ Muse AI វិភាគ…" and the subtitle showed it.
+   Normalize the saved label to AI on load and persist it back, so the old
+   Muse AI wording never displays again. */
+function normalizePlanSourceLabel(s){return String(s||'').replace(/Muse AI/g,'AI ជំនួយការ').replace(/Muse/g,'AI')}
+function normalizeSavedPlanSource(){
+ if(!powerPlan||!powerPlan.source)return;
+ const n=normalizePlanSourceLabel(powerPlan.source);
+ if(n!==powerPlan.source){powerPlan.source=n;try{store.set('powerPlan',powerPlan)}catch(e){}}
+}
+normalizeSavedPlanSource();
 /* Old saved fallback/canned plans must never show again (Oun 2026-12-19):
    a stored plan is live only if it carries live:true or the exact live
    source line. Anything else (fallback banner, old canned source, no
@@ -1181,10 +1192,11 @@ function parsePlanReply(reply){
 }
 function renderPowerPlan(source){
  const el=$('powerPlanOut');if(!el||!powerPlan||!powerPlan.items)return;
+ normalizeSavedPlanSource();
  if(isCannedPlan(powerPlan)){clearCannedPlan();setTimeout(()=>generatePowerPlan(),0);return}
  const dates=nextSundays(powerPlan.items.length);
  el.innerHTML='<div class="power-box"><div class="power-head"><b>🚀 AI ជំនួយការ Power Plan</b><span class="score">🎯 Rank 1 🏆</span></div>'
-  +'<p class="kh power-note"><b>គោលដៅរបស់ Oun៖ Rank 1</b> • '+powerPlan.items.length+' Videos • '+esc(source||powerPlan.source||'')+' • អាទិត្យ 22:00 ខ្មែរ = 10:00 ព្រឹក USA</p>'
+  +'<p class="kh power-note"><b>គោលដៅរបស់ Oun៖ Rank 1</b> • '+powerPlan.items.length+' Videos • '+esc(normalizePlanSourceLabel(source||powerPlan.source||''))+' • អាទិត្យ 22:00 ខ្មែរ = 10:00 ព្រឹក USA</p>'
   +powerPlan.items.map((x,i)=>'<details class="power-item"'+(i===0?' open':'')+'><summary><span><b>'+(i+1)+'. '+esc(x.title)+'</b><br><small>'+esc(fmtPlanDate(dates[i]))+' • Thumbnail: '+esc(x.thumbnailText)+'</small></span><span class="score">'+x.score+'</span></summary>'
    +'<div class="power-detail"><p><b>Hook:</b> '+esc(x.hook)+'</p><p><b>SEO:</b> '+esc(x.keywords)+'</p><p><b>Angle:</b> '+esc(x.angle)+'</p><p><b>ហេតុអ្វី Rank:</b> '+esc(x.why)+'</p>'
    +'<button onclick="applyPlanItem('+i+',true)">✦ Apply Video នេះ</button></div></details>').join('')
