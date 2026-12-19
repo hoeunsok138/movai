@@ -800,7 +800,7 @@ async function auditChannel(){
  add(10,!!(latest&&latest.thumbnail),'Thumbnail Video ចុងក្រោយ',latest&&latest.thumbnail?'មាន Thumbnail ✓':'គ្មាន Thumbnail — គ្មានអ្នកចុចមើល','ធ្វើ Thumbnail 4K',"goTab('thumb');arrangeThumb()");
  const sched=store.get('schedules',[]);const auto=store.get('autoWork',{});
  add(10,sched.length>0&&!!auto.post,'ម៉ោងផុស + Auto Post',sched.length?('មាន Schedule '+sched.length+' • Auto '+(auto.post?'បើក ✓':'បិទ — ខូច')):'គ្មាន Schedule — ផុសមិនទៀង Rank ធ្លាក់','រៀបចំម៉ោង + Auto',"goTab('schedule');arrangeSchedule()");
- const pkgScore=$('ckTitle').value.trim()?check():0;
+ const pkgScore=$('ckTitle').value.trim()?checkRaw():0;
  add(10,pkgScore>=80,'គោលការណ៍ + Error Checker',pkgScore?('ពិន្ទុ Package '+pkgScore+'/100'+(pkgScore>=80?' ✓':' — មានកំហុសត្រូវកែ')):'មិនទាន់ពិនិត្យ Package','ពិនិត្យ + កែ',"goTab('policies');arrangePolicies()");
  const risk=(typeof policyRiskData==='function')?policyRiskData():{score:0,risks:[]};
  add(10,risk.score>=85,'Policy Risk Scan','ហានិភ័យគោលការណ៍ '+risk.score+'/100'+(risk.risks.length?' • '+risk.risks.map(x=>x.name).join(', '):' • ស្អាត'),'ស្កេន + កែ',"goTab('create');scanPolicyRisk(true)");
@@ -868,7 +868,7 @@ async function arrangeChannel(outId){
  if(out)out.innerHTML='<div class="out">✦ Muse កំពុងរៀបចំ Channel ឲ្យ Oun… ⏳</div>';
  if(!getChannels().length){try{await connectChannel()}catch(e){}}
  const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
- const topic=arrangeTopic();generate();const score=check();arrangeFillThumb();arrangeSetSchedule();arrangeSetGoals();
+ const topic=arrangeTopic();generate();const score=checkRaw();arrangeFillThumb();arrangeSetSchedule();arrangeSetGoals();
  const list=[
   c?('Channel ពិត៖ '+c.name+' '+(c.handle||'')+' • '+(c.subscribers||'')+' Subs • '+(c.videos||'')+' Videos'):'Channel៖ នៅទាញទិន្នន័យមិនបាន សាកចុចភ្ជាប់ Channel ម្តងទៀត',
   'About៖ '+(c&&c.description?'មានហើយ Muse ពិនិត្យឲ្យខាងក្រោម':'គ្មាន About Muse សរសេរថ្មីឲ្យខាងក្រោម'),
@@ -883,10 +883,10 @@ async function arrangeChannel(outId){
 function arrangeGoals(){arrangeSetGoals();const g=getGoals();
  arrangeLive('រៀបផែនការឲ្យខ្ញុំគ្រប់ 1,000 Subs និង 4,000 ម៉ោងមើល។ ឥឡូវ '+g.subs+' Subs, Watch Hours '+(g.hours==null?'មិនទាន់ដឹង ហាមស្មានលេខ':g.hours)+'។ ប្រាប់ជំហានជាក់ស្តែងរាល់សប្តាហ៍។','arrangeGoalsOut',
  ['ដាក់ Subs ពិតពី Channel រួច៖ '+g.subs+'/1,000','Watch Hours៖ '+(g.hours==null?'— មិនទាន់ដឹង':g.hours+'/4,000'),'ផែនការ៖ 1 Video/សប្តាហ៍ អាទិត្យ 22:00 ខ្មែរ'])}
-function arrangeCreate(){const topic=arrangeTopic();generate();const score=check();arrangeFillThumb();
+function arrangeCreate(){const topic=arrangeTopic();generate();const score=checkRaw();arrangeFillThumb();
  arrangeLive('រៀបចំ Video នេះឲ្យខ្ញុំ៖ '+topic+'។ Title ដែល Website បង្កើត៖ "'+(lastPkg?lastPkg.titles[0].t:'')+'"។ ប្រាប់ Title ល្អបំផុត + កែអ្វីឲ្យ Rank ខ្ពស់ + Thumbnail Text។','arrangeCreateOut',
  ['Title 6 + Description + Hashtags + Tags បង្កើតរួចខាងក្រោម','ដាក់ចូល Error Checker រួច ពិន្ទុ '+score+'/100','Thumbnail Topic + Text ដាក់រួចនៅផ្ទាំង Thumbnail'])}
-function arrangeCheck(){if(!$('ckTitle').value.trim()){arrangeTopic();generate()}const score=check();
+function arrangeCheck(){if(!$('ckTitle').value.trim()){arrangeTopic();generate()}const score=checkRaw();
  arrangeLive('ពិនិត្យ Video Package នេះមុនផុស៖ Title "'+$('ckTitle').value+'" ពិន្ទុ Website '+score+'/100។ ប្រាប់កំហុស និងរបៀបកែឲ្យចំ។','arrangeCheckOut',
  ['ពិនិត្យរួច ពិន្ទុ '+score+'/100 នៅខាងក្រោម','ពន្លឺការពារ Channel ប្តូរតាមពិន្ទុរួច'])}
 function arrangeThumb(){const topic=arrangeTopic();if(!lastPkg)generate();arrangeFillThumb();
@@ -902,7 +902,7 @@ function arrangeComments(){$('autoReplyT').checked=true;saveAuto();
  if($('comment').value.trim())reply();
  arrangeLive('រៀបចំ Auto ឆ្លើយ Comment ឲ្យខ្ញុំ៖ គេខមិនភាសាណា តបភាសានោះ។ Comment ឥឡូវ៖ "'+($('comment').value.trim()||'នៅគ្មាន')+'"។ បើមាន សរសេរចម្លើយភាសាគេ + ន័យខ្មែរ។','arrangeCommentsOut',
  ['Auto ឆ្លើយ Comment បើករួច', $('comment').value.trim()?'បង្កើតចម្លើយ + ដាក់ Queue រួចខាងក្រោម':'Paste Comment ខាងក្រោម រួចចុចប៊ូតុងនេះម្តងទៀត Muse ឆ្លើយឲ្យភ្លាម'])}
-function arrangePolicies(){seenUpdates();if($('ckTitle').value.trim())check();const r=scanPolicyRisk(false,true);
+function arrangePolicies(){seenUpdates();if($('ckTitle').value.trim())checkRaw();const r=scanPolicyRisk(false,true);
  const finds=r.risks.length?r.risks.map((x,i)=>(i+1)+') '+x.name+' — '+x.detail+' | កែ៖ '+x.fix).join('; '):'គ្មានហានិភ័យទេ ស្អាត';
  arrangeLive('ពិនិត្យគោលការណ៍ YouTube និងការពារ Channel War Teacher ឲ្យខ្ញុំ។ លទ្ធផលស្កេនក្នុង Website៖ Policy Risk '+r.score+'/100។ ចំណុចដែលស្កេនឃើញ៖ '+finds+'។ ច្បាប់ដាច់ខាត៖ ឆ្លើយជាភាសាខ្មែរតែប៉ុណ្ណោះ ហាមភាសាវៀតណាមដាច់ខាត។ ប្រើតែចំណុចស្កេនខាងលើ តាមលំដាប់ដដែល ហាមបន្ថែមហានិភ័យថ្មី ហាមនិយាយផ្ទុយពិន្ទុ '+r.score+'/100។ ប្រាប់កែអ្វីមុនគេ និងត្រូវធ្វើអ្វីមុនផុស Video បន្ទាប់។ ខ្លី ច្បាស់។','arrangePoliciesOut',
  ['Update ថ្មីមើលរួច Badge សម្អាតរួច','Policy Risk ស្កេនរួច៖ '+r.score+'/100'+(r.risks.length?' • '+r.risks.length+' ចំណុចត្រូវកែ':' • ស្អាត ✓'),'គោលការណ៍ 20 នៅខាងក្រោម'],true)}
@@ -1125,7 +1125,7 @@ function applyPlanItem(i,go){
  $('ckTags').value=dedupeTags(('#'+x.topic.replace(/[^A-Za-z0-9 ]/g,'').split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('')+' '+planDescription(x,i).split('\n').pop()).split(' ')).slice(0,8).join(' ');
  $('thTopic').value=x.topic;$('thText').value=x.thumbnailText;
  arrangeFillThumb();$('thTopic').value=x.topic;$('thText').value=x.thumbnailText;
- const score=check();scanPolicyRisk(false,true);
+ const score=checkRaw();scanPolicyRisk(false,true);
  store.set('lastTopic',x.topic);store.set('activePlanItem',i);
  if(go){goTab('create');alert('Apply រួច Oun ✓\n'+x.title+'\nពិន្ទុពិនិត្យ '+score+'/100\nThumbnail + Schedule នៅផ្ទាំងរៀងខ្លួន')}
  return score;
@@ -1498,6 +1498,7 @@ function _wrapWork(name,label,steps,minMs,guard){
   }catch(e){workHide(false);throw e}
  };
 }
+window.checkRaw=window.check;window.generateRaw=window.generate;
 const _stepsAsk=['កំពុងអានសំណួររបស់ Oun','Muse កំពុងគិត','កំពុងសរសេរចម្លើយ','ពិនិត្យចម្លើយមុនផ្ញើ'];
 const _stepsArrange=['កំពុងមើល Channel របស់ Oun','Muse កំពុងរៀបចំឲ្យ','កំពុងដាក់ Title / Thumbnail / ម៉ោងផុស','ពិនិត្យមុនរួច'];
 _wrapWork('askClaude','Muse AI កំពុងគិតឆ្លើយ…',_stepsAsk,0,
