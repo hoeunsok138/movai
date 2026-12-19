@@ -5930,5 +5930,139 @@ html[data-theme] body .mnd-page-footer a {
 }
 
 </style>
+<!-- movai-eq-speaker-v1: EQ presets + Bluetooth speaker, same as MovAi Player (owner 2026-12-19) -->
+<style>
+#eqSpkPanel{max-width:720px;margin:10px auto 0;padding:14px;border-radius:18px;border:1px solid rgba(196,181,253,.4);background:rgba(18,23,54,.96);color:#f7f5ff;max-height:52vh;overflow:auto;text-align:left}
+html[data-theme="light"] #eqSpkPanel{background:rgba(255,255,255,.97);color:#1e2450;border-color:rgba(124,58,237,.3)}
+#eqSpkPanel h4{margin:4px 0 8px;font-size:.95rem}
+#eqSpkPanel .grid{display:flex;flex-wrap:wrap;gap:7px}
+#eqSpkPanel .chip{flex:1 1 29%;min-height:42px;padding:8px 6px;border-radius:999px;border:1px solid rgba(196,181,253,.45);background:rgba(255,255,255,.08);color:inherit;font-weight:750;font-size:.85rem;cursor:pointer}
+html[data-theme="light"] #eqSpkPanel .chip{background:#fff;border-color:rgba(124,58,237,.3)}
+#eqSpkPanel .chip.on{background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;border-color:transparent}
+#eqSpkPanel .row{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:.85rem;font-weight:800}
+#eqSpkPanel .row span:first-child{width:58px;flex:none}
+#eqSpkPanel .row span:last-child{width:58px;flex:none;text-align:right}
+#eqSpkPanel input[type=range]{flex:1;min-width:0}
+#eqSpkPanel .connect{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:14px;color:#fff;font-weight:800;background:linear-gradient(90deg,#8b5cf6,#ec4899);cursor:pointer}
+#eqSpkPanel .note{margin-top:10px;font-size:.85rem;line-height:1.6;opacity:.9}
+#eqSpkPanel ol{margin:10px 0 0;padding-left:20px;line-height:1.7;font-size:.86rem;opacity:.92}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__movaiEqSpk)return;window.__movaiEqSpk=true;
+var au=document.getElementById("au");if(!au)return;
+var kh=false;try{kh=(localStorage.getItem("movai-lang")||"")==="kh";}catch(e){}
+var L=kh?{eq:"EQ",spk:"Speaker",eqT:"EQ — Bass JBL / W-King",spkT:"Speaker — Bluetooth",connect:"ភ្ជាប់ Speaker",bass:"បុក",mid:"កណ្ដាល",treble:"ស្រួច",
+note:"ចុច Preset ដើម្បីប្រើ EQ នៅទីនេះ។ ពេលបិទ Screen/ចេញក្រៅ សូមជ្រើស Normal ដើម្បីឲ្យបទនៅឮក្រៅ Website។",
+s1:"បើក Speaker ចុច Bluetooth ឲ្យជាប់រហូតភ្លឹបៗ។",s2:"iPhone៖ Settings → Bluetooth → ចុចឈ្មោះ Speaker (ឧ. W-KING D20)។",s3:"ត្រឡប់មកចាក់បទ — សំឡេងចេញ Speaker, EQ កំណត់ស្វ័យប្រវត្តិ។",
+chosen:"ជ្រើស {n} ហើយ · EQ កំណត់ស្វ័យប្រវត្តិ។ ភ្ជាប់ក្នុង Settings → Bluetooth រួចចាក់បទ។",pick:"ចុច Speaker របស់អ្នក — EQ កំណត់ស្វ័យប្រវត្តិ។",
+noWeb:"Browser នេះភ្ជាប់ Speaker ពី Website មិនបានទេ។ ភ្ជាប់ម្តងក្នុង iPhone Settings → Bluetooth រួចចាក់នៅទីនេះ។",
+searching:"កំពុងស្វែងរក… ជ្រើស Speaker។",found:"រកឃើញ {n}។ ភ្ជាប់ក្នុង Settings → Bluetooth រួចចាក់នៅទីនេះ។",output:"សំឡេងចេញ៖ {n}។ ចាក់បទបាន។",
+eqFail:"បទនេះប្រើ EQ មិនបាន សំឡេងនៅធម្មតា។",eqOn:"EQ កំពុងប្រើ៖ {n}"}
+:{eq:"EQ",spk:"Speaker",eqT:"EQ — Bass JBL / W-King",spkT:"Speaker — Bluetooth",connect:"Connect speaker",bass:"Bass",mid:"Mid",treble:"Treble",
+note:"Tap a preset to use EQ here. For lock-screen / background play, choose Normal so the song keeps playing outside the website.",
+s1:"Turn the speaker on, hold Bluetooth until it blinks.",s2:"iPhone: Settings → Bluetooth → tap your speaker (e.g. W-KING D20).",s3:"Come back and play — sound goes to the speaker, EQ is set automatically.",
+chosen:"{n} chosen · EQ set automatically. Pair in Settings → Bluetooth, then play.",pick:"Tap your speaker — EQ is set automatically.",
+noWeb:"This browser cannot pair speakers from the website. Pair once in iPhone Settings → Bluetooth, then play here.",
+searching:"Searching… choose your speaker.",found:"Found {n}. Pair in Settings → Bluetooth, then play here.",output:"Sound output: {n}. Play a song.",
+eqFail:"EQ is not available for this song — sound stays normal.",eqOn:"EQ on: {n}"};
+var PRESETS={wkingD20:[10,1,4,"W-King D20"],jblBass:[9,-1,4,"JBL Bass"],jblDeep:[12,-3,1,"JBL Deep"],jblParty:[10,2,6,"JBL Party"],sonyBass:[8,1,3,"Sony Bass"],beats:[11,-2,5,"Beats"],marshall:[5,3,5,"Marshall"],bose:[7,2,4,"Bose"],heavy:[10,0,2,"Bass Heavy"],light:[-8,1,3,"Bass Light"],dance:[8,-2,5,"Dance"],rock:[6,-1,6,"Rock"],pop:[4,3,4,"Pop"],acoustic:[2,4,5,"Acoustic"],vocal:[-2,6,3,"Vocal"],normal:[0,0,0,"Normal"]};
+var SPEAKERS={wkingD20:["W-King D20","wkingD20"],jbl:["JBL","jblBass"],sony:["Sony","sonyBass"],beats:["Beats","beats"],marshall:["Marshall","marshall"],bose:["Bose","bose"],generic:["Bluetooth","dance"]};
+var state={bass:0,mid:0,treble:0,preset:"normal"},spk="";
+try{var s0=JSON.parse(localStorage.getItem("movai-player-eq")||"null");if(s0&&PRESETS[s0.preset])state={bass:+s0.bass||0,mid:+s0.mid||0,treble:+s0.treble||0,preset:s0.preset};spk=localStorage.getItem("movai-player-speaker")||"";}catch(e){}
+if(!SPEAKERS[spk])spk="";
+var modes=document.querySelector(".player-modes");if(!modes)return;
+function btn(id,label){var b=document.createElement("button");b.id=id;b.type="button";b.className="mode-btn";b.textContent=label;modes.appendChild(b);return b;}
+var eqBtn=btn("pEqBtn",L.eq),spkBtn=btn("pSpkBtn",L.spk);
+var panel=document.createElement("div");panel.id="eqSpkPanel";panel.hidden=true;
+var html="<h4>"+L.eqT+"</h4><div class='grid'>";
+Object.keys(PRESETS).forEach(function(k){html+="<button type='button' class='chip' data-eq='"+k+"'>"+PRESETS[k][3]+"</button>";});
+html+="</div>";
+[["bass",L.bass],["mid",L.mid],["treble",L.treble]].forEach(function(r){html+="<div class='row'><span>"+r[1]+"</span><input type='range' min='-12' max='12' step='1' value='0' data-band='"+r[0]+"' aria-label='"+r[1]+"'><span data-val='"+r[0]+"'>0 dB</span></div>";});
+html+="<h4 style='margin-top:16px'>"+L.spkT+"</h4><div class='grid'>";
+Object.keys(SPEAKERS).forEach(function(k){html+="<button type='button' class='chip' data-spk='"+k+"'>"+SPEAKERS[k][0]+"</button>";});
+html+="</div><button type='button' class='connect' id='eqSpkConnect'>"+L.connect+"</button><div class='note' id='eqSpkStatus' role='status'></div><ol><li>"+L.s1+"</li><li>"+L.s2+"</li><li>"+L.s3+"</li></ol><div class='note'>"+L.note+"</div>";
+panel.innerHTML=html;modes.parentNode.insertBefore(panel,modes.nextSibling);
+var status=panel.querySelector("#eqSpkStatus");
+function say(m){status.textContent=m;}
+function sync(){
+  panel.querySelectorAll("[data-eq]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-eq")===state.preset);});
+  panel.querySelectorAll("[data-spk]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-spk")===spk);});
+  ["bass","mid","treble"].forEach(function(k){var i=panel.querySelector("[data-band='"+k+"']");i.value=state[k];panel.querySelector("[data-val='"+k+"']").textContent=(state[k]>0?"+":"")+state[k]+" dB";});
+  eqBtn.classList.toggle("on",state.preset!=="normal"&&state.preset!=="custom"||state.bass!==0||state.mid!==0||state.treble!==0);
+  spkBtn.classList.toggle("on",!!spk);
+}
+function save(){try{localStorage.setItem("movai-player-eq",JSON.stringify(state));if(spk)localStorage.setItem("movai-player-speaker",spk);}catch(e){}}
+/* WebAudio EQ, routed only when Oun explicitly taps a preset/slider/speaker.
+   Normal + never tapped = plain audio, background/lock-screen safe.
+   Cross-origin songs need CORS: try crossOrigin reload, restore plain on failure. */
+var actx=null,fB=null,fM=null,fT=null,routed=false,routing=false;
+function applyFilters(){if(!actx||!fB)return;var n=actx.currentTime;try{fB.gain.setTargetAtTime(state.bass,n,.03);fM.gain.setTargetAtTime(state.mid,n,.03);fT.gain.setTargetAtTime(state.treble,n,.03);}catch(e){fB.gain.value=state.bass;fM.gain.value=state.mid;fT.gain.value=state.treble;}}
+function route(){
+  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  try{
+    if(!actx)actx=new AC();
+    if(actx.state!=="running"){var p=actx.resume();if(p&&p.catch)p.catch(function(){});}
+    if(!routed){
+      var src=actx.createMediaElementSource(au);
+      fB=actx.createBiquadFilter();fB.type="lowshelf";fB.frequency.value=200;
+      fM=actx.createBiquadFilter();fM.type="peaking";fM.frequency.value=1000;fM.Q.value=.9;
+      fT=actx.createBiquadFilter();fT.type="highshelf";fT.frequency.value=4000;
+      src.connect(fB);fB.connect(fM);fM.connect(fT);fT.connect(actx.destination);routed=true;
+    }
+    applyFilters();return true;
+  }catch(e){return false;}
+}
+function enableEQ(done){
+  if(routed){route();if(done)done(true);return;}
+  var src=au.currentSrc||au.src||"";
+  var sameOrigin=!src||src.indexOf("blob:")===0||src.indexOf(location.origin)===0;
+  if(sameOrigin||au.crossOrigin==="anonymous"){if(done)done(route());return;}
+  if(routing)return;routing=true;
+  var t=au.currentTime||0,wasPlaying=!au.paused&&!au.ended;
+  function cleanup(){au.removeEventListener("canplay",ok);au.removeEventListener("error",bad);}
+  function ok(){cleanup();routing=false;try{au.currentTime=t;}catch(e){}var r=route();if(wasPlaying){var p=au.play();if(p&&p.catch)p.catch(function(){});}if(done)done(r);}
+  function bad(){cleanup();routing=false;au.removeAttribute("crossorigin");au.src=src;au.load();
+    au.addEventListener("canplay",function h(){au.removeEventListener("canplay",h);try{au.currentTime=t;}catch(e){}if(wasPlaying){var p=au.play();if(p&&p.catch)p.catch(function(){});}});
+    say(L.eqFail);if(done)done(false);}
+  au.addEventListener("canplay",ok);au.addEventListener("error",bad);
+  au.crossOrigin="anonymous";au.src=src;au.load();
+}
+function setEQ(b,m,tr,preset){
+  state={bass:b,mid:m,treble:tr,preset:preset};save();sync();
+  if(b===0&&m===0&&tr===0){applyFilters();return;}
+  enableEQ(function(ok){if(ok)say(L.eqOn.replace("{n}",PRESETS[preset]?PRESETS[preset][3]:"Custom"));});
+}
+panel.querySelectorAll("[data-eq]").forEach(function(b){b.addEventListener("click",function(){var p=PRESETS[b.getAttribute("data-eq")];setEQ(p[0],p[1],p[2],b.getAttribute("data-eq"));});});
+panel.querySelectorAll("[data-band]").forEach(function(i){i.addEventListener("input",function(){var n={bass:state.bass,mid:state.mid,treble:state.treble};n[i.getAttribute("data-band")]=parseInt(i.value,10)||0;setEQ(n.bass,n.mid,n.treble,"custom");});});
+panel.querySelectorAll("[data-spk]").forEach(function(b){b.addEventListener("click",function(){
+  spk=b.getAttribute("data-spk");save();sync();
+  var p=PRESETS[SPEAKERS[spk][1]];setEQ(p[0],p[1],p[2],SPEAKERS[spk][1]);
+  say(L.chosen.replace("{n}",SPEAKERS[spk][0]));
+});});
+panel.querySelector("#eqSpkConnect").addEventListener("click",function(){
+  if(navigator.mediaDevices&&navigator.mediaDevices.selectAudioOutput){
+    say(L.searching);
+    navigator.mediaDevices.selectAudioOutput().then(function(dev){
+      var label=(dev&&dev.label)||(spk?SPEAKERS[spk][0]:"Bluetooth");
+      var job=(au.setSinkId&&dev&&dev.deviceId)?au.setSinkId(dev.deviceId):Promise.resolve();
+      return job.then(function(){say(L.output.replace("{n}",label));});
+    }).catch(function(){say(L.noWeb);});return;
+  }
+  if(navigator.bluetooth&&navigator.bluetooth.requestDevice){
+    say(L.searching);
+    navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["battery_service"]})
+      .then(function(d){say(L.found.replace("{n}",(d&&d.name)||"Bluetooth"));})
+      .catch(function(){say(L.noWeb);});return;
+  }
+  say(L.noWeb);
+});
+function toggle(){panel.hidden=!panel.hidden;sync();if(!panel.hidden&&!status.textContent)say(spk?L.chosen.replace("{n}",SPEAKERS[spk][0]):L.pick);}
+eqBtn.addEventListener("click",toggle);spkBtn.addEventListener("click",toggle);
+sync();
+})();
+</script>
+
 </body>
 </html>
