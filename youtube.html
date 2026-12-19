@@ -331,28 +331,106 @@ function toEnglish(t){let s=' '+t+' ';PHRASES.forEach(([k,v])=>{s=s.split(k).joi
  s=s.replace(/\b(War) War\b/g,'$1');
  return s}
 function titleCase(s){return s.replace(/\w\S*/g,w=>/^(of|the|and)$/i.test(w)?w.toLowerCase():w[0].toUpperCase()+w.slice(1))}
+
+/* ---- Unique wording: every generated item must differ (Oun rule) ---- */
+function uniqSeed(str){let h=0;const t=String(str||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h}
+function normWords(t){return String(t||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w&&!['the','a','an','of','to','in','on','and','war','teacher'].includes(w))}
+function wordSim(a,b){const A=new Set(normWords(a)),B=new Set(normWords(b));if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return n/Math.min(A.size,B.size)}
+function firstWords(t,n){return normWords(t).slice(0,n||4).join(' ')}
+function tooSimilar(t,list,thr){return list.some(x=>wordSim(t,x)>(thr||0.62)||(firstWords(t,3)&&firstWords(t,3)===firstWords(x,3)))}
+function pickRot(pool,seed,count){const out=[];for(let i=0;i<pool.length&&out.length<(count||pool.length);i++)out.push(pool[(seed+i)%pool.length]);return out}
+function dedupeTags(list){const seen=new Set(),out=[];list.forEach(x=>{const k=String(x).toLowerCase().replace(/[^a-z0-9#]/g,'');if(k&&!seen.has(k)){seen.add(k);out.push(x)}});return out}
 let lastPkg=null;
 function generate(){
  const raw=$('topic').value.trim();if(!raw){alert('ដាក់ប្រធានបទសិន Oun');return}
  let en=titleCase(toEnglish(raw))||'War';
  if(!/war|battle|invasion|attack|history/i.test(en))en+=' War';
  const art=/^(World War|History|Cold War|Civil War|Korean War|Vietnam War|Gulf War)\b/.test(en)?'':'the ';
- const titles=[
-  `${art?'The ':''}${en} Explained: How It All Started`,
+ const The=art?'The ':'';
+ const genCount=(store.get('genCount',0)||0)+1;store.set('genCount',genCount);
+ const seed=uniqSeed(en)+genCount*7;
+ /* 18 title angles — different opening, verb and structure every time */
+ const titlePool=[
+  `${The}${en} Explained: How It All Started`,
   `Why Did ${art}${en} Happen? The Full Story`,
   `${en}: What Really Happened, Step by Step`,
   `How ${art}${en} Changed the World Forever`,
-  `${en} Explained in 10 Minutes | War Teacher`,
-  `The Untold Beginning of ${art}${en}`];
+  `Inside ${art}${en}: Maps, Decisions, Turning Points`,
+  `The Untold Beginning of ${art}${en}`,
+  `${en} in 10 Minutes — Causes to Consequences`,
+  `Before the First Shot: The Road to ${art}${en}`,
+  `Who Started ${art}${en} — And Why?`,
+  `${en}: The Day Everything Changed`,
+  `What Sparked ${art}${en}? A Clear Breakdown`,
+  `From Tension to War: The Story of ${art}${en}`,
+  `${en} — The Mistakes That Made It Worse`,
+  `Could ${art}${en} Have Been Avoided?`,
+  `The Hidden Causes Behind ${art}${en}`,
+  `${en}: Timeline of a Conflict That Shook Nations`,
+  `Two Sides, One War: Understanding ${art}${en}`,
+  `After ${art}${en}: What the World Learned`];
+ const titles=[];
+ for(const t of pickRot(titlePool,seed,titlePool.length)){
+  if(titles.length>=6)break;
+  if(!tooSimilar(t,titles,0.72))titles.push(t);
+ }
  const scored=titles.map((t,i)=>({t,s:Math.max(72,97-i*4-(t.length>60?6:0))}));
- const desc=`${titles[0]}\n\nIn this video, War Teacher explains how it all started — the causes, the key decisions, and how the conflict developed, step by step with clear maps and narration.\n\nChapters:\n00:00 Introduction\n01:00 Background: What Led to This?\n03:30 The First Spark\n06:00 How the War Developed\n08:30 Turning Points\n10:00 What Happens Next?\n\nSources are cited in the video. This video uses AI-generated visuals and narration to explain history — it is not real combat footage.\n\nSubscribe to War Teacher for a new war explained every week.\n\n#WarExplained #MilitaryHistory #Geopolitics`;
- const hashtags='#WarExplained #MilitaryHistory #WarDocumentary #Geopolitics #WarAnalysis #BattleExplained #WorldWar #ConflictAnalysis';
- const tags='war explained, war documentary, military history, war analysis, geopolitics, world war, US war, battle explained, war news, conflict analysis';
- const thumb=en.split(' ').slice(0,4).join(' ').toUpperCase();
- const hook=`"One decision changed everything. This is how ${art}${en} really began — and most people get the first day wrong."`;
- const pinned=`What do you think was the real turning point? Tell me in the comments — I read every one. New video every Sunday. — War Teacher`;
+ /* Description: opening, chapters and closing rotate — never the same template */
+ const descOpen=[
+  `In this video, War Teacher explains how it all started — the causes, the key decisions, and how the conflict developed, step by step with clear maps and narration.`,
+  `Follow the road into ${art}${en}: the warnings nobody heeded, the choices leaders made, and the moment fighting became unavoidable.`,
+  `This breakdown traces ${art}${en} from rising tension to open conflict, using simple maps and a clear timeline.`,
+  `Why did it happen, who moved first, and what changed after? Here is ${art}${en} told in order, without the confusion.`,
+  `A classroom-style look at ${art}${en} — background, first spark, major turns, and the lessons still debated today.`,
+  `From the first warning signs to the final turning point, this episode unpacks ${art}${en} one decision at a time.`];
+ const chapterSets=[
+  ['Introduction','Background: What Led to This?','The First Spark','How the War Developed','Turning Points','What Happens Next?'],
+  ['The Big Question','Years of Tension','The Breaking Point','Battles That Mattered','The Cost to Civilians','Where It Stands Now'],
+  ['Cold Open','Roots of the Rivalry','First Moves','Escalation','Diplomacy Fails','Aftermath and Lessons'],
+  ['Why This War Matters','The Map Before Fighting','The Trigger','Key Campaigns','Outside Powers Step In','The Road Ahead'],
+  ['Hook: One Fateful Order','Old Grievances','The Spark','Front Lines Shift','Negotiations','What History Judges'],
+  ['Start With the Ending','How Tensions Built','Opening Clash','Decisive Moments','Human Stories','Final Verdict']];
+ const descClose=[
+  `Subscribe to War Teacher for a new war explained every week.`,
+  `New episodes land every Sunday — join War Teacher and learn history one conflict at a time.`,
+  `If this helped you understand the conflict, subscribe for the next classroom breakdown.`,
+  `War Teacher posts weekly explainers with maps and sources — subscribe so you never miss one.`,
+  `Follow the channel for more clear, neutral war history every Sunday.`,
+  `Support the classroom: subscribe and share this with someone who loves history.`];
+ const ch=pickRot(chapterSets,seed,1)[0];
+ const times=['00:00','01:00','03:30','06:00','08:30','10:00'];
+ const topicTag='#'+en.replace(/[^A-Za-z0-9 ]/g,'').split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
+ const hashPool=['#WarExplained','#MilitaryHistory','#WarDocumentary','#Geopolitics','#WarAnalysis','#BattleExplained','#ConflictAnalysis','#HistoryExplained','#WarTeacher','#MilitaryStrategy','#WorldHistory','#GlobalConflict'];
+ const hashtags=dedupeTags([topicTag].concat(pickRot(hashPool,seed,7))).slice(0,8).join(' ');
+ const tagPool=['war explained','military history','war documentary','geopolitics','battle analysis','conflict history','war timeline','military strategy','history classroom','global security','war causes','turning points'];
+ const tags=dedupeTags([en.toLowerCase()+' explained',en.toLowerCase()+' history'].concat(pickRot(tagPool,seed+3,8))).join(', ');
+ const desc=`${titles[0]}\n\n${pickRot(descOpen,seed,1)[0]}\n\nChapters:\n${ch.map((c,i)=>times[i]+' '+c).join('\n')}\n\nSources are cited in the video. This video uses AI-generated visuals and narration to explain history — it is not real combat footage.\n\n${pickRot(descClose,seed,1)[0]}\n\n${hashtags.split(' ').slice(0,3).join(' ')}`;
+ const thumbPool=[
+  en.split(' ').slice(0,4).join(' ').toUpperCase(),
+  ('HOW '+en.split(' ').slice(0,3).join(' ')+' BEGAN').toUpperCase(),
+  ('WHY '+en.split(' ').slice(0,3).join(' ')+'?').toUpperCase(),
+  (en.split(' ').slice(0,3).join(' ')+' EXPLAINED').toUpperCase(),
+  ('INSIDE '+en.split(' ').slice(0,3).join(' ')).toUpperCase(),
+  ('THE SPARK: '+en.split(' ').slice(0,2).join(' ')).toUpperCase()];
+ const thumb=pickRot(thumbPool,seed,1)[0].slice(0,32);
+ const hookPool=[
+  `"One decision changed everything. This is how ${art}${en} really began — and most people get the first day wrong."`,
+  `"Before the first shot, there was a warning everyone ignored. That warning is where ${art}${en} truly starts."`,
+  `"Two leaders, one map, and a choice that could not be undone — welcome to ${art}${en}."`,
+  `"What if the war everyone remembers started for a reason almost nobody mentions? Let's rewind ${art}${en}."`,
+  `"The border looked quiet. Then a single order turned tension into ${art}${en}."`,
+  `"History books give you the date. Today we find the moment ${art}${en} became inevitable."`];
+ const hook=pickRot(hookPool,seed,1)[0];
+ const pinnedPool=[
+  `What do you think was the real turning point? Tell me in the comments — I read every one. New video every Sunday. — War Teacher`,
+  `Which decision mattered most in this story? Drop your answer below and defend it. — War Teacher`,
+  `Did the leaders have a real choice, or was war unavoidable? I want your take in the comments.`,
+  `What should the next classroom episode cover? Vote with your topic below. — War Teacher`,
+  `Which moment surprised you most? Tell me the timestamp and why.`,
+  `Agree with my verdict at the end? Challenge it in the comments — best argument gets pinned next week.`];
+ const pinned=pickRot(pinnedPool,seed,1)[0];
  lastPkg={titles:scored,desc,hashtags,tags,thumb,hook,pinned};
- $('genOut').innerHTML='<h3>Titles (ពិន្ទុ Rank)</h3>'+scored.map((x,i)=>`<div class="title-row"><span>${i+1}. ${esc(x.t)}</span><span class="score">${x.s}</span><button class="ghost" onclick="copyTxt(lastPkg.titles[${i}].t)">Copy</button></div>`).join('')
+ $('genOut').innerHTML='<h3>Titles (ពិន្ទុ Rank) ✓ ពាក្យខុសគ្នាទាំងអស់</h3>'+scored.map((x,i)=>`<div class="title-row"><span>${i+1}. ${esc(x.t)}</span><span class="score">${x.s}</span><button class="ghost" onclick="copyTxt(lastPkg.titles[${i}].t)">Copy</button></div>`).join('')
  +[['Description',desc],['Hashtags #',hashtags],['Tags',tags],['Thumbnail Text',thumb],['Hook (30 វិនាទីដំបូង)',hook],['Pinned Comment',pinned]].map(([k,v])=>`<h3>${k}</h3><div class="out">${esc(v)}</div><button class="ghost" onclick="copyTxt(${JSON.stringify(v)})">Copy</button>`).join('');
  $('ckTitle').value=scored[0].t;$('ckDesc').value=desc;$('ckTags').value=hashtags;
  store.set('lastTopic',raw);
@@ -780,18 +858,71 @@ function nextSundays(n){
 function fmtPlanDate(d){return new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(d)+' 22:00 KH'}
 function fallbackPlan(){
  const raw=[
-  ['The US-Iran War Explained: How It All Started','US IRAN WAR','One decision changed everything — and most people get the first day wrong.','us iran war explained, iran conflict, middle east war'],
+  ['How the US-Iran War Began: The First Decisions','US IRAN WAR','One decision changed everything — and most people get the first day wrong.','us iran war explained, iran conflict, middle east war'],
   ['Why Did World War II Really Start?','WWII STARTED HERE','The first shot was not the real beginning. The warning signs came years earlier.','world war 2 explained, ww2 causes, history documentary'],
-  ['The Russia-Ukraine War Explained Step by Step','UKRAINE WAR','Two countries, one border, and a decision that changed Europe.','russia ukraine war explained, ukraine war map, geopolitics'],
+  ['Russia vs Ukraine: A Map-by-Map Timeline','UKRAINE WAR','Two countries, one border, and a decision that changed Europe.','russia ukraine war explained, ukraine war map, geopolitics'],
   ['How the Korean War Never Truly Ended','KOREA STILL AT WAR','The guns stopped in 1953 — but the war never officially ended.','korean war explained, north korea south korea, cold war'],
-  ['The Cold War Explained: The War Without a Battlefield','COLD WAR','No direct battle, but the whole world became the battlefield.','cold war explained, usa ussr, nuclear history'],
+  ['Inside the Cold War: Rivalry Without Direct Battle','COLD WAR','No direct battle, but the whole world became the battlefield.','cold war explained, usa ussr, nuclear history'],
   ['Why Did the Vietnam War Happen?','VIETNAM WAR','A small country became the center of a global power struggle.','vietnam war explained, vietnam history, war documentary'],
-  ['The Gulf War Explained: 42 Days That Changed Warfare','GULF WAR','In just 42 days, modern warfare changed forever.','gulf war explained, iraq war history, military history'],
+  ['42 Days in the Gulf: Warfare Transformed','GULF WAR','In just 42 days, modern warfare changed forever.','gulf war explained, iraq war history, military history'],
   ['How World War I Changed the World Forever','WWI CHANGED ALL','One assassination pulled empires into a war nobody could stop.','world war 1 explained, ww1 causes, history explained'],
   ['China and Taiwan: Why the World Is Watching','TAIWAN CRISIS','One island sits at the center of the next great power contest.','china taiwan explained, taiwan strait, geopolitics'],
-  ['The Untold Beginning of the Civil War','CIVIL WAR','Brothers became enemies — and one nation nearly disappeared.','civil war explained, american civil war, history documentary']];
+  ['Brothers at War: America Splits Apart','CIVIL WAR','Brothers became enemies — and one nation nearly disappeared.','civil war explained, american civil war, history documentary']];
+ const angles=['Open on the fateful order, then rewind with a live map','Question-led title with a visual timeline competitors skip','Map-first storytelling, front lines animated week by week','Human stakes first, strategy second — emotional retention','Spy-and-secrets framing with declassified-style reveals','Ground-level soldier view mixed with leader decisions','Lightning campaign pacing: one map move every 60 seconds','Empire-collapse angle with before/after borders','Future-risk framing: what happens if deterrence fails','Family-divided story arc across the battle lines'];
+ const whys=['High search demand plus a curiosity gap in the title','Evergreen classroom topic searched every school term','Ongoing interest keeps this searchable all year','Armistice mystery drives comments and shares','Cold War searches spike with every crisis headline','Strong documentary audience with loyal watch time','Short-war format promises a complete story fast','Foundational history topic with steady evergreen traffic','Current-events anxiety makes this highly clickable','Emotional civil-war angle earns saves and shares'];
  return raw.map((x,i)=>({rank:i+1,score:96-i*2,topic:x[0].replace(/ Explained.*$/,'').replace(/:.*$/,''),title:x[0],hook:x[2],thumbnailText:x[1],
-  keywords:x[3],angle:'Clear map + step-by-step causes, simpler and faster than long documentaries',why:'Searchable evergreen topic with a strong curiosity gap'}));
+  keywords:x[3],angle:angles[i],why:whys[i]}));
+}
+
+/* Dedupe/rewrite: no repeated title, hook, thumbnail, keywords, angle or why across the 10 */
+function uniquePlan(items){
+ if(!Array.isArray(items))return{items:items,changed:false};
+ let changed=false;
+ const titleFix=[
+  t=>'How '+t+' Began: The First Decisions',
+  t=>'Why '+t+' Happened — Full Breakdown',
+  t=>'Inside '+t+': Maps and Turning Points',
+  t=>t+': The Day Everything Changed',
+  t=>'Before the First Shot: '+t,
+  t=>'What Sparked '+t+'?',
+  t=>t+' in 10 Minutes, Start to Finish',
+  t=>'The Hidden Causes Behind '+t,
+  t=>'Two Sides of '+t+': Who Moved First?',
+  t=>'After '+t+': Lessons for Today'];
+ const hookFix=[
+  'A single order set this conflict in motion — here is the moment it became unstoppable.',
+  'The warning signs were visible for years. Nobody acted. Then came the spark.',
+  'Two capitals, one disputed map, and a deadline that expired.',
+  'History remembers the battle. Few remember the meeting that caused it.',
+  'The border was quiet at dawn. By nightfall, everything had changed.',
+  'One miscalculation turned a standoff into a full-scale war.',
+  'Generals planned for weeks. The real turning point took minutes.',
+  'What if one phone call could have stopped this war?',
+  'The first move surprised everyone — including the side that made it.',
+  'This is the decision historians still argue about today.'];
+ const angleFix=['Fateful-order cold open, then map rewind','Question title plus visual timeline','Animated front-line map, week by week','Human stakes before strategy','Secrets-and-spies framing','Soldier view meets leader decisions','One map move every minute','Before/after borders of a collapsing order','Future-risk and deterrence angle','Divided-families emotional arc'];
+ const whyFix=['Curiosity gap plus strong search demand','Evergreen classroom searches all year','Ongoing interest keeps clicks coming','Unresolved ending drives comments','Crisis headlines revive this topic','Documentary audience, long watch time','Complete story promised in minutes','Foundational topic, steady traffic','Current anxiety makes it clickable','Emotional angle earns shares and saves'];
+ const seen={title:[],hook:[],thumb:[],kw:[],angle:[],why:[]};
+ const out=items.map((x,i)=>{
+  const y=Object.assign({},x);
+  if(tooSimilar(y.title,seen.title,0.62)){y.title=titleFix[i%10](y.topic||y.title);changed=true}
+  if(tooSimilar(y.hook,seen.hook,0.5)){y.hook=hookFix[i%10];changed=true}
+  if(seen.thumb.includes(String(y.thumbnailText).toUpperCase())){
+   const base=String(y.topic||'WAR').toUpperCase().replace(/[^A-Z0-9 ]/g,'').split(' ').filter(Boolean).slice(0,2).join(' ');
+   y.thumbnailText=(base+' '+['BEGINS','WHY?','INSIDE','SPARK','TURNING POINT','EXPLAINED','FIRST MOVE','AFTERMATH','SECRETS','VERDICT'][i%10]).slice(0,28);changed=true}
+  const kw=String(y.keywords||'').split(',').map(v=>v.trim()).filter(Boolean);
+  const kwNew=dedupeTags(kw.filter(k=>!seen.kw.includes(k.toLowerCase())));
+  if(kwNew.length<Math.min(3,kw.length)||kwNew.length!==kw.length){
+   const extra=[(y.topic||'war').toLowerCase()+' timeline',(y.topic||'war').toLowerCase()+' causes',(y.topic||'war').toLowerCase()+' map',(y.topic||'war').toLowerCase()+' turning points'].filter(k=>!seen.kw.includes(k));
+   y.keywords=dedupeTags(kwNew.concat(extra)).slice(0,5).join(', ');changed=true}
+  if(tooSimilar(y.angle,seen.angle,0.5)){y.angle=angleFix[i%10];changed=true}
+  if(tooSimilar(y.why,seen.why,0.5)){y.why=whyFix[i%10];changed=true}
+  seen.title.push(y.title);seen.hook.push(y.hook);seen.thumb.push(String(y.thumbnailText).toUpperCase());
+  String(y.keywords).split(',').forEach(k=>seen.kw.push(k.trim().toLowerCase()));
+  seen.angle.push(y.angle);seen.why.push(y.why);
+  y.rank=i+1;return y;
+ });
+ return{items:out,changed:changed};
 }
 function normalizePlan(items){
  if(!Array.isArray(items))return null;
@@ -806,7 +937,7 @@ function normalizePlan(items){
   angle:String(x.angle||x.competitorAngle||'Clear maps, simple steps, strong first 30 seconds').slice(0,220),
   why:String(x.why||x.reason||'Strong search and curiosity potential').slice(0,220)
  }));
- return out.length>=5?out:null;
+ return out.length>=5?uniquePlan(out).items:null;
 }
 function parsePlanReply(reply){
  if(!reply)return null;
@@ -852,22 +983,71 @@ async function generatePowerPlan(){
  if(!getChannels().length){try{await connectChannel()}catch(e){}}
  const ctx=channelContext();
  const q='Create a complete YouTube growth plan for War Teacher using this full real context: '+JSON.stringify(ctx)
-  +'. Return ONLY a valid JSON array starting with [ and ending with ], exactly 10 objects, no markdown, no extra text. Each object: {"score":number 70-100,"topic":"English topic","title":"English YouTube title 35-65 chars","hook":"first 30 seconds hook English","thumbnailText":"2-4 WORDS CAPS","keywords":"5 SEO keywords comma separated","angle":"competitor-style angle, how to beat similar channels","why":"why this can rank, short Khmer or English"}. The goal is Rank 1: order and craft every video to aim for the #1 search result (best first, strongest searchable title/thumbnail/hook) for a small English war-explainer channel, 1 video/week Sunday 22:00 Cambodia, 10-20 min, AI visuals disclosed, no gore, neutral, original script. Avoid repeating latest video topic. Evergreen searchable topics first.';
+  +'. Return ONLY a valid JSON array starting with [ and ending with ], exactly 10 objects, no markdown, no extra text. Each object: {"score":number 70-100,"topic":"English topic","title":"English YouTube title 35-65 chars","hook":"first 30 seconds hook English","thumbnailText":"2-4 WORDS CAPS","keywords":"5 SEO keywords comma separated","angle":"competitor-style angle, how to beat similar channels","why":"why this can rank, short Khmer or English"}. The goal is Rank 1: order and craft every video to aim for the #1 search result (best first, strongest searchable title/thumbnail/hook) for a small English war-explainer channel, 1 video/week Sunday 22:00 Cambodia, 10-20 min, AI visuals disclosed, no gore, neutral, original script. STRICT UNIQUENESS (Oun rule): all 10 titles must use different openings, verbs and structures — never repeat the same title pattern twice; every hook must start with different words and a different scene; all thumbnailText values different; keyword sets must not repeat the same keyword across videos; angle and why must be different wording for every video. Avoid repeating latest video topic. Evergreen searchable topics first.';
  const reply=await liveAI(q,90000);
- const items=parsePlanReply(reply);
+ let items=parsePlanReply(reply);
+ if(items){
+  const chk=uniquePlan(items);
+  if(chk.changed){
+   const reply2=await liveAI(q+' Your previous answer repeated wording between videos. Rewrite all 10 so every title, hook, thumbnailText, keyword set, angle and why is completely different from the others.',90000);
+   const items2=parsePlanReply(reply2);
+   items=items2?uniquePlan(items2).items:chk.items;
+  }
+ }
  powerPlan={items:items||fallbackPlan(),source:items?'✦ Muse AI វិភាគ Channel ពិត + រៀបឲ្យផ្ទាល់':'⚠️ Server AI ឆ្លើយមិនបាន — ផែនការបម្រុងរបស់ Muse សិន',at:Date.now()};
  store.set('powerPlan',powerPlan);
  renderPowerPlan();
 }
-function planDescription(x){
- return x.title+'\n\n'+x.hook+'\n\nIn this video, War Teacher explains '+x.topic+' step by step — the causes, the key decisions, the turning points, and what happened next, with clear maps and simple narration.\n\nChapters:\n00:00 Introduction\n01:00 Background: What Led to This?\n03:30 The First Spark\n06:00 How It Developed\n08:30 Turning Points\n10:00 What Happens Next?\n\nKeywords: '+x.keywords+'\n\nSources are cited in the video. This video uses AI-generated visuals and narration to explain history — it is not real combat footage.\n\nSubscribe to War Teacher for a new war explained every week.\n\n#WarExplained #MilitaryHistory #Geopolitics';
+function planDescription(x,i){
+ const idx=(i||0)%10;
+ const open=[
+  'In this video, War Teacher explains '+x.topic+' step by step — the causes, the key decisions, the turning points, and what happened next, with clear maps and simple narration.',
+  'Follow the road into '+x.topic+': the warnings, the choices leaders made, and the moment fighting became unavoidable.',
+  'This episode traces '+x.topic+' on a clear timeline — background, first spark, major turns, and the aftermath.',
+  'Why did it happen and who moved first? '+x.topic+' told in order, without the confusion.',
+  'A classroom-style breakdown of '+x.topic+': maps, decisions, human cost, and lessons still debated.',
+  'From rising tension to open conflict, here is '+x.topic+' one decision at a time.',
+  x.topic+' changed more than borders. This video follows the campaign and the people caught inside it.',
+  'Before the headlines, there were years of pressure. This is how '+x.topic+' built up and broke out.',
+  'Two sides tell two stories about '+x.topic+'. We compare the claims against the timeline.',
+  'What really decided '+x.topic+'? Strategy, mistakes, and one moment that shifted everything.'][idx];
+ const chapters=[
+  ['Introduction','Background: What Led to This?','The First Spark','How the War Developed','Turning Points','What Happens Next?'],
+  ['The Big Question','Years of Tension','The Breaking Point','Battles That Mattered','The Cost to Civilians','Where It Stands Now'],
+  ['Cold Open','Roots of the Rivalry','First Moves','Escalation','Diplomacy Fails','Aftermath and Lessons'],
+  ['Why This War Matters','The Map Before Fighting','The Trigger','Key Campaigns','Outside Powers Step In','The Road Ahead'],
+  ['Hook: One Fateful Order','Old Grievances','The Spark','Front Lines Shift','Negotiations','What History Judges'],
+  ['Start With the Ending','How Tensions Built','Opening Clash','Decisive Moments','Human Stories','Final Verdict'],
+  ['The Stakes','Alliances Form','Opening Moves','Momentum Swings','Talks and Ultimatums','Legacy'],
+  ['A Quiet Border','Pressure Builds','First Clash','Deepening War','Intervention','Unfinished Business'],
+  ['Two Narratives','Claims vs Timeline','The Evidence','Key Battles','Civilian Impact','Our Verdict'],
+  ['The Decisive Moment','Strategy on Both Sides','Mistakes','The Shift','Endgame','Lessons for Today']][idx];
+ const times=['00:00','01:00','03:30','06:00','08:30','10:00'];
+ const close=[
+  'Subscribe to War Teacher for a new war explained every week.',
+  'New episodes land every Sunday — join the classroom.',
+  'If this clarified the conflict, subscribe for the next breakdown.',
+  'War Teacher posts weekly map-based explainers — do not miss the next one.',
+  'Follow the channel for clear, neutral war history every Sunday.',
+  'Support the classroom: subscribe and share with a history lover.',
+  'Next Sunday we open another map. Subscribe to be there.',
+  'Join War Teacher for one conflict explained clearly, every week.',
+  'Subscribe and tell us in the comments which war to cover next.',
+  'More classroom history is coming — subscribe to War Teacher.'][idx];
+ const hashSets=[
+  '#WarExplained #MilitaryHistory #Geopolitics','#WarDocumentary #HistoryExplained #BattleAnalysis',
+  '#ConflictAnalysis #WarTeacher #WorldHistory','#MilitaryStrategy #WarAnalysis #Geopolitics',
+  '#HistoryClassroom #WarExplained #GlobalConflict','#BattleExplained #MilitaryHistory #WarTeacher',
+  '#WarTimeline #HistoryDocumentary #Geopolitics','#GlobalSecurity #WarExplained #HistoryExplained',
+  '#WarCauses #MilitaryHistory #ConflictAnalysis','#TurningPoints #WarDocumentary #WarTeacher'][idx];
+ return x.title+'\n\n'+x.hook+'\n\n'+open+'\n\nChapters:\n'+chapters.map((c,j)=>times[j]+' '+c).join('\n')+'\n\nKeywords: '+x.keywords+'\n\nSources are cited in the video. This video uses AI-generated visuals and narration to explain history — it is not real combat footage.\n\n'+close+'\n\n'+hashSets;
 }
 function applyPlanItem(i,go){
  if(!powerPlan||!powerPlan.items[i])return;
  const x=powerPlan.items[i];
  $('topic').value=x.topic;generate();
- $('ckTitle').value=x.title;$('ckDesc').value=planDescription(x);
- $('ckTags').value='#WarExplained #MilitaryHistory #Geopolitics #WarDocumentary';
+ $('ckTitle').value=x.title;$('ckDesc').value=planDescription(x,i);
+ $('ckTags').value=dedupeTags(('#'+x.topic.replace(/[^A-Za-z0-9 ]/g,'').split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('')+' '+planDescription(x,i).split('\n').pop()).split(' ')).slice(0,8).join(' ');
  $('thTopic').value=x.topic;$('thText').value=x.thumbnailText;
  arrangeFillThumb();$('thTopic').value=x.topic;$('thText').value=x.thumbnailText;
  const score=check();scanPolicyRisk(false,true);
@@ -890,7 +1070,7 @@ function applyAllPlan(){
  if(el)el.insertAdjacentHTML('beforeend','<div class="out">✅ Apply ទាំងអស់រួច Oun៖ Video 1 ដាក់នៅ Create/Thumbnail ហើយ Schedule '+powerPlan.items.length+' Videos រាល់អាទិត្យ 22:00 ខ្មែរ + Auto បើក។\nនៅផ្ញើឯកសារ Video + Sign in Channel ម្តង ទើបផុសពិតក្នុង YouTube បាន។</div>');
  goTab('schedule');
 }
-if(powerPlan&&powerPlan.items)renderPowerPlan();
+if(powerPlan&&powerPlan.items){const u=uniquePlan(powerPlan.items);if(u.changed){powerPlan.items=u.items;store.set('powerPlan',powerPlan)}renderPowerPlan()}
 
 /* ---- Policy risk scan: one clean line, details behind tap ---- */
 function policyRiskData(){
