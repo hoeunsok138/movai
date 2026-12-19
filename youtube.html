@@ -208,6 +208,7 @@ html[data-device="computer"] .tabs button{padding:11px 18px;font-size:14px}
 <p class="arrange-note">មើល Channel មិនមែនមើល Video ទេ Oun — Muse ពិនិត្យ About • Logo • Subs • Videos • Title • Thumbnail • ម៉ោងផុស • គោលការណ៍ ហើយរៀបចំកន្លែងខូចឲ្យ</p>
 <label style="display:block;margin-top:10px"><input type="checkbox" id="autoCheckT" style="width:auto" onchange="saveAutoCheck()"> 🔍 Auto ពិនិត្យ Video/Channel — Muse ពិនិត្យខ្លួនឯងពេលភ្ជាប់ និងរាល់ 30 នាទី បង្ហាញកន្លែងខុស</label>
 <div id="videoDiag"></div>
+<div id="analyticsPanel"></div>
 <div id="auditPanel"></div>
 <h3>My Channels <span class="kh">Channel របស់ខ្ញុំ (Free 2)</span></h3>
 <div id="chanList"></div>
@@ -741,6 +742,7 @@ function renderChannel(c){
  +'<p class="kh honest">ទិន្នន័យពិតពី YouTube • '+esc(c.fetchedAt||'')+'</p>';
  const n=parseInt(String(c.subscribers||'').replace(/[^0-9]/g,''),10);
  if(!isNaN(n)&&$('subs')){$('subs').value=n;if(typeof saveGoals==='function')saveGoals()}
+ if(typeof analyticsSnapshot==='function'){analyticsSnapshot(c);renderAnalytics()}
 }
 function aiCheckAbout(){const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
  askTop('ពិនិត្យ About របស់ Channel '+(c?c.name+' '+c.handle:'')+' ថាត្រឹមត្រូវអត់ មានកំហុសអ្វី ហើយសរសេរ About ថ្មីជាភាសាអង់គ្លេសឲ្យល្អជាងមុនសម្រាប់ War Teacher: "'+(c?c.description:'')+'"')}
@@ -782,6 +784,63 @@ function museHelp(q){askTop(q)}
 
 
 
+
+
+/* ---- Analytics: views/day, country (honest), subs growth, CTR/retention unknown ---- */
+function numOf(x){const n=parseInt(String(x||'').replace(/[^0-9]/g,''),10);return isNaN(n)?null:n}
+function ageDays(pub){
+ const t=String(pub||'').toLowerCase();const m=t.match(/(\d+)\s*(hour|day|week|month|year)/);
+ if(m){const n=+m[1];return Math.max(1,Math.round(n*({hour:1/24,day:1,week:7,month:30,year:365}[m[2]])))}
+ const d=Date.parse(pub);if(!isNaN(d))return Math.max(1,Math.round((Date.now()-d)/864e5));
+ return null}
+function analyticsSnapshot(c){
+ if(!c)return;const subs=numOf(c.subscribers),views=numOf(c.views),vids=numOf(c.videos);
+ const hist=store.get('analyticsHist',[]);const today=new Date().toDateString();
+ const last=hist[hist.length-1];
+ if(last&&new Date(last.at).toDateString()===today&&last.subs===subs&&last.views===views&&last.vids===vids)return;
+ hist.push({at:Date.now(),subs:subs,views:views,vids:vids});
+ store.set('analyticsHist',hist.slice(-90));
+}
+function renderAnalytics(){
+ const panel=$('analyticsPanel');if(!panel)return;
+ const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
+ if(!c){panel.innerHTML='';return}
+ const subs=numOf(c.subscribers),totalViews=numOf(c.views),vids=numOf(c.videos);
+ const latest=c.latestVideos&&c.latestVideos[0];
+ const lv=latest?numOf(latest.views):null;const age=latest?ageDays(latest.published):null;
+ const perDay=(lv!=null&&age)?(lv/age):null;
+ const joinedAge=c.joined?ageDays(String(c.joined).replace(/^Joined\s*/i,'')):null;
+ const chanPerDay=(totalViews!=null&&joinedAge)?(totalViews/joinedAge):null;
+ const hist=store.get('analyticsHist',[]);
+ const first=hist[0],last=hist[hist.length-1];
+ const subsGain=(first&&last&&first.subs!=null&&last.subs!=null&&hist.length>1)?(last.subs-first.subs):null;
+ const maxSubs=Math.max(1,...hist.map(h=>h.subs||0));
+ const bars=hist.slice(-14).map(h=>'<div style="flex:1;text-align:center"><div style="height:'+Math.max(4,Math.round((h.subs||0)/maxSubs*56))+'px;background:linear-gradient(180deg,#22d3ee,#ec4899);border-radius:6px 6px 0 0"></div><small>'+(h.subs==null?'—':h.subs)+'</small></div>').join('');
+ const fmt=n=>n==null?'— មិនទាន់ដឹង':(Math.round(n*10)/10).toLocaleString();
+ panel.innerHTML='<div class="audit-panel"><h3>📊 Analytics — អ្នកមើល / ប្រទេស / Subs</h3>'
+ +'<div class="chan-stats">'
+ +'<div><b>'+fmt(perDay)+'</b><span class="kh">អ្នកមើល/ថ្ងៃ (Video ចុងក្រោយ'+(age?', '+age+' ថ្ងៃ':'')+')</span></div>'
+ +'<div><b>'+(totalViews==null?'—':totalViews.toLocaleString())+'</b><span class="kh">Views សរុប Channel</span></div>'
+ +'<div><b>'+fmt(chanPerDay)+'</b><span class="kh">Views/ថ្ងៃ មធ្យម Channel</span></div>'
+ +'<div><b>'+(subs==null?'—':subs.toLocaleString())+'</b><span class="kh">Subscribers</span></div>'
+ +'<div><b>'+(subsGain==null?'— មិនទាន់ដឹង':(subsGain>=0?'+':'')+subsGain)+'</b><span class="kh">Subs កើន (ពីកំណត់ត្រា Website)</span></div>'
+ +'<div><b>'+(vids==null?'—':vids)+'</b><span class="kh">Videos</span></div></div>'
+ +(hist.length>1?'<p class="kh"><b>Subs Growth</b> (កំណត់ត្រាពិតពេល Website ពិនិត្យ)</p><div style="display:flex;gap:4px;align-items:flex-end">'+bars+'</div>':'<p class="kh">Subs Growth៖ Website កំពុងកត់ត្រា — Auto ពិនិត្យនឹងបង្ហាញក្រាហ្វពេលមានទិន្នន័យច្រើនថ្ងៃ។</p>')
+ +'<div class="audit-row"><span>🌍 <b>ប្រទេសអ្នកមើល</b><br><small>— មិនទាន់ដឹង Oun។ ទិន្នន័យប្រទេសពិតមានតែក្នុង YouTube Studio (ត្រូវ Sign in Channel) — Website មិនស្មានលេខក្លែងក្លាយទេ។ ប្រទេសគោលដៅឥឡូវ៖ <b>USA</b> (ផុសអាទិត្យ 22:00 ខ្មែរ = 10:00 ព្រឹក USA)</small></span><button onclick="goTab(\'schedule\');arrangeSchedule()">✦ កែប្រទេស/ម៉ោង</button></div>'
+ +'<div class="audit-row"><span>🖱️ <b>CTR (អត្រាចុច Thumbnail)</b><br><small>— មិនទាន់ដឹង (ត្រូវ YouTube Studio)</small></span><button onclick="diagFix(\'thumb\')">✦ កែ Thumbnail</button></div>'
+ +'<div class="audit-row"><span>⏱️ <b>Retention (មើលយូរប៉ុណ្ណា)</b><br><small>— មិនទាន់ដឹង (ត្រូវ YouTube Studio)</small></span><button onclick="diagFix(\'desc\')">✦ កែ Hook</button></div>'
+ +'<button class="arrange-btn" onclick="arrangeAnalytics()">✦ Muse AI រៀបចំតាម Analytics ឲ្យ</button>'
+ +'<div id="analyticsLive"></div>'
+ +'<p class="kh honest">លេខពីទិន្នន័យសាធារណៈ YouTube + កំណត់ត្រា Website។ លេខណាមើលមិនឃើញ ដាក់ «មិនទាន់ដឹង» — មិនបង្កើតលេខទេ។</p></div>';
+}
+function arrangeAnalytics(){
+ const ch=getChannels()[store.get('activeChan',0)];const c=ch&&ch.data;
+ const latest=c&&c.latestVideos&&c.latestVideos[0];
+ const lv=latest?numOf(latest.views):null;const age=latest?ageDays(latest.published):null;
+ const hist=store.get('analyticsHist',[]);
+ arrangeLive('រៀបចំតាម Analytics ឲ្យខ្ញុំ។ ទិន្នន័យពិត៖ Channel '+(c?c.name+' '+c.handle+', Subs '+c.subscribers+', Videos '+c.videos+', Total Views '+(c.views||'មិនទាន់ដឹង'):'គ្មាន')+', Video ចុងក្រោយ "'+(latest?latest.title:'')+'" Views '+(latest?latest.views:'')+' ផុស '+(latest?latest.published:'')+' (ប្រហែល '+(lv!=null&&age?Math.round(lv/age*10)/10:'មិនទាន់ដឹង')+' អ្នកមើល/ថ្ងៃ), កំណត់ត្រា Subs '+hist.length+' ដង។ ប្រទេសអ្នកមើល/CTR/Retention មើលមិនឃើញពីខាងក្រៅ ហាមស្មានលេខ ត្រូវនិយាយមិនទាន់ដឹង និងត្រូវ Sign in YouTube Studio ទើបដឹង។ ប្រាប់៖ បញ្ហាធំបំផុតពីលេខនេះ, កែអ្វីមុនគេដើម្បីអ្នកមើល/ថ្ងៃឡើង, ប្រទេសគោលដៅ + ម៉ោងផុស, ផែនការ Subs កើន។ ឆ្លើយជាខ្មែរតែប៉ុណ្ណោះ ហាមភាសាវៀតណាមដាច់ខាត។ ខ្លី ច្បាស់។','analyticsLive',
+ ['Analytics ពិត៖ Subs '+(c?c.subscribers:'—')+' • Views/ថ្ងៃ Video ចុងក្រោយ '+(lv!=null&&age?Math.round(lv/age*10)/10:'មិនទាន់ដឹង'),'ប្រទេស/CTR/Retention៖ មិនទាន់ដឹង (ត្រូវ YouTube Studio) — មិនស្មានលេខ','គោលដៅ៖ Rank 1 🏆'],true);
+}
 
 /* ---- Muse Video Diagnosis: tap video = why no views + arrange fixes (not watch) ---- */
 let _diagIdx=0;
@@ -842,7 +901,7 @@ function saveAutoCheck(){store.set('autoCheck',$('autoCheckT').checked);if($('au
 async function autoCheckRun(reason){
  if(!autoCheckOn())return;
  const ch=getChannels()[store.get('activeChan',0)];if(!ch||!ch.data)return;
- diagnoseVideo(0,{auto:true,localOnly:true,quiet:true,reason:reason||'Auto'});
+ diagnoseVideo(0,{auto:true,localOnly:true,quiet:true,reason:reason||'Auto'});renderAnalytics();
 }
 setInterval(async()=>{
  if(!autoCheckOn()||document.hidden)return;
@@ -1589,6 +1648,7 @@ _wrapWork('arrangeSchedule','Muse AI កំពុងរៀបចំម៉ោង�
 _wrapWork('arrangeComments','Muse AI កំពុងរៀបចំចម្លើយ Comment ឲ្យ…',['កំពុងអាន Comment','ដឹងភាសា + អារម្មណ៍គេ','Muse កំពុងសរសេរចម្លើយ','ដាក់ចូល Queue អនុម័ត']);
 _wrapWork('arrangePolicies','Muse AI កំពុងពិនិត្យគោលការណ៍ + ការពារ Channel ឲ្យ…',['កំពុងស្កេនហានិភ័យគោលការណ៍','ពិនិត្យ AI Disclosure / Copyright','Muse កំពុងប្រាប់កែអ្វីមុនគេ','បើកពន្លឺការពារ Channel']);
 _wrapWork('generatePowerPlan','Muse AI កំពុងធ្វើ Power Plan 10 Videos…',['កំពុងវិភាគ Channel ពិត','Muse កំពុងរើសប្រធានបទ Rank ខ្ពស់','សរសេរ Title / Hook / Thumbnail 10 Videos','រៀប Schedule ឆ្ពោះទៅ Rank 1 🏆']);
+_wrapWork('arrangeAnalytics','Muse AI កំពុងវិភាគ Analytics + រៀបចំឲ្យ…',['កំពុងអានអ្នកមើល/ថ្ងៃ','មើល Subs កើន','Muse កំពុងរៀបផែនការ','ពិនិត្យមុនរួច']);
 _wrapWork('diagnoseVideo','Muse AI កំពុងពិនិត្យ Video — ហេតុអ្វីគ្មានអ្នកមើល…',['កំពុងអាន Title / Views / Thumbnail','វិភាគហេតុគ្មានអ្នកមើល','Muse កំពុងរៀបរបៀបកែ','ពិនិត្យមុនរួច'],0,(i,o)=>!(o&&o.auto));
 _wrapWork('auditChannel','Muse AI កំពុងពិនិត្យ Channel ទាំងអស់…',['កំពុងទាញទិន្នន័យ Channel ពិត','ពិនិត្យ Logo / About / Subs / Videos','រកកន្លែងខុស / ខូច','គណនាពិន្ទុ Rank + របៀបកែ']);
 _wrapWork('connectChannel','Muse AI កំពុងភ្ជាប់ Channel + ទាញទិន្នន័យពិត…',['កំពុងពិនិត្យ Gmail + Handle','កំពុងទាញ Logo / Subs / Videos ពិត','អាន About + Video ចុងក្រោយ','រក្សាទុក Channel + បើក Auto'],0,
