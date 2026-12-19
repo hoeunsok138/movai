@@ -158,6 +158,20 @@ label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin:14px 
 .expandbtn{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:16px;display:grid;place-items:center;z-index:2}
 @media(min-width:760px){.wrap,.hbar{max-width:680px}.msgs,.crow,.panel{max-width:680px}}
 
+
+/* MovChat animated default avatar by gender+age */
+.av svg.defav{width:100%;height:100%;display:block}
+.defav .dhead{transform-box:fill-box;transform-origin:50% 88%;animation:dturn 2.6s ease-in-out infinite}
+.defav .darm{transform-box:fill-box;transform-origin:12% 88%;animation:dwave 1.15s ease-in-out infinite}
+.defav .deye{transform-box:fill-box;transform-origin:center;animation:dblink 3.4s infinite}
+.defav .dmouth{transform-box:fill-box;transform-origin:center;animation:dsmile 2.6s ease-in-out infinite}
+.defav .dhi{transform-box:fill-box;transform-origin:20% 90%;animation:dhi 2.6s ease-in-out infinite}
+@keyframes dturn{0%,100%{transform:rotate(-6deg) translateX(-1.5px)}50%{transform:rotate(6deg) translateX(1.5px)}}
+@keyframes dwave{0%,100%{transform:rotate(8deg)}50%{transform:rotate(-24deg)}}
+@keyframes dblink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes dsmile{0%,100%{transform:scale(1)}50%{transform:scale(1.14,1.25)}}
+@keyframes dhi{0%,100%{transform:scale(.86) rotate(-4deg);opacity:.75}50%{transform:scale(1.08) rotate(3deg);opacity:1}}
+
 /* MovChat calls */
 .callbtns{display:flex;gap:7px;flex:none}
 .callbtns .iconbtn svg{width:21px;height:21px}
@@ -404,9 +418,51 @@ function presText(u){
   if(s<86400)return '⚪ Offline · '+Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
   return '⚪ Offline · '+Math.floor(s/86400)+'d';
 }
+
+/* Default avatar: animated SVG character by gender + age (child/young/old), turns, smiles, waves hi */
+function defaultAvatarSVG(u){
+  const age=Number(u&&u.age)||25, g=(u&&u.gender)||'other';
+  const grp=age<13?'child':(age>=50?'old':'young');
+  const female=g==='female', male=g==='male';
+  const skin=grp==='old'?'#f2c49b':'#ffd9b3';
+  const hair=grp==='old'?'#e5e7eb':(female?'#5b2a1e':'#2b1a12');
+  const shirt=female?'#ec4899':(male?'#7c3aed':'#0891b2');
+  const bg=grp==='child'?'#fde68a':(grp==='old'?'#c7d2fe':'#ddd6fe');
+  const hr=grp==='child'?27:24;
+  let hairSvg='';
+  if(female){
+    hairSvg='<path d="M28 78V42a22 22 0 0 1 44 0v36l-9-5V44a13 13 0 0 0-26 0v29z" fill="'+hair+'"/>';
+    if(grp==='old')hairSvg+='<circle cx="50" cy="17" r="8" fill="'+hair+'"/>';
+    if(grp==='child')hairSvg+='<path d="M63 20l11-6v13zM63 20l-2-11 11 7z" fill="#ec4899"/><circle cx="63" cy="20" r="3.5" fill="#f472b6"/>';
+  }else{
+    hairSvg='<path d="M27 43a23 21 0 0 1 46 0l-4-2a19 15 0 0 0-38 0z" fill="'+hair+'"/>';
+    if(grp==='child')hairSvg+='<path d="M28 34a22 16 0 0 1 44 0z" fill="#22c55e"/><rect x="24" y="32" width="52" height="6" rx="3" fill="#16a34a"/>';
+    if(grp==='old'&&male)hairSvg+='<path d="M34 62q16 22 32 0l-3 16q-13 8-26 0z" fill="#e5e7eb"/>';
+  }
+  const glasses=grp==='old'?'<g fill="none" stroke="#334155" stroke-width="2.2"><circle cx="41" cy="49" r="7"/><circle cx="59" cy="49" r="7"/><path d="M48 49h4"/></g>':'';
+  const wrinkles=grp==='old'?'<path d="M35 58q3 2 6 1M59 59q3 1 6-1" stroke="#d99a68" stroke-width="1.6" fill="none" stroke-linecap="round"/>':'';
+  const lashes=female?'<path d="M35 45l-3-3M65 45l3-3" stroke="#1d1033" stroke-width="2" stroke-linecap="round"/>':'';
+  const earrings=female&&grp==='young'?'<circle cx="27" cy="56" r="2.6" fill="#facc15"/><circle cx="73" cy="56" r="2.6" fill="#facc15"/>':'';
+  return '<svg class="defav" viewBox="0 0 100 100" role="img" aria-label="avatar">'
+    +'<rect width="100" height="100" fill="'+bg+'"/><circle cx="50" cy="48" r="42" fill="#fff" opacity=".35"/>'
+    +'<path d="M18 100c3-20 16-29 32-29s29 9 32 29z" fill="'+shirt+'"/>'
+    +'<path d="M42 72h16l-8 10z" fill="#fff" opacity=".9"/>'
+    +'<g class="darm"><path d="M72 82q16-8 18-26" stroke="'+skin+'" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="91" cy="53" r="6" fill="'+skin+'"/><path d="M88 47v-7M93 48l4-6M84 49l-5-5" stroke="'+skin+'" stroke-width="3.4" stroke-linecap="round"/></g>'
+    +'<g class="dhead">'+hairSvg
+    +'<circle cx="50" cy="48" r="'+hr+'" fill="'+skin+'"/>'
+    +(female?'<path d="M27 44a23 22 0 0 1 46 0l-5-9a20 16 0 0 0-36 0z" fill="'+hair+'"/>':'')
+    +earrings+lashes
+    +'<circle class="deye" cx="41" cy="49" r="3.1" fill="#1d1033"/><circle class="deye" cx="59" cy="49" r="3.1" fill="#1d1033"/>'
+    +glasses+wrinkles
+    +'<ellipse cx="34" cy="58" rx="5" ry="3.2" fill="#f9a8d4" opacity=".8"/><ellipse cx="66" cy="58" rx="5" ry="3.2" fill="#f9a8d4" opacity=".8"/>'
+    +'<path class="dmouth" d="M41 60q9 8 18 0" stroke="#9a3412" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+    +'</g>'
+    +'<g class="dhi"><rect x="66" y="4" width="30" height="19" rx="9" fill="#fff"/><path d="M74 22l-3 8 11-7z" fill="#fff"/><text x="81" y="18" text-anchor="middle" font-size="11" font-weight="900" fill="#7c3aed" font-family="Arial">Hi!</text></g>'
+    +'</svg>';
+}
 function avHTML(u,cls){
   cls=cls||'';
-  const inner=u&&u.avatar?'<img src="'+esc(u.avatar)+'" alt="">':esc(((u&&u.name)||'?').trim().charAt(0).toUpperCase()||'?');
+  const inner=u&&u.avatar?'<img src="'+esc(u.avatar)+'" alt="">':defaultAvatarSVG(u||{});
   return '<span class="avwrap"><span class="av '+cls+'" style="display:grid">'+inner+'</span><span class="dot '+(isOnline(u)?'on':'')+'" data-dot="'+esc(u?u.id:'')+'"></span></span>';
 }
 function userById(id){if(!S)return null;if(S.me&&S.me.id===id)return S.me;return (S.users||[]).find(u=>u.id===id)||null}
@@ -447,10 +503,12 @@ async function imageToB64(file,maxDim){
 <script>
 /* ---------- signup ---------- */
 function segPick(elId,cb){$(elId).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(elId).children].forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.g)})}
-segPick('suGender',g=>suGender=g); segPick('pfGender',g=>pfGender=g);
+function refreshSuAv(){if(!suAvatarData)$('suAv').innerHTML=defaultAvatarSVG({gender:suGender,age:Number($('suAge').value)||25})}
+segPick('suGender',g=>{suGender=g;refreshSuAv()}); segPick('pfGender',g=>{pfGender=g;if(S&&S.me&&!S.me.avatar&&!pfAvatarData)$('pfAv').innerHTML=avHTML(Object.assign({},S.me,{gender:g,age:Number($('pfAge').value)||S.me.age}),'lg')});
+$('suAge').addEventListener('input',refreshSuAv);refreshSuAv();
 $('suAvBtn').onclick=()=>$('suAvFile').click();
 $('suAvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;suAvatarData=await imageToB64(f,512);$('suAv').innerHTML='<img src="data:image/jpeg;base64,'+suAvatarData+'">';};
-$('suName').addEventListener('input',e=>{if(!suAvatarData)$('suAv').textContent=(e.target.value.trim().charAt(0)||'?').toUpperCase()});
+$('suName').addEventListener('input',refreshSuAv);
 function authMode(m){[...$('authSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.a===m));$('signinBox').classList.toggle('hide',m!=='in');$('signupBox').classList.toggle('hide',m!=='up');$('suErr').textContent=''}
 $('authSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)authMode(b.dataset.a)});
 $('goSignup').onclick=e=>{e.preventDefault();authMode('up')};
