@@ -1058,9 +1058,14 @@ let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 function toast(t,ms){const el=$('toast');el.textContent=t;el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),ms||3200)}
 function work(on,tx){$('work').classList.toggle('hide',!on);if(tx)$('workTx').textContent=tx}
-async function api(path,body){
+let serverOffset=0;function nowMs(){return Date.now()+serverOffset}
+async function api(path,body,timeoutMs){
   const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
-  const r=await fetch(API+path,opt); return r.json();
+  opt.cache='no-store'; /* iOS PWA cached identical GET state/call-poll URLs: stale presence, no new messages/calls */
+  let timer=null;
+  if(window.AbortController){const ctl=new AbortController();opt.signal=ctl.signal;timer=setTimeout(()=>ctl.abort(),timeoutMs||15000)}
+  try{const r=await fetch(API+path,opt);const j=await r.json();if(j&&j.now)serverOffset=j.now-Date.now();return j}
+  finally{if(timer)clearTimeout(timer)}
 }
 function apiProgress(path,body,onProg){
   return new Promise((resolve,reject)=>{
@@ -1257,11 +1262,11 @@ $('ringUpFile').addEventListener('change',async e=>{
 });
 /* presence: green online, gray + seconds counting since last seen */
 const ONLINE_MS=45000; /* grace for iOS timer throttling: heartbeat 4s, state 4s */
-function isOnline(u){return u&&u.lastSeen&&(Date.now()-u.lastSeen<ONLINE_MS)}
+function isOnline(u){return u&&u.lastSeen&&(nowMs()-u.lastSeen<ONLINE_MS)}
 function presText(u){
   if(!u||!u.lastSeen)return 'Offline';
   if(isOnline(u))return 'Active now';
-  const s=Math.max(0,Math.floor((Date.now()-u.lastSeen)/1000));
+  const s=Math.max(0,Math.floor((nowMs()-u.lastSeen)/1000));
   if(s<60)return 'Offline · '+s+'s';
   if(s<3600)return 'Offline · '+Math.floor(s/60)+'m '+(s%60)+'s';
   if(s<86400)return 'Offline · '+Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
@@ -1410,18 +1415,22 @@ $('suBtn').onclick=async()=>{
   work(false);$('suBtn').disabled=false;
 };
 /* ---------- state ---------- */
-let _lsBusy=false;
+let _lsBusy=false,_lsGen=0,_lsStarted=0;
 async function loadState(first){
   if(!auth){showSignup();return}
-  if(_lsBusy&&!first)return;_lsBusy=true;
+  /* Force refresh: a hung request must never lock polling forever.
+     Latest request wins; older responses are ignored by generation. */
+  if(_lsBusy&&!first&&Date.now()-_lsStarted<6000)return;
+  const gen=++_lsGen;_lsBusy=true;_lsStarted=Date.now();
   try{
-    const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
+    const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&_='+Date.now(),null,8000);
+    if(gen!==_lsGen)return;
     if(!r.ok){auth=null;localStorage.removeItem('movchat-auth');showSignup();return}
     S=r;$('bootSpin').classList.add('hide');
     $('signupView').classList.add('hide');$('tabs').classList.remove('hide');
     renderAll();
-  }catch(e){if(first){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
-  _lsBusy=false;
+  }catch(e){if(first&&gen===_lsGen){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
+  finally{if(gen===_lsGen)_lsBusy=false}
 }
 function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').classList.add('hide');$('signupView').classList.remove('hide');$('tabs').classList.add('hide');['homeView','peopleView','profileView'].forEach(i=>$(i).classList.add('hide'))}
 /* presence/call freshness (Oun 2026-12-19: peer dropped to Offline and
@@ -1429,10 +1438,10 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
    heartbeat every 4s (was 10s), neither gated on document.hidden — iOS
    throttles background timers itself, and gating made presence fall off
    and invites arrive after they expired. Wake hooks poll immediately. */
-function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})}
+function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
 setInterval(()=>{if(auth)loadState()},4000);
 setInterval(beat,4000);
-function wakePoll(){if(!auth)return;beat();loadState();try{pollCalls()}catch(e){}}
+function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
 addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEventListener('online',wakePoll);
 /* presence tick: offline seconds count up live */
@@ -1442,7 +1451,7 @@ setInterval(()=>{
   document.querySelectorAll('[data-dot]').forEach(el=>{const u=userById(el.dataset.dot);if(u)el.classList.toggle('on',isOnline(u))});
 },1000);
 /* ---------- tabs ---------- */
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.act==='invite'){shareInviteNow();return}if(b.dataset.act==='premium'){openPremium();return}view=b.dataset.v;renderAll()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.act==='invite'){shareInviteNow();return}if(b.dataset.act==='premium'){openPremium();return}view=b.dataset.v;renderAll();loadState(true)});
 function renderAll(){
   if(!S)return;
   ['home','people','profile'].forEach(v=>$(v+'View').classList.toggle('hide',v!==view));
@@ -1685,7 +1694,7 @@ $('installBtn1').onclick=doInstall;$('installBtn2').onclick=doInstall;
 /* ---------- thread ---------- */
 function openThread(uid){
   threadId=uid;$('threadView').classList.remove('hide');
-  renderThread(true);
+  renderThread(true);loadState(true);
   api('/api/movchat/read',{id:auth.id,token:auth.token,with:uid}).then(()=>loadState()).catch(()=>{});
 }
 $('reportBtn').onclick=async()=>{if(!threadId)return;const reason=prompt('Report មនុស្សនេះ? សរសេរមូលហេតុ (Spam / Abuse / Scam…)','Spam');if(reason===null)return;try{const r=await api('/api/movchat/report',{id:auth.id,token:auth.token,to:threadId,reason});if(!r.ok)throw new Error(r.error||'Report មិនបាន');toast(r.already?'បាន Report រួចហើយ ⚑':'បាន Report ទៅ Admin ហើយ 🛡️')}catch(e){toast(e.message)}};
@@ -2195,7 +2204,7 @@ async function onSignal(x){
   if(x.type==='invite'){
     if(call&&x.callId===call.id)return; /* caller re-invite of the same call: not busy */
     if(call){const keep=call;call={id:x.callId,kind:x.kind};await sig(x.from,'busy',null);call=keep;return}
-    if(Date.now()-x.at>75000)return;
+    if(nowMs()-x.at>75000)return;
     const u=userById(x.from);
     call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind,state:'ringing',offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[]};
     startRingAlert();
@@ -2209,14 +2218,20 @@ async function onSignal(x){
   else if(x.type==='busy'){toast('គេកំពុងខលជាមួយអ្នកផ្សេង');endCall(false)}
   else if(x.type==='end'){toast('Call ចប់ហើយ');endCall(false)}
 }
-async function pollCalls(){
-  if(!auth||callPollBusy)return;
-  callPollBusy=true;
+let _cpGen=0,_cpStarted=0;
+async function pollCalls(force){
+  if(!auth)return;
+  if(callPollBusy&&!force&&Date.now()-_cpStarted<3000)return;
+  const gen=++_cpGen;callPollBusy=true;_cpStarted=Date.now();
   try{
-    const r=await api('/api/movchat/call-poll?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&since='+callSeq);
-    if(r&&r.ok){callSeq=Math.max(callSeq,r.seq||0);for(const x of (r.signals||[]))await onSignal(x)}
+    const r=await api('/api/movchat/call-poll?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&since='+callSeq+'&_='+Date.now(),null,5000);
+    if(gen!==_cpGen||!r||!r.ok)return;
+    for(const x of (r.signals||[])){await onSignal(x);if(x.seq)callSeq=Math.max(callSeq,x.seq)}
+    if(r.nextSeq!=null)callSeq=Math.max(callSeq,r.nextSeq);
+    else if(r.seq!=null&&r.seq<callSeq)callSeq=r.seq; /* server restarted: resync epoch */
+    else if(r.seq!=null&&!(r.signals||[]).length)callSeq=Math.max(callSeq,r.seq);
   }catch(e){}
-  callPollBusy=false;
+  finally{if(gen===_cpGen)callPollBusy=false}
 }
 setInterval(pollCalls,1000); /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
 setInterval(()=>{if(call&&call.state==='connected')callUI()},1000);
