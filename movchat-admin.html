@@ -53,7 +53,7 @@ select.text-input option{color:#111}
 </div>
 <div id="appView" class="hidden">
 <header class="top"><h1>💜 MovChat Admin</h1><span class="sp"></span><a class="btn" href="chat.html" style="text-decoration:none">MovChat</a><button class="btn" id="logoutBtn" type="button">ចេញ</button></header>
-<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-users">👥 Users</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
+<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
 <div class="section-card sec" id="sec-overview">
 <h2>💜 MovChat Admin</h2>
 <p class="desc">គ្រប់គ្រង MovChat ទាំងអស់៖ អ្នកប្រើ · Premium/Storage orders · Storage usage · Ban/Delete</p>
@@ -106,6 +106,30 @@ select.text-input option{color:#111}
 <h3>🌐 IP សកម្ម</h3><div id="ipsList"></div>
 <h3>🧾 Audit Log</h3><div id="auditList"></div>
 </div>
+<div class="section-card sec" id="sec-ringtones">
+<h2>🎵 Ringtones · សំឡេងរោទ៍</h2>
+<p class="desc">Admin បន្ថែមភ្លេងនៅទីនេះ → អ្នកប្រើជ្រើសខ្លួនឯងក្នុង Profile → Settings (ខលចូល / ខលចេញ) · កំណត់ Default ឲ្យគ្រប់គ្នាបាន</p>
+<div class="mc-form">
+<label>ឈ្មោះ Ringtone</label><input class="text-input" id="rtName" type="text" placeholder="ឧ. ភ្លេងខ្មែរ ស្រឡាញ់"/>
+<label>Upload ឯកសារសំឡេង (MP3/M4A/WAV ≤15 MB)</label>
+<input class="text-input" id="rtFile" type="file" accept="audio/*"/>
+<label>ឬ Link សំឡេង https://… (បើមិន Upload)</label><input class="text-input" id="rtUrl" type="text" placeholder="https://…/song.mp3"/>
+<label>ដាក់ជា Default</label>
+<select class="text-input" id="rtUseFor">
+<option value="">មិនទាន់កំណត់ Default</option>
+<option value="in">Default ខលចូល</option>
+<option value="out">Default ខលចេញ</option>
+<option value="both">Default ទាំងចូល + ចេញ</option>
+</select>
+<button class="btn btn-primary" id="rtAddBtn" type="button">＋ Add Ringtone</button>
+</div>
+<div class="mc-meta" id="rtDefaults" style="margin-top:10px"></div>
+<h3>🎵 Ringtone ស្រាប់ 10 ភ្លេង</h3>
+<div id="rtBuiltinList"></div>
+<h3>⬆ ភ្លេង Admin / អ្នកប្រើ Upload</h3>
+<div id="rtList"></div>
+<div class="state-box hidden" id="rtEmpty"><div class="big">មិនទាន់មានភ្លេង Upload ទេ — Add ខាងលើ</div></div>
+</div>
 <div class="section-card sec" id="sec-accounts">
 <h2>🗄️ Storage Accounts · គណនីផ្ទុកឯកសារ</h2>
 <p class="desc">Add Account បានច្រើនដូច Cloudinary មុន៖ Cloudflare R2 (Free 10GB សិន) + Cloudinary · Vault upload ប្រើ R2 មុន ធ្លាក់ទៅ Cloudinary</p>
@@ -139,7 +163,8 @@ select.text-input option{color:#111}
 (function(){
 "use strict";
 var API="https://movai-proxy-wasr.onrender.com";
-var data=null, accounts=[];
+var data=null, accounts=[], ringtones=[], ringDefaults={};
+var BUILTIN_RINGS=[{id:'builtin:movchat',name:'💜 MovChat Melody'},{id:'builtin:classic',name:'📞 Classic Ring'},{id:'builtin:soft',name:'🌸 Soft Piano'},{id:'builtin:party',name:'🎉 Party Beat'},{id:'builtin:bell',name:'🔔 Bell'},{id:'builtin:sunrise',name:'🌅 Sunrise'},{id:'builtin:ocean',name:'🌊 Ocean Wave'},{id:'builtin:galaxy',name:'🌌 Galaxy'},{id:'builtin:love',name:'💗 Love Song'},{id:'builtin:drum',name:'🥁 Drum Beat'},{id:'builtin:silent',name:'🔇 ស្ងាត់ (Silent)'}];
 function key(){try{return (localStorage.getItem("movchat_admin_key")||localStorage.getItem("movai_admin_key"))||""}catch(e){return""}}
 function api(path,opts){opts=opts||{};var h={Authorization:"Bearer "+key()};if(opts.body)h["Content-Type"]="application/json";
  return fetch(API+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){return r.json().catch(function(){return null}).then(function(j){
@@ -243,9 +268,47 @@ function renderAccounts(){var el=document.getElementById("mcSaList"),empty=docum
    api(path,{method:"POST",body:{id:id,enabled:en}}).then(function(){return loadAccounts()}).catch(function(e){setErr(e.message)})}});
 }
 function loadAccounts(){return api("/api/movchat/admin/storage-accounts").then(function(j){accounts=j.accounts||[];renderAccounts()})}
+function ringName(id){var b=BUILTIN_RINGS.filter(function(x){return x.id===id})[0];if(b)return b.name;var r=ringtones.filter(function(x){return x.id===id})[0];return r?r.name:(id||"—")}
+function renderRingtones(){
+ var d=document.getElementById("rtDefaults");
+ if(d)d.innerHTML="Default ខលចូល: <b>"+esc(ringName(ringDefaults.incoming))+"</b> · Default ខលចេញ: <b>"+esc(ringName(ringDefaults.outgoing))+"</b>";
+ var bl=document.getElementById("rtBuiltinList");
+ if(bl){bl.innerHTML=BUILTIN_RINGS.map(function(r){
+   return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>'+esc(r.name)+'</b></div>'
+   +'<div class="mc-actions"><button class="btn" data-rt-def-in="'+esc(r.id)+'" type="button">Default ចូល</button>'
+   +'<button class="btn" data-rt-def-out="'+esc(r.id)+'" type="button">Default ចេញ</button></div></div>'}).join("");
+   bindRingBtns(bl);}
+ var el=document.getElementById("rtList"),empty=document.getElementById("rtEmpty");if(!el)return;
+ empty.classList.toggle("hidden",ringtones.length>0);
+ el.innerHTML=ringtones.map(function(r){
+  return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>🎵 '+esc(r.name)+'</b>'
+  +'<span class="status-badge '+(r.enabled?"approved":"rejected")+'">'+(r.enabled?"បើក":"បិទ")+'</span></div>'
+  +'<div class="mc-meta">'+(r.ownerName?"អ្នកប្រើ Upload: "+esc(r.ownerName):"Admin Upload")+" · "+fmtBytes(r.size||0)+" · "+esc(fmtDate(r.createdAt))+'</div>'
+  +(r.url?'<audio controls preload="none" src="'+esc(r.url)+'" style="width:100%;margin-top:8px"></audio>':"")
+  +'<div class="mc-actions">'
+  +'<button class="btn" data-rt-def-in="'+esc(r.id)+'" type="button">Default ចូល</button>'
+  +'<button class="btn" data-rt-def-out="'+esc(r.id)+'" type="button">Default ចេញ</button>'
+  +'<button class="btn" data-rt-toggle="'+esc(r.id)+'" type="button">'+(r.enabled?"បិទ":"បើក")+'</button>'
+  +'<button class="btn btn-reject" data-rt-delete="'+esc(r.id)+'" data-name="'+esc(r.name)+'" type="button">🗑 លុប</button>'
+  +'</div></div>'}).join("");
+ bindRingBtns(el);
+}
+function bindRingBtns(root){
+ root.querySelectorAll("[data-rt-def-in]").forEach(function(b){b.onclick=function(){ringAction("default-in",b.getAttribute("data-rt-def-in"))}});
+ root.querySelectorAll("[data-rt-def-out]").forEach(function(b){b.onclick=function(){ringAction("default-out",b.getAttribute("data-rt-def-out"))}});
+ root.querySelectorAll("[data-rt-toggle]").forEach(function(b){b.onclick=function(){ringAction("toggle",b.getAttribute("data-rt-toggle"))}});
+ root.querySelectorAll("[data-rt-delete]").forEach(function(b){b.onclick=function(){if(confirm("លុប Ringtone \""+b.getAttribute("data-name")+"\"?"))ringAction("delete",b.getAttribute("data-rt-delete"))}});
+}
+function ringAction(act,id){
+ setErr("");setOk("");
+ api("/api/movchat/admin/ringtone-action",{method:"POST",body:{action:act,id:id}})
+ .then(function(j){if(j.ringtoneDefaults)ringDefaults=j.ringtoneDefaults;setOk("✓ Ringtone "+act+" រួច");return loadRingtones()})
+ .catch(function(e){setErr(e.message)});
+}
+function loadRingtones(){return api("/api/movchat/admin/ringtones").then(function(j){ringtones=j.ringtones||[];ringDefaults=j.ringtoneDefaults||{};renderRingtones()})}
 window.loadMovChatAdmin=function(){
  var st=document.getElementById("mcStatus");if(st)st.textContent="កំពុងផ្ទុក MovChat…";setErr("");
- return Promise.all([api("/api/movchat/admin/overview"),loadAccounts().catch(function(e){setErr(e.message)})])
+ return Promise.all([api("/api/movchat/admin/overview"),loadAccounts().catch(function(e){setErr(e.message)}),loadRingtones().catch(function(e){setErr(e.message)})])
  .then(function(r){data=r[0];renderStats(data.stats);renderOrders();renderUsers();if(st)st.textContent="ផ្ទុករួច · "+new Date().toLocaleTimeString()})
  .catch(function(e){if(st)st.textContent="";setErr(e.message)});
 };
@@ -282,6 +345,24 @@ document.addEventListener("DOMContentLoaded",function(){
    }
    p.then(function(){done();setOk("✓ Add Account ហើយ");return loadAccounts()})
     .catch(function(e){done();setErr(e.message)})};
+ var rtAdd=document.getElementById("rtAddBtn");
+ if(rtAdd)rtAdd.onclick=function(){
+   var name=document.getElementById("rtName").value.trim();
+   var url=document.getElementById("rtUrl").value.trim();
+   var useFor=document.getElementById("rtUseFor").value;
+   var file=document.getElementById("rtFile").files[0];
+   if(!name){setErr("សូមដាក់ឈ្មោះ Ringtone");return}
+   if(!file&&!/^https:\/\//i.test(url)){setErr("សូម Upload ឯកសារសំឡេង ឬដាក់ Link https://…");return}
+   if(file&&file.size>15*1024*1024){setErr("ឯកសារធំពេក (អតិបរមា 15 MB)");return}
+   setErr("");setOk("");rtAdd.disabled=true;rtAdd.textContent="កំពុង Add Ringtone…";
+   var done=function(){rtAdd.disabled=false;rtAdd.textContent="＋ Add Ringtone"};
+   var send=function(body){api("/api/movchat/admin/ringtones",{method:"POST",body:body})
+     .then(function(){done();setOk("✓ Add Ringtone ហើយ: "+name);document.getElementById("rtName").value="";document.getElementById("rtUrl").value="";document.getElementById("rtFile").value="";return loadRingtones()})
+     .catch(function(e){done();setErr(e.message)})};
+   if(file){var rd=new FileReader();rd.onload=function(){send({name:name,url:url,useFor:useFor,data:String(rd.result).split(",")[1]||"",mime:file.type||"audio/mpeg",size:file.size})};
+     rd.onerror=function(){done();setErr("អានឯកសារមិនបាន")};rd.readAsDataURL(file);}
+   else send({name:name,url:url,useFor:useFor});
+ };
 });
 })();
 </script>
