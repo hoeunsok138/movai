@@ -1256,7 +1256,7 @@ $('ringUpFile').addEventListener('change',async e=>{
   }catch(err){work(false);toast(err.message)}
 });
 /* presence: green online, gray + seconds counting since last seen */
-const ONLINE_MS=30000;
+const ONLINE_MS=45000; /* grace for iOS timer throttling: heartbeat 4s, state 4s */
 function isOnline(u){return u&&u.lastSeen&&(Date.now()-u.lastSeen<ONLINE_MS)}
 function presText(u){
   if(!u||!u.lastSeen)return 'Offline';
@@ -1410,8 +1410,10 @@ $('suBtn').onclick=async()=>{
   work(false);$('suBtn').disabled=false;
 };
 /* ---------- state ---------- */
+let _lsBusy=false;
 async function loadState(first){
   if(!auth){showSignup();return}
+  if(_lsBusy&&!first)return;_lsBusy=true;
   try{
     const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
     if(!r.ok){auth=null;localStorage.removeItem('movchat-auth');showSignup();return}
@@ -1419,11 +1421,20 @@ async function loadState(first){
     $('signupView').classList.add('hide');$('tabs').classList.remove('hide');
     renderAll();
   }catch(e){if(first){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
+  _lsBusy=false;
 }
 function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').classList.add('hide');$('signupView').classList.remove('hide');$('tabs').classList.add('hide');['homeView','peopleView','profileView'].forEach(i=>$(i).classList.add('hide'))}
-let _lsTick=0;setInterval(()=>{if(!auth||document.hidden)return;_lsTick++;const inThread=!$('threadView').classList.contains('hide');if(inThread||_lsTick%3===0)loadState()},6000);
-setInterval(()=>{if(auth&&!document.hidden)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},10000);
-document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(auth&&!document.hidden){api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{});loadState()}});
+/* presence/call freshness (Oun 2026-12-19: peer dropped to Offline and
+   call popup missed): state every 4s everywhere (was 6s thread / 18s else),
+   heartbeat every 4s (was 10s), neither gated on document.hidden — iOS
+   throttles background timers itself, and gating made presence fall off
+   and invites arrive after they expired. Wake hooks poll immediately. */
+function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})}
+setInterval(()=>{if(auth)loadState()},4000);
+setInterval(beat,4000);
+function wakePoll(){if(!auth)return;beat();loadState();try{pollCalls()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
+addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEventListener('online',wakePoll);
 /* presence tick: offline seconds count up live */
 setInterval(()=>{
   if(!S||document.hidden)return;
@@ -2140,7 +2151,11 @@ async function startCall(kind){
     const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
     await call.pc.setLocalDescription(offer);
     await sig(threadId,'invite',{sdp:call.pc.localDescription});
-    call.ringTimer=setTimeout(()=>{if(call&&call.state==='calling'){toast('គេមិនទទួលទេ');endCall(true,'end')}},45000);
+    /* re-invite every 12s while ringing: covers callee app opening late,
+       throttled timers, or server restart losing in-memory signals */
+    const invCall=call;
+    call.reinvite=setInterval(()=>{if(call===invCall&&call.state==='calling'&&call.pc)sig(call.peerId,'invite',{sdp:call.pc.localDescription})},12000);
+    call.ringTimer=setTimeout(()=>{if(call&&call.state==='calling'){toast('គេមិនទទួលទេ');endCall(true,'end')}},60000);
     callUI();
   }catch(e){toast(callErrText(e),9000);endCall(false)}
 }
@@ -2168,7 +2183,7 @@ function endCall(notify,type){
   stopRingAlert();
   const peer=call.peerId;
   if(notify)sig(peer,type||'end',null);
-  clearTimeout(call.ringTimer);
+  clearTimeout(call.ringTimer);clearInterval(call.reinvite);
   beautyOpen=false;
   if(call.rawStream)call.rawStream.getTracks().forEach(t=>t.stop());
   if(call.localStream)call.localStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});
@@ -2178,23 +2193,24 @@ function endCall(notify,type){
 }
 async function onSignal(x){
   if(x.type==='invite'){
+    if(call&&x.callId===call.id)return; /* caller re-invite of the same call: not busy */
     if(call){const keep=call;call={id:x.callId,kind:x.kind};await sig(x.from,'busy',null);call=keep;return}
-    if(Date.now()-x.at>60000)return;
+    if(Date.now()-x.at>75000)return;
     const u=userById(x.from);
     call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind,state:'ringing',offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[]};
     startRingAlert();
-    call.ringTimer=setTimeout(()=>{if(call&&call.state==='ringing')endCall(true,'reject')},45000);
+    call.ringTimer=setTimeout(()=>{if(call&&call.state==='ringing')endCall(true,'reject')},60000);
     callUI();return;
   }
   if(!call||x.callId!==call.id)return;
-  if(x.type==='answer'&&call.pc){stopRingAlert();try{await call.pc.setRemoteDescription(x.data.sdp);for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}call.iceQueue=[];call.state='connecting';callUI()}catch(e){}}
+  if(x.type==='answer'&&call.pc){stopRingAlert();clearInterval(call.reinvite);try{await call.pc.setRemoteDescription(x.data.sdp);for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}call.iceQueue=[];call.state='connecting';callUI()}catch(e){}}
   else if(x.type==='ice'){const c=x.data;if(call.pc&&call.pc.remoteDescription){try{await call.pc.addIceCandidate(c)}catch(e){}}else call.iceQueue.push(c)}
   else if(x.type==='reject'){toast('គេបដិសេធ Call');endCall(false)}
   else if(x.type==='busy'){toast('គេកំពុងខលជាមួយអ្នកផ្សេង');endCall(false)}
   else if(x.type==='end'){toast('Call ចប់ហើយ');endCall(false)}
 }
 async function pollCalls(){
-  if(!auth||callPollBusy||document.hidden)return;
+  if(!auth||callPollBusy)return;
   callPollBusy=true;
   try{
     const r=await api('/api/movchat/call-poll?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&since='+callSeq);
@@ -2202,7 +2218,7 @@ async function pollCalls(){
   }catch(e){}
   callPollBusy=false;
 }
-let _cpTick=0;setInterval(()=>{if(document.hidden)return;_cpTick++;if(call||_cpTick%3===0)pollCalls()},900);
+setInterval(pollCalls,1000); /* was 900ms x every 3rd tick (2.7s) + hidden-gated: invites missed */
 setInterval(()=>{if(call&&call.state==='connected')callUI()},1000);
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
