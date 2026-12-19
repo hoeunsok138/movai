@@ -153,7 +153,7 @@ button:disabled{opacity:.55}
 <section class="card"><h2>Thumbnail 4K <span class="kh">Muse AI បង្កើតរូប Thumbnail ច្បាស់ខ្លាំង</span></h2>
 <p class="kh">សរសេរប្រធានបទ រើសទំហំ Muse AI បង្កើតរូបឲ្យតាមទំហំនោះ។ Download បានឯកសារ 4K ពិត។</p>
 <label>ប្រធានបទ / Title (ខ្មែរ ឬ English)<input id="thTopic" placeholder="ឧ. សង្គ្រាមលោកលើកទី២ / World War II"></label>
-<label>អក្សរធំលើរូប (Thumbnail Text)<input id="thText" placeholder="ឧ. WORLD WAR II"></label>
+<label>អក្សរធំលើរូប — វាយយ៉ាងម៉េច ចេញចំយ៉ាងនោះ (Thumbnail Text)<input id="thText" placeholder="ឧ. WORLD WAR II"></label>
 <h3>ទំហំរូប</h3>
 <div class="thumb-sizes" id="thSizes">
 <button data-size="16:9" class="on" onclick="thPick(this)">16:9<br><small>3840×2160 4K</small></button>
@@ -575,13 +575,13 @@ function thDraw(){
  else{const g=x.createLinearGradient(0,0,sz.w,sz.h);g.addColorStop(0,'#4c1d95');g.addColorStop(.55,'#be185d');g.addColorStop(1,'#0891b2');x.fillStyle=g;x.fillRect(0,0,sz.w,sz.h);
   x.fillStyle='rgba(10,14,44,.55)';x.beginPath();x.arc(sz.w*.78,sz.h*.26,sz.w*.20,0,7);x.fill();
   x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.arc(sz.w*.16,sz.h*.78,sz.w*.24,0,7);x.fill()}
- const txt=($('thText').value||'').trim().toUpperCase();
+ const txt=($('thText').value||'').trim(); // EXACT text Oun typed: spelling/case/punctuation unchanged
  if($('thOverlay').checked&&txt){
   // Professional thumbnail text: bottom-left, accent bar, heavy
   // stroke + shadow, max 2 lines. No badge/logo on the image.
   const grad=x.createLinearGradient(0,sz.h*.42,0,sz.h);grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(0,0,0,.86)');x.fillStyle=grad;x.fillRect(0,sz.h*.42,sz.w,sz.h*.58);
   const lg=x.createLinearGradient(0,0,sz.w*.72,0);lg.addColorStop(0,'rgba(0,0,0,.55)');lg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=lg;x.fillRect(0,sz.h*.42,sz.w*.72,sz.h*.58);
-  const words=txt.split(/\s+/);let fs=Math.min(sz.w,sz.h)*.16,lines=[];
+  const words=txt.split(/\s+/);let fs=Math.min(sz.w,sz.h)*(txt.length<=12?.20:txt.length<=22?.175:.155),lines=[];
   const wrap=()=>{lines=[];let line='';x.font='900 '+fs+'px Arial, sans-serif';
    words.forEach(w=>{if(x.measureText(line?line+' '+w:w).width>sz.w*.84&&line){lines.push(line);line=w}else line=line?line+' '+w:w});if(line)lines.push(line)};
   wrap();while((lines.length>2||lines.some(l=>x.measureText(l).width>sz.w*.86))&&fs>36){fs*=.9;wrap()}
@@ -653,10 +653,11 @@ async function thGenerate(){
  if(!$('thText').value.trim())$('thText').value=topic.replace(/[^\x00-\x7F]/g,'').trim().slice(0,32).toUpperCase()||'WAR TEACHER';
  const sz=TH_SIZES[thSize];
  $('thOut').innerHTML='';thGenShow();
- const prompt='Award-winning professional YouTube thumbnail photograph about: '+topic+'. Cinematic dramatic lighting, rule of thirds, strong focal subject, calm darker negative space for title text, ultra detailed, photorealistic, no text, no words, no letters, no logo, no watermark, no gore, no blood, no bodies';
+ const thTxt=$('thText').value.trim();
+ const prompt='Award-winning professional YouTube thumbnail photograph. EXACT SUBJECT, follow literally, do not substitute anything else: '+topic+'. The thumbnail title text is "'+thTxt+'" — the scene must visually match the meaning of this exact text and topic, no unrelated landmarks, people or objects. Cinematic dramatic lighting, rule of thirds, strong focal subject, calm darker negative space for title text, ultra detailed, photorealistic, no text, no words, no letters, no logo, no watermark, no gore, no blood, no bodies';
  try{
   const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),290000);
-  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({provider:'auto',isThumbnail:true,brand:'war-teacher',deviceId:thDevice(),prompt,topic,thumbStyle:thStyle,width:sz.gw,height:sz.gh})});
+  const r=await fetch('https://movai-proxy-wasr.onrender.com/api/gen/image',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({provider:'auto',isThumbnail:true,brand:'war-teacher',deviceId:thDevice(),prompt,topic,thumbnailText:thTxt,thumbStyle:thStyle,width:sz.gw,height:sz.gh})});
   clearTimeout(to);
   let j=await r.json().catch(()=>null);
   if(j&&j.ok&&!j.imageUrl&&j.jobId)j=await thPoll(j.provider||'auto',j.jobId);
