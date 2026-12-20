@@ -4259,15 +4259,17 @@ $('lvBotSeg').addEventListener('click',e=>{const b=e.target.closest('[data-lvbot
 $('lvModeVideo').onclick=()=>{LV.mode='video';$('lvModeVideo').classList.add('on');$('lvModeAudio').classList.remove('on')};
 $('lvModeAudio').onclick=()=>{LV.mode='audio';$('lvModeAudio').classList.add('on');$('lvModeVideo').classList.remove('on')};
 $('lvStart').onclick=async()=>{
+  if(!auth){toast('Sign In សិន ទើប GO LIVE បាន',6000);return}
   $('lvStart').disabled=true;$('lvStart').textContent='កំពុងបើក Live...';
-  try{const r=await api('/api/movchat/live',{id:auth.id,token:auth.token,action:'create',title:$('lvNewTitle').value.trim(),mode:LV.mode,botsOn:LV.botTarget>0,botTarget:LV.botTarget||10},10000);
-  if(!r.ok){toast(r.error||'បើក Live មិនបាន');return}
+  try{let r=await api('/api/movchat/live',{id:auth.id,token:auth.token,action:'create',title:$('lvNewTitle').value.trim(),mode:LV.mode,botsOn:LV.botTarget>0,botTarget:LV.botTarget||10},15000);
+  if(!r.ok&&/Internet|យឺត|Server/.test(r.error||''))r=await api('/api/movchat/live',{id:auth.id,token:auth.token,action:'create',title:$('lvNewTitle').value.trim(),mode:LV.mode,botsOn:LV.botTarget>0,botTarget:LV.botTarget||10},15000);
+  if(!r.ok){toast('បើក Live មិនបាន៖ '+(r.error||'មិនដឹងមូលហេតុ'),7000);$('lvTitle').textContent='⚠️ '+(r.error||'បើក Live មិនបាន');return}
   LV.gifts=r.gifts||LV.gifts;lvEnterRoom(r);toast('🔴 Live ចាប់ផ្តើមហើយ!')}
-  catch(e){toast('បើក Live មិនបាន — ពិនិត្យ Internet')}
+  catch(e){toast('បើក Live មិនបាន៖ '+((e&&e.message)||'ពិនិត្យ Internet'),7000)}
   finally{$('lvStart').disabled=false;$('lvStart').textContent='🔴 GO LIVE'}};
 function lvEnterRoom(r){
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
-  LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
+  LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvRelayStop();lvRelay.seq=0;lvRelay.queue=[];lvRelay.playing=false;lvRelay.lastChunkAt=0;lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();lvRender();lvEnsureStream();lvSyncPeers();
   clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1000);lvPoll(); /* heat: live poll 3s */
 }
@@ -4277,7 +4279,7 @@ async function lvPoll(){
   if(!r.ok){if(r.ended){toast('បន្ទប់ Live ចប់ហើយ');lvCleanup();lvShowLobby();lvLoadList()}return}
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=r.nextSeq;
   for(const _sig of (r.signals||[]))await lvOnSignal(_sig);
-  lvRender();lvEnsureStream();lvSyncPeers();
+  lvRender();lvEnsureStream();lvSyncPeers();lvRelayTick();
   }catch(e){}
 }
 
@@ -4417,10 +4419,85 @@ function lvVoiceUI(){
   $('lvHearBtn').classList.toggle('hide',!LV.hearBlocked);
   const failed=peers.filter(x=>x.pc&&['failed','disconnected'].includes(x.pc.connectionState)).length;
   const micLive=LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled);
-  const diag='ភ្ជាប់ '+conn+'/'+peers.length+(failed?' ❌'+failed:'')+' · ទទួលសំឡេង '+hearing+(LV.relay?' · Relay✓':'');
+  const diag='ភ្ជាប់ '+conn+'/'+peers.length+(failed?' ❌'+failed:'')+' · ទទួលសំឡេង '+hearing+((typeof lvRelay!=='undefined'&&(lvRelay.on||Date.now()-lvRelay.lastChunkAt<8000))?' · 🔊 Relay Voice✓':(LV.relay?' · Relay✓':''));
   $('lvVoiceStatus').textContent=LV.micError?('⚠️ Mic: '+LV.micError+' — Allow Microphone សិន')
     :!seated?('👁 កំពុងស្តាប់ · '+diag)
     :(me&&me.mic?('🎤 Mic '+(micLive?'បើក✓':'មិនទាន់មាន')+' · '+diag):'🔇 Mic បិទ — ចុច 🎤 បើក · '+diag);
+}
+
+/* ---- Relay Voice fallback (Oun: Live talking still not heard) ----
+   WebRTC mesh fails on his phones/NAT. When seated+Mic and no peer
+   connected after 5s, send short complete mic chunks (~1.2s) through
+   the server; others poll + play sequentially (~1-2s delay). ---- */
+let lvRelay={on:false,rec:null,timer:null,seq:0,queue:[],playing:false,checkAt:0,lastChunkAt:0,pollBusy:false};
+function lvRelayMime(){const c=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus','audio/aac'];for(const m of c){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}catch(e){}}return ''}
+function lvRelayStop(){lvRelay.on=false;lvRelay.checkAt=0;if(lvRelay.timer){clearTimeout(lvRelay.timer);lvRelay.timer=null}if(lvRelay.rec){try{lvRelay.rec.onstop=null;if(lvRelay.rec.state!=='inactive')lvRelay.rec.stop()}catch(e){}lvRelay.rec=null}}
+function lvRelayStart(){
+  if(lvRelay.on||!LV.room||!LV.stream||!window.MediaRecorder)return;
+  const tracks=LV.stream.getAudioTracks().filter(t=>t.readyState==='live'&&t.enabled);
+  if(!tracks.length)return;
+  lvRelay.on=true;lvVoiceUI();toast('🔊 Relay Voice បើកហើយ — និយាយបានតាម Server');
+  const cycle=()=>{
+    if(!lvRelay.on||!LV.room||!LV.stream)return;
+    const me=lvMe();const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);
+    if(!lvSeated()||!me||!me.mic||musicOn){lvRelayStop();lvVoiceUI();return}
+    const tr=LV.stream.getAudioTracks().filter(t=>t.readyState==='live'&&t.enabled);
+    if(!tr.length){lvRelay.timer=setTimeout(cycle,600);return}
+    let rec;try{const mime=lvRelayMime();rec=new MediaRecorder(new MediaStream(tr),mime?{mimeType:mime,audioBitsPerSecond:24000}:{audioBitsPerSecond:24000})}catch(e){lvRelayStop();return}
+    lvRelay.rec=rec;const parts=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+    rec.onstop=()=>{
+      const blob=new Blob(parts,{type:rec.mimeType||'audio/webm'});
+      if(blob.size>800&&LV.room){const rd=new FileReader();rd.onload=()=>{const b64=String(rd.result||'').split(',')[1]||'';if(b64)api('/api/movchat/live/voice',{id:auth.id,token:auth.token,roomId:LV.room.id,mime:blob.type,data:b64},6000).catch(()=>{})};try{rd.readAsDataURL(blob)}catch(e){}}
+      if(lvRelay.on)lvRelay.timer=setTimeout(cycle,60);
+    };
+    try{rec.start()}catch(e){lvRelayStop();return}
+    lvRelay.timer=setTimeout(()=>{try{if(rec.state!=='inactive')rec.stop()}catch(e){}},1200);
+  };
+  cycle();
+}
+async function lvRelayPoll(){
+  if(!LV.room||lvRelay.pollBusy)return;
+  const others=LV.room.members.filter(m=>!m.bot&&m.id!==auth.id&&m.seat>=0&&m.mic);
+  if(!others.length)return;
+  lvRelay.pollBusy=true;
+  try{
+    const r=await api('/api/movchat/live/voice?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&roomId='+encodeURIComponent(LV.room.id)+'&since='+lvRelay.seq+'&_='+Date.now(),null,6000);
+    if(r&&r.ok){lvRelay.seq=Math.max(lvRelay.seq,r.nextSeq||0);
+      (r.chunks||[]).forEach(c=>{if(Date.now()-c.at<15000)lvRelay.queue.push(c)});
+      if(lvRelay.queue.length>8)lvRelay.queue=lvRelay.queue.slice(-8);
+      if((r.chunks||[]).length){lvRelay.lastChunkAt=Date.now();Object.values(LV.peers||{}).forEach(pp=>{if(pp.audio)pp.audio.muted=true});lvVoiceUI()}
+      lvRelayPlayNext();
+    }
+  }catch(e){}
+  lvRelay.pollBusy=false;
+}
+function lvRelayPlayNext(){
+  if(lvRelay.playing||!lvRelay.queue.length||!LV.room)return;
+  const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);
+  if(musicOn){lvRelay.queue=[];return}
+  const c=lvRelay.queue.shift();lvRelay.playing=true;
+  try{
+    const bin=atob(c.data),bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([bytes],{type:c.mime||'audio/webm'}));
+    const a=new Audio(url);a.volume=1;a.playbackRate=lvRelay.queue.length>2?1.3:1;
+    const done=()=>{try{URL.revokeObjectURL(url)}catch(e){}lvRelay.playing=false;lvRelayPlayNext()};
+    a.onended=done;a.onerror=done;
+    const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI();done()});
+  }catch(e){lvRelay.playing=false;lvRelayPlayNext()}
+}
+function lvRelayTick(){
+  if(!LV.room)return;
+  lvRelayPoll();
+  const me=lvMe(),realOthers=LV.room.members.filter(m=>!m.bot&&m.id!==auth.id);
+  const peers=Object.values(LV.peers||{});
+  const conn=peers.filter(x=>x.pc&&x.pc.connectionState==='connected').length;
+  const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);
+  if(lvSeated()&&me&&me.mic&&realOthers.length&&!musicOn&&conn===0){
+    if(!lvRelay.checkAt)lvRelay.checkAt=Date.now();
+    else if(Date.now()-lvRelay.checkAt>5000&&!lvRelay.on)lvRelayStart();
+  }else{lvRelay.checkAt=0;if(lvRelay.on&&(conn>0||!lvSeated()||!me||!me.mic||musicOn)){lvRelayStop();lvVoiceUI()}}
 }
 let lvMeterCtx=null,lvMeterTimer=null,lvMeterSrc=null;
 function lvMicMeterStart(){
@@ -4536,7 +4613,7 @@ $('lvClose').onclick=async()=>{
 function lvCleanup(){
   clearInterval(LV.poll);LV.poll=null;
   Object.values(LV.peers).forEach(p=>{try{p.pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}});
-  LV.peers={};lvStopStream();LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;lvVoiceUI();LV.room=null;LV.seatSig='';LV.chatSig='';LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;const _eb=$('lvEntrance');if(_eb)_eb.innerHTML='';
+  LV.peers={};lvRelayStop();lvRelay.queue=[];lvRelay.playing=false;lvStopStream();LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;lvVoiceUI();LV.room=null;LV.seatSig='';LV.chatSig='';LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;const _eb=$('lvEntrance');if(_eb)_eb.innerHTML='';
   $('lvGiftSheet').classList.add('hide');$('lvSeatSheet').classList.add('hide');$('lvMusicSheet').classList.add('hide');$('lvBotSheet').classList.add('hide');lvMusicStop();
 }
 $('lvSeats').addEventListener('click',e=>{
