@@ -5284,7 +5284,7 @@ function lvAddTracks(p){
 function lvTuneSender(sender){
   try{const pr=sender.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];
     if(sender.track&&sender.track.kind==='audio'){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high';pr.encodings[0].networkPriority='high'}
-    else if(sender.track&&sender.track.kind==='video'){pr.encodings[0].maxBitrate=1800000;pr.encodings[0].maxFramerate=30;pr.degradationPreference='balanced'}
+    else if(sender.track&&sender.track.kind==='video'){const _c=(typeof lvAdaptCfg==='function')?lvAdaptCfg(lvAdapt.tier):{bitrate:1800000,fps:30};pr.encodings[0].maxBitrate=_c.bitrate;pr.encodings[0].maxFramerate=_c.fps;pr.degradationPreference='maintain-framerate'}
     sender.setParameters(pr).catch(()=>{})}catch(e){}
 }
 function lvTuneSdp(sdp){
@@ -5305,7 +5305,7 @@ function lvVoiceUI(){
   $('lvHearBtn').classList.toggle('hide',!LV.hearBlocked);
   const failed=peers.filter(x=>x.pc&&['failed','disconnected'].includes(x.pc.connectionState)).length;
   const micLive=LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled);
-  const _camT=LV.stream?LV.stream.getVideoTracks()[0]:null;const _camDiag=(me&&me.media==='video')?(' · 📹ខ្ញុំ:'+(_camT?(_camT.readyState+(_camT.enabled?'/បើក':'/បិទ')+(_camT.muted?'/muted':'')+((LV.localVideoTile&&LV.localVideoTile.videoWidth)?'/'+LV.localVideoTile.videoWidth+'×'+LV.localVideoTile.videoHeight:'/គ្មានរូប')):'គ្មាន Camera')):'';const _direct=conn>0&&LV.outFlowAt&&Date.now()-LV.outFlowAt<5000;const _vidN=Object.values(LV.sfuStreams||{}).filter(x=>x.getVideoTracks&&x.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted)).length;const diag=(LV.sfuOn?('🟢 Live SFU ដូច Bigo ✓ 📹'+_vidN):_direct?'🟢 ផ្ទាល់ច្បាស់':(typeof lvRelay!=='undefined'&&lvRelay.on?'🔊 Relay លឿន✓ sent '+lvRelay.sent:'ភ្ជាប់ '+conn+'/'+peers.length))+(failed?' ❌'+failed+' កំពុងភ្ជាប់ឡើងវិញ':'')+' · ទទួលសំឡេង '+hearing+_camDiag;
+  const _camT=LV.stream?LV.stream.getVideoTracks()[0]:null;const _camDiag=(me&&me.media==='video')?(' · 📹ខ្ញុំ:'+(_camT?(_camT.readyState+(_camT.enabled?'/បើក':'/បិទ')+(_camT.muted?'/muted':'')+((LV.localVideoTile&&LV.localVideoTile.videoWidth)?'/'+LV.localVideoTile.videoWidth+'×'+LV.localVideoTile.videoHeight:'/គ្មានរូប')):'គ្មាន Camera')):'';const _direct=conn>0&&LV.outFlowAt&&Date.now()-LV.outFlowAt<5000;const _vidN=Object.values(LV.sfuStreams||{}).filter(x=>x.getVideoTracks&&x.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted)).length;const diag=(LV.sfuOn?('🟢 Live SFU ដូច Bigo ✓ 📹'+_vidN+' · '+(typeof lvAdaptCfg==='function'?lvAdaptCfg(lvAdapt.tier).label:'')):_direct?'🟢 ផ្ទាល់ច្បាស់':(typeof lvRelay!=='undefined'&&lvRelay.on?'🔊 Relay លឿន✓ sent '+lvRelay.sent:'ភ្ជាប់ '+conn+'/'+peers.length))+(failed?' ❌'+failed+' កំពុងភ្ជាប់ឡើងវិញ':'')+' · ទទួលសំឡេង '+hearing+_camDiag;
   $('lvVoiceStatus').textContent=LV.micError?('⚠️ Mic: '+LV.micError+' — Allow Microphone សិន')
     :!seated?('👁 កំពុងស្តាប់ · '+diag)
     :(me&&me.mic?('🎤 Mic '+(micLive?'បើក✓':'មិនទាន់មាន')+' · '+diag):'🔇 Mic បិទ — ចុច 🎤 បើក · '+diag);
@@ -5317,6 +5317,92 @@ function lvVoiceUI(){
    no NAT block. Without keys, current mesh+relay fallback runs as-is.
    Square tiles + video/voice choice unchanged. */
 let lvSfu={room:null,starting:false,timer:null,published:{}};
+/* ---- Adaptive Live quality (Oun 2026-12-20): strong phone/network =
+   full clear; weak phone/network/heat = auto lower, never freeze/slow.
+   Tiers: high 720p30, medium 480p24, low 240p15. Simulcast layers let
+   each viewer get the layer their own network can handle; dynacast pauses
+   layers nobody watches (saves heat/bandwidth). Downgrade fast on poor
+   connection quality / frozen frames, upgrade slowly after sustained good. */
+let lvAdapt={tier:'high',applied:'',cq:'',freezeUntil:0,goodSince:0,lastCheck:0,stall:{}};
+function lvAdaptBase(){
+  const c=navigator.connection||{};
+  if(window.HEAT_ON||c.saveData)return 'low';
+  const et=c.effectiveType||'',dl=c.downlink||0,rtt=c.rtt||0;
+  const weakPhone=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2);
+  if(et==='slow-2g'||et==='2g'||(dl&&dl<0.7)||rtt>600)return 'low';
+  if(weakPhone||et==='3g'||(dl&&dl<2.5)||rtt>300)return 'medium';
+  return 'high';
+}
+function lvAdaptCfg(tier){
+  return tier==='low'?{w:320,h:240,fps:15,bitrate:250000,label:'240p សន្សំ'}
+    :tier==='medium'?{w:640,h:480,fps:24,bitrate:700000,label:'480p'}
+    :{w:1280,h:720,fps:30,bitrate:1800000,label:'720p ច្បាស់ពេញ'};
+}
+function lvAdaptTier(){
+  let t=lvAdaptBase();
+  const tiles=LV.room?LV.room.seats.filter(Boolean).length:1;
+  if(tiles>4&&t==='high')t='medium'; /* many faces: each tile small anyway */
+  if(lvAdapt.cq==='poor'||lvAdapt.cq==='lost')t='low';
+  else if(lvAdapt.cq==='good'&&t==='high'&&tiles>2)t='medium';
+  if(Date.now()<lvAdapt.freezeUntil)t=(t==='high'?'medium':'low');
+  /* hysteresis: downgrade immediately, upgrade only after 12s sustained */
+  const rank={low:0,medium:1,high:2};
+  if(rank[t]<rank[lvAdapt.tier]){lvAdapt.tier=t;lvAdapt.goodSince=0}
+  else if(rank[t]>rank[lvAdapt.tier]){
+    if(!lvAdapt.goodSince)lvAdapt.goodSince=Date.now();
+    if(Date.now()-lvAdapt.goodSince>12000){lvAdapt.tier=t;lvAdapt.goodSince=0}
+  }else lvAdapt.goodSince=0;
+  return lvAdapt.tier;
+}
+function lvAdaptPublishOpts(track){
+  const tier=lvAdaptTier(),cfg=lvAdaptCfg(tier),LK=window.LivekitClient;
+  const opts={name:track.kind,source:track.kind==='audio'?LK.Track.Source.Microphone:LK.Track.Source.Camera};
+  if(track.kind==='video'){
+    opts.videoCodec='h264';
+    opts.videoEncoding={maxBitrate:cfg.bitrate,maxFramerate:cfg.fps};
+    /* simulcast: strong/medium send extra small layers so weak viewers
+       stay smooth; low sends one small layer only (protect weak phone) */
+    opts.simulcast=tier!=='low';
+    if(opts.simulcast&&LK.VideoPresets)opts.videoSimulcastLayers=tier==='high'
+      ?[LK.VideoPresets.h360,LK.VideoPresets.h180].filter(Boolean)
+      :[LK.VideoPresets.h180].filter(Boolean);
+  }
+  return opts;
+}
+function lvAdaptApply(){
+  if(!LV.room)return;
+  const now=Date.now();if(now-lvAdapt.lastCheck<3000)return;lvAdapt.lastCheck=now;
+  /* frozen remote frames -> step down for 20s */
+  try{Object.entries(LV.sfuVideoEls||{}).forEach(([uid,el])=>{
+    if(!el||el.paused||!el.videoWidth)return;
+    const st=lvAdapt.stall[uid]||(lvAdapt.stall[uid]={t:el.currentTime,at:now});
+    if(el.currentTime>st.t+0.1){st.t=el.currentTime;st.at=now}
+    else if(now-st.at>4000){lvAdapt.freezeUntil=now+20000;st.at=now}
+  })}catch(e){}
+  const tier=lvAdaptTier(),cfg=lvAdaptCfg(tier);
+  if(lvAdapt.applied===tier)return;lvAdapt.applied=tier;
+  /* own camera resolution follows tier (no re-Allow, same track) */
+  try{if(LV.stream)LV.stream.getVideoTracks().forEach(t=>{if(t.applyConstraints)t.applyConstraints({width:{ideal:cfg.w},height:{ideal:cfg.h},frameRate:{ideal:cfg.fps,max:cfg.fps}}).catch(()=>{})})}catch(e){}
+  /* remote quality per viewer network/tile count */
+  try{const LK=window.LivekitClient;if(lvSfu.room&&LK){
+    const q=tier==='high'?LK.VideoQuality.HIGH:tier==='medium'?LK.VideoQuality.MEDIUM:LK.VideoQuality.LOW;
+    lvSfu.room.remoteParticipants.forEach(part=>part.trackPublications.forEach(pub=>{
+      if(pub.kind==='video'&&pub.setVideoQuality)try{pub.setVideoQuality(q)}catch(e){}
+    }));
+    /* own sender bitrate cap follows tier */
+    lvSfu.room.localParticipant.trackPublications.forEach(pub=>{
+      const sender=pub.track&&(pub.track.sender||pub.track._sender);
+      if(pub.kind==='video'&&sender&&sender.getParameters){try{const pr=sender.getParameters();
+        if(pr.encodings&&pr.encodings.length){pr.encodings[pr.encodings.length-1].maxBitrate=cfg.bitrate;
+          pr.encodings.forEach(en=>en.maxFramerate=cfg.fps);pr.degradationPreference='maintain-framerate';
+          sender.setParameters(pr).catch(()=>{})}}catch(e){}}
+    });
+  }}catch(e){}
+  /* mesh fallback senders too */
+  try{Object.values(LV.peers||{}).forEach(p=>{if(p.pc)p.pc.getSenders().forEach(lvTuneSender)})}catch(e){}
+  lvVoiceUI();
+}
+
 function lvSfuLoadSdk(){
   if(window.LivekitClient)return Promise.resolve(true);
   return new Promise(res=>{
@@ -5334,9 +5420,10 @@ async function lvSfuStart(){
     if(!r||!r.ok||!r.configured){lvSfu.starting=false;return} /* no keys yet: fallback */
     if(!await lvSfuLoadSdk()){lvSfu.starting=false;return}
     const LK=window.LivekitClient;
-    const room=new LK.Room({adaptiveStream:false,dynacast:false,
+    const _ac=lvAdaptCfg(lvAdaptTier());
+    const room=new LK.Room({adaptiveStream:false,dynacast:true,
       audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
-      publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:false,videoEncoding:{maxBitrate:1800000,maxFramerate:30}}});
+      publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:lvAdapt.tier!=='low',videoEncoding:{maxBitrate:_ac.bitrate,maxFramerate:_ac.fps}}});
     lvSfu.room=room;LV.sfuStreams=LV.sfuStreams||{};
     room.on(LK.RoomEvent.TrackSubscribed,(track,pub,participant)=>{
       const uid=participant.identity;
@@ -5345,7 +5432,7 @@ async function lvSfuStart(){
         el.play&&el.play().catch(()=>{LV.hearBlocked=true;lvVoiceUI()});
       }else if(track.kind==='video'){
         try{pub.setSubscribed(true)}catch(e){}
-        try{pub.setVideoQuality(window.LivekitClient.VideoQuality.HIGH)}catch(e){}
+        try{const _t=lvAdaptTier();pub.setVideoQuality(_t==='high'?window.LivekitClient.VideoQuality.HIGH:_t==='medium'?window.LivekitClient.VideoQuality.MEDIUM:window.LivekitClient.VideoQuality.LOW)}catch(e){}
         if(!LV.sfuStreams[uid])LV.sfuStreams[uid]=new MediaStream();
         LV.sfuStreams[uid].getVideoTracks().forEach(x=>LV.sfuStreams[uid].removeTrack(x));
         LV.sfuStreams[uid].addTrack(track.mediaStreamTrack);
@@ -5365,6 +5452,10 @@ async function lvSfuStart(){
       lvVoiceUI();
     });
     room.on(LK.RoomEvent.TrackPublished,(pub)=>{try{pub.setSubscribed(true)}catch(e){}});
+    room.on(LK.RoomEvent.ConnectionQualityChanged,(quality,participant)=>{
+      if(participant&&room.localParticipant&&participant.identity===room.localParticipant.identity){
+        lvAdapt.cq=String(quality||'').toLowerCase();lvAdapt.applied='';lvAdapt.lastCheck=0;lvAdaptApply();
+      }});
     room.on(LK.RoomEvent.TrackUnsubscribed,(track,pub,participant)=>{
       try{track.detach().forEach(el=>el.remove())}catch(e){}
       if(track.kind==='video'&&participant){const uid=participant.identity;
@@ -5404,6 +5495,7 @@ async function lvSfuStart(){
 }
 async function lvSfuPublishSync(){
   const room=lvSfu.room;if(!room||!LV.sfuOn||!LV.room)return;
+  lvAdaptApply();
   const me=lvMe(),seated=lvSeated();
   if(seated&&!lvSfu.canPublish){lvSfuStop();lvSfuStart();return} /* audience token cannot publish: re-token as seated */
   try{
@@ -5417,9 +5509,7 @@ async function lvSfuPublishSync(){
         if(_pub&&want&&_pub.isMuted){try{await _pub.unmute()}catch(e){}}
         if(lvSfu.published[track.kind]===track.id&&!_pub)delete lvSfu.published[track.kind];
         if(lvSfu.published[track.kind]!==track.id){
-          const LK=window.LivekitClient;
-          const opts={name:track.kind,source:track.kind==='audio'?LK.Track.Source.Microphone:LK.Track.Source.Camera};
-          if(track.kind==='video'){opts.simulcast=false;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:700000,maxFramerate:24}}
+          const opts=lvAdaptPublishOpts(track);
           track.enabled=want;try{const _np=await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id;if(_np&&_np.isMuted){try{await _np.unmute()}catch(e){}}track.enabled=want}
           catch(e1){try{delete opts.videoCodec;track.enabled=want;const _np2=await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id;if(_np2&&_np2.isMuted){try{await _np2.unmute()}catch(e){}}}catch(e2){/* retry next tick, never mark failed as published */}}
         }
@@ -6266,7 +6356,13 @@ window.heatSkip=function(kind){
   if(kind==='call'&&typeof call!=='undefined'&&call)return false; /* never slow an active/ringing call */
   ticks[kind]=(ticks[kind]||0)+1;return ticks[kind]%2===0; /* every other tick */
 };
-window.heatVideo=function(){return active?{facingMode:'user',width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:15}}:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}};
+window.heatVideo=function(){
+  var c=navigator.connection||{},et=c.effectiveType||'',dl=c.downlink||0;
+  var weak=active||c.saveData||et==='slow-2g'||et==='2g'||(dl&&dl<0.7);
+  var mid=!weak&&(et==='3g'||(dl&&dl<2.5)||(navigator.deviceMemory&&navigator.deviceMemory<=2));
+  if(weak)return{facingMode:'user',width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:15}};
+  if(mid)return{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:24}};
+  return{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}};
 window.HEAT_ON=false;
 var seg=document.getElementById('heatSeg');
 if(seg)seg.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;mode=b.dataset.h;try{localStorage.setItem('movchat-heat',mode)}catch(err){}evaluate();if(typeof toast==='function')toast(mode==='on'?'🔥 ការពារកំដៅ៖ បើក':mode==='off'?'🔥 ការពារកំដៅ៖ បិទ':'🔥 ការពារកំដៅ៖ Auto')});
