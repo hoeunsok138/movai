@@ -4615,8 +4615,10 @@ function lvSeated(){const m=lvMe();return !!(m&&m.seat>=0)}
 async function lvApi(action,extra){const r=await api('/api/movchat/live',Object.assign({id:auth.id,token:auth.token,action,roomId:LV.room?LV.room.id:undefined},extra||{}),10000);return r}
 function openLive(){
   if(!auth){toast('Sign In សិន ទើប Live បាន',5000);return}
-  mcNavPush('live');
+  /* Bigo-instant (Oun): camera starts in the SAME tap, before anything else */
   $('liveView').classList.remove('hide');
+  if(!LV.room&&LV.mode==='video'&&typeof lvLobbyPreviewStart==='function')lvLobbyPreviewStart();
+  mcNavPush('live');
   if(LV.room){lvShowRoom()}else{lvShowLobby();lvLoadList();
     clearInterval(LV.listPoll);LV.listPoll=setInterval(()=>{if(!$('liveView').classList.contains('hide')&&!LV.room)lvLoadList()},2500)}
 }
@@ -4676,14 +4678,9 @@ function lvLobbyShowLive(){
    exactly where the camera stops. */
 let lvDiag={};
 function lvLobbyDiag(step,state,detail){
+  /* Instant preview (Oun, like Bigo): NO diagnostic overlay over the face.
+     Steps kept in memory only; real errors surface via status line. */
   lvDiag[step]={state:state,detail:detail||''};
-  const face=$('lvPrevFace');if(!face||lvLobbyFramesOk())return;
-  const rows=[['allow','1. Allow Camera'],['gum','2. បើក Camera (getUserMedia)'],['attach','3. ដាក់រូបចូលផ្ទាំង (srcObject)'],['play','4. ចាក់វីដេអូ (play)'],['frames','5. រូបចេញ (frames)']];
-  face.innerHTML='<div style="position:absolute;top:8px;left:8px;right:8px;background:rgba(10,3,26,.55);border-radius:12px;font-size:12px;font-weight:900;text-align:left;line-height:1.75;padding:8px 12px;pointer-events:none">📹 កំពុងបើក Camera…<br>'+rows.map(function(r){
-    const d=lvDiag[r[0]];const ic=!d?'⚪':(d.state==='ok'?'✅':(d.state==='err'?'❌':'⏳'));
-    return ic+' '+r[1]+(d&&d.detail?' <small style="opacity:.85">'+esc(d.detail)+'</small>':'');
-  }).join('<br>')+'<br><small>បើគាំង ចុចលើផ្ទាំងនេះម្តង</small></div>';
-  face.classList.remove('hide');
 }
 function lvLobbyPrimeVideo(v){
   /* iOS autoplay: muted/defaultMuted/volume=0/playsInline must ALL be set
@@ -4704,93 +4701,79 @@ function lvLobbyPlay(v,why){
     else lvLobbyDiag('play','ok',why||'');
   }catch(e){lvLobbyDiag('play','err',((e&&e.name)||'PlayError')+(why?' · '+why:''))}
 }
-async function lvLobbyPreviewStart(force){
-  if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
-  const v=$('lvLobbyPreview'),box=$('lvPrevBox');
-  if(!force&&lvLobbyFramesOk()){lvLobbyShowLive();return}
-  if(lvLobbyPrevBusy&&!force)return;
-  const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;lvDiag={};
-  /* Persistent <video> element (in HTML, never re-created), srcObject set
-     ONCE, ONE stream kept alive. Old code stopped the track after 2.4s
-     without frames and re-asked 4x with different constraints: on Oun's
-     iPhone first frame is slower than that, so it churned forever and
-     never showed a face (CameraNoFrames). Now: acquire once, wait. */
-  if(lvLobbyPrevStream){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}
-  if(typeof mcReleaseTrack==='function')mcReleaseTrack('video'); /* free shared camera, no sleep: stay in tap gesture */
-  if(box)box.classList.remove('lvPrevLive');
-  lvLobbyStatus('📹 កំពុងបើក Camera…');
-  lvLobbyPrimeVideo(v); /* BEFORE srcObject — iOS play() hang fix */
+let lvLobbyWarmTimer=null,lvLobbyBorrowed=false;
+function lvLobbyAttach(v,ms){
+  lvLobbyPrimeVideo(v);
   v.classList.remove('hide');v.style.visibility='visible';v.style.opacity='1';
-  lvLobbyDiag('allow','wait','');
-  const tries=[
-    {audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}},
-    {audio:false,video:true}
-  ];
-  let lastErr=null,ms=null;
+  if(v.srcObject!==ms)v.srcObject=ms;
+  const box=$('lvPrevBox'),face=$('lvPrevFace');
+  if(box)box.classList.add('lvPrevLive');
+  if(face)face.classList.add('hide'); /* face shows itself the moment frames land */
+  lvLobbyPlay(v,'attach');
+  lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
+}
+function lvLobbyPrewarm(){
+  /* Center + pointerdown: warm the camera hardware before the click lands,
+     so the lobby preview is already alive when it appears (Bigo-style). */
+  if(!auth||LV.room||LV.mode!=='video')return;
+  const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
+  if(vt&&vt.readyState==='live')return;
+  if(lvLobbyPrevBusy)return;
+  lvLobbyPreviewStart(false,true);
+}
+async function lvLobbyPreviewStart(force,prewarm){
+  if(LV.room||LV.mode!=='video')return;
+  if(!prewarm&&$('liveView').classList.contains('hide'))return;
+  const v=$('lvLobbyPreview');
+  clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
+  /* Warm stream from last lobby visit / prewarm: attach instantly, NO
+     stop + re-acquire (that was the waiting Oun felt). */
+  const warm=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
+  if(warm&&warm.readyState==='live'&&!force){
+    warm.enabled=true;
+    if(!prewarm)lvLobbyAttach(v,lvLobbyPrevStream);
+    return;
+  }
+  if(lvLobbyPrevBusy&&!force)return;
+  /* Borrow the shared camera if a call/Live just used it: instant face. */
+  const shared=(typeof mcTrack==='function')?mcTrack('video'):null;
+  if(shared&&shared.readyState==='live'&&!shared.muted&&!force){
+    shared.enabled=true;
+    lvLobbyPrevStream=new MediaStream([shared]);lvLobbyBorrowed=true;
+    if(!prewarm)lvLobbyAttach(v,lvLobbyPrevStream);
+    return;
+  }
+  const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;lvDiag={};
+  if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+  lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+  if(typeof mcReleaseTrack==='function')mcReleaseTrack('video');
+  if(!prewarm){const face=$('lvPrevFace');if(face){face.innerHTML='📹';face.classList.remove('hide')}}
+  lvLobbyPrimeVideo(v);
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
-    for(const c of tries){
+    let ms=null,lastErr=null;
+    for(const c of [{audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}},{audio:false,video:true}]){
       if(gen!==lvLobbyPrevGen)return;
       try{ms=await navigator.mediaDevices.getUserMedia(c);break}
       catch(e){lastErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break}
     }
     if(!ms)throw lastErr||new Error('Camera not available');
     if(gen!==lvLobbyPrevGen){ms.getTracks().forEach(t=>{try{t.stop()}catch(e){}});return}
-    lvLobbyDiag('allow','ok','');
     const vt=ms.getVideoTracks()[0];
     if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
     vt.enabled=true;
-    const _set=(vt.getSettings&&vt.getSettings())||{};
-    lvLobbyDiag('gum','ok',vt.readyState+(vt.muted?' muted':'')+(_set.width?' '+_set.width+'×'+_set.height:''));
     lvLobbyPrevStream=ms;
-    lvLobbyPrimeVideo(v);
-    v.srcObject=ms; /* ONCE — never null-then-set, never re-created */
-    lvLobbyDiag('attach','ok','');
-    lvLobbyDiag('play','wait','');
-    /* play() can hang/reject if called before metadata on iOS: retry on
-       loadedmetadata/canplay, mark ok on the real 'playing' event. */
-    const _retry=ev=>{if(gen===lvLobbyPrevGen&&!lvLobbyFramesOk())lvLobbyPlay(v,ev)};
-    v.addEventListener('loadedmetadata',()=>_retry('loadedmetadata'),{once:true});
-    v.addEventListener('canplay',()=>_retry('canplay'),{once:true});
-    v.addEventListener('playing',()=>{if(gen===lvLobbyPrevGen)lvLobbyDiag('play','ok','playing '+v.videoWidth+'×'+v.videoHeight)},{once:true});
-    lvLobbyPlay(v,'start');
-    lvLobbyDiag('frames','wait','រង់ចាំរូប…');
-    /* Wait for real frames up to 12s WITHOUT killing the track. */
-    const end=Date.now()+12000;let ok=false,_lastPlay=Date.now();
-    while(Date.now()<end){
-      if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
-      if(v.videoWidth>0&&(v.readyState>=2||!v.paused||v.currentTime>0)){ok=true;break}
-      if(vt.readyState!=='live')break;
-      if(v.paused&&Date.now()-_lastPlay>1500){_lastPlay=Date.now();lvLobbyPlay(v,'retry')}
-      await new Promise(r=>setTimeout(r,250));
-    }
-    if(gen!==lvLobbyPrevGen)return;
-    if(ok){
-      lvLobbyDiag('frames','ok',v.videoWidth+'×'+v.videoHeight);
-      try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
-      vt.onmute=()=>{if(!lvLobbyFramesOk())lvLobbyDiag('frames','wait','track muted')};
-      vt.onunmute=()=>{if(lvLobbyFramesOk())lvLobbyShowLive()};
-      lvLobbyShowLive();return;
-    }
-    /* Still no frames: KEEP the stream alive (frames may still arrive),
-       show exact diagnostic, tap = play() again in a user gesture. */
-    const _e2=new Error('CameraNoFrames');_e2.name='CameraNoFrames';throw _e2;
+    try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
+    /* Attach + play immediately; frames render themselves, no wait loop,
+       no frames-ok gate, no diagnostic. */
+    if(!$('liveView').classList.contains('hide'))lvLobbyAttach(v,ms);
+    v.addEventListener('loadedmetadata',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'loadedmetadata')},{once:true});
+    v.addEventListener('canplay',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'canplay')},{once:true});
   }catch(e){
     if(gen!==lvLobbyPrevGen)return;
-    if(box)box.classList.remove('lvPrevLive');
-    const _en=(e&&e.name)||'NoFrames';
-    if(_en==='NotAllowedError'||_en==='SecurityError')lvLobbyDiag('allow','err',_en);
-    else if(!lvLobbyPrevStream)lvLobbyDiag('gum','err',_en);
-    else lvLobbyDiag('frames','err',_en+' · video '+(v.videoWidth||0)+'×'+(v.videoHeight||0)+' readyState '+v.readyState);
-    lvLobbyStatus('⚠️ Camera គ្មានរូប ('+_en+') — ចុចផ្ទាំង Camera សាកម្តងទៀត');
-    /* If frames arrive late after the wait, show the face automatically. */
-    if(lvLobbyPrevStream){
-      const _late=setInterval(()=>{
-        if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'){clearInterval(_late);return}
-        if(lvLobbyFramesOk()){clearInterval(_late);lvLobbyShowLive()}
-      },500);
-      setTimeout(()=>clearInterval(_late),30000);
-    }
+    const _en=(e&&e.name)||'CameraError';
+    lvLobbyStatus('⚠️ Camera បើកមិនបាន ('+_en+') — ចុចផ្ទាំង Camera សាកម្តងទៀត');
+    const face=$('lvPrevFace');if(face&&!lvLobbyPrevStream){face.innerHTML='📹<small>ចុចផ្ទាំងនេះបើក Camera</small>';face.classList.remove('hide')}
   }finally{
     if(gen===lvLobbyPrevGen)lvLobbyPrevBusy=false;
   }
@@ -4820,19 +4803,37 @@ function lvLobbyAdoptPreview(){
     vt.enabled=true;vt.onmute=null;
     _mcPerm.cam='granted';mcSavePerm();
   }catch(e){return false}
-  lvLobbyPrevGen++;lvLobbyPrevBusy=false;lvLobbyPrevStream=null;
+  lvLobbyPrevGen++;lvLobbyPrevBusy=false;lvLobbyPrevStream=null;lvLobbyBorrowed=false;clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
   const v=$('lvLobbyPreview');if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
   return true;
 }
 function lvLobbyPreviewStop(voiceFace){
-  lvLobbyPrevGen++;lvLobbyPrevBusy=false;
   const v=$('lvLobbyPreview'),face=$('lvPrevFace'),box=$('lvPrevBox');
-  if(box)box.classList.remove('lvPrevLive');
-  if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
-  if(lvLobbyPrevStream){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}
-  if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false;const at=typeof mcTrack==='function'?mcTrack('audio'):null;if(at)at.enabled=false}
-  if(voiceFace){face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ · Camera បិទ<br>🪑 បើក '+(LV.seatCount||12)+' កៅអី — ជ្រើសខាងក្រោម រួចចុច GO LIVE</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live · 🪑 '+(LV.seatCount||12)+' កៅអី')}
+  if(voiceFace){
+    /* Explicit Voice Live: camera fully off. */
+    lvLobbyPrevGen++;lvLobbyPrevBusy=false;clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
+    if(box)box.classList.remove('lvPrevLive');
+    if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
+    if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+    lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+    if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false;const at=typeof mcTrack==='function'?mcTrack('audio'):null;if(at)at.enabled=false}
+    face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ · Camera បិទ<br>🪑 បើក '+(LV.seatCount||12)+' កៅអី — ជ្រើសខាងក្រោម រួចចុច GO LIVE</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live · 🪑 '+(LV.seatCount||12)+' កៅអី');
+    return;
+  }
+  /* Leaving the lobby: keep the stream READY (Bigo-instant reopen).
+     Preview stays attached+playing hidden; auto-stop after 2 minutes. */
+  clearTimeout(lvLobbyWarmTimer);
+  lvLobbyWarmTimer=setTimeout(()=>{
+    lvLobbyWarmTimer=null;
+    if(LV.room||!$('liveView').classList.contains('hide'))return;
+    lvLobbyPrevGen++;
+    if(v){try{v.pause()}catch(e){}v.srcObject=null}
+    if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+    lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+  },120000);
 }
+(function(){const b=document.querySelector('.centerPlus');if(b){b.addEventListener('pointerdown',()=>lvLobbyPrewarm(),{passive:true});b.addEventListener('touchstart',()=>lvLobbyPrewarm(),{passive:true})}})();
+addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);if(lvLobbyPrevStream&&!lvLobbyBorrowed&&!LV.room){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}});
 function lvLobbyRefresh(){ /* lobby (re)opened: video = camera preview right away */
   $('lvModeVideo').classList.toggle('on',LV.mode==='video');
   $('lvModeAudio').classList.toggle('on',LV.mode!=='video');
