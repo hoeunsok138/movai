@@ -3220,13 +3220,13 @@ $('pfSave').onclick=async()=>{
   work(false);
 };
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(S.me.code);toast('Copy Code រួច: '+S.me.code)}catch(e){toast(S.me.code)}};
+async function copyInviteClean(url){const html='<a href="'+url+'">MovChat Invite</a>';try{if(window.ClipboardItem&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob(['MovChat Invite\n'+url],{type:'text/plain'})})])}else await navigator.clipboard.writeText('MovChat Invite\n'+url);toast('Copy MovChat Invite រួច 🔗')}catch(e){try{await navigator.clipboard.writeText('MovChat Invite\n'+url);toast('Copy MovChat Invite រួច 🔗')}catch(e2){toast('MovChat Invite')}}}
 $('shareInvite').onclick=async()=>{
   const url=location.origin+location.pathname+'?add='+S.me.code+'&invite='+S.me.code;
-  const text='ចូល MovChat ឆាតជាមួយខ្ញុំ! 🎁 Invite បានលុយ 1,000៛/នាក់ · Code របស់ខ្ញុំ: '+S.me.code+'\n'+url;
-  if(navigator.share){try{await navigator.share({title:'MovChat',text,url})}catch(e){}}
-  else{try{await navigator.clipboard.writeText(text);toast('Copy Invite Link រួច 🔗')}catch(e){toast(url)}}
+  if(navigator.share){try{await navigator.share({title:'MovChat Invite',text:'MovChat Invite',url})}catch(e){}}
+  else copyInviteClean(url);
 };
-async function shareInviteNow(){if(!S)return;const url=location.origin+location.pathname+'?add='+S.me.code+'&invite='+S.me.code;const text='ចូល MovChat ឆាត ខលសំឡេង និង Video ជាមួយខ្ញុំ! 🎁 Invite បានលុយ 1,000៛/នាក់ · Code របស់ខ្ញុំ: '+S.me.code+'\n'+url;if(navigator.share){try{await navigator.share({title:'MovChat Invite',text,url})}catch(e){}}else{try{await navigator.clipboard.writeText(text);toast('Copy Invite Link រួច 🔗')}catch(e){toast(url)}}}
+async function shareInviteNow(){if(!S)return;const url=location.origin+location.pathname+'?add='+S.me.code+'&invite='+S.me.code;if(navigator.share){try{await navigator.share({title:'MovChat Invite',text:'MovChat Invite',url})}catch(e){}}else copyInviteClean(url)}
 $('inviteBtn2').onclick=()=>openInvite();
 $('logoutBtn').onclick=()=>{if(confirm('ចាកចេញពីគណនីនេះ?')){clearAuth();S=null;showSignup()}};
 async function doInstall(){
@@ -3950,7 +3950,7 @@ function invUrl(){return location.origin+location.pathname+'?add='+(S&&S.me?S.me
 async function openInvite(){if(!auth){toast('Sign In សិន');return}$('inviteView').classList.remove('hide');$('inviteView').scrollTop=0;await loadInvite()}
 function closeInvite(){$('inviteView').classList.add('hide')}
 async function loadInvite(){
-  $('invLinkTxt').textContent=invUrl();
+  $('invLinkTxt').innerHTML='<a href="'+invUrl()+'" style="color:#6ee7b7;font-weight:800;text-decoration:none">MovChat Invite</a>';
   try{
     const r=await api('/api/movchat/invite?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&deviceId='+encodeURIComponent(mcDeviceId()));
     if(!r.ok)throw new Error(r.error||'ផ្ទុក Invite មិនបាន');
@@ -3963,7 +3963,7 @@ function renderInvite(){
   $('invTotal').textContent=fmtNum(v.total);$('invToday').textContent=fmtNum(v.today);
   $('invActive').textContent=fmtNum(v.activeToday);$('invPending').textContent=fmtNum(v.pending);
   $('invBalance').textContent=fmtNum(v.availableRiel)+'៛';$('invEarned').textContent=fmtNum(v.earnedRiel)+'៛';
-  $('invLinkTxt').innerHTML='🔗 Link Invite របស់អ្នក · Code <b>'+esc(v.code||(S&&S.me?S.me.code:''))+'</b><br>'+esc(invUrl())
+  $('invLinkTxt').innerHTML='<a href="'+invUrl()+'" style="color:#6ee7b7;font-weight:800;text-decoration:none">MovChat Invite</a>'
     +(v.reservedRiel?'<br>⏳ កំពុងរង់ចាំដក '+fmtNum(v.reservedRiel)+'៛':'');
   const list=v.list||[];
   $('invList').innerHTML=list.length?list.map(x=>{
@@ -3984,7 +3984,7 @@ $('inviteClose').onclick=closeInvite;
 if($('shareInvite'))$('shareInvite').onclick=openInvite;
 if($('inviteProfileBtn'))$('inviteProfileBtn').onclick=openInvite;
 $('invShareBtn').onclick=shareInviteNow;
-$('invCopyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(invUrl());toast('Copy Invite Link រួច 🔗')}catch(e){toast(invUrl())}};
+$('invCopyBtn').onclick=()=>copyInviteClean(invUrl());
 $('invWdSend').onclick=async()=>{
   const amountRiel=Math.floor(Number($('invWdAmt').value)||0);
   if(amountRiel<1000){$('invWdMsg').textContent='ដកយ៉ាងតិច 1,000៛';return}
