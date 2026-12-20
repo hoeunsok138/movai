@@ -2878,7 +2878,7 @@ async function loadState(first){
         if(!S){showSignup();$('suErr').textContent=r.error||'សូម Sign In ម្តងទៀត'}else toast(r.error||'សូម Sign In ម្តងទៀត')}
       else if(first&&!S){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... កំពុងព្យាយាមម្តងទៀត</div>'}
       return}
-    const _sig=stateSig(r),_same=_sig&&_sig===_stateSig&&S;S=r;_stateSig=_sig;$('bootSpin').classList.add('hide');
+    const _pinv=r.pendingInvite;delete r.pendingInvite;const _sig=stateSig(r),_same=_sig&&_sig===_stateSig&&S;S=r;if(_pinv&&typeof onSignal==='function'&&(!window.call||call.id!==_pinv.callId))onSignal(_pinv);_stateSig=_sig;$('bootSpin').classList.add('hide');
     $('signupView').classList.add('hide');$('tabs').classList.remove('hide');
     if(!_same){renderAll();cacheState(r)}
   }catch(e){if(first&&gen===_lsGen){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
@@ -2890,7 +2890,7 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
    heartbeat every 4s (was 10s), neither gated on document.hidden — iOS
    throttles background timers itself, and gating made presence fall off
    and invites arrive after they expired. Wake hooks poll immediately. */
-function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
+function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).then(r=>{if(r&&r.pendingInvite&&typeof onSignal==='function'&&(!window.call||call.id!==r.pendingInvite.callId))onSignal(r.pendingInvite)}).catch(()=>{})}
 /* Speed (Oun two phones slow): adaptive poll — 900ms in thread,
    1400ms elsewhere visible, 5s hidden; heat doubles it. */
 (function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const idle=window.__ssIdle&&Date.now()-window.__ssIdle>120000&&!threadId;const delay=document.hidden?8000:(threadId?900:1400)*(heat?2:1)*(idle?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})(); /* Super Smooth: idle/hidden poll slower, wake instant */
@@ -4162,11 +4162,11 @@ function callUI(){
   $('callMid').style.pointerEvents='none';
   attachLocalVideo();
   let stat='';
-  if(call.state==='calling')stat=(call.kind==='video'?'📹 កំពុងខល Video...':'📞 កំពុងខល...');
+  if(call.state==='calling')stat='🔴 '+(call.kind==='video'?'កំពុងខល Video — មិនទាន់លើក':'កំពុងខល — មិនទាន់លើក');
   else if(call.state==='ringing')stat=(call.kind==='video'?'📹 Video Call ចូលមក':'📞 ខលចូលមក');
-  else if(call.state==='connecting')stat='កំពុងភ្ជាប់...';
-  else if(connected){const s=Math.floor((Date.now()-call.startedAt)/1000);stat='🟢 '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-  $('callStat').textContent=stat;
+  else if(call.state==='connecting')stat='🟢 លើកហើយ — កំពុងភ្ជាប់...';
+  else if(connected){const s=Math.floor((Date.now()-call.startedAt)/1000);stat='🟢 លើកហើយ · '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  $('callStat').textContent=stat;$('callStat').style.color=call.state==='calling'?'#fca5a5':(call.state==='connecting'||connected)?'#86efac':'#fff';
   const bar=$('callBar');
   if(call.state==='ringing'){
     bar.innerHTML='<div><button class="cbtn end" id="cReject">'+phoneSVG+'</button><div class="clabel">បដិសេធ</div></div><div><button class="cbtn accept" id="cAccept">'+phoneSVG+'</button><div class="clabel">ទទួល</div></div>';
@@ -4229,7 +4229,7 @@ async function startCall(kind){
     tuneSenders(call.pc);
     const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
     await call.pc.setLocalDescription(offer);
-    await sig(threadId,'invite',{sdp:call.pc.localDescription});
+    const _inv=await sig(threadId,'invite',{sdp:call.pc.localDescription});if(_inv&&_inv.ok===false){toast(_inv.error||'ខលមិនបានទេ',9000);endCall(false);return}if(_inv&&_inv.calleeOnline===false)toast('🔴 គេ Offline — Call នឹងលោតពេលគេបើក MovChat',6000);
     /* re-invite every 12s while ringing: covers callee app opening late,
        throttled timers, or server restart losing in-memory signals */
     const invCall=call;
