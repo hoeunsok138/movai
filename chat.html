@@ -24,7 +24,7 @@
 <meta name="twitter:image:alt" content="MovChat logo">
 <link rel="manifest" href="manifest-chat.json?v=5">
 <link rel="preconnect" href="https://movai-proxy-wasr.onrender.com" crossorigin>
-<link rel="dns-prefetch" href="https://res.cloudinary.com">
+<link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
 <meta name="theme-color" content="#160833">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2758,7 +2758,7 @@ function frameImageHTML(fr){
   else if(FRAME_IMG_LEGACY[fr]){mile=FRAME_IMG_LEGACY[fr];hue=String(fr).startsWith('pkg-')?24:0}
   if(!mile||!FRAME_IMG[mile])return frameOrnamentSVG(fr);
   const sc=lv&&lv%10?(.95+((lv-1)%10)*.012):1;
-  return '<span class="frameImgWrap" style="filter:hue-rotate('+hue+'deg)"><img class="frameImg" src="'+FRAME_IMG[mile]+'" alt="" loading="lazy" style="scale:'+sc.toFixed(3)+'"></span>';
+  return '<span class="frameImgWrap" style="filter:hue-rotate('+hue+'deg)"><img class="frameImg" src="'+FRAME_IMG[mile]+'" alt="" loading="lazy" decoding="async" fetchpriority="low" style="scale:'+sc.toFixed(3)+'"></span>';
 }
 function avHTML(u,cls){
   cls=cls||'';
@@ -2891,7 +2891,7 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
 function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
 /* Speed (Oun two phones slow): adaptive poll — 900ms in thread,
    1400ms elsewhere visible, 5s hidden; heat doubles it. */
-(function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const delay=document.hidden?5000:(threadId?900:1400)*(heat?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})();
+(function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const idle=window.__ssIdle&&Date.now()-window.__ssIdle>120000&&!threadId;const delay=document.hidden?8000:(threadId?900:1400)*(heat?2:1)*(idle?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})(); /* Super Smooth: idle/hidden poll slower, wake instant */
 setInterval(()=>{if(!(window.heatSkip&&heatSkip('beat')))beat()},5000);beat(); /* state poll also refreshes presence */ /* heat: heartbeat 6s, online grace 90s */
 function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
@@ -2899,8 +2899,8 @@ addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEven
 /* presence tick: offline seconds count up live */
 setInterval(()=>{
   if(!S||document.hidden)return;
-  document.querySelectorAll('[data-pres]').forEach(el=>{const u=userById(el.dataset.pres);if(u){el.textContent=presText(u);el.className='pres '+(isOnline(u)?'on':'off')}});
-  document.querySelectorAll('[data-dot]').forEach(el=>{const u=userById(el.dataset.dot);if(u)el.classList.toggle('on',isOnline(u))});
+  document.querySelectorAll('[data-pres]').forEach(el=>{if(!el.offsetParent)return;const u=userById(el.dataset.pres);if(u){el.textContent=presText(u);el.className='pres '+(isOnline(u)?'on':'off')}});
+  document.querySelectorAll('[data-dot]').forEach(el=>{if(!el.offsetParent)return;const u=userById(el.dataset.dot);if(u)el.classList.toggle('on',isOnline(u))});
 },1000);
 /* ---------- tabs ---------- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.act==='live'){openLive();return}if(b.dataset.act==='invite'){openInvite();return}if(b.dataset.act==='premium'){openPremium();return}view=b.dataset.v;renderAll();loadState(true)});
@@ -3033,7 +3033,7 @@ function renderChats(){
   if(!friends.length){
     $('chatList').innerHTML='<div class="empty">មិនទាន់មានមិត្តនៅឡើយទេ 💜<br>ចុច <b>👥 People</b> ខាងក្រោម ដើម្បី Add Friend<br>ឬឲ្យ Code របស់អ្នក <b>'+esc(S.me.code)+'</b> ទៅមិត្ត</div>';return;
   }
-  friends.sort((a,b)=>{const la=lastMsgWith(a.id),lb=lastMsgWith(b.id);const ta=la?Number(la.at)||0:0,tb=lb?Number(lb.at)||0:0;if(tb!==ta)return tb-ta;const ua=(S.messages||[]).filter(x=>x.from===a.id&&x.to===S.me.id&&!x.read).length,ub=(S.messages||[]).filter(x=>x.from===b.id&&x.to===S.me.id&&!x.read).length;return ub-ua}); /* newest message chat rises to top */
+  friends.sort((a,b)=>{const la=lastMsgWith(a.id),lb=lastMsgWith(b.id);const ta=la?Number(la.at)||0:0,tb=lb?Number(lb.at)||0:0;if(tb!==ta)return tb-ta;const ua=(S.messages||[]).filter(x=>x.from===a.id&&x.to===S.me.id&&!x.read).length,ub=(S.messages||[]).filter(x=>x.from===b.id&&x.to===S.me.id&&!x.read).length;return ub-ua}); friends=friends.slice(0,80); /* Super Smooth: cap chat DOM, newest first */
   $('chatList').innerHTML=friends.map(u=>{
     const m=lastMsgWith(u.id);
     const un=(S.messages||[]).filter(x=>x.from===u.id&&x.to===S.me.id&&!x.read).length;
@@ -3085,11 +3085,11 @@ function renderPeople(){
   let users=(S.users||[]).slice();
   if(peopleInt)users=users.filter(u=>(u.interests||[]).includes(peopleInt));
   if(q)users=users.filter(u=>u.name.toLowerCase().includes(q)||u.code.toLowerCase().includes(q)||(u.interests||[]).some(i=>intLabel(i).toLowerCase().includes(q)));
-  users.sort((a,b)=>(isOwner(b)?1:0)-(isOwner(a)?1:0)||(isNewUser(b)?1:0)-(isNewUser(a)?1:0)||(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen);
+  users.sort((a,b)=>(isOwner(b)?1:0)-(isOwner(a)?1:0)||(isNewUser(b)?1:0)-(isNewUser(a)?1:0)||(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen); users=users.slice(0,100); /* Super Smooth: cap people DOM */
   $('peopleList').innerHTML=users.length?users.map(personRow).join('')
     :'<div class="empty">'+(q?'រកមិនឃើញទេ':'មិនទាន់មានអ្នកផ្សេងនៅឡើយទេ<br>Share Invite ឲ្យមិត្តចូល MovChat 💜')+'</div>';
 }
-$('searchInp').addEventListener('input',renderPeople);
+let _srchT=null;$('searchInp').addEventListener('input',()=>{clearTimeout(_srchT);_srchT=setTimeout(renderPeople,120)}); /* Super Smooth: debounce search render */
 document.addEventListener('click',e=>{
   const s2=e.target.closest('[data-story2]');if(s2){openStory(s2.dataset.story2);return}
   const b=e.target.closest('[data-act]');
@@ -3281,7 +3281,7 @@ function msgHTML(m){
   const fwd=m.forwarded?'<div class="fwdTag">↪ Forwarded</div>':'';
   const pre=fwd+quote;
   if(m.kind==='sticker')return wrapMsg(m,'<div class="msg stk '+(me?'me':'them')+'">'+pre+stickerHTML(m.text)+mt+rb+'</div>');
-  if(m.kind==='image')return wrapMsg(m,'<div class="msg '+(me?'me':'them')+'">'+pre+'<img src="'+esc(m.url)+'" loading="lazy" data-full="'+esc(m.url)+'">'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+rb+'</div>');
+  if(m.kind==='image')return wrapMsg(m,'<div class="msg '+(me?'me':'them')+'">'+pre+'<img src="'+esc(m.url)+'" loading="lazy" decoding="async" data-full="'+esc(m.url)+'">'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+rb+'</div>');
   if(m.kind==='video')return wrapMsg(m,'<div class="msg '+(me?'me':'them')+'">'+pre+'<button class="expandbtn" data-fullv="'+esc(m.url)+'">⛶</button><video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>'+(m.text?'<div style="margin-top:6px">'+esc(m.text)+'</div>':'')+mt+rb+'</div>');
   if(m.kind==='music'){
     const bars=Array.from({length:22},(_,i)=>'<i style="height:'+(7+Math.round(Math.abs(Math.sin(i*1.2+(m.at%9)))*24))+'px"></i>').join('');
@@ -5493,5 +5493,40 @@ setInterval(evaluate,15000);evaluate();
  .wrap{padding-bottom:calc(114px + env(safe-area-inset-bottom))!important}
 }
 </style>
+
+<style>/* ⚡ Super Smooth (Oun 2026-12-20): strongest smooth, old phones too.
+   Design/features unchanged. Containment isolates row/message layout,
+   offscreen animations pause, low-end tier drops blur/shadow/heavy anim. */
+html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
+body{text-rendering:optimizeSpeed}
+.wrap,#msgs,#chatList,#peopleList,#reqBox,.lvChat{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.row,.msgrow,.story,.lvSeat,.lvTile,.lvMsg,.premCard,.storPlan,.frameCard{contain:layout style}
+.premCard,.storPlan{content-visibility:auto;contain-intrinsic-size:auto 120px}
+img{image-rendering:auto}
+.ss-off,.ss-off *,body.paused *,body.paused *::before,body.paused *::after{animation-play-state:paused!important}
+@media (update:slow){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+body.smooth-low *,body.smooth-low *::before,body.smooth-low *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;transition-duration:.12s!important}
+body.smooth-low .frameImg,body.smooth-low .frameImgWrap::before,body.smooth-low .frameImgWrap::after,body.smooth-low .frameOrn *,body.smooth-low .avwrap[class*="fx-"],body.smooth-low .avwrap[class*="fx-"]::before,body.smooth-low .avwrap[class*="fx-"]::after,body.smooth-low .proBadge,body.smooth-low .liveBadge,body.smooth-low .tabs .centerPlus,body.smooth-low [class*="anim-"]{animation:none!important}
+</style>
+<script>/* ⚡ Super Smooth engine: low-end detect, offscreen animation pause,
+   lazy image sweep, idle tracking for poll. No feature/design change. */
+(function(){
+var nav=navigator,conn=nav.connection||{};
+var low=(nav.deviceMemory&&nav.deviceMemory<=2)||(nav.hardwareConcurrency&&nav.hardwareConcurrency<=2)||conn.saveData||/2g/.test(conn.effectiveType||'');
+if(low)document.body.classList.add('smooth-low');
+window.__ssIdle=Date.now();
+['pointerdown','keydown','touchstart'].forEach(function(ev){addEventListener(ev,function(){window.__ssIdle=Date.now()},{passive:true,capture:true})});
+var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('ss-off',!e.isIntersecting)})},{rootMargin:'120px'}):null;
+function scan(){
+  document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async'});
+  if(io)document.querySelectorAll('.frameImgWrap:not([data-ss]),.avwrap:not([data-ss])').forEach(function(el){el.dataset.ss='1';io.observe(el)});
+}
+var scanT=null;
+function queueScan(){if(scanT)return;scanT=setTimeout(function(){scanT=null;scan()},250)}
+if('MutationObserver' in window){new MutationObserver(queueScan).observe(document.body,{childList:true,subtree:true})}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)queueScan()});
+scan();
+})();
+</script>
 </body>
 </html>
