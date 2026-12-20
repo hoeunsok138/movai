@@ -3861,6 +3861,18 @@ function mcTrack(kind){return _mcStream?_mcStream.getTracks().find(t=>t.kind===k
 function mcHas(audio,video){return (!audio||!!mcTrack('audio'))&&(!video||!!mcTrack('video'))}
 function mcEnable(audio,video){if(audio&&mcTrack('audio'))mcTrack('audio').enabled=true;if(video&&mcTrack('video'))mcTrack('video').enabled=true;return _mcStream}
 function mcDisableAll(){if(_mcStream)_mcStream.getTracks().forEach(t=>{t.enabled=false})}
+/* Release one shared track for real (remove + stop). iOS: a kept-alive
+   camera track (even disabled/muted) still HOLDS the camera, so a fresh
+   getUserMedia video then returns a muted track with no frames
+   (Oun lobby Camera Error). Releasing first frees the camera. */
+function mcReleaseTrack(kind){
+  if(!_mcStream)return false;let released=false;
+  _mcStream.getTracks().filter(t=>t.kind===kind).forEach(t=>{
+    _mcStream.removeTrack(t);try{t.onmute=null;t.onended=null}catch(e){}
+    try{t.stop()}catch(e){}released=true;
+  });
+  return released;
+}
 function mcPermKnown(kind){return _mcPerm[kind]==='granted'}
 async function mcQueryPerm(){
   if(!navigator.permissions||!navigator.permissions.query)return;
@@ -3874,6 +3886,8 @@ async function mcQueryPerm(){
 mcQueryPerm();
 async function mcAcquire(audio,video,videoC){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
+  const _vt0=video?mcTrack('video'):null;
+  if(_vt0&&_vt0.muted)mcReleaseTrack('video'); /* muted kept track = no frames, reacquire fresh */
   if(mcHas(audio,video))return mcEnable(audio,video);
   if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcEnable(audio,video)}
   const needA=audio&&!mcTrack('audio'),needV=video&&!mcTrack('video');
@@ -4675,6 +4689,10 @@ async function lvLobbyPreviewStart(force){
      track: iOS can leave that track muted with no frames after Live/call,
      which made this preview an empty purple box. */
   if(lvLobbyPrevStream){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}
+  /* THE fix: shared stream may still hold the camera (disabled/muted track
+     from Live/call). Release it BEFORE fresh getUserMedia or iOS gives a
+     muted no-frames track. Adopt-on-GO-LIVE puts the preview track back. */
+  const _releasedCam=(typeof mcReleaseTrack==='function')?mcReleaseTrack('video'):false;
   if(box)box.classList.remove('lvPrevLive');
   face.innerHTML='📹<small>កំពុងបើក Camera…</small>';face.classList.remove('hide');
   lvLobbyStatus('📹 កំពុងបើក Camera…');
@@ -4691,13 +4709,14 @@ async function lvLobbyPreviewStart(force){
   let lastErr=null;
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
+    if(_releasedCam)await new Promise(r=>setTimeout(r,350)); /* let iOS free the camera */
     for(const c of tries){
       if(gen!==lvLobbyPrevGen)return;
       let ms=null;
       try{
         ms=await navigator.mediaDevices.getUserMedia(c);
         const vt=ms.getVideoTracks().find(t=>t.readyState==='live');
-        if(!vt)throw new Error('NoCamera');
+        if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
         vt.enabled=true;
         lvLobbyPrevStream=new MediaStream([vt]);
         v.srcObject=null;v.srcObject=lvLobbyPrevStream;
@@ -4713,22 +4732,26 @@ async function lvLobbyPreviewStart(force){
           };
           lvLobbyShowLive();return;
         }
-        lastErr=new Error('CameraNoFrames');
+        lastErr=new Error('CameraNoFrames');lastErr.name='CameraNoFrames';
         try{vt.stop()}catch(e){}
         lvLobbyPrevStream=null;v.srcObject=null;
       }catch(e){
         lastErr=e;
         if(ms)ms.getTracks().forEach(t=>{try{t.stop()}catch(err){}});
         if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break;
+        if(e&&(e.name==='NotReadableError'||e.name==='AbortError')){
+          mcReleaseTrack('video');await new Promise(r=>setTimeout(r,600)); /* camera busy releasing: wait, retry next constraints */
+        }
       }
     }
-    throw lastErr||new Error('CameraNoFrames');
+    if(!lastErr){lastErr=new Error('CameraNoFrames');lastErr.name='CameraNoFrames'}throw lastErr;
   }catch(e){
     if(gen!==lvLobbyPrevGen)return;
     if(box)box.classList.remove('lvPrevLive');
-    face.innerHTML='📹<small>Camera គ្មានរូប ('+esc((e&&e.name)||'NoFrames')+') — ចុចលើផ្ទាំងនេះសាកម្តងទៀត<br>ឬជ្រើស 🎤 Voice Live</small>';
+    const _en=(e&&e.name)||'NoFrames',_em=(e&&e.message&&e.message!==_en)?(' · '+e.message):'';
+    face.innerHTML='📹<small>Camera គ្មានរូប ('+esc(_en+_em)+') — ចុចលើផ្ទាំងនេះសាកម្តងទៀត<br>ឬជ្រើស 🎤 Voice Live</small>';
     face.classList.remove('hide');
-    lvLobbyStatus('⚠️ Camera គ្មានរូប — ចុចផ្ទាំង Camera សាកម្តងទៀត');
+    lvLobbyStatus('⚠️ Camera គ្មានរូប ('+_en+') — ចុចផ្ទាំង Camera សាកម្តងទៀត');
   }finally{
     if(gen===lvLobbyPrevGen)lvLobbyPrevBusy=false;
   }
