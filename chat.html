@@ -6735,27 +6735,27 @@ function playMovie(id,ep){
  $('mvPMeta').textContent=cur.y+' · '+cur.d+' · '+genreLine(cur)+(cur.src?' · '+cur.src:'')+' · FREE ស្របច្បាប់';
  $('mvPDesc').textContent=cur.desc;
  clearInterval(ytTimer);ytP=null;ytReady=false;mvVid=null;const _gen=++mvGen;
- setPlayIco(true);$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';const _vol=Math.max(0,Math.min(100,parseInt(localStorage.getItem('movchat-mv-vol')||'100',10)||100));$('mvVol').value=_vol;$('mvVolPct').textContent=_vol+'%';setMuteIco(_vol===0);$('mvMuteBtn').classList.remove('mvNeedSound'); /* SOUND ALWAYS ON (Oun): tap that opened movie is the user gesture, start unmuted at saved volume; only if iPhone still blocks, fall back muted + pulse speaker */
+ setPlayIco(true);$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';const _vol=Math.max(0,Math.min(100,parseInt(localStorage.getItem('movchat-mv-vol')||'100',10)||100));$('mvVol').value=_vol;$('mvVolPct').textContent=_vol+'%';setMuteIco(true);$('mvMuteBtn').classList.toggle('mvNeedSound',_vol>0); /* MUTED AUTOPLAY (Oun screenshots 15:52): unmuted autoplay is blocked by iPhone -> paused 0:00 + red YouTube play/Watch overlay. Start muted so video plays immediately, speaker pulses, tap speaker = sound at saved volume. */
  if(cur.mp4){
-  /* Direct MP4 clean player: no YouTube overlay at all. Muted autoplay first (iPhone rule), then sound on. */
+  /* Direct MP4 clean player: no YouTube overlay at all. Muted autoplay (iPhone rule), tap speaker for sound. */
   const _v=document.createElement('video');_v.className='mvFrame';_v.id='mvFrame';_v.src=cur.mp4;_v.poster='https://i.ytimg.com/vi/'+cur.id+'/hqdefault.jpg';
-  _v.muted=_vol===0;_v.volume=_vol/100;_v.autoplay=true;_v.playsInline=true;_v.setAttribute('playsinline','');_v.preload='auto';
+  _v.muted=true;_v.volume=_vol/100;_v.autoplay=true;_v.playsInline=true;_v.setAttribute('playsinline','');_v.preload='auto';
   $('mvFrame').replaceWith(_v);mvVid=_v;
   _v.addEventListener('timeupdate',()=>{if(_v.duration>0){$('mvSeek').value=Math.round(_v.currentTime/_v.duration*1000);$('mvTime').textContent=fmtT(_v.currentTime)+' / '+fmtT(_v.duration)}});
   _v.addEventListener('play',()=>setPlayIco(true));
   _v.addEventListener('pause',()=>setPlayIco(false));
   _v.addEventListener('ended',()=>setPlayIco(false));
   _v.addEventListener('error',()=>{toast('ចាក់មិនបាន សាកម្តងទៀត')});
-  _v.play().catch(()=>{if(_gen!==mvGen)return;_v.muted=true;setMuteIco(true);$('mvMuteBtn').classList.add('mvNeedSound');_v.play().catch(()=>{})});
+  _v.play().catch(()=>{});
  }else{
   /* Tap episode = autoplay immediately, never stop: YT API player created
      fresh, loadPlaylist/loadVideoById muted autoplay. NO auto-unmute
      (iPhone pauses the video when unmuted without a tap = Oun stop).
-     Sound = tap speaker button. Fallback plain iframe if API slow. */
+     Sound = tap speaker button (pulsing). Fallback plain iframe if API slow. */
   const _div=document.createElement('div');_div.className='mvFrame';_div.id='mvFrame';$('mvFrame').replaceWith(_div);
   const _cur=cur,_ep=curEp;
   loadYT(()=>{if(_gen!==mvGen)return;makeYT(_cur,_ep,_gen)});
-  setTimeout(()=>{if(_gen!==mvGen||ytReady)return;const _q='autoplay=1&mute=0&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=1&disablekb=1';const _src=_cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+_cur.pl+'&index='+(_ep-1+(_cur.off||0))+'&'+_q):('https://www.youtube-nocookie.com/embed/'+_cur.id+'?'+_q);const _fr=document.createElement('iframe');_fr.className='mvFrame';_fr.id='mvFrame';_fr.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';_fr.allowFullscreen=true;_fr.setAttribute('referrerpolicy','strict-origin-when-cross-origin');_fr.src=_src;const _old=$('mvFrame');if(_old)_old.replaceWith(_fr)},5000);
+  setTimeout(()=>{if(_gen!==mvGen||ytReady)return;const _q='autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=1&disablekb=1';const _src=_cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+_cur.pl+'&index='+(_ep-1+(_cur.off||0))+'&'+_q):('https://www.youtube-nocookie.com/embed/'+_cur.id+'?'+_q);const _fr=document.createElement('iframe');_fr.className='mvFrame';_fr.id='mvFrame';_fr.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';_fr.allowFullscreen=true;_fr.setAttribute('referrerpolicy','strict-origin-when-cross-origin');_fr.src=_src;const _old=$('mvFrame');if(_old)_old.replaceWith(_fr)},5000);
  }
  $('mvPlayer').classList.remove('hide');
  if(!ep)$('mvPlayer').querySelector('.mvPBody').scrollTop=0;
@@ -6766,8 +6766,8 @@ function fmtT(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+Stri
 function loadYT(cb){if(window.YT&&YT.Player){cb();return}window._mvYtCbs=window._mvYtCbs||[];window._mvYtCbs.push(cb);if(document.getElementById('ytApi'))return;const sc=document.createElement('script');sc.id='ytApi';sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);window.onYouTubeIframeAPIReady=()=>{(window._mvYtCbs||[]).splice(0).forEach(f=>{try{f()}catch(e){}})}}
 function makeYT(_cur,_ep,_gen){
  if(_gen!==mvGen||ytP)return;
- try{ytP=new YT.Player('mvFrame',{host:'https://www.youtube-nocookie.com',playerVars:{autoplay:1,mute:0,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:1,disablekb:1,cc_load_policy:0},events:{
-  onReady:e=>{if(_gen!==mvGen)return;ytReady=true;try{const _v2=+$('mvVol').value||100;if(e.target.setVolume)e.target.setVolume(_v2);if(_v2>0)e.target.unMute();else e.target.mute();if(_cur.pl)e.target.loadPlaylist({list:_cur.pl,listType:'playlist',index:_ep-1+(_cur.off||0)});else e.target.loadVideoById(_cur.id);e.target.playVideo()}catch(_){} },
+ try{ytP=new YT.Player('mvFrame',{host:'https://www.youtube-nocookie.com',playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:1,disablekb:1,cc_load_policy:0},events:{
+  onReady:e=>{if(_gen!==mvGen)return;ytReady=true;try{const _v2=+$('mvVol').value||100;if(e.target.setVolume)e.target.setVolume(_v2);e.target.mute();if(_cur.pl)e.target.loadPlaylist({list:_cur.pl,listType:'playlist',index:_ep-1+(_cur.off||0)});else e.target.loadVideoById(_cur.id);e.target.playVideo()}catch(_){} },
   onStateChange:e=>{if(_gen!==mvGen)return;
    if(e.data===1){setPlayIco(true);try{if(ytP.isMuted&&ytP.isMuted()&&(+$('mvVol').value>0))$('mvMuteBtn').classList.add('mvNeedSound');else $('mvMuteBtn').classList.remove('mvNeedSound')}catch(_){}}else if(e.data===2)setPlayIco(false);
    if(e.data===0&&cur&&cur.pl){let _idx=-1;try{_idx=ytP.getPlaylistIndex()}catch(_){ }
