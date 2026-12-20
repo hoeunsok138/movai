@@ -116,6 +116,13 @@ select.text-input option{color:#111}
 <div><label>Report / ថ្ងៃ / អ្នកប្រើ</label><input class="text-input" id="rateReport" type="number" min="1"/></div>
 </div>
 <button class="btn btn-primary" id="saveSettingsBtn" type="button" style="width:100%">💾 រក្សាទុកការកំណត់ការពារ</button>
+<h3>🟢 Live SFU ដូច Bigo (LiveKit)</h3>
+<p class="desc">ដាក់ Key LiveKit នៅទីនេះ → Live និយាយឮភ្លាមច្បាស់តាម Server SFU។ គ្មាន Key = ប្រើផ្លូវចាស់។ Free: cloud.livekit.io → Create project → Settings → Keys (5,000 នាទី/ខែ ឥតគិតថ្លៃ)</p>
+<div id="sfuStatus" class="mc-meta">កំពុងពិនិត្យ…</div>
+<label>LiveKit URL (wss://…livekit.cloud)</label><input class="text-input" id="sfuUrl" type="text" placeholder="wss://movchat-xxxx.livekit.cloud"/>
+<label>API Key</label><input class="text-input" id="sfuKey" type="text" placeholder="API…"/>
+<label>API Secret (ទុកទទេ = រក្សាចាស់)</label><input class="text-input" id="sfuSecret" type="password" placeholder="••••••••"/>
+<button class="btn btn-primary" id="saveSfuBtn" type="button" style="width:100%">💾 រក្សាទុក Live SFU Key</button>
 <h3>⚑ Reports · Spam/Abuse</h3><div id="reportsList"></div><div class="state-box hidden" id="reportsEmpty"><div class="big">គ្មាន Report ទេ ✅</div></div>
 <h3>💾 Backup</h3>
 <div class="mc-actions"><button class="btn btn-primary" id="backupBtn" type="button">💾 បង្កើត Backup ឥឡូវ</button><button class="btn" id="backupDlBtn" type="button">⬇ ទាញយកទិន្នន័យបច្ចុប្បន្ន (JSON)</button></div>
@@ -497,6 +504,9 @@ function renderSecurity(j){
  var r=st.rate||{};
  document.getElementById("rateMsg").value=r.msgPerMin||30;
  document.getElementById("rateLogin").value=r.loginPerHour||20;
+ var sfu=(j.settings&&j.settings.sfu)||{};
+ document.getElementById("sfuStatus").textContent=sfu.configured?("🟢 Live SFU ដើរហើយ · "+sfu.url+" · Key "+sfu.apiKey+(sfu.fromEnv?" (Env)":"")):"⚪ មិនទាន់មាន Key — Live ប្រើផ្លូវចាស់សិន";
+ if(sfu.url)document.getElementById("sfuUrl").value=sfu.url;
  document.getElementById("rateRegister").value=r.registerPerHour||10;
  document.getElementById("rateReport").value=r.reportPerDay||10;
  var reps=j.reports||[];
@@ -536,6 +546,14 @@ document.getElementById("saveSettingsBtn").onclick=function(){
   spamWords:document.getElementById("setSpamWords").value.split("\n").map(function(x){return x.trim()}).filter(Boolean),
   rate:{msgPerMin:Number(document.getElementById("rateMsg").value),loginPerHour:Number(document.getElementById("rateLogin").value),registerPerHour:Number(document.getElementById("rateRegister").value),reportPerDay:Number(document.getElementById("rateReport").value)}
  }}).then(function(){btn.disabled=false;setOk("💾 រក្សាទុកការកំណត់ការពាររួច");loadSecurity()}).catch(function(e){btn.disabled=false;setErr(e.message)});
+};
+document.getElementById("saveSfuBtn").onclick=function(){
+ var btn=this;btn.disabled=true;
+ api("/api/movchat/admin/settings",{method:"POST",body:{sfu:{
+  url:document.getElementById("sfuUrl").value.trim(),
+  apiKey:document.getElementById("sfuKey").value.trim(),
+  apiSecret:document.getElementById("sfuSecret").value.trim()
+ }}}).then(function(){btn.disabled=false;document.getElementById("sfuSecret").value="";setOk("💾 រក្សាទុក Live SFU Key រួច — Live នឹងប្រើ SFU ភ្លាម");loadSecurity()}).catch(function(e){btn.disabled=false;setErr(e.message)});
 };
 document.getElementById("backupBtn").onclick=function(){var btn=this;btn.disabled=true;btn.textContent="កំពុង Backup…";
  api("/api/movchat/admin/backup",{method:"POST",body:{}}).then(function(){btn.disabled=false;btn.textContent="💾 បង្កើត Backup ឥឡូវ";setOk("💾 Backup រួចរាល់");loadSecurity()}).catch(function(e){btn.disabled=false;btn.textContent="💾 បង្កើត Backup ឥឡូវ";setErr(e.message)})};
