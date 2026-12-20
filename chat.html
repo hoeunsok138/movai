@@ -2144,7 +2144,7 @@ async function api(path,body,timeoutMs){
 function apiProgress(path,body,onProg){
   return new Promise((resolve,reject)=>{
     const x=new XMLHttpRequest();x.open('POST',API+path);x.setRequestHeader('Content-Type','application/json');
-    x.upload.onprogress=e=>{if(e.lengthComputable&&onProg)onProg(Math.min(99,Math.round(e.loaded/e.total*100)))};
+    let _lp=-1,_lt=0;x.upload.onprogress=e=>{if(!e.lengthComputable||!onProg)return;const pc=Math.min(99,Math.round(e.loaded/e.total*100)),nw=Date.now();if(pc===_lp||(pc-_lp<5&&nw-_lt<200))return;_lp=pc;_lt=nw;onProg(pc)};
     x.onload=()=>{try{const j=JSON.parse(x.responseText);if(onProg)onProg(100);resolve(j)}catch(e){reject(new Error('Server មិនឆ្លើយ ('+x.status+') — សូមព្យាយាមម្ដងទៀត'))}};
     x.onerror=()=>reject(new Error('ផ្ញើមិនបានទេ — ពិនិត្យ Internet'));
     x.ontimeout=()=>reject(new Error('ផ្ញើយឺតពេក Internet ខ្សោយ — សូមព្យាយាមម្ដងទៀត'));
@@ -2831,7 +2831,9 @@ $('signupBox').onsubmit=async e=>{e.preventDefault();
   work(false);$('suBtn').disabled=false;
 };
 /* ---------- state ---------- */
-let _lsBusy=false,_lsGen=0,_lsStarted=0;
+let _lsBusy=false,_lsGen=0,_lsStarted=0,_stateSig='';
+function stateSig(r){try{const ms=r.messages||[],last=ms[ms.length-1];return [ms.length,last?last.id+last.read+last.listened:'',(r.stories||[]).length,(r.requestsIn||[]).length,(r.friends||[]).length,(r.users||[]).length,r.me&&r.me.avatar,r.me&&r.me.name,r.me&&r.me.level,ms.filter(m=>m.to===r.me.id&&!m.read).length].join('|')}catch(e){return ''}}
+function cacheState(r){try{const c=Object.assign({},r);localStorage.setItem('movchat-state-cache',JSON.stringify(c))}catch(e){try{const c=Object.assign({},r,{messages:(r.messages||[]).slice(-200),stories:[]});localStorage.setItem('movchat-state-cache',JSON.stringify(c))}catch(e2){}}}
 async function loadState(first){
   if(!auth){showSignup();return}
   /* Force refresh: a hung request must never lock polling forever.
@@ -2849,9 +2851,9 @@ async function loadState(first){
         if(!S){showSignup();$('suErr').textContent=r.error||'សូម Sign In ម្តងទៀត'}else toast(r.error||'សូម Sign In ម្តងទៀត')}
       else if(first&&!S){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... កំពុងព្យាយាមម្តងទៀត</div>'}
       return}
-    S=r;$('bootSpin').classList.add('hide');
+    const _sig=stateSig(r),_same=_sig&&_sig===_stateSig&&S;S=r;_stateSig=_sig;$('bootSpin').classList.add('hide');
     $('signupView').classList.add('hide');$('tabs').classList.remove('hide');
-    renderAll();
+    if(!_same){renderAll();cacheState(r)}
   }catch(e){if(first&&gen===_lsGen){$('bootSpin').innerHTML='<div class="empty">Server កំពុងភ្ញាក់... សូមរង់ចាំបន្តិច រួច Refresh</div>'}}
   finally{if(gen===_lsGen)_lsBusy=false}
 }
@@ -2882,9 +2884,12 @@ function renderAll(){
   const unread=(S.messages||[]).filter(m=>m.to===S.me.id&&!m.read).length;
   $('tabBadge').textContent=unread;$('tabBadge').classList.toggle('hide',!unread);
   $('reqBadge').textContent=(S.requestsIn||[]).length;$('reqBadge').classList.toggle('hide',!(S.requestsIn||[]).length);
-  applyPremTheme();renderPremBanners();
-  renderStories();renderChats();renderPeople();renderProfile();
-  if(threadId)renderThread(false);
+  applyPremTheme();
+  if(threadId){renderThread(false);return}
+  renderPremBanners();
+  if(view==='home'){renderStories();renderChats()}
+  else if(view==='people'){renderPeople()}
+  else if(view==='profile'){renderProfile()}
 }
 /* ---------- stories ---------- */
 function storiesByUser(){
@@ -3205,14 +3210,16 @@ $('installBtn1').onclick=doInstall;$('installBtn2').onclick=doInstall;
 <script>
 /* ---------- thread ---------- */
 function openThread(uid){
-  threadId=uid;lastThreadSig='';threadStickBottom=true;window.scrollTo(0,0);document.documentElement.scrollLeft=0;document.body.scrollLeft=0;$('threadView').classList.remove('hide');try{pollCalls(true)}catch(e){}
-  renderThread(true);loadState(true);
-  api('/api/movchat/read',{id:auth.id,token:auth.token,with:uid}).then(()=>loadState()).catch(()=>{});
+  threadId=uid;lastThreadSig='';threadStickBottom=true;window.scrollTo(0,0);document.documentElement.scrollLeft=0;document.body.scrollLeft=0;$('threadView').classList.remove('hide');
+  renderThread(true); /* cached state: jump in instantly, poll refreshes behind */
+  try{warmMic()}catch(e){}
+  api('/api/movchat/read',{id:auth.id,token:auth.token,with:uid}).catch(()=>{});
 }
 $('reportBtn').onclick=async()=>{if(!threadId)return;const reason=prompt('Report មនុស្សនេះ? សរសេរមូលហេតុ (Spam / Abuse / Scam…)','Spam');if(reason===null)return;try{const r=await api('/api/movchat/report',{id:auth.id,token:auth.token,to:threadId,reason});if(!r.ok)throw new Error(r.error||'Report មិនបាន');toast(r.already?'បាន Report រួចហើយ ⚑':'បាន Report ទៅ Admin ហើយ 🛡️')}catch(e){toast(e.message)}};
 $('thAv').onclick=()=>{if(threadId)openUserProfile(threadId)};$('thName').onclick=()=>{if(threadId)openUserProfile(threadId)};
 $('backBtn').onclick=()=>{threadId=null;$('threadView').classList.add('hide');loadState()};
 let pendingUploads=[];
+function updPend(temp,pct){temp.pct=pct;const el=document.querySelector('[data-temp="'+temp.id+'"]');if(!el)return;const bar=el.querySelector('.upbar i'),tx=el.querySelector('.uppct');if(bar)bar.style.width=pct+'%';if(tx)tx.textContent='កំពុងផ្ញើ '+pct+'%'}
 const playSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
 const pauseSVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>';
 const stopSVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.4"/></svg>';
@@ -3269,7 +3276,7 @@ function renderThread(scroll){
   if(hb){if(isFr){hb.classList.add('hide');hb.innerHTML=''}else{const left=Math.max(0,2-helloSentTo(u.id));const inc=(S.requestsIn||[]).some(x=>x.id===u.id);hb.classList.remove('hide');
     hb.innerHTML='👋 មិនទាន់ជាមិត្ត — ផ្ញើ Hi/រូបភាពបានទៀត <b>'+left+'/2</b> ដង'+(inc?'<button id="helloAccept">✓ ទទួលជាមិត្ត</button>':'<button id="helloAdd">＋ Add Friend</button>');
     const ha=$('helloAccept'),hd=$('helloAdd');if(ha)ha.onclick=()=>friendAction(u.id,'accept');if(hd)hd.onclick=()=>friendAction(u.id,'request')}}
-  const ms=(S.messages||[]).filter(m=>m.from===threadId||m.to===threadId);
+  const msAll=(S.messages||[]).filter(m=>m.from===threadId||m.to===threadId);const ms=msAll.slice(-150);
   const otherUnread=(S.messages||[]).filter(m=>m.to===S.me.id&&m.from!==threadId&&!m.read).length;
   const bb=$('backBadge');bb.textContent=otherUnread>99?'99+':otherUnread;bb.classList.toggle('hide',!otherUnread);
   const box=$('msgs');
@@ -3280,7 +3287,7 @@ function renderThread(scroll){
   const prevTop=box.scrollTop,prevH=box.scrollHeight;
   let anchorId=null,anchorOff=0;
   if(!stick){const rows=box.querySelectorAll('[data-mid]');for(const r of rows){const t=r.offsetTop-box.scrollTop;if(t+r.offsetHeight>0){anchorId=r.dataset.mid;anchorOff=t;break}}}
-  const pend=pendingUploads.filter(x=>x.to===threadId).map(x=>'<div class="msg me">'+(x.kind==='image'?'<img src="'+x.previewUrl+'">':x.kind==='video'?'<video src="'+x.previewUrl+'" playsinline muted></video>':'<div class="voice"><span>'+(x.kind==='music'?'🎵':x.kind==='file'?'📁':'🎤')+'</span><span>'+esc(x.name||(x.kind==='music'?'បទចម្រៀង':x.kind==='file'?'ឯកសារ':'សំឡេង'))+'</span></div>')+(x.caption?'<div style="margin-top:6px">'+esc(x.caption)+'</div>':'')+'<div class="upbar"><i style="width:'+x.pct+'%"></i></div><div class="uppct">កំពុងផ្ញើ '+x.pct+'%</div></div>').join('');
+  const pend=pendingUploads.filter(x=>x.to===threadId).map(x=>'<div class="msg me" data-temp="'+x.id+'">'+(x.kind==='image'?'<img src="'+x.previewUrl+'">':x.kind==='video'?'<video src="'+x.previewUrl+'" playsinline muted></video>':'<div class="voice"><span>'+(x.kind==='music'?'🎵':x.kind==='file'?'📁':'🎤')+'</span><span>'+esc(x.name||(x.kind==='music'?'បទចម្រៀង':x.kind==='file'?'ឯកសារ':'សំឡេង'))+'</span></div>')+(x.caption?'<div style="margin-top:6px">'+esc(x.caption)+'</div>':'')+'<div class="upbar"><i style="width:'+x.pct+'%"></i></div><div class="uppct">កំពុងផ្ញើ '+x.pct+'%</div></div>').join('');
   let lastDay='';
   const withSeps=ms.map(m=>{const dk=new Date(m.at).toDateString();let sep='';if(dk!==lastDay){lastDay=dk;const d=new Date(m.at),now=new Date(),y=new Date(now-864e5);const lab=dk===now.toDateString()?'Today':dk===y.toDateString()?'Yesterday':d.toLocaleDateString([],{month:'short',day:'numeric',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined});sep='<div class="datesep">'+lab+'</div>'}return sep+msgHTML(m)}).join('');
   box.innerHTML=(ms.length||pend)?withSeps+pend:'<div class="empty">ចាប់ផ្តើមឆាតជាមួយ '+esc(u.name)+' 💜<br>ផ្ញើសារ សំឡេង រូបភាព វីដេអូ ឬ Sticker</div>';
@@ -3393,7 +3400,7 @@ async function sendUploadFile(f,kind){
   pendingUploads.push(temp);renderThread(true);
   try{
     const data=await fileToB64(f);
-    await sendMsg({kind,data,mime:guessMime(f),name:f.name,size:f.size,caption:msgInp.value.trim()},pct=>{temp.pct=pct;renderThread(false)});
+    await sendMsg({kind,data,mime:guessMime(f),name:f.name,size:f.size,caption:msgInp.value.trim()},pct=>updPend(temp,pct));
     msgInp.value='';msgInp.dispatchEvent(new Event('input'));
   }catch(err){toast(err.message||'ផ្ញើមិនបាន')}
   finally{pendingUploads=pendingUploads.filter(x=>x!==temp);renderThread(true)}
@@ -3464,7 +3471,7 @@ $('editSend').onclick=async()=>{
     const caption=$('editCaption').value.trim();
     const temp={id:'tmp'+Date.now(),to:threadId,kind:'image',caption,pct:0,previewUrl:$('editCanvas').toDataURL('image/jpeg',.7)};
     pendingUploads.push(temp);$('editSheet').classList.add('hide');editImg=null;renderThread(true);
-    try{await sendMsg({kind:'image',data,mime:'image/jpeg',caption},pct=>{temp.pct=pct;renderThread(false)})}
+    try{await sendMsg({kind:'image',data,mime:'image/jpeg',caption},pct=>updPend(temp,pct))}
     finally{pendingUploads=pendingUploads.filter(x=>x!==temp);renderThread(true)}
     msgInp.value='';msgInp.dispatchEvent(new Event('input'));
   }catch(err){toast(err.message||'ផ្ញើមិនបាន')}
@@ -3513,42 +3520,56 @@ $('pvSend').onclick=async()=>{
       pendingUploads.push(temp);
       closePreview();msgInp.value='';msgInp.dispatchEvent(new Event('input'));renderThread(true);
       try{
-        await sendMsg({kind,data,mime,caption},pct=>{temp.pct=pct;renderThread(false)});
+        await sendMsg({kind,data,mime,caption},pct=>updPend(temp,pct));
       }finally{
         pendingUploads=pendingUploads.filter(x=>x!==temp);URL.revokeObjectURL(previewUrl);renderThread(true);
       }
     }
   }catch(err){toast(err.message||'ផ្ញើមិនបាន');$('pvSend').disabled=false}
 };
-/* voice record */
-let recorder=null,recChunks=[],recStart=0,recInt=null,recStream=null;
+/* voice record — Oun speed: press once, speak immediately.
+   Pre-warm mic on thread open (only if permission already granted)
+   and on pointerdown, keep stream warm 45s after recording. */
+let recorder=null,recChunks=[],recStart=0,recInt=null,recStream=null,_micWarmP=null,_micIdleT=null;
+function micAlive(){return recStream&&recStream.getAudioTracks().some(t=>t.readyState==='live')}
+function warmMic(force){
+  if(micAlive()||_micWarmP||!navigator.mediaDevices)return _micWarmP;
+  const go=()=>{_micWarmP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{recStream=st;clearTimeout(_micIdleT);_micIdleT=setTimeout(()=>{if(!recorder&&recStream){recStream.getTracks().forEach(t=>t.stop());recStream=null}},45000);return st}).catch(e=>{_micWarmP=null;throw e}).finally(()=>{_micWarmP=null});return _micWarmP};
+  if(force)return go();
+  try{if(navigator.permissions&&navigator.permissions.query){navigator.permissions.query({name:'microphone'}).then(r=>{if(r.state==='granted')go()}).catch(()=>{});return null}}catch(e){}
+  return null;
+}
+$('micBtn').addEventListener('pointerdown',()=>{try{warmMic(true)}catch(e){}},{passive:true});
 $('micBtn').onclick=async()=>{
+  if(recorder)return;
   if(!navigator.mediaDevices||!window.MediaRecorder){toast('ទូរស័ព្ទនេះថតសំឡេងក្នុង Browser មិនបានទេ');return}
+  $('recBar').classList.remove('hide');$('recSec').textContent='0'; /* instant feedback */
   try{
-    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(!micAlive())await warmMic(true);
     recChunks=[];const isAndroid=/Android/i.test(navigator.userAgent);const cands=isAndroid?['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4','audio/aac']:['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm'];const mime=cands.find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});recorder=mime?new MediaRecorder(recStream,{mimeType:mime,audioBitsPerSecond:32000}):new MediaRecorder(recStream,{audioBitsPerSecond:32000});recorder._mime=recorder.mimeType||mime||'audio/webm';
     recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
     recorder.start(250);recStart=Date.now();
     $('recBar').classList.remove('hide');$('recSec').textContent='0';
     recInt=setInterval(()=>{$('recSec').textContent=Math.floor((Date.now()-recStart)/1000)},500);
-  }catch(e){toast('បើក Microphone មិនបាន: '+((e&&e.name)||e)+' — សូមអនុញ្ញាត Microphone ក្នុង Browser/App Settings 🎤')}
+  }catch(e){$('recBar').classList.add('hide');toast('បើក Microphone មិនបាន: '+((e&&e.name)||e)+' — សូមអនុញ្ញាត Microphone ក្នុង Browser/App Settings 🎤')}
 };
 function stopRec(send){
   clearInterval(recInt);$('recBar').classList.add('hide');
   if(!recorder)return;
   const dur=(Date.now()-recStart)/1000;
   const rec=recorder,chunks=recChunks,mime=(rec&& (rec.mimeType||rec._mime))||'audio/mp4',stream=recStream;
-  recorder=null;recStream=null;
-  rec.onstop=async()=>{
-    if(stream)stream.getTracks().forEach(t=>t.stop());
+  recorder=null; /* recStream stays warm */
+    rec.onstop=async()=>{
+    /* keep mic warm for next voice; idle timer stops it */
+    clearTimeout(_micIdleT);_micIdleT=setTimeout(()=>{if(!recorder&&recStream){recStream.getTracks().forEach(t=>t.stop());recStream=null}},45000);
     if(!send||dur<0.6){if(send)toast('សំឡេងខ្លីពេក');return}
     try{
       const blob=new Blob(chunks,{type:mime});
       if(!blob.size){toast('ថតសំឡេងមិនបានទេ — សូមអនុញ្ញាត Microphone ហើយសាកម្ដងទៀត 🎤');return}
-      const data=await fileToB64(blob);
       const temp={id:'tmp'+Date.now(),to:threadId,kind:'voice',caption:'',pct:0,previewUrl:''};
-      pendingUploads.push(temp);renderThread(true);
-      try{await sendMsg({kind:'voice',data,mime:(blob.type||mime).split(';')[0],dur},pct=>{temp.pct=pct;renderThread(false)})}
+      pendingUploads.push(temp);renderThread(true); /* bubble instantly */
+      const data=await fileToB64(blob);
+      try{await sendMsg({kind:'voice',data,mime:(blob.type||mime).split(';')[0],dur},pct=>updPend(temp,pct))}
       finally{pendingUploads=pendingUploads.filter(x=>x!==temp);renderThread(true)}
     }catch(err){toast(err.message||'ផ្ញើសំឡេងមិនបាន')}
   };
@@ -3933,7 +3954,7 @@ $('invWdSend').onclick=async()=>{
   $('invWdSend').disabled=false;
 };
 /* boot */
-(async()=>{if(!auth){const bak=await mcIdbGet();if(bak)saveAuth(bak)}if(auth)loadState(true);else showSignup()})();
+(async()=>{if(!auth){const bak=await mcIdbGet();if(bak)saveAuth(bak)}if(auth){try{const c=JSON.parse(localStorage.getItem('movchat-state-cache')||'null');if(c&&c.me&&c.me.id===auth.id){S=c;_stateSig=stateSig(c);$('bootSpin').classList.add('hide');$('signupView').classList.add('hide');$('tabs').classList.remove('hide');renderAll()}}catch(e){}loadState(true)}else showSignup()})();
 </script>
 
 <script>
