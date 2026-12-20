@@ -4079,7 +4079,7 @@ $('pvSend').onclick=async()=>{
    on the phone, so reacquiring on next real use needs no new Allow in
    the normal case. Voice-only asks Mic only (no Camera indicator);
    video asks Mic+Camera together only when both are actually wanted. */
-let _mcStream=null,_mcPending=null;
+let _mcStream=null,_mcPending=null,_mcDupVideo=null;
 let _mcPerm={mic:'',cam:''};
 try{_mcPerm=Object.assign(_mcPerm,JSON.parse(localStorage.getItem('movchat-media-perm')||'{}'))}catch(e){}
 function mcSavePerm(){try{localStorage.setItem('movchat-media-perm',JSON.stringify(_mcPerm))}catch(e){}}
@@ -4093,6 +4093,7 @@ function mcDisableAll(){if(_mcStream)_mcStream.getTracks().forEach(t=>{t.enabled
    getUserMedia video then returns a muted track with no frames
    (Oun lobby Camera Error). Releasing first frees the camera. */
 function mcReleaseTrack(kind){
+  if(_mcDupVideo&&(kind==='video'||kind==='audio')){try{_mcDupVideo.stop()}catch(e){}_mcDupVideo=null}
   if(!_mcStream)return false;let released=false;
   _mcStream.getTracks().filter(t=>t.kind===kind).forEach(t=>{
     _mcStream.removeTrack(t);try{t.onmute=null;t.onended=null}catch(e){}
@@ -4179,6 +4180,53 @@ async function mcAcquire(audio,video,videoC){
   try{await _mcPending}finally{_mcPending=null}
   if(!mcHas(audio,video))throw lastErr||new Error('Camera/Microphone not available');
   return mcApply(audio,video);
+}
+
+/* Mic while lobby camera already held (Oun 2026-12-20 Mic stuck silent):
+   acquiring Mic ALONE after Camera-only lobby can return a live-but-MUTED
+   audio track on iOS (same failure as the blank face, mirrored). Ask
+   Mic+Camera TOGETHER (the proven 11:02 path), adopt ONLY the new Mic,
+   keep the exact held camera track showing his face untouched. The
+   duplicate video track is kept disabled (never stopped while mic lives,
+   stopping a same-device track can mute the held face) and released
+   with Mic/Camera off. */
+async function mcAcquireMicKeepCamera(videoC){
+  const heldCam=mcTrack('video');
+  if(!heldCam)return mcAcquire(true,true,videoC);
+  if(mcTrack('audio')&&!mcTrack('audio').muted)return mcApply(true,true);
+  if(_mcPending){await _mcPending.catch(()=>{});if(mcTrack('audio')&&!mcTrack('audio').muted)return mcApply(true,true)}
+  const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
+  const camC=videoC||{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
+  const tries=[{audio:audioC,video:camC},{audio:true,video:{facingMode:'user'}},{audio:true,video:true}];
+  let lastErr=null;
+  _mcPending=(async()=>{
+    for(const c of tries){
+      try{
+        const _gum=navigator.mediaDevices.getUserMedia(c);
+        const ms=await Promise.race([_gum,new Promise((_,rej)=>setTimeout(()=>{_gum.then(_s=>_s.getTracks().forEach(_t=>{try{_t.stop()}catch(e){}})).catch(()=>{});const _e=new Error('Microphone timeout');_e.name='TimeoutError';rej(_e)},9000))]);
+        const at=ms.getAudioTracks().find(t=>t.readyState==='live');
+        if(!at)throw new Error('NoMic');
+        if(!_mcStream)_mcStream=new MediaStream();
+        const oldA=mcTrack('audio');
+        if(oldA&&oldA!==at){_mcStream.removeTrack(oldA);try{oldA.stop()}catch(e){}}
+        if(!_mcStream.getTracks().includes(at))_mcStream.addTrack(at);
+        at.onended=()=>{if(_mcStream)_mcStream.removeTrack(at)};
+        const dup=ms.getVideoTracks().find(t=>t!==heldCam&&t.readyState==='live');
+        if(_mcDupVideo&&_mcDupVideo!==dup){try{_mcDupVideo.stop()}catch(e){}}
+        _mcDupVideo=dup||null;if(_mcDupVideo)_mcDupVideo.enabled=false;
+        _mcPerm.mic='granted';mcSavePerm();
+        return _mcStream;
+      }catch(e){lastErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){_mcPerm.mic='denied';mcSavePerm();break}}
+    }
+    throw lastErr||new Error('Microphone not available');
+  })();
+  try{await _mcPending}catch(e){
+    /* together-path failed: plain Mic-only fallback, camera untouched */
+    _mcPending=null;
+    if(mcTrack('audio'))mcReleaseTrack('audio');
+    return mcAcquire(true,false);
+  }finally{_mcPending=null}
+  return mcApply(true,true);
 }
 
 /* voice record — Oun speed: press once, speak immediately.
@@ -5375,7 +5423,7 @@ function lvVideoEl(uid,kind){
 function lvAudioC(){return {echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}}}
 function lvWantMicNow(){const me=lvMe();return LV.wantMic!=null?LV.wantMic:!!(me&&me.mic)}
 function lvWantCamNow(){const me=lvMe();return LV.wantCam!=null?LV.wantCam:!!(me&&me.media==='video'&&me.cam)}
-async function lvGetMic(){return mcAcquire(true,lvWantCamNow(),window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}})} /* mic on while camera on = reacquire both, face returns too */
+async function lvGetMic(){const vc=window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};return lvWantCamNow()?mcAcquireMicKeepCamera(vc):mcAcquire(true,false)} /* camera held: ask Mic+Camera together, adopt Mic only, face track untouched */
 function lvSelfFramesOk(){const v=LV.localVideoTile;return !!(v&&v.videoWidth>0&&v.readyState>=2)}
 function lvCamFrameWatch(){
   /* A live-but-muted iOS track delivers no frames and onmute never fires
@@ -5426,7 +5474,7 @@ async function lvEnsureStream(){
   if(LV.room&&!lvSeated()&&LV.stream){lvStopStream();return} /* kicked/left seat = audience: Mic+Camera off at once */
   if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();const wantMic=lvWantMicNow(),wantCam=lvWantCamNow(); /* local tap intent wins over stale server state until the reply lands */
     if(me0&&!wantMic&&LV.stream.getAudioTracks().some(t=>t.readyState==='live')&&!LV.micReacquiring&&!LV.micToggling)lvReleaseMic(); /* host-muted/mic off: Mic stops */
-    if(me0&&!wantCam&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')&&!LV.camToggling){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&wantCam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt&&!LV.camToggling)lvAcquireCam();else if(_vt){_vt.enabled=true;lvAttachVideos();lvCamFrameWatch()}}if(me0&&wantMic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}else if(me0&&wantMic){const _at=LV.stream.getAudioTracks().find(t=>t.readyState==='live');if(_at&&!_at.enabled)_at.enabled=true}lvMicMeterStart();return}
+    if(me0&&!wantCam&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')&&!LV.camToggling){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&wantCam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt&&!LV.camToggling)lvAcquireCam();else if(_vt){_vt.enabled=true;lvAttachVideos();lvCamFrameWatch()}}if(me0&&wantMic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}else if(me0&&wantMic){const _at=LV.stream.getAudioTracks().find(t=>t.readyState==='live');if(_at&&!_at.enabled)_at.enabled=true;if(_at&&_at.muted&&!LV.micReacquiring&&!LV.micToggling&&Date.now()-(LV.micWatchAt||0)>4000&&(LV.micWatchN||0)<4){LV.micWatchAt=Date.now();LV.micWatchN=(LV.micWatchN||0)+1;lvReleaseMic();lvReacquireMic(true)}else if(_at&&!_at.muted)LV.micWatchN=0}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const wantVideo=lvWantCamNow();const wantAudio=lvWantMicNow();
@@ -5501,8 +5549,8 @@ function lvVoiceUI(){
   const hearing=peers.filter(x=>x.audio&&x.stream&&x.stream.getAudioTracks().length).length;
   $('lvHearBtn').classList.toggle('hide',!LV.hearBlocked);
   const failed=peers.filter(x=>x.pc&&['failed','disconnected'].includes(x.pc.connectionState)).length;
-  const micLive=LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled);
-  const _camT=LV.stream?LV.stream.getVideoTracks()[0]:null;const _camDiag=(me&&me.media==='video')?(' · 📹ខ្ញុំ:'+(_camT?(_camT.readyState+(_camT.enabled?'/បើក':'/បិទ')+(_camT.muted?'/muted':'')+((LV.localVideoTile&&LV.localVideoTile.videoWidth)?'/'+LV.localVideoTile.videoWidth+'×'+LV.localVideoTile.videoHeight:'/គ្មានរូប')):'គ្មាន Camera')):'';const _direct=conn>0&&LV.outFlowAt&&Date.now()-LV.outFlowAt<5000;const _vidN=Object.values(LV.sfuStreams||{}).filter(x=>x.getVideoTracks&&x.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted)).length;const diag=(LV.sfuOn?('🟢 Live SFU ដូច Bigo ✓ 📹'+_vidN+' · '+(typeof lvAdaptCfg==='function'?lvAdaptCfg(lvAdapt.tier).label:'')):_direct?'🟢 ផ្ទាល់ច្បាស់':(typeof lvRelay!=='undefined'&&lvRelay.on?'🔊 Relay លឿន✓ sent '+lvRelay.sent:'ភ្ជាប់ '+conn+'/'+peers.length))+(failed?' ❌'+failed+' កំពុងភ្ជាប់ឡើងវិញ':'')+' · ទទួលសំឡេង '+hearing+_camDiag;
+  const _micT=LV.stream?LV.stream.getAudioTracks().find(t=>t.readyState==='live'):null;const micLive=!!(_micT&&_micT.enabled&&!_micT.muted);const _micDiag=_micT?(' · 🎤'+(_micT.muted?'muted⚠️':'ឮ✓')+' '+lvMicVol()+'%'):'';
+  const _camT=LV.stream?LV.stream.getVideoTracks()[0]:null;const _camDiag=(me&&me.media==='video')?(' · 📹ខ្ញុំ:'+(_camT?(_camT.readyState+(_camT.enabled?'/បើក':'/បិទ')+(_camT.muted?'/muted':'')+((LV.localVideoTile&&LV.localVideoTile.videoWidth)?'/'+LV.localVideoTile.videoWidth+'×'+LV.localVideoTile.videoHeight:'/គ្មានរូប')):'គ្មាន Camera')):'';const _direct=conn>0&&LV.outFlowAt&&Date.now()-LV.outFlowAt<5000;const _vidN=Object.values(LV.sfuStreams||{}).filter(x=>x.getVideoTracks&&x.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted)).length;const diag=(LV.sfuOn?('🟢 Live SFU ដូច Bigo ✓ 📹'+_vidN+' · '+(typeof lvAdaptCfg==='function'?lvAdaptCfg(lvAdapt.tier).label:'')):_direct?'🟢 ផ្ទាល់ច្បាស់':(typeof lvRelay!=='undefined'&&lvRelay.on?'🔊 Relay លឿន✓ sent '+lvRelay.sent:'ភ្ជាប់ '+conn+'/'+peers.length))+(failed?' ❌'+failed+' កំពុងភ្ជាប់ឡើងវិញ':'')+' · ទទួលសំឡេង '+hearing+_micDiag+_camDiag;
   $('lvVoiceStatus').textContent=LV.micError?('⚠️ Mic: '+LV.micError+' — Allow Microphone សិន')
     :!seated?('👁 កំពុងស្តាប់ · '+diag)
     :(me&&me.mic?('🎤 Mic '+(micLive?'បើក✓':'មិនទាន់មាន')+' · '+diag):'🔇 Mic បិទ — ចុច 🎤 បើក · '+diag);
@@ -5691,6 +5739,11 @@ async function lvSfuStart(){
   lvSfu.starting=false;
 }
 async function lvSfuPublishSync(){
+  if(lvSfu.syncing){lvSfu.syncAgain=true;return} /* concurrent syncs unpublish/republish against each other = silent ghost Mic */
+  lvSfu.syncing=true;
+  try{await lvSfuPublishSyncInner()}finally{lvSfu.syncing=false;if(lvSfu.syncAgain){lvSfu.syncAgain=false;lvSfuPublishSync()}}
+}
+async function lvSfuPublishSyncInner(){
   const room=lvSfu.room;if(!room||!LV.sfuOn||!LV.room)return;
   lvAdaptApply();
   const me=lvMe(),seated=lvSeated();
@@ -5909,9 +5962,12 @@ function lvRelayTick(){
     if(!t)lvRelayStop();
   }
 }
-let lvMeterCtx=null,lvMeterTimer=null,lvMeterSrc=null;
+let lvMeterCtx=null,lvMeterTimer=null,lvMeterSrc=null,lvMeterTrackId='';
 function lvMicMeterStart(){
-  if(lvMeterTimer||!LV.stream||!LV.stream.getAudioTracks().some(t=>t.readyState==='live'))return;
+  const _mt=LV.stream?LV.stream.getAudioTracks().find(t=>t.readyState==='live'):null;
+  if(lvMeterTimer&&_mt&&lvMeterTrackId===_mt.id)return;
+  if(lvMeterTimer){clearInterval(lvMeterTimer);lvMeterTimer=null;if(lvMeterSrc){try{lvMeterSrc.disconnect()}catch(e){}lvMeterSrc=null}}
+  if(!_mt)return;lvMeterTrackId=_mt.id;
   try{
     lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{});
@@ -6330,7 +6386,7 @@ function lvMicSendTrack(){
     }
     lvMicGainTeardown();
     const ctx=lvRelayCtx();if(!ctx)return raw;
-    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+    if(ctx.state!=='running'){ctx.resume().then(()=>lvApplyMicVol()).catch(()=>{});return raw} /* suspended WebAudio gain track = total silence; raw Mic heard until ctx runs */
     const src=ctx.createMediaStreamSource(new MediaStream([raw]));
     const gain=ctx.createGain();gain.gain.value=vol/100;
     const dest=ctx.createMediaStreamDestination();
@@ -6368,8 +6424,14 @@ async function lvReacquireMic(forceOn){
   if(LV.micReacquiring){for(let i=0;i<40&&LV.micReacquiring;i++)await new Promise(r=>setTimeout(r,250));return !!(LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'))}
   LV.micReacquiring=true;
   try{
-    const ms=await lvGetMic(); /* permission already granted; camera reacquired too if it was on */
-    const track=ms.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw new Error('NoMic');
+    let ms=await lvGetMic(); /* camera held: Mic adopted, face track untouched */
+    let track=ms.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw new Error('NoMic');
+    for(let _try=0;track.muted&&_try<2;_try++){ /* live-but-muted Mic = silence: wait, then replace Mic only */
+      await new Promise(r=>setTimeout(r,900));
+      if(!track.muted||!LV.room||!lvSeated())break;
+      lvReleaseMic();ms=await lvGetMic();
+      track=ms.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw new Error('NoMic');
+    }
     LV.stream=ms;LV.previewTrackId=null;
     track.enabled=!!(forceOn||lvWantMicNow());
     const _vt=ms.getVideoTracks()[0];if(_vt)_vt.enabled=lvWantCamNow();
