@@ -3931,7 +3931,8 @@ $('invWdSend').onclick=async()=>{
 <script>
 /* ---------- MovChat voice + video calls (WebRTC, smooth low-heat) ---------- */
 let call=null, callSeq=0, callPollBusy=false;
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],iceCandidatePoolSize:4,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'};
+let ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}],iceCandidatePoolSize:4,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'};
+let iceFetched=false;async function lvFetchIce(){if(iceFetched||!auth)return;iceFetched=true;try{const r=await api('/api/movchat/ice',{id:auth.id,token:auth.token},6000);if(r&&r.ok&&Array.isArray(r.iceServers)&&r.iceServers.length)ICE=Object.assign({},ICE,{iceServers:r.iceServers})}catch(e){}}
 const phoneSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
 const micSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
 const camSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>';
@@ -4231,7 +4232,7 @@ $('lvStart').onclick=async()=>{
   finally{$('lvStart').disabled=false;$('lvStart').textContent='🔴 GO LIVE'}};
 function lvEnterRoom(r){
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
-  LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;
+  LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();lvRender();lvEnsureStream();lvSyncPeers();
   clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1500);lvPoll(); /* heat: live poll 3s */
 }
@@ -4356,7 +4357,7 @@ async function lvEnsureStream(){
     /* add tracks to existing peers + renegotiate */
     Object.values(LV.peers).forEach(p=>lvAddTracks(p));lvMicMeterStart();
     LV.seatSig='';lvRender();
-  }catch(e){toast('បើក Mic មិនបានទេ — សូមចុច Allow Microphone/Camera')}
+  }catch(e){LV.micError=(e&&e.name)||'MicError';toast('បើក Mic មិនបាន ('+LV.micError+') — ចុច Allow Microphone ក្នុង Settings Browser');lvVoiceUI()}
   LV.startingStream=false;
 }
 function lvStopStream(){if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}LV.localVideo=null}
@@ -4379,8 +4380,12 @@ function lvVoiceUI(){
   const conn=peers.filter(x=>x.pc&&x.pc.connectionState==='connected').length;
   const hearing=peers.filter(x=>x.audio&&x.stream&&x.stream.getAudioTracks().length).length;
   $('lvHearBtn').classList.toggle('hide',!LV.hearBlocked);
-  $('lvVoiceStatus').textContent=!seated?('👁 កំពុងស្តាប់ · ភ្ជាប់ '+conn+'/'+peers.length+(hearing?' · សំឡេង '+hearing+' នាក់':''))
-    :(me&&me.mic?('🎤 Mic បើក និយាយសាកមើលរបារលោត · ភ្ជាប់ '+conn+'/'+peers.length):'🔇 Mic បិទ — ចុច 🎤 ខាងក្រោមបើក');
+  const failed=peers.filter(x=>x.pc&&['failed','disconnected'].includes(x.pc.connectionState)).length;
+  const micLive=LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled);
+  const diag='ភ្ជាប់ '+conn+'/'+peers.length+(failed?' ❌'+failed:'')+' · ទទួលសំឡេង '+hearing+(LV.relay?' · Relay✓':'');
+  $('lvVoiceStatus').textContent=LV.micError?('⚠️ Mic: '+LV.micError+' — Allow Microphone សិន')
+    :!seated?('👁 កំពុងស្តាប់ · '+diag)
+    :(me&&me.mic?('🎤 Mic '+(micLive?'បើក✓':'មិនទាន់មាន')+' · '+diag):'🔇 Mic បិទ — ចុច 🎤 បើក · '+diag);
 }
 let lvMeterCtx=null,lvMeterTimer=null,lvMeterSrc=null;
 function lvMicMeterStart(){
@@ -4415,13 +4420,14 @@ function lvPeer(uid){
   const pc=new RTCPeerConnection(ICE);
   const p={pc,stream:null,video:null,audio:null,polite:auth.id>uid,makingOffer:false,ignoreOffer:false,iceQueue:[],restartAt:0};
   LV.peers[uid]=p;
+  p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.setAttribute('playsinline','');p.audio.style.display='none';document.body.appendChild(p.audio);
   /* Remote AUDIO must play even with camera off / audio-only Live:
      before, audio only rode the seat <video>, and lvVideoEl returns
      null when there is no video track -> seated people were never
      heard (Oun: join ok, talking not heard). Dedicated hidden
      <audio> per peer, unlocked on tap, muted only while music. */
-  pc.ontrack=e=>{p.stream=e.streams[0]||new MediaStream([e.track]);
-    if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.setAttribute('playsinline','');p.audio.style.display='none';document.body.appendChild(p.audio)}
+  pc.ontrack=e=>{if(!p.stream)p.stream=new MediaStream();if(!p.stream.getTracks().includes(e.track))p.stream.addTrack(e.track);e.track.onended=()=>lvVoiceUI();
+    
     if(p.audio.srcObject!==p.stream)p.audio.srcObject=p.stream;
     p.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);p.audio.volume=1;
     const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()});
@@ -4429,6 +4435,7 @@ function lvPeer(uid){
   pc.onicecandidate=e=>{if(e.candidate)lvSignal(uid,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
   pc.onnegotiationneeded=async()=>{try{p.makingOffer=true;await pc.setLocalDescription();lvSignal(uid,'offer',pc.localDescription)}catch(e){}finally{p.makingOffer=false}};
   pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='connected'){pc.getStats&&pc.getStats().then(st=>{st.forEach(r=>{if(r.type==='candidate-pair'&&(r.selected||r.nominated)&&r.state==='succeeded'){const lc=st.get(r.localCandidateId);if(lc&&lc.candidateType==='relay'){LV.relay=true;lvVoiceUI()}}})}).catch(()=>{})}
     lvVoiceUI();
     if(pc.connectionState==='disconnected'||pc.connectionState==='failed'){
       /* mobile NAT drops: ICE restart instead of silent dead peer */
@@ -4511,7 +4518,7 @@ $('lvSeats').addEventListener('click',e=>{
   $('lvSeatX').onclick=()=>$('lvSeatSheet').classList.add('hide');
   const lv=$('lvLeaveSeat');if(lv)lv.onclick=async()=>{
     const r=await lvApi('seat-leave');
-    if(r.ok){LV.room=r.room;lvStopStream();Object.values(LV.peers).forEach(x=>{try{x.pc.close()}catch(e){}});LV.peers={};LV.seatSig='';$('lvSeatSheet').classList.add('hide');lvRender();lvSyncPeers();toast('ចេញពីកៅអីហើយ ✕')}
+    if(r.ok){LV.room=r.room;lvStopStream();Object.values(LV.peers).forEach(x=>{try{x.pc.close()}catch(e){}if(x.audio){try{x.audio.pause();x.audio.srcObject=null;x.audio.remove()}catch(e){}}});LV.peers={};LV.seatSig='';$('lvSeatSheet').classList.add('hide');lvRender();lvSyncPeers();toast('ចេញពីកៅអីហើយ ✕')}
     else toast(r.error||'ចេញពីកៅអីមិនបាន')};
   const kk=$('lvKickSeat');if(kk)kk.onclick=async()=>{const r=await lvApi('seat-kick',{targetId:uid});if(r.ok){LV.room=r.room;LV.seatSig='';$('lvSeatSheet').classList.add('hide');lvRender();toast('ដកចេញពីកៅអីហើយ ✕')}};
   const mm=$('lvMuteSeat');if(mm)mm.onclick=async()=>{const r=await lvApi('guest-mute',{targetId:uid});if(r.ok){LV.room=r.room;$('lvSeatSheet').classList.add('hide');lvRender()}};
