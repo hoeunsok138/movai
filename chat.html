@@ -3330,6 +3330,7 @@ async function joinGroupCall(gid,kind,isHost){
     if(!r.ok||!r.configured)throw new Error(r.error||'SFU មិនទាន់រៀបចំទេ');
     if(!await lvSfuLoadSdk())throw new Error('ផ្ទុកប្រព័ន្ធខលមិនបាន ពិនិត្យ Internet');
     gcCall.stream=await mcAcquire(true,kind!=='voice',window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}});
+    if(kind==='voice'){const _gvt=mcTrack('video');if(_gvt)_gvt.enabled=false}
     const LK=window.LivekitClient;
     const room=new LK.Room({adaptiveStream:false,dynacast:false,audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:false,videoEncoding:{maxBitrate:1200000,maxFramerate:30}}});
     gcCall.room=room;
@@ -3983,7 +3984,7 @@ function mcSavePerm(){try{localStorage.setItem('movchat-media-perm',JSON.stringi
 function mcTrack(kind){return _mcStream?_mcStream.getTracks().find(t=>t.kind===kind&&t.readyState==='live'):null}
 function mcHas(audio,video){return (!audio||!!mcTrack('audio'))&&(!video||!!mcTrack('video'))}
 function mcEnable(audio,video){if(audio&&mcTrack('audio'))mcTrack('audio').enabled=true;if(video&&mcTrack('video'))mcTrack('video').enabled=true;return _mcStream}
-function mcApply(audio,video){if(mcTrack('audio'))mcTrack('audio').enabled=!!audio;if(mcTrack('video'))mcTrack('video').enabled=!!video;return _mcStream} /* disable unrequested, tracks ALIVE */
+function mcApply(audio,video){if(audio&&mcTrack('audio'))mcTrack('audio').enabled=true;if(video&&mcTrack('video'))mcTrack('video').enabled=true;return _mcStream} /* ROOT FIX 2026-12-20: enable requested ONLY. Old version disabled the other kind, so every voice-only acquire (warmMic/lvGetMic/lvReacquireMic) killed the Live camera and every camera-only acquire killed the mic. Callers set enabled explicitly for their own state. */
 function mcDisableAll(){if(_mcStream)_mcStream.getTracks().forEach(t=>{t.enabled=false})}
 /* Release one shared track for real (remove + stop). iOS: a kept-alive
    camera track (even disabled/muted) still HOLDS the camera, so a fresh
@@ -4022,7 +4023,7 @@ async function mcAcquire(audio,video,videoC){
   if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcApply(audio,video)}
   /* ALLOW ONCE: first media need asks Mic+Camera TOGETHER in one prompt,
      both tracks kept alive whole session, reused voice/call/Live. */
-  const needA=!mcTrack('audio'),needV=!mcTrack('video');
+  const needA=!mcTrack('audio')&&(audio||!mcTrack('video')),needV=!mcTrack('video')&&(video||!mcTrack('audio')); /* both only first time (Allow once); after that acquire only the missing requested kind */
   const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}};
   const camC=videoC||{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
   const tries=[];
@@ -4066,9 +4067,10 @@ let recorder=null,recChunks=[],recStart=0,recInt=null,recStream=null,_micWarmP=n
 function micAlive(){return !!mcTrack('audio')}
 function warmMic(force){
   if((typeof call!=='undefined'&&call)||(typeof LV!=='undefined'&&LV.room))return Promise.resolve(_mcStream);
+  const _lv=$('liveView');if(_lv&&!_lv.classList.contains('hide'))return Promise.resolve(_mcStream); /* lobby camera preview open: voice warm must not touch it */
   if(micAlive()){recStream=_mcStream;return Promise.resolve(recStream)}
   if(_micWarmP)return _micWarmP;
-  const go=()=>{_micWarmP=mcAcquire(true,false).then(st=>{recStream=st;return st}).finally(()=>{_micWarmP=null});return _micWarmP};
+  const go=()=>{_micWarmP=mcAcquire(true,false).then(st=>{recStream=st;const _v=mcTrack('video');const _l=$('liveView');if(_v&&(!_l||_l.classList.contains('hide'))&&!(typeof LV!=='undefined'&&LV.room))_v.enabled=false;return st}).finally(()=>{_micWarmP=null});return _micWarmP}; /* voice message: camera off explicitly here, not via mcApply */
   if(force)return go();
   /* pre-warm only when Allow already granted before: never surprise-prompt */
   if(mcPermKnown('mic'))return go().catch(()=>null);
@@ -4624,7 +4626,9 @@ function callUI(){
 async function getCallStream(kind){
   /* shared stream: video call = Mic+Camera in ONE Allow, reused from
      voice/Live if already granted; voice call reuses same Mic track */
-  return mcAcquire(true,kind==='video',window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}});
+  const _ms=await mcAcquire(true,kind==='video',window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}});
+  if(kind!=='video'){const _vt=mcTrack('video');if(_vt)_vt.enabled=false} /* voice call: camera off explicitly */
+  return _ms;
 }
 function callErrText(e){return 'កាមេរ៉ាបើកមិនបាន: '+((e&&e.name)?e.name+' — ':'')+((e&&e.message)||e||'unknown')}
 function tuneSenders(pc){
@@ -4766,6 +4770,7 @@ function lvSeated(){const m=lvMe();return !!(m&&m.seat>=0)}
 async function lvApi(action,extra){const r=await api('/api/movchat/live',Object.assign({id:auth.id,token:auth.token,action,roomId:LV.room?LV.room.id:undefined},extra||{}),10000);return r}
 function openLive(){
   if(!auth){toast('Sign In សិន ទើប Live បាន',5000);return}
+  try{const _mv=document.getElementById('mvPlayer');if(_mv&&!_mv.classList.contains('hide')&&window._mvClosePlayer)window._mvClosePlayer()}catch(e){} /* Movies decoder must not fight Live camera */
   /* Bigo-instant (Oun): camera starts in the SAME tap, before anything else */
   $('liveView').classList.remove('hide');
   if(!LV.room&&LV.mode==='video'&&typeof lvLobbyPreviewStart==='function')lvLobbyPreviewStart();
@@ -4855,6 +4860,8 @@ function lvLobbyPlay(v,why){
 let lvLobbyWarmTimer=null,lvLobbyBorrowed=false;
 function lvLobbyAttach(v,ms){
   lvLobbyPrimeVideo(v);
+  const _gen=lvLobbyPrevGen;
+  setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video')return;if(lvLobbyFramesOk())return;const _t=ms.getVideoTracks()[0];if(_t&&_t.readyState==='live'){_t.enabled=false;setTimeout(()=>{if(_gen!==lvLobbyPrevGen)return;_t.enabled=true;lvLobbyPlay(v,'watchdog-toggle')},250);setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||lvLobbyFramesOk())return;mcReleaseTrack('video');lvLobbyPrevStream=null;lvLobbyPrevBusy=false;lvLobbyPreviewStart(true)},2200)}},2600); /* no frames: toggle once, then release+fresh acquire once */
   v.classList.remove('hide');v.style.visibility='visible';v.style.opacity='1';
   if(v.srcObject!==ms)v.srcObject=ms;
   const box=$('lvPrevBox'),face=$('lvPrevFace');
@@ -4903,6 +4910,7 @@ async function lvLobbyPreviewStart(force,prewarm){
     /* ONE shared stream: preview borrows shared camera. mcAcquire asks
        Mic+Camera in ONE Allow first time, reuses alive tracks after. */
     const sharedMs=await mcAcquire(false,true,{facingMode:'user',width:{ideal:640},height:{ideal:480}});
+    if(!LV.room){const _at=mcTrack('audio');if(_at)_at.enabled=false} /* lobby preview: mic off until GO LIVE */
     if(gen!==lvLobbyPrevGen)return;
     const vt=sharedMs.getVideoTracks()[0];
     if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
@@ -4972,7 +4980,7 @@ function lvLobbyPreviewStop(voiceFace){
      Battery guard: only stops after app hidden 2 minutes (below). */
   clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
 }
-(function(){const b=document.querySelector('.centerPlus');if(b){b.addEventListener('pointerdown',()=>lvLobbyPrewarm(),{passive:true});b.addEventListener('touchstart',()=>lvLobbyPrewarm(),{passive:true})}})();
+/* No center+ prewarm: holding camera tracks outside Live broke call/Live/Edit (2026-12-20). Camera starts on Live lobby open tap only. */
 /* Session camera (Oun: Website/App same, instant like Bigo): if Camera
    permission already granted, pre-warm on app open + first tap anywhere,
    keep the ONE stream alive the whole visible session. Lobby attaches it
@@ -4988,9 +4996,7 @@ function mcCamSessionPrewarm(){
   if(typeof mcPermKnown==='function'&&mcPermKnown('cam')&&mcPermKnown('mic')){lvLobbyPreviewStart(false,true);return}
   if(typeof mcQueryPerm==='function')mcQueryPerm().then(()=>{if(mcPermKnown('cam')&&mcPermKnown('mic')&&auth&&!LV.room)lvLobbyPreviewStart(false,true)}).catch(()=>{});
 }
-setTimeout(mcCamSessionPrewarm,600); /* app open */
-addEventListener('pointerdown',()=>{if(!_camSessionTried){_camSessionTried=true;mcCamSessionPrewarm()}},{passive:true,capture:true});
-addEventListener('touchstart',()=>{if(!_camSessionTried){_camSessionTried=true;mcCamSessionPrewarm()}},{passive:true,capture:true});
+/* No session prewarm on app open/first tap (2026-12-20 regression): camera only when Oun opens Live lobby / video call. */
 /* Battery guard: hidden 2 minutes -> stop camera; back visible -> pre-warm again */
 let _camHiddenTimer=null;
 document.addEventListener('visibilitychange',()=>{
@@ -5375,7 +5381,7 @@ async function lvSfuPublishSync(){
     if(seated&&me&&me.media==='video'&&me.cam&&(!LV.stream||!LV.stream.getVideoTracks().some(t=>t.readyState==='live'))&&!lvSfu.camBusy){lvSfu.camBusy=true;lvAcquireCam().finally(()=>{lvSfu.camBusy=false;lvAttachVideos()})}
     if(seated&&LV.stream){
       for(const track of LV.stream.getTracks()){
-        const want=track.kind==='audio'?!!(me&&me.mic):!!(me&&me.media==='video'&&me.cam);
+        const _mus=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);const want=track.kind==='audio'?(!!(me&&me.mic)&&!_mus):!!(me&&me.media==='video'&&me.cam);
         track.enabled=want;
         if(track.kind==='video'&&!want&&lvSfu.published.video!==track.id)continue;
         const _pub=[...room.localParticipant.trackPublications.values()].find(x=>x.track&&x.track.mediaStreamTrack===track);
@@ -6500,6 +6506,17 @@ const MV=[
 {id:'-yw3b3FubgE',t:'The Giant Gila Monster',y:1959,d:'1 ម៉ោង 14 នាទី',src:'Public Domain',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វចម្លែកយក្សវាយប្រយុទ្ធទីក្រុងអាមេរិក មនុស្សវ័យក្មេងតស៊ូការពារ។ ភាពយន្តពេញ Public Domain ស្របច្បាប់។ Transformers ជារឿងមានកម្មសិទ្ធិ គ្មាន Full Free ស្របច្បាប់ ដាក់រឿងសត្វចម្លែក/វាយប្រយុទ្ធស្រដៀងជំនួស។'},
 {id:'hLABfjSnKS0',t:'Attack of the Giant Leeches',y:1959,d:'1 ម៉ោង 2 នាទី',src:'Sci-Fi Central Licensed',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វឈ្លើងយក្សក្នុងវាលភក់អាមេរិក ចាប់មនុស្ស មន្ត្រីតស៊ូបំផ្លាញសំបុកវា។ ភាពយន្តពេញ Channel មានអាជ្ញាប័ណ្ណ។'},
 {id:'KKhkKXnLUAE',t:"The Brain That Wouldn't Die",y:1962,d:'1 ម៉ោង 11 នាទី',src:'FilmIsNow Licensed',c:['hollywood','action','scifi','horror','classic'],desc:'អ្នកវិទ្យាសាស្ត្រពិសោធន៍បង្កើតសត្វចម្លែកក្នុងបន្ទប់ពិសោធន៍ វារើបម្រះវាយប្រយុទ្ធ។ ភាពយន្តពេញ Channel មានអាជ្ញាប័ណ្ណ។'},
+{id:'s-when-i-fly',t:'When I Fly Towards You 当我飞奔向你',y:2023,d:'ភាគ 1–24 ចប់',eps:24,pl:'PLIPiKkS-FpK85Ldm2HSl-0Xwj2hN7T59g',thumb:'juqpXP34V48',src:'YOUKU Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនស្នេហាកំប្លែងវ័យសិក្សា៖ ក្មេងស្រីរីករាយតាមស្រឡាញ់សិស្សពូកែមុខត្រជាក់។ ភាគ 1 ដល់ 24 ចប់ Channel ផ្លូវការ YOUKU Sub អង់គ្លេស។'},
+{id:'s-falling-smile',t:'Falling into Your Smile 你微笑着时很美',y:2021,d:'ភាគ 1–31 ចប់',eps:31,pl:'PLIPiKkS-FpK8KCCeSQTpodI0VqMejybr9',thumb:'TFeO2fFXKzs',src:'YOUKU Official',c:['series','chinese','romance','comedy','action','drama'],desc:'រឿងចិន E-Sports ស្នេហាកំប្លែង៖ ក្មេងស្រីចូលក្រុមប្រកួតហ្គេមអាជីព ជួបប្រធានក្រុមមុខត្រជាក់។ ភាគ 1 ដល់ 31 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-everyone-loves-me',t:'Everyone Loves Me 别对我动心',y:2024,d:'ភាគ 1–24 ចប់',eps:24,pl:'PLIPiKkS-FpK8Q5DyWQXPpAdGsyH8BPUYA',thumb:'coOCjx8q8sQ',src:'YOUKU Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនស្នេហាកំប្លែងការិយាល័យ៖ នាងលាឈប់ពីការងារ ជួបអ្នកដែលនាងលួចស្រឡាញ់ក្លាយជាមេថ្មី។ ភាគ 1 ដល់ 24 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-lighter-princess',t:'Lighter & Princess 点燃我，温暖你',y:2022,d:'ភាគ 1–35',eps:35,pl:'PLIPiKkS-FpK9cUoS9l_5spDGFvN2Crmdn',thumb:'z3on0qUUdGA',src:'YOUKU Official',c:['series','chinese','romance','drama'],desc:'រឿងចិនស្នេហាអ្នកសរសេរកូដ៖ សិស្សពូកែពីរនាក់បង្កើតក្រុមហ៊ុនជាមួយគ្នា ឆ្លងកាត់ការបែកបាក់ និងត្រឡប់មកវិញ។ Playlist ផ្លូវការ YOUKU 35 ភាគ Sub អង់គ្លេស។'},
+{id:'s-till-end-moon',t:'Till The End of The Moon 长月烬明',y:2023,d:'ភាគ 1–40 ចប់',eps:40,pl:'PLIPiKkS-FpK8MdPQg72ceDNUGjf0mhENz',thumb:'iEC4DBbzB-I',src:'YOUKU Official',c:['series','chinese','fantasy','romance','action','drama'],desc:'រឿងចិនអភិនីហារបុរាណ៖ នាងត្រឡប់ពេលវេលាទៅរារាំងម្ចាស់បិសាចពីការក្លាយជាមេអាក្រក់។ ភាគ 1 ដល់ 40 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-fall-in-love',t:'Fall In Love 一见倾心',y:2021,d:'ភាគ 1–36 ចប់',eps:36,pl:'PLIPiKkS-FpK8Pw_5ePaYUYO8wWkhwsgoo',thumb:'y1E3SIj4fEE',src:'YOUKU Official',c:['series','chinese','romance','action','drama','classic'],desc:'រឿងចិនស្នេហាសម័យសាធារណរដ្ឋ៖ មេទ័ពវ័យក្មេង និងកូនស្រីអ្នកជំនួញ រួមគ្នាតស៊ូក្នុងសម័យចលាចល។ ភាគ 1 ដល់ 36 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'W9O44B78bKc',t:'McLintock!',y:1963,d:'2 ម៉ោង 7 នាទី',src:'Public Domain',c:['hollywood','comedy','action','romance','classic','drama'],desc:'ភាពយន្ត Hollywood វាយប្រយុទ្ធ + កំប្លែង៖ John Wayne ជាម្ចាស់កសិដ្ឋានធំ ប្រពន្ធត្រឡប់មកវិញរឿងចលាចលពេញទីក្រុង។ ភាពយន្តពេញ Public Domain។'},
+{id:'VE5h1J18uBQ',t:'House on Haunted Hill',y:1959,d:'1 ម៉ោង 15 នាទី',src:'Public Domain',c:['hollywood','horror','classic','drama'],desc:'សេដ្ឋីឲ្យលុយអ្នកណានៅផ្ទះខ្មោចមួយយប់បាន — ភ័យរន្ធត់បុរាណ Vincent Price។ ភាពយន្តពេញ Public Domain។'},
+{id:'PC7pHTlHHn4',t:'The Little Shop of Horrors',y:1960,d:'1 ម៉ោង 12 នាទី',src:'Public Domain',c:['hollywood','comedy','horror','scifi','classic'],desc:'កំប្លែង + ភ័យ៖ រុក្ខជាតិនិយាយបានស៊ីមនុស្ស ធំឡើងៗ។ ភាពយន្តពេញ Public Domain។'},
+{id:'kLjaGSq0w6Q',t:'The Bad Man',y:1941,d:'1 ម៉ោង 10 នាទី',src:'Public Domain',c:['hollywood','comedy','action','classic','drama'],desc:'Hollywood កំប្លែងបុរាណ៖ ចោរល្បីចូលជួយគ្រួសារកសិករ។ ភាពយន្តពេញ Public Domain។'},
+{id:'J6xQtnNa9A4',t:'The Ghost and the Guest',y:1943,d:'59 នាទី',src:'Public Domain',c:['hollywood','comedy','horror','classic'],desc:'កំប្លែងអាថ៌កំបាំង៖ គូស្វាមីថ្មីទៅផ្ទះចាស់ដែលគេថាមានខ្មោច។ ភាពយន្តពេញ Public Domain។'},
 {id:'01twXKzlPBA',t:'The Killer Shrews',y:1959,d:'1 ម៉ោង 9 នាទី',src:'Film Masters / Public Domain',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វកណ្តុរយក្សពិសោធន៍លើកោះ វាយប្រយុទ្ធមនុស្សក្នុងព្យុះ។ ភាពយន្តពេញ Public Domain។'}
 ];
 const GEN={series:'ស៊េរីភាគ',chinese:'រឿងចិន',hollywood:'Hollywood',romance:'ស្នេហា',comedy:'កំប្លែង',drama:'គ្រួសារ/ជីវិត',action:'ក្បាច់គុន/វាយប្រយុទ្ធ',fantasy:'អភិនីហារ',horror:'ភ័យរន្ធត់',anim:'គំនូរជីវចល',scifi:'វិទ្យាសាស្ត្រ',classic:'បុរាណ'};
@@ -6516,7 +6533,7 @@ const ICO={
  clap:'<svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m3.5 10 1.2-4.2A2 2 0 0 1 7.1 4.4l13 3a2 2 0 0 1 1.5 2.4L21 13"/><path d="m8 5.2 2.4 4M13 6.3l2.4 4M18 7.5l2.2 3.7"/></svg>'};
 const setPlayIco=playing=>{$('mvPlayBtn').innerHTML=playing?ICO.pause:ICO.play};
 const setMuteIco=muted=>{$('mvMuteBtn').innerHTML=muted?ICO.mute:ICO.spk;$('mvMuteBtn').title=muted?'ចុចបើកសំឡេង':'បិទសំឡេង'};
-let cat='all',q='',cur=null,curEp=1,ytP=null,ytTimer=null,ytReady=false,mvVid=null;
+let cat='all',q='',cur=null,curEp=1,ytP=null,ytTimer=null,ytReady=false,mvVid=null,mvGen=0;
 const favs=()=>{try{return JSON.parse(localStorage.getItem('movchat-mv-favs')||'[]')}catch(e){return[]}};
 const escM=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function genreLine(m){return m.c.map(c=>GEN[c]).filter(Boolean).join(' · ')}
@@ -6541,8 +6558,8 @@ function playMovie(id,ep){
  $('mvPTitle').textContent=cur.t+(cur.pl?' · ភាគ '+curEp:'');
  $('mvPMeta').textContent=cur.y+' · '+cur.d+' · '+genreLine(cur)+(cur.src?' · '+cur.src:'')+' · FREE ស្របច្បាប់';
  $('mvPDesc').textContent=cur.desc;
- clearInterval(ytTimer);ytP=null;ytReady=false;mvVid=null;
- setPlayIco(true);$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';setMuteIco(false);
+ clearInterval(ytTimer);ytP=null;ytReady=false;mvVid=null;const _gen=++mvGen;
+ setPlayIco(true);$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';setMuteIco(true); /* starts muted = autoplay never stops; tap speaker for sound (iPhone rule) */
  if(cur.mp4){
   /* Direct MP4 clean player: no YouTube overlay at all. Muted autoplay first (iPhone rule), then sound on. */
   const _v=document.createElement('video');_v.className='mvFrame';_v.id='mvFrame';_v.src=cur.mp4;_v.poster='https://i.ytimg.com/vi/'+cur.id+'/hqdefault.jpg';
@@ -6553,14 +6570,16 @@ function playMovie(id,ep){
   _v.addEventListener('pause',()=>setPlayIco(false));
   _v.addEventListener('ended',()=>setPlayIco(false));
   _v.addEventListener('error',()=>{toast('ចាក់មិនបាន សាកម្តងទៀត')});
-  const _trySound=()=>{try{_v.volume=+$('mvVol').value/100;_v.muted=false;setMuteIco(false)}catch(e){}setTimeout(()=>{if(_v.paused&&!_v.ended){_v.muted=true;setMuteIco(true);_v.play().catch(()=>{})}},700)};
-  _v.play().then(()=>setTimeout(_trySound,500)).catch(()=>{});
+  _v.play().catch(()=>{setTimeout(()=>{if(_gen===mvGen)_v.play().catch(()=>{})},600)}); /* muted autoplay only: auto-unmute paused it on iPhone. Tap speaker = sound. */
  }else{
-  /* Series/other: YouTube muted autoplay + controls=0, MovChat custom controls only, branding hidden as embed allows */
-  const _q='autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&cc_load_policy=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);
-  const _src=cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+cur.pl+'&index='+(curEp-1)+'&'+_q):('https://www.youtube-nocookie.com/embed/'+cur.id+'?'+_q);
-  const _fr=document.createElement('iframe');_fr.className='mvFrame';_fr.id='mvFrame';_fr.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';_fr.allowFullscreen=true;_fr.setAttribute('referrerpolicy','strict-origin-when-cross-origin');_fr.src=_src;$('mvFrame').replaceWith(_fr);
-  loadYT();
+  /* Tap episode = autoplay immediately, never stop: YT API player created
+     fresh, loadPlaylist/loadVideoById muted autoplay. NO auto-unmute
+     (iPhone pauses the video when unmuted without a tap = Oun stop).
+     Sound = tap speaker button. Fallback plain iframe if API slow. */
+  const _div=document.createElement('div');_div.className='mvFrame';_div.id='mvFrame';$('mvFrame').replaceWith(_div);
+  const _cur=cur,_ep=curEp;
+  loadYT(()=>{if(_gen!==mvGen)return;makeYT(_cur,_ep,_gen)});
+  setTimeout(()=>{if(_gen!==mvGen||ytReady)return;const _q='autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1';const _src=_cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+_cur.pl+'&index='+(_ep-1)+'&'+_q):('https://www.youtube-nocookie.com/embed/'+_cur.id+'?'+_q);const _fr=document.createElement('iframe');_fr.className='mvFrame';_fr.id='mvFrame';_fr.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';_fr.allowFullscreen=true;_fr.setAttribute('referrerpolicy','strict-origin-when-cross-origin');_fr.src=_src;const _old=$('mvFrame');if(_old)_old.replaceWith(_fr)},5000);
  }
  $('mvPlayer').classList.remove('hide');
  if(!ep)$('mvPlayer').querySelector('.mvPBody').scrollTop=0;
@@ -6568,15 +6587,28 @@ function playMovie(id,ep){
  $('mvRelated').innerHTML=MV.filter(m=>m.id!==cur.id&&(m.c.some(c=>cur.c.includes(c)))).slice(0,4).map(card).join('');
 }
 function fmtT(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
-function loadYT(){if(window.YT&&YT.Player){makeYT();return}if(document.getElementById('ytApi'))return;const sc=document.createElement('script');sc.id='ytApi';sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);window.onYouTubeIframeAPIReady=makeYT}
-function makeYT(){if(ytP)return;try{ytP=new YT.Player('mvFrame',{events:{onReady:e=>{ytReady=true;try{e.target.mute();e.target.playVideo()}catch(_){} },onStateChange:e=>{ setPlayIco(e.data===1);if(e.data===1&&ytP&&ytP.isMuted&&ytP.isMuted()&&!ytP._sndTried){ytP._sndTried=1;setTimeout(()=>{try{ytP.setVolume(+$('mvVol').value);ytP.unMute();setMuteIco(false)}catch(_){}},600)}if(e.data===0&&cur&&cur.pl&&curEp<cur.eps)playMovie(cur.id,curEp+1); }}})}catch(e){}
- clearInterval(ytTimer);ytTimer=setInterval(()=>{if(!ytReady||!ytP||!ytP.getDuration)return;try{const d=ytP.getDuration(),t=ytP.getCurrentTime();if(d>0){$('mvSeek').value=Math.round(t/d*1000);$('mvTime').textContent=fmtT(t)+' / '+fmtT(d)}}catch(e){}},500)}
-function closePlayer(){clearInterval(ytTimer);try{if(ytP&&ytP.stopVideo)ytP.stopVideo()}catch(e){}ytP=null;ytReady=false;const _f=$('mvFrame');if(_f){if(_f.tagName==='VIDEO'){try{_f.pause();_f.removeAttribute('src');_f.load()}catch(e){}}else _f.src='about:blank'}mvVid=null;$('mvPlayer').classList.add('hide');cur=null}
+function loadYT(cb){if(window.YT&&YT.Player){cb();return}window._mvYtCbs=window._mvYtCbs||[];window._mvYtCbs.push(cb);if(document.getElementById('ytApi'))return;const sc=document.createElement('script');sc.id='ytApi';sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);window.onYouTubeIframeAPIReady=()=>{(window._mvYtCbs||[]).splice(0).forEach(f=>{try{f()}catch(e){}})}}
+function makeYT(_cur,_ep,_gen){
+ if(_gen!==mvGen||ytP)return;
+ try{ytP=new YT.Player('mvFrame',{host:'https://www.youtube-nocookie.com',playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1,cc_load_policy:0},events:{
+  onReady:e=>{if(_gen!==mvGen)return;ytReady=true;try{e.target.mute();if(_cur.pl)e.target.loadPlaylist({list:_cur.pl,listType:'playlist',index:_ep-1});else e.target.loadVideoById(_cur.id);e.target.playVideo()}catch(_){} },
+  onStateChange:e=>{if(_gen!==mvGen)return;
+   if(e.data===1)setPlayIco(true);else if(e.data===2)setPlayIco(false);
+   if(e.data===0&&cur&&cur.pl){let _idx=-1;try{_idx=ytP.getPlaylistIndex()}catch(_){ }
+    if(_idx>=curEp){curEp=_idx+1;$('mvPTitle').textContent=cur.t+' · ភាគ '+curEp;renderEps()} /* playlist already auto-advanced: do not recreate/stop */
+    else if(curEp<cur.eps)playMovie(cur.id,curEp+1); /* next episode auto */
+   }
+  },
+  onError:e=>{if(_gen===mvGen)toast('ចាក់ភាគនេះមិនបាន ('+e.data+') — សាកភាគផ្សេង ឬពិនិត្យ Internet')}
+ }})}catch(e){}
+ clearInterval(ytTimer);ytTimer=setInterval(()=>{if(_gen!==mvGen||!ytReady||!ytP||!ytP.getDuration)return;try{const d=ytP.getDuration(),t=ytP.getCurrentTime();if(d>0){$('mvSeek').value=Math.round(t/d*1000);$('mvTime').textContent=fmtT(t)+' / '+fmtT(d)}if(cur&&cur.pl&&ytP.getPlaylistIndex){const _i=ytP.getPlaylistIndex();if(_i>=0&&_i+1!==curEp&&_i<cur.eps){curEp=_i+1;$('mvPTitle').textContent=cur.t+' · ភាគ '+curEp;renderEps()}}}catch(e){}},500);
+}
+function closePlayer(){mvGen++;clearInterval(ytTimer);try{if(ytP&&ytP.destroy)ytP.destroy();else if(ytP&&ytP.stopVideo)ytP.stopVideo()}catch(e){}ytP=null;ytReady=false;const _f=$('mvFrame');if(_f){if(_f.tagName==='VIDEO'){try{_f.pause();_f.removeAttribute('src');_f.load()}catch(e){}}else _f.src='about:blank'}mvVid=null;$('mvPlayer').classList.add('hide');cur=null}
 function paintFav(){const on=cur&&favs().includes(cur.id);$('mvFavBtn').innerHTML=(on?ICO.heartFill:ICO.heart)+(on?'ចូលចិត្តហើយ':'ចូលចិត្ត');$('mvFavBtn').classList.toggle('on',!!on)}
 $('moviesHomeBtn').onclick=openMovies;
 const mp=$('moviesProfileBtn');if(mp)mp.onclick=openMovies;
 $('moviesClose').onclick=closeMovies;
-$('mvPClose').onclick=closePlayer;
+$('mvPClose').onclick=closePlayer;window._mvClosePlayer=closePlayer;
 $('mvSearch').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();renderGrid()});
 $('mvCats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;renderCats();renderGrid()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b&&(!$('moviesView').classList.contains('hide')))playMovie(b.dataset.mv)});
