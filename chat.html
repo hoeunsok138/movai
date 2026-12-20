@@ -1559,7 +1559,7 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 #lvStage.lvTiles.c5,#lvStage.lvTiles.c6{grid-template-columns:repeat(3,minmax(0,1fr))}
 #lvStage.lvTiles.c7,#lvStage.lvTiles.c8{grid-template-columns:repeat(4,minmax(0,1fr))}
 .lvTile{position:relative;aspect-ratio:1/1;border-radius:16px;overflow:hidden;background:radial-gradient(90% 90% at 50% 0%,#4c1d95,#170736);border:1.5px solid rgba(240,171,252,.55);min-width:0}
-.lvTile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;background:#170736;filter:brightness(1.12) contrast(1.06) saturate(1.08)}
+.lvTile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;background:transparent;opacity:0;transition:opacity .25s;filter:brightness(1.12) contrast(1.06) saturate(1.08)}
 .lvTile .tileAv{position:absolute;inset:0;display:grid;place-items:center;padding:12%}
 .lvTile .tileAv .avwrap{width:62%;height:auto;aspect-ratio:1/1}
 .lvTile .tileName{position:absolute;left:5px;right:5px;bottom:5px;display:flex;align-items:center;gap:4px;justify-content:center;background:rgba(10,2,32,.72);border:1px solid rgba(253,230,138,.55);border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:3}
@@ -1568,7 +1568,7 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 .lvTile .tileMode{position:absolute;top:5px;left:5px;background:rgba(10,2,32,.72);border-radius:999px;padding:2px 7px;font-size:9.5px;font-weight:900;z-index:3}
 /* Oun: video playing = face full square, frame/avatar overlay gone, small nameplate only */
 .lvTile.hasVideo .tileAv,.lvTile.hasVideo .tileMode{display:none!important}
-.lvTile.hasVideo video{z-index:2}
+.lvTile.hasVideo video{z-index:2;opacity:1}
 .lvTile .tileName{left:50%!important;right:auto!important;transform:translateX(-50%);max-width:calc(100% - 10px);bottom:4px!important;padding:1px 7px!important;font-size:9.5px!important}
 .lvTile .tileName .lvBadge,.lvTile .tileName .liveBadge{display:none!important}
 .lvSeat.hasVideo button.ring{border-radius:12px!important;background:none!important;box-shadow:none!important;animation:none!important;padding:0!important;overflow:hidden!important}
@@ -5167,22 +5167,36 @@ function lvRenderStage(){
 function lvMarkVideo(v,host){
   if(!v||!host)return;
   v._lvHost=host;
-  const upd=()=>{const h=v._lvHost;if(h)h.classList.toggle('hasVideo',!!(v.videoWidth>0&&!v.paused&&!v.ended))};
-  if(!v._lvMarkBound){v._lvMarkBound=true;['playing','canplay','loadeddata','pause','emptied','ended'].forEach(ev=>v.addEventListener(ev,upd))}
+  const upd=()=>{const h=v._lvHost;if(h)h.classList.toggle('hasVideo',!!(v.videoWidth>0&&v.readyState>=2&&!v.ended))};
+  if(!v._lvMarkBound){v._lvMarkBound=true;['playing','canplay','loadeddata','loadedmetadata','timeupdate','pause','emptied','ended'].forEach(ev=>v.addEventListener(ev,upd))}
   upd();
 }
+function lvPlayVideo(v){
+  if(!v)return;
+  /* iPhone: muted+playsInline MUST be set before play/srcObject or the
+     element stays paused black forever (Oun screenshot 2026-12-20) */
+  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('autoplay','');
+  if(v.paused){const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{setTimeout(()=>{if(v.paused&&v.isConnected){const p2=v.play&&v.play();if(p2&&p2.catch)p2.catch(()=>{})}},600)})}
+  /* watchdog: attached but no frames for 4s = reset srcObject once, replay */
+  if(v.videoWidth===0&&v.readyState<2&&v.srcObject&&Date.now()-(v._lvRetryAt||0)>4000&&v._lvBornAt&&Date.now()-v._lvBornAt>4000){
+    v._lvRetryAt=Date.now();const so=v.srcObject;try{v.srcObject=null;v.srcObject=so}catch(e){}
+    const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{});
+  }
+  if(!v._lvBornAt)v._lvBornAt=Date.now();
+}
 function lvAttachVideos(){
+  /* ONE video element per person (the square tile). A second seat <video>
+     on the same track makes iPhone render BOTH black. Seat = avatar. */
   document.querySelectorAll('[data-lvvid]').forEach(slot=>{
-    const uid=slot.dataset.lvvid,m=lvSeatMember(uid),seat=slot.closest('.lvSeat');
-    const v=(m&&m.media==='video'&&m.cam)?lvVideoEl(uid,'seat'):null;
-    if(v){if(v.parentElement!==slot)slot.appendChild(v);v.muted=true;v.playsInline=true;lvMarkVideo(v,seat);const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
-    else{slot.querySelectorAll('video').forEach(x=>x.remove());if(seat)seat.classList.remove('hasVideo')}
+    const seat=slot.closest('.lvSeat');
+    slot.querySelectorAll('video').forEach(x=>x.remove());if(seat)seat.classList.remove('hasVideo');
   });
   document.querySelectorAll('[data-lvtile]').forEach(slot=>{
     const uid=slot.dataset.lvtile,m=lvSeatMember(uid),wrap=slot.parentElement;
     if(!m||m.media!=='video'||!m.cam){if(wrap){wrap.querySelectorAll(':scope>video').forEach(x=>x.remove());wrap.classList.remove('hasVideo')}return}
     const v=(LV.sfuVideoEls&&LV.sfuVideoEls[uid])||lvVideoEl(uid,'tile');
-    if(v&&wrap){if(v.parentElement!==wrap)wrap.appendChild(v);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');lvMarkVideo(v,wrap);const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    if(v&&wrap){if(v.parentElement!==wrap)wrap.appendChild(v);lvMarkVideo(v,wrap);lvPlayVideo(v)}
     else if(wrap)wrap.classList.remove('hasVideo');
   });
 }
@@ -5327,19 +5341,48 @@ async function lvSfuStart(){
         if(!LV.sfuStreams[uid])LV.sfuStreams[uid]=new MediaStream();
         LV.sfuStreams[uid].getVideoTracks().forEach(x=>LV.sfuStreams[uid].removeTrack(x));
         LV.sfuStreams[uid].addTrack(track.mediaStreamTrack);
-        const el=track.attach();el.muted=true;el.playsInline=true;el.setAttribute('playsinline','');el.autoplay=true;
-        LV.sfuVideoEls=LV.sfuVideoEls||{};LV.sfuVideoEls[uid]=el;
+        /* own element, muted BEFORE srcObject: track.attach() sets srcObject
+           first, iPhone then refuses play = black tile */
+        LV.sfuVideoEls=LV.sfuVideoEls||{};
+        let el=LV.sfuVideoEls[uid];
+        if(!el){el=document.createElement('video');LV.sfuVideoEls[uid]=el}
+        el.muted=true;el.defaultMuted=true;el.playsInline=true;el.autoplay=true;
+        el.setAttribute('muted','');el.setAttribute('playsinline','');el.setAttribute('autoplay','');
+        el._lvBornAt=Date.now();el._lvRetryAt=0;
+        if(el.srcObject!==LV.sfuStreams[uid])el.srcObject=LV.sfuStreams[uid];
         track.mediaStreamTrack.onunmute=()=>{LV.seatSig='';lvRender();lvAttachVideos()};
         LV.seatSig='';lvRender();lvAttachVideos();
-        el.play&&el.play().catch(()=>{});
+        lvPlayVideo(el);
       }
       lvVoiceUI();
     });
     room.on(LK.RoomEvent.TrackPublished,(pub)=>{try{pub.setSubscribed(true)}catch(e){}});
-    room.on(LK.RoomEvent.TrackUnsubscribed,(track)=>{try{track.detach().forEach(el=>el.remove())}catch(e){}});
+    room.on(LK.RoomEvent.TrackUnsubscribed,(track,pub,participant)=>{
+      try{track.detach().forEach(el=>el.remove())}catch(e){}
+      if(track.kind==='video'&&participant){const uid=participant.identity;
+        if(LV.sfuVideoEls&&LV.sfuVideoEls[uid]){try{LV.sfuVideoEls[uid].pause();LV.sfuVideoEls[uid].srcObject=null;LV.sfuVideoEls[uid].remove()}catch(e){}delete LV.sfuVideoEls[uid]}
+        if(LV.sfuStreams)delete LV.sfuStreams[uid];
+        LV.seatSig='';lvRender()}
+    });
     room.on(LK.RoomEvent.Disconnected,()=>{LV.sfuOn=false;lvSfu.room=null;lvSfu.published={};
       if(LV.room){lvSyncPeers();lvRelayTick();lvVoiceUI()}});
     lvSfu.canPublish=!!r.canPublish;await room.connect(r.url,r.token);
+    /* tracks subscribed before handler/render ready: attach existing now */
+    try{room.remoteParticipants.forEach(part=>{part.trackPublications.forEach(pub=>{
+      try{pub.setSubscribed(true)}catch(e){}
+      if(pub.track&&pub.isSubscribed&&pub.kind==='video'){
+        const uid=part.identity;
+        if(!LV.sfuStreams[uid])LV.sfuStreams[uid]=new MediaStream();
+        LV.sfuStreams[uid].getVideoTracks().forEach(x=>LV.sfuStreams[uid].removeTrack(x));
+        LV.sfuStreams[uid].addTrack(pub.track.mediaStreamTrack);
+        LV.sfuVideoEls=LV.sfuVideoEls||{};let el=LV.sfuVideoEls[uid];
+        if(!el){el=document.createElement('video');LV.sfuVideoEls[uid]=el}
+        el.muted=true;el.defaultMuted=true;el.playsInline=true;el.autoplay=true;
+        el.setAttribute('muted','');el.setAttribute('playsinline','');
+        el._lvBornAt=Date.now();
+        if(el.srcObject!==LV.sfuStreams[uid])el.srcObject=LV.sfuStreams[uid];
+        lvPlayVideo(el);
+      }})});LV.seatSig='';lvRender();lvAttachVideos()}catch(e){}
     LV.sfuOn=true;lvRelayStop();
     /* stop mesh peers: SFU only, no double audio */
     Object.values(LV.peers).forEach(p=>{try{p.pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}});
@@ -5369,8 +5412,8 @@ async function lvSfuPublishSync(){
           const LK=window.LivekitClient;
           const opts={name:track.kind,source:track.kind==='audio'?LK.Track.Source.Microphone:LK.Track.Source.Camera};
           if(track.kind==='video'){opts.simulcast=false;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:700000,maxFramerate:24}}
-          try{await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id}
-          catch(e1){try{delete opts.videoCodec;await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id}catch(e2){/* retry next tick, never mark failed as published */}}
+          track.enabled=want;try{const _np=await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id;if(_np&&_np.isMuted){try{await _np.unmute()}catch(e){}}track.enabled=want}
+          catch(e1){try{delete opts.videoCodec;track.enabled=want;const _np2=await room.localParticipant.publishTrack(track,opts);lvSfu.published[track.kind]=track.id;if(_np2&&_np2.isMuted){try{await _np2.unmute()}catch(e){}}}catch(e2){/* retry next tick, never mark failed as published */}}
         }
       }
       lvAttachVideos();
@@ -5383,7 +5426,7 @@ async function lvSfuPublishSync(){
   }catch(e){}
 }
 function lvSfuStop(){
-  clearInterval(lvSfu.timer);lvSfu.timer=null;lvSfu.published={};LV.sfuOn=false;LV.sfuStreams={};
+  clearInterval(lvSfu.timer);lvSfu.timer=null;lvSfu.published={};LV.sfuOn=false;LV.sfuStreams={};if(LV.sfuVideoEls){Object.values(LV.sfuVideoEls).forEach(el=>{try{el.pause();el.srcObject=null;el.remove()}catch(e){}});LV.sfuVideoEls={}}
   if(lvSfu.room){try{lvSfu.room.disconnect(false)}catch(e){try{lvSfu.room.disconnect()}catch(e2){}}lvSfu.room=null} /* false = keep Mic/Camera tracks alive */
 }
 
