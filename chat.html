@@ -5262,9 +5262,12 @@ function lvEnterRoom(r){
   try{lvRender()}catch(e){toast('បង្ហាញ Live មានបញ្ហា៖ '+((e&&e.message)||e),8000)}
   try{lvEnsureStream()}catch(e){LV.micError=(e&&e.name)||'MicError';toast('បើក Mic/Camera មិនបាន ('+LV.micError+') — នៅក្នងបន្ទប់ដដែល ចុច 🎤 សាកម្តងទៀត',8000)}
   try{lvSyncPeers()}catch(e){}
-  lvSfuStart();clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},700);lvPoll(); /* heat: live poll 3s */
+  lvSfuStart();clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1100);lvPoll(); /* heat: live poll 3s */
 }
 async function lvPoll(){
+  if(!LV.room||!auth||LV.pollBusy)return;LV.pollBusy=true;try{await lvPollInner()}finally{LV.pollBusy=false}
+}
+async function lvPollInner(){
   if(!LV.room||!auth)return;
   try{const r=await api('/api/movchat/live/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&roomId='+encodeURIComponent(LV.room.id)+'&since='+LV.seq+'&_='+Date.now(),null,8000);
   if(!r.ok){if(r.ended){LV.endedCount=(LV.endedCount||0)+1;if(LV.endedCount>=3){toast('បន្ទប់ Live ចប់ហើយ');lvCleanup();lvShowLobby();lvLoadList()}else setTimeout(lvPoll,600)}return}LV.endedCount=0;
@@ -5280,7 +5283,7 @@ function lvEntranceCheck(r){
   r.members.forEach(m=>{
     if(!LV.knownMembers.has(m.id)){
       LV.knownMembers.add(m.id);
-      if(m.avatarFrame&&(!auth||m.id!==auth.id)&&LV.enterQueue.length<4)LV.enterQueue.push(m);
+      if(!m.bot&&m.avatarFrame&&(!auth||m.id!==auth.id)&&LV.enterQueue.length<3)LV.enterQueue.push(m);
     }
   });
   lvEntranceNext();
@@ -5304,21 +5307,24 @@ function lvRender(){
   lvCoinsUI();lvYtApply(r.yt);lvMusicApply(r.music);
   /* PK bar */
   const pk=r.pk,pkEl=$('lvPk');
+  const pkSig=pk?JSON.stringify([pk.active,pk.scoreA,pk.scoreB,pk.endsAt,pk.nameA,pk.nameB,pk.active?Math.ceil((pk.endsAt-nowMs())/1000):0]):'';
   if(pk&&(pk.active||pk.scoreA||pk.scoreB)){
+    if(pkSig===LV.pkSig&&pkEl.innerHTML){/* unchanged: skip DOM rebuild */}
+    else{LV.pkSig=pkSig;
     const tot=Math.max(1,pk.scoreA+pk.scoreB),pa=Math.round(pk.scoreA/tot*100);
     const left=pk.active?Math.max(0,Math.ceil((pk.endsAt-nowMs())/1000)):0;
     pkEl.classList.remove('hide');
-    pkEl.innerHTML='<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;margin-bottom:3px"><span>⚔️ '+esc(pk.nameA)+' · '+pk.scoreA+'</span><span>'+(pk.active?'⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🏆 ចប់')+'</span><span>'+pk.scoreB+' · '+esc(pk.nameB)+'</span></div><div class="lvPkBar"><div class="a" style="width:'+pa+'%">'+pa+'%</div><div class="b">'+(100-pa)+'%</div></div>';
-  }else pkEl.classList.add('hide');
+    pkEl.innerHTML='<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;margin-bottom:3px"><span>⚔️ '+esc(pk.nameA)+' · '+pk.scoreA+'</span><span>'+(pk.active?'⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🏆 ចប់')+'</span><span>'+pk.scoreB+' · '+esc(pk.nameB)+'</span></div><div class="lvPkBar"><div class="a" style="width:'+pa+'%">'+pa+'%</div><div class="b">'+(100-pa)+'%</div></div>';}
+  }else{LV.pkSig='';pkEl.classList.add('hide')}
   /* seats (rebuild only when occupancy/mic/cam changes; keep video nodes) */
   const sig=r.seats.map(s=>{const m=r.members.find(x=>x.id===s);return s?(s+':'+(m&&m.mic?1:0)+(m&&m.cam?1:0)+(m&&m.media==='video'?'v':'a')):'-'}).join('|')+'#'+(me?me.seat:-9);
-  const audSig=r.members.map(m=>m.id+':'+(m.avatarFrame||'')+':'+(m.level||1)).join('|');if(audSig!==LV.audSig){LV.audSig=audSig;$('lvAudience').innerHTML=r.members.map(m=>'<div class="aud'+(m.avatarFrame?' framed':'')+'">'+avHTML(m)+'<div>'+esc(m.name)+(m.bot?'<span class="botBadge">🤖BOT</span>':liveBadge(m))+'</div><div>Lv.'+(m.level||1)+'</div></div>').join('')}
-  if(sig!==LV.seatSig){LV.seatSig=sig;lvRenderSeats();lvRenderStage()}else lvAttachVideos();
+  if(LV.audSig!=='off'){LV.audSig='off';const _aud=$('lvAudience');if(_aud)_aud.innerHTML=''} /* viewers top only (Bigo): no heavy bottom row */
+  if(sig!==LV.seatSig){LV.seatSig=sig;LV.attachAt=Date.now();lvRenderSeats();lvRenderStage()}else if(Date.now()-(LV.attachAt||0)>1800){LV.attachAt=Date.now();lvAttachVideos()}
   $('lvReqBox').innerHTML=''; /* seat = join immediately, no host approval (Oun rule) */
   /* chat */
   const csig=r.chat.length+'|'+(r.chat.length?r.chat[r.chat.length-1].id:'');
   if(csig!==LV.chatSig){LV.chatSig=csig;const c=$('lvChat');
-    c.innerHTML=r.chat.map(m=>m.sys?'<div class="lvMsg sys">'+esc(m.text)+'</div>':'<div class="lvMsg"><b>'+esc(m.name)+(m.bot?'<span class="botBadge">🤖 BOT</span>':'')+':</b> '+esc(m.text)+'</div>').join('');
+    c.innerHTML=r.chat.slice(-40).map(m=>m.sys?'<div class="lvMsg sys">'+esc(m.text)+'</div>':'<div class="lvMsg"><b>'+esc(m.name)+(m.bot?'<span class="botBadge">🤖 BOT</span>':'')+':</b> '+esc(m.text)+'</div>').join('');
     c.scrollTop=c.scrollHeight;const last=r.chat[r.chat.length-1];if(last&&last.sys&&/ផ្ញើ/.test(last.text)&&LV.lastGiftChat!==last.id){LV.lastGiftChat=last.id;const ic=(last.text.match(/^[\u{1F300}-\u{1FAFF}❤️⭐👑🚀🏰🌹]/u)||['🎁'])[0];lvBurst(innerWidth/2,innerHeight*0.42,ic+' 🎁')}}
   /* controls */
   const seated=lvSeated();
@@ -5971,7 +5977,7 @@ function lvMicMeterStart(){
   try{
     lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{});
-    const an=lvMeterCtx.createAnalyser();an.fftSize=512;
+    const an=lvMeterCtx.createAnalyser();an.fftSize=256;
     lvMeterSrc=lvMeterCtx.createMediaStreamSource(LV.stream);lvMeterSrc.connect(an);
     const buf=new Uint8Array(an.frequencyBinCount);
     lvMeterTimer=setInterval(()=>{
@@ -5980,7 +5986,7 @@ function lvMicMeterStart(){
       an.getByteTimeDomainData(buf);let peak=0;
       for(let i=0;i<buf.length;i++)peak=Math.max(peak,Math.abs(buf[i]-128)/128);
       bar.style.width=Math.min(100,Math.round(peak*260))+'%';
-    },120);
+    },250);
   }catch(e){}
 }
 function lvHearUnlock(){
@@ -6145,7 +6151,7 @@ async function lvSendChat(){const t=$('lvChatInp').value.trim();if(!t)return;$('
 $('lvSend').onclick=lvSendChat;
 $('lvChatInp').addEventListener('keydown',e=>{if(e.key==='Enter')lvSendChat()});
 function lvBurst(x,y,txt){const h=document.createElement('div');h.className='lvBurst';h.innerHTML=txt;h.style.left=x+'px';h.style.top=y+'px';$('liveView').appendChild(h);setTimeout(()=>h.remove(),1200);
-  for(let i=0;i<(window.HEAT_ON?1:5);i++){if(window.HEAT_ON&&document.querySelectorAll('.lvBurst').length>6)break;const s=document.createElement('div');s.className='lvBurst';s.textContent='❤️';s.style.fontSize=(16+Math.random()*16)+'px';s.style.left=(x+(Math.random()*90-45))+'px';s.style.top=(y+(Math.random()*40-20))+'px';$('liveView').appendChild(s);setTimeout(()=>s.remove(),1200)}}
+  for(let i=0;i<(window.HEAT_ON?1:3);i++){if(document.querySelectorAll('.lvBurst').length>8)break;const s=document.createElement('div');s.className='lvBurst';s.textContent='❤️';s.style.fontSize=(16+Math.random()*16)+'px';s.style.left=(x+(Math.random()*90-45))+'px';s.style.top=(y+(Math.random()*40-20))+'px';$('liveView').appendChild(s);setTimeout(()=>s.remove(),1200)}}
 async function lvSendHeart(x,y){
   if(!LV.room||Date.now()-LV.lastHeartAt<250)return;LV.lastHeartAt=Date.now();
   lvBurst(x||innerWidth-50,y||innerHeight-140,'❤️');
@@ -7330,5 +7336,36 @@ document.addEventListener('click',async e=>{
 $('mvFavBtn').onclick=()=>{if(!cur)return;let f=favs();f=f.includes(cur.id)?f.filter(x=>x!==cur.id):f.concat(cur.id);try{localStorage.setItem('movchat-mv-favs',JSON.stringify(f))}catch(e){}paintFav();renderGrid()};
 })();
 </script>
+
+<style>/* Live stable clean Bigo layout (Oun crash/overlap 2026-12-20):
+   tiles FIT inside stage (no overflow over seats), viewers top only,
+   seats compact, no frame glow animation in Live = light, no exit. */
+#liveView .lvAudience{display:none!important}
+#lvStage.lvTiles{overflow:hidden!important;flex:none;margin:4px 10px 0;gap:6px;grid-auto-rows:minmax(0,1fr);align-content:stretch}
+#lvStage.lvTiles.c1{height:clamp(190px,38dvh,310px);max-height:38dvh}
+#lvStage.lvTiles.c2{height:clamp(150px,30dvh,240px);max-height:30dvh}
+#lvStage.lvTiles.c3,#lvStage.lvTiles.c4{height:clamp(210px,36dvh,320px);max-height:36dvh;grid-template-rows:repeat(2,minmax(0,1fr))}
+#lvStage.lvTiles.c5,#lvStage.lvTiles.c6{height:clamp(200px,34dvh,300px);max-height:34dvh;grid-template-rows:repeat(2,minmax(0,1fr))}
+#lvStage.lvTiles.c7,#lvStage.lvTiles.c8{height:clamp(190px,32dvh,280px);max-height:32dvh;grid-template-rows:repeat(2,minmax(0,1fr))}
+#lvStage.lvTiles .lvTile{aspect-ratio:auto!important;height:100%;min-height:0;overflow:hidden}
+#lvStage.lvTiles .tileAv{padding:7%}
+#lvStage.lvTiles .tileAv .avwrap{width:min(60%,118px)}
+#liveView .frameImgWrap{inset:-24%!important;width:148%!important;height:148%!important}
+#liveView .frameOrn{inset:-24%!important;width:148%!important;height:148%!important}
+#liveView .avwrap,#liveView .lvSeat .ring{animation:none!important;box-shadow:0 2px 10px rgba(0,0,0,.35)!important}
+#lvSeats{padding:10px 10px 2px!important;gap:8px 5px!important;flex:none}
+#lvSeats .lvSeat .ring{width:42px!important;height:42px!important}
+#lvSeats .lvSeat .nm{margin-top:5px!important;font-size:10px!important}
+#lvSeats .lvSeat .tag{font-size:9px!important;margin-top:1px}
+#lvRoom .lvChat{flex:1 1 auto;min-height:36px}
+#lvEntrance{position:relative;z-index:6;flex:none}
+#lvEntrance:empty{display:none}
+@media(max-height:700px){
+ #lvStage.lvTiles.c1{height:clamp(160px,34dvh,240px)}
+ #lvStage.lvTiles.c3,#lvStage.lvTiles.c4{height:clamp(180px,33dvh,250px)}
+ #lvSeats .lvSeat .ring{width:38px!important;height:38px!important}
+ #lvSeats{padding-top:8px!important;gap:6px 4px!important}
+}
+</style>
 </body>
 </html>
