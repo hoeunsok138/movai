@@ -1524,6 +1524,21 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 #lvTopViewers .tvN{font-size:10.5px}
 @media(max-width:380px){.lvEnter{max-width:84vw;padding-left:20px!important;gap:15px}.lvEnter .en{max-width:38vw}#lvTopViewers .tvAvs{gap:6px}}
 </style>
+<style>/* Live seats tidy equal grid + clear mic (Oun 2026-12-20):
+   seat 11 offset right, nameplates overlapping. 12 seats = 6x2 equal
+   minmax(0,1fr), nameplate fits its cell, ellipsis, never overlaps. */
+.lvSeats{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:14px 4px!important;padding:18px 10px 6px!important;box-sizing:border-box;width:100%}
+.lvSeat{min-width:0!important;max-width:100%;text-align:center}
+.lvSeat .ring{display:block;margin:0 auto!important}
+.lvSeat .nm{display:block;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8.5px;margin:8px auto 0;padding:1px 4px!important}
+.lvSeat .nm .lvBadge,.lvSeat .nm .liveBadge{display:none!important}
+.lvSeat .tag{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:7.5px;margin-top:2px}
+.lvSeat .frameBadge{max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvSeat .micOn{position:absolute;right:-3px;bottom:-3px;background:#16a34a;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;font-size:8px;border:2px solid #1c0a3d;z-index:3}
+#lvMicBtn.on{background:#16a34a!important;color:#fff!important;box-shadow:0 0 0 2px #86efac,0 4px 14px rgba(22,163,74,.6)}
+#lvMicBtn.off{background:#dc2626!important;color:#fff!important;box-shadow:0 0 0 2px #fca5a5}
+@media(max-width:380px){.lvSeats{gap:12px 3px!important;padding:16px 8px 5px!important}}
+</style>
 </head>
 <body>
 <header><div class="hbar">
@@ -3231,12 +3246,18 @@ $('msgs').addEventListener('click',async e=>{
     return;
   }
   if(voiceAudio){voiceAudio.pause();if(voiceBtn){voiceBtn.innerHTML=playSVG;voiceBtn.classList.remove('playing');const ob=voiceBtn.closest('.msg');const ov=ob?ob.querySelector('.voice'):voiceBtn.closest('.voice');if(ov)ov.classList.remove('playing')}}
-  voiceAudio=new Audio(b.dataset.voice);voiceBtn=b;setBtn(true);
+  /* Android voice webm/opus cannot play on iPhone: try Cloudinary
+     f_mp3 transcode first, fall back to original on error. */
+  const _origUrl=b.dataset.voice;
+  const _mp3Url=/res\.cloudinary\.com\//.test(_origUrl)&&/\.(webm|ogg|opus|amr|3gp)(\?|$)/i.test(_origUrl)?_origUrl.replace('/video/upload/','/video/upload/f_mp3/').replace('/raw/upload/','/video/upload/f_mp3/').replace(/\.(webm|ogg|opus|amr|3gp)(\?|$)/i,'.mp3$2'):_origUrl;
+  voiceAudio=new Audio(_mp3Url);voiceBtn=b;setBtn(true);
   const au=voiceAudio;
   au.ontimeupdate=()=>{if(voiceAudio!==au||!au.duration)return;const p=au.currentTime/au.duration;bars.forEach((bar,i)=>bar.classList.toggle('played',i/bars.length<=p));if(vdur){const r=Math.max(0,Math.ceil(au.duration-au.currentTime));vdur.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')}};
   au.onended=()=>{if(voiceAudio!==au)return;setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent='';voiceAudio=null;voiceBtn=null};
-  au.onerror=()=>{if(voiceAudio!==au)return;toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);voiceAudio=null;voiceBtn=null};
-  au.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);if(voiceAudio===au){voiceAudio=null;voiceBtn=null}});
+  let _triedOrig=false;
+  const _voiceFail=()=>{if(voiceAudio!==au)return;if(!_triedOrig&&_mp3Url!==_origUrl){_triedOrig=true;au.src=_origUrl;au.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);if(voiceAudio===au){voiceAudio=null;voiceBtn=null}});return}toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);voiceAudio=null;voiceBtn=null};
+  au.onerror=_voiceFail;
+  au.play().then(()=>markVoiceListened(b)).catch(_voiceFail);
 });
 let replyTarget=null;
 function setReply(m){replyTarget=m;const b=$('replyBar');if(!m){b.classList.add('hide');b.innerHTML='';return}b.classList.remove('hide');b.innerHTML='<span>↩</span><b>'+esc(m.text||m.name||({voice:'🎤 សំឡេង',image:'🖼️ រូបភាព',video:'🎬 វីដេអូ',music:'🎵 បទចម្រៀង',file:'📁 ឯកសារ',sticker:'Sticker'}[m.kind]||'សារ'))+'</b><button id="replyX" aria-label="បោះបង់ Reply">✕</button>';$('replyX').onclick=()=>setReply(null);msgInp.focus()}
@@ -4148,7 +4169,7 @@ function lvRender(){
   $('lvSeatBtn').textContent='🎤 ឡើងកៅអីភ្លាម';
   $('lvMicBtn').classList.toggle('hide',!seated);
   $('lvCamBtn').classList.toggle('hide',!seated||r.mode!=='video');
-  if(me){$('lvMicBtn').className='lvBtn'+(me.mic?' on':' off');$('lvMicBtn').textContent=me.mic?'🎤':'🔇';
+  if(me){$('lvMicBtn').className='lvBtn'+(me.mic?' on':' off');$('lvMicBtn').textContent=me.mic?'🎤':'🔇';$('lvMicBtn').title=me.mic?'Mic បើក — គេឮអ្នក':'Mic បិទ — ចុចបើក';$('lvMicBtn').setAttribute('aria-label',$('lvMicBtn').title);
     $('lvCamBtn').className='lvBtn'+(me.cam?' on':' off');$('lvCamBtn').textContent=me.cam?'📹':'🚫'}
   $('lvPkBtn').classList.toggle('hide',!lvIsHost());
   $('lvPkBtn').textContent=(r.pk&&r.pk.active)?'⚔️ ឈប់ PK':'⚔️ PK';
@@ -4161,7 +4182,7 @@ function lvRenderSeats(){
   $('lvSeats').innerHTML=r.seats.map((uid,i)=>{
     if(!uid)return '<div class="lvSeat empty"><button class="ring" data-lvseat="'+i+'" style="border:0;background:rgba(255,255,255,.18);cursor:pointer"><span class="inner"><span class="plusB">+</span></span></button><div class="nm" style="opacity:.7">'+(i+1)+'</div></div>';
     const m=lvSeatMember(uid)||{name:'MovChat',avatar:''};
-    return '<div class="lvSeat'+(m.avatarFrame?' framed':'')+'"><button class="ring'+(m.avatarFrame?' frame-'+esc(m.avatarFrame):'')+'" data-lvperson="'+esc(uid)+'" style="border:0;cursor:pointer;padding:2px"><span class="inner" data-lvvid="'+esc(uid)+'">'+avHTML(m)+'</span>'+(m.mic?'':'<span class="micOff">🔇</span>')+'</button><div class="nm">'+esc(m.name)+(m.bot?'<span class="botBadge">🤖BOT</span>':liveBadge(m)+lvBadge(m))+'</div><div class="tag">'+(i===0?'👑 Host':(m.bot?'🤖 Lv.'+(m.level||1):'កៅអី '+i))+'</div></div>';
+    return '<div class="lvSeat'+(m.avatarFrame?' framed':'')+'"><button class="ring'+(m.avatarFrame?' frame-'+esc(m.avatarFrame):'')+'" data-lvperson="'+esc(uid)+'" style="border:0;cursor:pointer;padding:2px"><span class="inner" data-lvvid="'+esc(uid)+'">'+avHTML(m)+'</span>'+(m.mic?'<span class="micOn">🎤</span>':'<span class="micOff">🔇</span>')+'</button><div class="nm">'+esc(m.name)+(m.bot?'<span class="botBadge">🤖BOT</span>':liveBadge(m)+lvBadge(m))+'</div><div class="tag">'+(i===0?'👑 Host':(m.bot?'🤖 Lv.'+(m.level||1):'កៅអី '+i))+'</div></div>';
   }).join('');
   lvAttachVideos();
 }
@@ -4193,6 +4214,7 @@ function lvVideoEl(uid,stage){
 }
 /* ---- local mic/camera ---- */
 async function lvEnsureStream(){
+  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();if(me0&&me0.mic&&!LV.micAutoMuted&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'))lvReacquireMic();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const wantVideo=LV.room.mode==='video';
@@ -4219,12 +4241,22 @@ function lvSignal(to,type,data){api('/api/movchat/live/signal',{id:auth.id,token
 function lvPeer(uid){
   if(LV.peers[uid])return LV.peers[uid];
   const pc=new RTCPeerConnection(ICE);
-  const p={pc,stream:null,video:null,polite:auth.id>uid,makingOffer:false,ignoreOffer:false};
+  const p={pc,stream:null,video:null,audio:null,polite:auth.id>uid,makingOffer:false,ignoreOffer:false};
   LV.peers[uid]=p;
-  pc.ontrack=e=>{p.stream=e.streams[0]||new MediaStream([e.track]);LV.seatSig='';lvRender()};
+  /* Remote AUDIO must play even with camera off / audio-only Live:
+     before, audio only rode the seat <video>, and lvVideoEl returns
+     null when there is no video track -> seated people were never
+     heard (Oun: join ok, talking not heard). Dedicated hidden
+     <audio> per peer, unlocked on tap, muted only while music. */
+  pc.ontrack=e=>{p.stream=e.streams[0]||new MediaStream([e.track]);
+    if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.setAttribute('playsinline','');p.audio.style.display='none';document.body.appendChild(p.audio)}
+    if(p.audio.srcObject!==p.stream)p.audio.srcObject=p.stream;
+    p.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);p.audio.volume=1;
+    const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{});
+    LV.seatSig='';lvRender()};
   pc.onicecandidate=e=>{if(e.candidate)lvSignal(uid,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
   pc.onnegotiationneeded=async()=>{try{p.makingOffer=true;await pc.setLocalDescription();lvSignal(uid,'offer',pc.localDescription)}catch(e){}finally{p.makingOffer=false}};
-  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)&&LV.peers[uid]===p){try{pc.close()}catch(e){}delete LV.peers[uid]}};
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)&&LV.peers[uid]===p){try{pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}delete LV.peers[uid]}};
   return p;
 }
 function lvSyncPeers(){
@@ -4238,7 +4270,7 @@ function lvSyncPeers(){
   });
   Object.keys(LV.peers).forEach(uid=>{
     const stillMember=LV.room.members.some(m=>m.id===uid);
-    if(!stillMember||(!seated&&!publishers.includes(uid))){try{LV.peers[uid].pc.close()}catch(e){}delete LV.peers[uid]}
+    if(!stillMember||(!seated&&!publishers.includes(uid))){try{LV.peers[uid].pc.close()}catch(e){}const _pa=LV.peers[uid].audio;if(_pa){try{_pa.pause();_pa.srcObject=null;_pa.remove()}catch(e){}}delete LV.peers[uid]}
   });
 }
 async function lvOnSignal(sig){
@@ -4272,7 +4304,7 @@ $('lvClose').onclick=async()=>{
 };
 function lvCleanup(){
   clearInterval(LV.poll);LV.poll=null;
-  Object.values(LV.peers).forEach(p=>{try{p.pc.close()}catch(e){}});
+  Object.values(LV.peers).forEach(p=>{try{p.pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}});
   LV.peers={};lvStopStream();LV.room=null;LV.seatSig='';LV.chatSig='';LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;const _eb=$('lvEntrance');if(_eb)_eb.innerHTML='';
   $('lvGiftSheet').classList.add('hide');$('lvSeatSheet').classList.add('hide');$('lvMusicSheet').classList.add('hide');$('lvBotSheet').classList.add('hide');lvMusicStop();
 }
@@ -4305,7 +4337,7 @@ $('lvReqBox').addEventListener('click',async e=>{
 });
 $('lvMicBtn').onclick=async()=>{const me=lvMe();if(!me)return;const on=!me.mic;if(on&&LV.room&&LV.room.music&&LV.room.music.playing)lvMu.micOverride=true;if(on)LV.micAutoMuted=false;
   if(on)await lvReacquireMic();if(LV.stream)LV.stream.getAudioTracks().forEach(t=>t.enabled=on);
-  const r=await lvApi('mic',{on});if(r.ok){LV.room=r.room;lvRender()}};
+  const r=await lvApi('mic',{on});if(r.ok){LV.room=r.room;lvRender();toast(on?'🎤 Mic បើកហើយ — គេឮអ្នកនិយាយ':'🔇 Mic បិទហើយ')}else toast('ប្តូរ Mic មិនបាន សាកម្តងទៀត')};
 $('lvCamBtn').onclick=async()=>{const me=lvMe();if(!me)return;const on=!me.cam;
   if(LV.stream)LV.stream.getVideoTracks().forEach(t=>t.enabled=on);
   const r=await lvApi('cam',{on});if(r.ok){LV.room=r.room;LV.seatSig='';lvRender()}};
@@ -4324,6 +4356,7 @@ async function lvSendHeart(x,y){
 $('lvHeartBtn').onclick=e=>lvSendHeart(e.clientX,e.clientY);
 /* double-tap anywhere on Live screen = +1 heart to Host; buttons keep working */
 $('liveView').addEventListener('pointerdown',e=>{
+  Object.values(LV.peers||{}).forEach(pp=>{if(pp.audio&&pp.audio.paused&&!pp.audio.muted){const pr=pp.audio.play&&pp.audio.play();if(pr&&pr.catch)pr.catch(()=>{})}});
   if(!LV.room)return;
   if(e.target.closest('button,input,a,select,textarea,.lvSheet,.lvToolBar,.lvTop'))return;
   const now=Date.now(),dx=e.clientX-LV.lastTapX,dy=e.clientY-LV.lastTapY;
@@ -4547,7 +4580,7 @@ async function lvReacquireMic(){
 }
 function lvMusicMicGuard(playing){
   const me=LV.room?lvMe():null;
-  Object.values(LV.peers).forEach(p=>{if(p.video)p.video.muted=!!playing&&!lvMu.micOverride});
+  Object.values(LV.peers).forEach(p=>{if(p.video)p.video.muted=!!playing&&!lvMu.micOverride;if(p.audio){p.audio.muted=!!playing&&!lvMu.micOverride;if(!p.audio.muted){const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{})}}});
   if(playing&&lvSeated()&&!lvMu.micOverride&&!LV.micAutoMuted){
     LV.micAutoMuted=true;lvReleaseMic();
     if(me&&me.mic)lvApi('mic',{on:false}).then(r=>{if(r.ok&&LV.room){LV.room=r.room;lvRender()}}).catch(()=>{});
