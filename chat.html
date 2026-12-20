@@ -1958,7 +1958,7 @@ body.homeDark header{position:sticky;top:0;background:rgba(18,5,46,.98)!importan
 <input type="file" id="plusMusic" accept="audio/*,.mp3,.m4a,.wav,.ogg,.oga,.opus,.aac,.flac,.amr,.3gp,.webm" class="hide">
 <input type="file" id="plusFile" accept="*/*" class="hide">
 <input type="file" id="plusCamera" accept="image/*,video/*" capture="environment" class="hide">
-<input type="file" id="plusEdit" accept="image/*" class="hide">
+<input type="file" id="plusEdit" accept="image/*,.heic,.heif" class="hide">
 <div class="cinput"><textarea class="inp" id="msgInp" rows="1" placeholder="Message..."></textarea><span class="aa">Aa</span>
 <button class="iconbtn" id="stickerBtn" title="Sticker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h14v10l-5 6H5z"/><path d="M14 20v-6h5"/></svg></button>
 </div>
@@ -2153,7 +2153,7 @@ body.homeDark header{position:sticky;top:0;background:rgba(18,5,46,.98)!importan
 <button data-plus="player"><span class="pi">🎧</span>MovAi Player</button>
 </div></div></div>
 <div id="editSheet" class="hide">
-<div style="display:flex;align-items:center;gap:10px;max-width:560px;width:100%;margin:0 auto"><div style="flex:1;font-weight:900">🎨 Edit រូប — កែហើយចុច ផ្ញើ</div><button class="xbtn" id="editClose">✕</button></div>
+<div style="display:flex;align-items:center;gap:10px;max-width:560px;width:100%;margin:0 auto"><div style="flex:1;font-weight:900">🎨 Edit រូប — កែហើយចុច ផ្ញើ</div><button class="xbtn" id="editClose" aria-label="បិទ" style="width:44px;height:44px;background:#fff;color:#111;border:3px solid #f472b6;box-shadow:0 4px 16px rgba(0,0,0,.5);z-index:5;position:relative">✕</button></div>
 <div id="editCanvasWrap"><canvas id="editCanvas"></canvas></div>
 <div class="editRow" id="editFilters"></div>
 <div class="editSliders">
@@ -3767,11 +3767,17 @@ function drawEditor(){
   $('editBrightVal').textContent=bright+'%';$('editSatVal').textContent=sat+'%';
 }
 function openEditor(file){
+  /* Sheet + X open IMMEDIATELY (Oun: edit place would not open, no X) */
+  editImg=null;editFilter='';editRot=0;editTextVal='';$('editBright').value=100;$('editSat').value=100;$('editCaption').value=msgInp.value.trim();
+  $('editFilters').innerHTML=EDIT_FILTERS.map((f,i)=>'<button data-ef="'+i+'" class="'+(i===0?'on':'')+'">'+f[0]+'</button>').join('');
+  $('editSheet').classList.remove('hide');
   const url=URL.createObjectURL(file);const img=new Image();
-  img.onload=()=>{editImg=img;editFilter='';editRot=0;editTextVal='';$('editBright').value=100;$('editSat').value=100;$('editCaption').value=msgInp.value.trim();
-    $('editFilters').innerHTML=EDIT_FILTERS.map((f,i)=>'<button data-ef="'+i+'" class="'+(i===0?'on':'')+'">'+f[0]+'</button>').join('');
-    $('editSheet').classList.remove('hide');drawEditor();URL.revokeObjectURL(url)};
-  img.onerror=()=>{toast('បើករូបមិនបានទេ');URL.revokeObjectURL(url)};
+  img.onload=()=>{editImg=img;drawEditor();URL.revokeObjectURL(url)};
+  img.onerror=async()=>{
+    /* HEIC etc: try bitmap decode; still show sheet+X with clear reason */
+    try{const bmp=await createImageBitmap(file);editImg=bmp;Object.defineProperty(bmp,'naturalWidth',{value:bmp.width});Object.defineProperty(bmp,'naturalHeight',{value:bmp.height});drawEditor()}
+    catch(e){toast('បើករូបនេះមិនបានទេ — សាករូប JPG/PNG ឬចុច ✕ បិទ',7000)}
+    URL.revokeObjectURL(url)};
   img.src=url;
 }
 $('editFilters').addEventListener('click',e=>{const b=e.target.closest('[data-ef]');if(!b)return;editFilter=EDIT_FILTERS[Number(b.dataset.ef)][1];[...$('editFilters').children].forEach(x=>x.classList.toggle('on',x===b));drawEditor()});
@@ -3886,6 +3892,14 @@ async function mcQueryPerm(){
 mcQueryPerm();
 async function mcAcquire(audio,video,videoC){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
+  /* REGRESSION FIX: session/lobby prewarm holds camera in a SEPARATE preview
+     stream. Acquiring a second video track while it lives = iOS muted track,
+     no face in video call / Live. Adopt that exact track into shared first. */
+  if(video&&!mcTrack('video')){
+    if(audio&&typeof lvLobbyReleasePreview==='function'){try{lvLobbyReleasePreview()}catch(e){}} /* Mic+Camera together like before: mic-only acquire while preview camera held muted the mic (Live voice inaudible) */
+    else if(typeof lvLobbyAdoptPreview==='function'){try{lvLobbyAdoptPreview()}catch(e){}}
+  }
+  if(audio&&mcTrack('audio')&&mcTrack('audio').muted)mcReleaseTrack('audio'); /* muted mic = Live voice inaudible */
   const _vt0=video?mcTrack('video'):null;
   /* iOS: muted=true can still deliver frames — never kill a live track, reuse it (instant, no reacquire) */
   if(mcHas(audio,video))return mcEnable(audio,video);
@@ -4723,6 +4737,7 @@ function lvLobbyPrewarm(){
 }
 async function lvLobbyPreviewStart(force,prewarm){
   if(LV.room||LV.mode!=='video')return;
+  if(typeof call!=='undefined'&&call)return; /* never release call camera */
   if(!prewarm&&$('liveView').classList.contains('hide'))return;
   const v=$('lvLobbyPreview');
   clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
@@ -4790,6 +4805,12 @@ document.addEventListener('click',e=>{
   if(vt&&vt.readyState==='live'){vt.enabled=true;lvLobbyDiag('play','wait','ចុចហើយ');lvLobbyPlay(v,'tap');return}
   lvLobbyPrevBusy=false;lvLobbyPreviewStart(true);
 });
+function lvLobbyReleasePreview(){
+  lvLobbyPrevGen++;lvLobbyPrevBusy=false;clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
+  const v=$('lvLobbyPreview');if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
+  if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+  lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+}
 function lvLobbyAdoptPreview(){
   /* GO LIVE / join: hand the working preview camera to the shared stream
      so the room uses the exact track already showing the face. */
@@ -4816,7 +4837,7 @@ function lvLobbyPreviewStop(voiceFace){
     if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
     if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
     lvLobbyPrevStream=null;lvLobbyBorrowed=false;
-    if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false;const at=typeof mcTrack==='function'?mcTrack('audio'):null;if(at)at.enabled=false}
+    if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false} /* mic stays: disabling it made Live voice inaudible */
     face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ · Camera បិទ<br>🪑 បើក '+(LV.seatCount||12)+' កៅអី — ជ្រើសខាងក្រោម រួចចុច GO LIVE</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live · 🪑 '+(LV.seatCount||12)+' កៅអី');
     return;
   }
@@ -4834,6 +4855,7 @@ function lvLobbyPreviewStop(voiceFace){
 let _camSessionTried=false;
 function mcCamSessionPrewarm(){
   if(!auth||LV.room||LV.mode!=='video')return;
+  if(typeof call!=='undefined'&&call)return;
   if(document.visibilityState==='hidden')return;
   const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
   if(vt&&vt.readyState==='live')return;
@@ -4924,7 +4946,9 @@ async function lvStartNow(){
   catch(e){lvStartFail((e&&e.message)||'ពិនិត្យ Internet')}
   finally{$('lvStart').disabled=false;$('lvStart').textContent='🔴 GO LIVE'}};
 function lvEnterRoom(r){
-  try{lvLobbyAdoptPreview()}catch(e){}
+  /* No adopt: lvEnsureStream releases preview + acquires Mic+Camera together
+     (adopt + mic-only acquire muted the mic = Live voice inaudible) */
+  if(LV.mode!=='video'){try{lvLobbyPreviewStop(true)}catch(e){}if(typeof mcReleaseTrack==='function')mcReleaseTrack('video')}
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
   LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvRelayStop();lvRelay.seq=0;lvRelay.queue=[];lvRelay.playing=false;lvRelay.lastChunkAt=0;lvRelay.seen={};lvRelay.nextPlay={};lvRelay.sent=0;lvRelay.clientSeq=0;LV.outFlowAt=0;LV.peerFlowAt={};lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();
@@ -5088,7 +5112,7 @@ async function lvSetMedia(media){
   else toast(r.error||'ប្តូរមិនបាន');
 }
 async function lvEnsureStream(){
-  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();if(me0&&me0.media==='video'&&me0.cam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt)lvAcquireCam();else if(!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);if(me0&&me0.mic&&!musicOn&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
+  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();if(me0&&me0.media==='video'&&me0.cam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt)lvAcquireCam();else if(!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);if(me0&&me0.mic&&!musicOn&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const _meW=lvMe();const wantVideo=!!(_meW&&_meW.media==='video'&&_meW.cam);
