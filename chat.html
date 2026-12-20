@@ -4661,7 +4661,9 @@ function lvLobbySetMode(mode){
 }
 function lvLobbyFramesOk(){
   const v=$('lvLobbyPreview'),vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
-  return !!(v&&vt&&vt.readyState==='live'&&vt.enabled&&!vt.muted&&v.videoWidth>0&&v.readyState>=2);
+  /* Frames = real picture size. Do NOT require !vt.muted: iOS can keep
+     muted=true on a track that is already delivering frames. */
+  return !!(v&&vt&&vt.readyState==='live'&&vt.enabled&&v.videoWidth>0&&v.readyState>=2);
 }
 function lvLobbyShowLive(){
   const box=$('lvPrevBox'),face=$('lvPrevFace');
@@ -4669,99 +4671,116 @@ function lvLobbyShowLive(){
   if(face)face.classList.add('hide');
   lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
 }
-async function lvLobbyWaitFrames(v,vt,gen,ms){
-  const end=Date.now()+ms;
-  while(Date.now()<end){
-    if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return false;
-    if(v.videoWidth>0&&v.readyState>=2&&!vt.muted&&vt.readyState==='live')return true;
-    try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}
-    await new Promise(r=>setTimeout(r,120));
-  }
-  return v.videoWidth>0&&v.readyState>=2&&!vt.muted&&vt.readyState==='live';
+/* On-screen diagnostic (Oun: test what is stuck): each step shows
+   ⏳ waiting / ✅ done / ❌ failed + real values, so a screenshot tells
+   exactly where the camera stops. */
+let lvDiag={};
+function lvLobbyDiag(step,state,detail){
+  lvDiag[step]={state:state,detail:detail||''};
+  const face=$('lvPrevFace');if(!face||lvLobbyFramesOk())return;
+  const rows=[['allow','1. Allow Camera'],['gum','2. បើក Camera (getUserMedia)'],['attach','3. ដាក់រូបចូលផ្ទាំង (srcObject)'],['play','4. ចាក់វីដេអូ (play)'],['frames','5. រូបចេញ (frames)']];
+  face.innerHTML='<div style="font-size:13px;font-weight:900;text-align:left;line-height:1.9;padding:0 14px">📹 កំពុងបើក Camera…<br>'+rows.map(function(r){
+    const d=lvDiag[r[0]];const ic=!d?'⚪':(d.state==='ok'?'✅':(d.state==='err'?'❌':'⏳'));
+    return ic+' '+r[1]+(d&&d.detail?' <small style="opacity:.85">'+esc(d.detail)+'</small>':'');
+  }).join('<br>')+'<br><small>បើគាំង ចុចលើផ្ទាំងនេះម្តង</small></div>';
+  face.classList.remove('hide');
 }
 async function lvLobbyPreviewStart(force){
   if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
-  const v=$('lvLobbyPreview'),face=$('lvPrevFace'),box=$('lvPrevBox');
+  const v=$('lvLobbyPreview'),box=$('lvPrevBox');
   if(!force&&lvLobbyFramesOk()){lvLobbyShowLive();return}
   if(lvLobbyPrevBusy&&!force)return;
-  const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;
-  /* Dedicated FRESH video-only stream. Never reuse the shared Mic+Camera
-     track: iOS can leave that track muted with no frames after Live/call,
-     which made this preview an empty purple box. */
+  const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;lvDiag={};
+  /* Persistent <video> element (in HTML, never re-created), srcObject set
+     ONCE, ONE stream kept alive. Old code stopped the track after 2.4s
+     without frames and re-asked 4x with different constraints: on Oun's
+     iPhone first frame is slower than that, so it churned forever and
+     never showed a face (CameraNoFrames). Now: acquire once, wait. */
   if(lvLobbyPrevStream){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}
-  /* THE fix: shared stream may still hold the camera (disabled/muted track
-     from Live/call). Release it BEFORE fresh getUserMedia or iOS gives a
-     muted no-frames track. Adopt-on-GO-LIVE puts the preview track back. */
-  const _releasedCam=(typeof mcReleaseTrack==='function')?mcReleaseTrack('video'):false;
+  if(typeof mcReleaseTrack==='function')mcReleaseTrack('video'); /* free shared camera, no sleep: stay in tap gesture */
   if(box)box.classList.remove('lvPrevLive');
-  face.innerHTML='📹<small>កំពុងបើក Camera…</small>';face.classList.remove('hide');
   lvLobbyStatus('📹 កំពុងបើក Camera…');
   v.muted=true;v.playsInline=true;v.autoplay=true;
   v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('muted','');
   try{v.disablePictureInPicture=true}catch(e){}
-  v.classList.remove('hide');
+  v.classList.remove('hide');v.style.visibility='visible';v.style.opacity='1';
+  lvLobbyDiag('allow','wait','');
   const tries=[
-    {audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}},
-    {audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}},
-    {audio:false,video:{facingMode:'user'}},
+    {audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}},
     {audio:false,video:true}
   ];
-  let lastErr=null;
+  let lastErr=null,ms=null;
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
-    if(_releasedCam)await new Promise(r=>setTimeout(r,350)); /* let iOS free the camera */
     for(const c of tries){
       if(gen!==lvLobbyPrevGen)return;
-      let ms=null;
-      try{
-        ms=await navigator.mediaDevices.getUserMedia(c);
-        const vt=ms.getVideoTracks().find(t=>t.readyState==='live');
-        if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
-        vt.enabled=true;
-        lvLobbyPrevStream=new MediaStream([vt]);
-        v.srcObject=null;v.srcObject=lvLobbyPrevStream;
-        const ok=await lvLobbyWaitFrames(v,vt,gen,2400);
-        if(gen!==lvLobbyPrevGen){try{vt.stop()}catch(e){}return}
-        if(ok){
-          try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
-          vt.onmute=()=>{
-            if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
-            if(Date.now()-lvLobbyPrevRestartAt<3000)return;
-            lvLobbyPrevRestartAt=Date.now();lvLobbyPrevBusy=false;
-            setTimeout(()=>lvLobbyPreviewStart(true),350);
-          };
-          lvLobbyShowLive();return;
-        }
-        lastErr=new Error('CameraNoFrames');lastErr.name='CameraNoFrames';
-        try{vt.stop()}catch(e){}
-        lvLobbyPrevStream=null;v.srcObject=null;
-      }catch(e){
-        lastErr=e;
-        if(ms)ms.getTracks().forEach(t=>{try{t.stop()}catch(err){}});
-        if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break;
-        if(e&&(e.name==='NotReadableError'||e.name==='AbortError')){
-          mcReleaseTrack('video');await new Promise(r=>setTimeout(r,600)); /* camera busy releasing: wait, retry next constraints */
-        }
-      }
+      try{ms=await navigator.mediaDevices.getUserMedia(c);break}
+      catch(e){lastErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break}
     }
-    if(!lastErr){lastErr=new Error('CameraNoFrames');lastErr.name='CameraNoFrames'}throw lastErr;
+    if(!ms)throw lastErr||new Error('Camera not available');
+    if(gen!==lvLobbyPrevGen){ms.getTracks().forEach(t=>{try{t.stop()}catch(e){}});return}
+    lvLobbyDiag('allow','ok','');
+    const vt=ms.getVideoTracks()[0];
+    if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
+    vt.enabled=true;
+    const _set=(vt.getSettings&&vt.getSettings())||{};
+    lvLobbyDiag('gum','ok',vt.readyState+(vt.muted?' muted':'')+(_set.width?' '+_set.width+'×'+_set.height:''));
+    lvLobbyPrevStream=ms;
+    v.srcObject=ms; /* ONCE — never null-then-set, never re-created */
+    lvLobbyDiag('attach','ok','');
+    lvLobbyDiag('play','wait','');
+    try{const pr=v.play();if(pr&&pr.then)pr.then(()=>lvLobbyDiag('play','ok','')).catch(e=>lvLobbyDiag('play','err',(e&&e.name)||''))}
+    catch(e){lvLobbyDiag('play','err',(e&&e.name)||'')}
+    lvLobbyDiag('frames','wait','រង់ចាំរូប…');
+    /* Wait for real frames up to 12s WITHOUT killing the track. */
+    const end=Date.now()+12000;let ok=false;
+    while(Date.now()<end){
+      if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
+      if(v.videoWidth>0&&v.readyState>=2){ok=true;break}
+      if(vt.readyState!=='live')break;
+      await new Promise(r=>setTimeout(r,250));
+    }
+    if(gen!==lvLobbyPrevGen)return;
+    if(ok){
+      lvLobbyDiag('frames','ok',v.videoWidth+'×'+v.videoHeight);
+      try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
+      vt.onmute=()=>{if(!lvLobbyFramesOk())lvLobbyDiag('frames','wait','track muted')};
+      vt.onunmute=()=>{if(lvLobbyFramesOk())lvLobbyShowLive()};
+      lvLobbyShowLive();return;
+    }
+    /* Still no frames: KEEP the stream alive (frames may still arrive),
+       show exact diagnostic, tap = play() again in a user gesture. */
+    const _e2=new Error('CameraNoFrames');_e2.name='CameraNoFrames';throw _e2;
   }catch(e){
     if(gen!==lvLobbyPrevGen)return;
     if(box)box.classList.remove('lvPrevLive');
-    const _en=(e&&e.name)||'NoFrames',_em=(e&&e.message&&e.message!==_en)?(' · '+e.message):'';
-    face.innerHTML='📹<small>Camera គ្មានរូប ('+esc(_en+_em)+') — ចុចលើផ្ទាំងនេះសាកម្តងទៀត<br>ឬជ្រើស 🎤 Voice Live</small>';
-    face.classList.remove('hide');
+    const _en=(e&&e.name)||'NoFrames';
+    if(_en==='NotAllowedError'||_en==='SecurityError')lvLobbyDiag('allow','err',_en);
+    else if(!lvLobbyPrevStream)lvLobbyDiag('gum','err',_en);
+    else lvLobbyDiag('frames','err',_en+' · video '+(v.videoWidth||0)+'×'+(v.videoHeight||0)+' readyState '+v.readyState);
     lvLobbyStatus('⚠️ Camera គ្មានរូប ('+_en+') — ចុចផ្ទាំង Camera សាកម្តងទៀត');
+    /* If frames arrive late after the wait, show the face automatically. */
+    if(lvLobbyPrevStream){
+      const _late=setInterval(()=>{
+        if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'){clearInterval(_late);return}
+        if(lvLobbyFramesOk()){clearInterval(_late);lvLobbyShowLive()}
+      },500);
+      setTimeout(()=>clearInterval(_late),30000);
+    }
   }finally{
     if(gen===lvLobbyPrevGen)lvLobbyPrevBusy=false;
   }
 }
-/* Tap the preview = fresh camera attempt (user gesture helps iOS) */
+/* Tap the preview = play() in a real user gesture (helps iOS); only
+   re-acquire when there is no live track at all. */
 document.addEventListener('click',e=>{
   if(!e.target.closest||!e.target.closest('#lvPrevBox'))return;
   if(e.target.closest('#lvLobbyBeautyBtn'))return;
   if(LV.room||LV.mode!=='video')return;
-  if(lvLobbyFramesOk()){const v=$('lvLobbyPreview');try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(err){}return}
+  const v=$('lvLobbyPreview');
+  if(lvLobbyFramesOk()){try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(err){}lvLobbyShowLive();return}
+  const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
+  if(vt&&vt.readyState==='live'){vt.enabled=true;try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(err){}lvLobbyDiag('play','wait','ចុចហើយ');return}
   lvLobbyPrevBusy=false;lvLobbyPreviewStart(true);
 });
 function lvLobbyAdoptPreview(){
