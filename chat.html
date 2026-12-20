@@ -5383,7 +5383,7 @@ async function lvEnsureStream(){
   if(LV.room&&!lvSeated()&&LV.stream){lvStopStream();return} /* kicked/left seat = audience: Mic+Camera off at once */
   if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();
     if(me0&&!me0.mic&&LV.stream.getAudioTracks().some(t=>t.readyState==='live')&&!LV.micReacquiring)lvReleaseMic(); /* host-muted/mic off: Mic stops */
-    if(me0&&(me0.media!=='video'||!me0.cam)&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&me0.media==='video'&&me0.cam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt)lvAcquireCam();else if(!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);if(me0&&me0.mic&&!musicOn&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
+    if(me0&&(me0.media!=='video'||!me0.cam)&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&me0.media==='video'&&me0.cam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt)lvAcquireCam();else if(!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}if(me0&&me0.mic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const _meW=lvMe();const wantVideo=!!(_meW&&_meW.media==='video'&&_meW.cam);const wantAudio=!!(_meW&&_meW.mic);
@@ -5404,7 +5404,7 @@ function lvStopStream(){LV.stream=null;LV.localVideo=null;LV.localVideoTile=null
 function lvDetachSender(kind){Object.values(LV.peers||{}).forEach(p=>{try{p.pc.getSenders().forEach(sn=>{if(sn.track&&sn.track.kind===kind)sn.replaceTrack(null).catch(()=>{})})}catch(e){}})}
 function lvReplaceSenders(){
   if(!LV.stream)return;
-  for(const track of LV.stream.getTracks()){
+  for(const track of lvSendTracks()){
     Object.values(LV.peers||{}).forEach(p=>{
       if(!p.pc)return;
       if(p.pc.getSenders().some(sn=>sn.track===track))return;
@@ -5426,7 +5426,7 @@ async function lvUnpublishKind(kind){
 function lvAddTracks(p){
   if(!LV.stream||!p.pc)return;
   const _me=lvMe();
-  LV.stream.getTracks().filter(t=>t.kind==='audio'||(_me&&_me.media==='video'&&_me.cam)).forEach(t=>{
+  lvSendTracks().filter(t=>t.kind==='audio'||(_me&&_me.media==='video'&&_me.cam)).forEach(t=>{
     if(p.pc.getSenders().some(s=>s.track===t))return;
     /* reuse a same-kind transceiver left by recvonly/music replaceTrack(null)
        and force sendrecv — a recvonly direction silently sends NO mic */
@@ -5656,15 +5656,15 @@ async function lvSfuPublishSync(){
     /* prune publications whose track was stopped (mic/cam off): no ghost publish */
     for(const pub of [...room.localParticipant.trackPublications.values()]){
       const _mt=pub.track&&pub.track.mediaStreamTrack;
-      if(!_mt||_mt.readyState!=='live'||!LV.stream||!LV.stream.getTracks().includes(_mt)){
+      if(!_mt||_mt.readyState!=='live'||!LV.stream||!lvSendTracks().includes(_mt)){
         try{await room.localParticipant.unpublishTrack(pub.track,false)}catch(e){}
         if(pub.track&&lvSfu.published[pub.track.kind])delete lvSfu.published[pub.track.kind];
       }
     }
     if(seated&&me&&me.media==='video'&&me.cam&&(!LV.stream||!LV.stream.getVideoTracks().some(t=>t.readyState==='live'))&&!lvSfu.camBusy){lvSfu.camBusy=true;lvAcquireCam().finally(()=>{lvSfu.camBusy=false;lvAttachVideos()})}
     if(seated&&LV.stream){
-      for(const track of LV.stream.getTracks()){
-        const _mus=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);const want=track.kind==='audio'?(!!(me&&me.mic)&&!_mus):!!(me&&me.media==='video'&&me.cam);
+      for(const track of lvSendTracks()){
+        const want=track.kind==='audio'?!!(me&&me.mic):!!(me&&me.media==='video'&&me.cam); /* music + mic BOTH audible: music never mutes mic */
         track.enabled=want;
         if(track.kind==='video'&&!want&&lvSfu.published.video!==track.id)continue;
         const _pub=[...room.localParticipant.trackPublications.values()].find(x=>x.track&&x.track.mediaStreamTrack===track);
@@ -5747,7 +5747,7 @@ function lvRelayStop(){
 }
 function lvRelayStart(){
   if(!LV.room||!LV.stream)return;
-  const track=LV.stream.getAudioTracks().find(t=>t.readyState==='live'&&t.enabled);
+  const track=lvMicSendTrack();if(track)track.enabled=true;
   if(!track)return;
   if(lvRelay.on&&lvRelay.trackId===track.id)return;
   lvRelayStop();
@@ -5792,8 +5792,6 @@ async function lvRelayPoll(){
 }
 async function lvRelayPlayNext(){
   if(lvRelay.playing||!lvRelay.queue.length||!LV.room)return;
-  const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);
-  if(musicOn){lvRelay.queue=[];return}
   const c=lvRelay.queue.shift();lvRelay.playing=true;
   try{
     const bin=atob(c.data),bytes=new Uint8Array(bin.length);
@@ -5824,7 +5822,7 @@ function lvRelayStats(){
     p.pc.getStats().then(st=>{
       st.forEach(r=>{
         if(r.type==='inbound-rtp'&&r.kind==='audio'){
-          if(p._inBytes!=null&&r.bytesReceived>p._inBytes+200){LV.peerFlowAt[uid]=Date.now();if(p.audio&&p.audio.muted&&!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride)){p.audio.muted=false;const _pr=p.audio.play&&p.audio.play();if(_pr&&_pr.catch)_pr.catch(()=>{})}}
+          if(p._inBytes!=null&&r.bytesReceived>p._inBytes+200){LV.peerFlowAt[uid]=Date.now();if(p.audio&&p.audio.muted){p.audio.muted=false;const _pr=p.audio.play&&p.audio.play();if(_pr&&_pr.catch)_pr.catch(()=>{})}}
           p._inBytes=r.bytesReceived;
         }
         if(r.type==='outbound-rtp'&&r.kind==='audio'){
@@ -5854,16 +5852,15 @@ function lvRelayTick(){
     }
   });
   const me=lvMe(),realOthers=LV.room.members.filter(m=>!m.bot&&m.id!==auth.id);
-  const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);
   const directProven=LV.outFlowAt&&Date.now()-LV.outFlowAt<5000;
-  if(lvSeated()&&me&&me.mic&&realOthers.length&&!musicOn&&!directProven){
+  if(lvSeated()&&me&&me.mic&&realOthers.length&&!directProven){ /* relay voice even while music plays */
     lvRelayStart(); /* immediate: heard in <1s while WebRTC negotiates */
-  }else if(lvRelay.on&&(directProven||!lvSeated()||!me||!me.mic||musicOn||!realOthers.length)){
+  }else if(lvRelay.on&&(directProven||!lvSeated()||!me||!me.mic||!realOthers.length)){
     lvRelayStop();lvVoiceUI();
   }
   /* track replaced (music guard / reacquire): recapture new mic */
   if(lvRelay.on&&LV.stream){
-    const t=LV.stream.getAudioTracks().find(x=>x.readyState==='live'&&x.enabled);
+    const t=lvMicSendTrack();
     if(t&&t.id!==lvRelay.trackId)lvRelayStart();
     if(!t)lvRelayStop();
   }
@@ -5889,7 +5886,7 @@ function lvMicMeterStart(){
 function lvHearUnlock(){
   LV.hearBlocked=false;
   Object.values(LV.peers||{}).forEach(pp=>{
-    if(pp.audio){pp.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);pp.audio.volume=1;const pr=pp.audio.play&&pp.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()})}
+    if(pp.audio){pp.audio.muted=false;pp.audio.volume=1;const pr=pp.audio.play&&pp.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()})}
   });
   if(lvMeterCtx&&lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{});
   lvVoiceUI();
@@ -5910,7 +5907,7 @@ function lvPeer(uid){
   pc.ontrack=e=>{try{if(e.receiver){e.receiver.jitterBufferTarget=50;e.receiver.playoutDelayHint=0.05}}catch(err){}if(e.track.kind==='video'){e.track.onmute=()=>{LV.seatSig='';lvRender()};e.track.onunmute=()=>{LV.seatSig='';lvRender()}}if(!p.stream)p.stream=new MediaStream();if(!p.stream.getTracks().includes(e.track))p.stream.addTrack(e.track);e.track.onended=()=>lvVoiceUI();
     
     if(p.audio.srcObject!==p.stream)p.audio.srcObject=p.stream;
-    p.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);p.audio.volume=1;
+    p.audio.muted=false;p.audio.volume=1; /* voice audible over music too */
     const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()});
     LV.seatSig='';lvRender();lvVoiceUI()};
   pc.onicecandidate=e=>{if(e.candidate)lvSignal(uid,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
@@ -6055,7 +6052,7 @@ async function lvSendHeart(x,y){
 $('lvHeartBtn').onclick=e=>lvSendHeart(e.clientX,e.clientY);
 /* double-tap anywhere on Live screen = +1 heart to Host; buttons keep working */
 $('liveView').addEventListener('pointerdown',e=>{
-  lvHearUnlock();try{const _ma=$('lvMusicAudio');if(_ma&&LV.room&&LV.room.music&&LV.room.music.playing&&_ma.paused){_ma.muted=false;_ma.volume=1;const _pr=_ma.play();if(_pr&&_pr.catch)_pr.catch(()=>{})}}catch(e){}
+  lvHearUnlock();try{const _ma=$('lvMusicAudio');if(_ma&&LV.room&&LV.room.music&&LV.room.music.playing&&_ma.paused){_ma.muted=false;_ma.volume=lvMusicVol()/100;const _pr=_ma.play();if(_pr&&_pr.catch)_pr.catch(()=>{})}}catch(e){}
   if(!LV.room)return;
   if(e.target.closest('button,input,a,select,textarea,.lvSheet,.lvToolBar,.lvTop'))return;
   const now=Date.now(),dx=e.clientX-LV.lastTapX,dy=e.clientY-LV.lastTapY;
@@ -6259,10 +6256,65 @@ function lvMusicStop(){const a=$('lvMusicAudio');if(a){try{a.pause()}catch(e){}}
    quality + seated mics re-send speaker music = echo. Fix: STOP the mic
    track completely while music plays, mute peer audio locally, re-acquire
    mic when music pauses or user taps Mic to talk. */
+/* ---- Live volumes (Oun): Music slider + Mic slider separate 0-100,
+   saved on phone. Music default 70 + Mic 100 so BOTH are audible clear
+   together. Mic 100 = raw proven track; below 100 a GainNode attenuates
+   the outgoing mic only (SFU/mesh/relay all send the gain track). ---- */
+function lvVolGet(key,def){try{const v=localStorage.getItem(key);if(v===null||v==='')return def;const n=Number(v);return isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):def}catch(e){return def}}
+function lvMusicVol(){return lvVolGet('movchat-live-music-vol',70)}
+function lvMicVol(){return lvVolGet('movchat-live-mic-vol',100)}
+function lvApplyMusicVol(){const a=$('lvMusicAudio');if(a)a.volume=lvMusicVol()/100}
+let lvMicGain=null;
+function lvMicGainTeardown(){
+  if(!lvMicGain)return;
+  try{lvMicGain.src.disconnect()}catch(e){}
+  try{lvMicGain.gain.disconnect()}catch(e){}
+  try{if(lvMicGain.track)lvMicGain.track.stop()}catch(e){}
+  lvMicGain=null;
+}
+function lvMicSendTrack(){
+  const raw=LV.stream?LV.stream.getAudioTracks().find(t=>t.readyState==='live'):null;
+  if(!raw)return null;
+  const vol=lvMicVol();
+  if(vol>=100){if(lvMicGain)lvMicGainTeardown();return raw} /* 100 = raw track, proven path */
+  try{
+    if(lvMicGain&&lvMicGain.rawId===raw.id&&lvMicGain.track&&lvMicGain.track.readyState==='live'){
+      lvMicGain.gain.gain.value=vol/100;lvMicGain.track.enabled=raw.enabled;return lvMicGain.track;
+    }
+    lvMicGainTeardown();
+    const ctx=lvRelayCtx();if(!ctx)return raw;
+    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+    const src=ctx.createMediaStreamSource(new MediaStream([raw]));
+    const gain=ctx.createGain();gain.gain.value=vol/100;
+    const dest=ctx.createMediaStreamDestination();
+    src.connect(gain);gain.connect(dest);
+    const track=dest.stream.getAudioTracks()[0];if(!track)return raw;
+    track.enabled=raw.enabled;
+    lvMicGain={src,gain,dest,track,rawId:raw.id};
+    return track;
+  }catch(e){return raw}
+}
+function lvSendTracks(){
+  if(!LV.stream)return[];
+  const out=[];const at=lvMicSendTrack();if(at)out.push(at);
+  const vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(vt)out.push(vt);
+  return out;
+}
+let lvMicVolTimer=null;
+function lvApplyMicVol(){
+  if(lvMicGain)lvMicGain.gain.gain.value=lvMicVol()/100;
+  clearTimeout(lvMicVolTimer);
+  lvMicVolTimer=setTimeout(()=>{ /* crossing raw<->gain: resync every send path */
+    if(!LV.room||!lvSeated())return;
+    lvReplaceSenders();Object.values(LV.peers||{}).forEach(pp=>lvAddTracks(pp));
+    if(typeof lvSfuPublishSync==='function')lvSfuPublishSync();
+    if(lvRelay.on){lvRelayStop();lvRelayTick()}
+  },250);
+}
 function lvReleaseMic(){
   /* Mic OFF for real (music/mute/host-mute): track stops, yellow indicator
      disappears, sender detached + SFU unpublished so no echo/ghost. */
-  lvDetachSender('audio');lvUnpublishKind('audio');mcReleaseTrack('audio');lvRelayStop();
+  lvDetachSender('audio');lvUnpublishKind('audio');lvMicGainTeardown();mcReleaseTrack('audio');lvRelayStop();
 }
 async function lvReacquireMic(forceOn){
   if(!LV.room||!lvSeated()||LV.micReacquiring)return;
@@ -6280,17 +6332,13 @@ async function lvReacquireMic(forceOn){
   LV.micReacquiring=false;
 }
 function lvMusicMicGuard(playing){
-  const me=LV.room?lvMe():null;
-  Object.values(LV.peers).forEach(p=>{[p.videoTile,p.videoSeat].forEach(v=>{if(v)v.muted=true});if(p.audio){p.audio.muted=!!playing&&!lvMu.micOverride;if(!p.audio.muted){const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{})}}});
-  if(playing&&lvSeated()&&!lvMu.micOverride&&!LV.micAutoMuted){
-    LV.micAutoMuted=true;lvReleaseMic();
-    if(me&&me.mic)lvApi('mic',{on:false}).then(r=>{if(r.ok&&LV.room){LV.room=r.room;lvRender()}}).catch(()=>{});
-    toast('🔇 បិទ Mic ទាំងស្រុងពេលភ្លេងចាក់ — សំឡេងច្បាស់ 100% មិន echo (ចុច Mic បើចង់និយាយ)');
-  }else if(!playing){
-    lvMu.micOverride=false;
-    if(LV.micAutoMuted){LV.micAutoMuted=false;lvReacquireMic(true);
-      if(LV.room&&lvSeated())lvApi('mic',{on:true}).then(r=>{if(r.ok&&LV.room){LV.room=r.room;lvRender()}}).catch(()=>{});
-    }
+  /* Music + Mic BOTH audible clear (Oun): music NEVER mutes the mic or
+     peer voices. Balance is the two sliders (Music / Mic 0-100).
+     Echo control = echoCancellation on the mic + music default 70. */
+  Object.values(LV.peers).forEach(p=>{[p.videoTile,p.videoSeat].forEach(v=>{if(v)v.muted=true});if(p.audio&&p.audio.muted){p.audio.muted=false;const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{})}});
+  if(LV.micAutoMuted){ /* legacy auto-mute from before this rule: restore mic */
+    LV.micAutoMuted=false;
+    if(LV.room&&lvSeated()){lvReacquireMic(true);lvApi('mic',{on:true}).then(r=>{if(r.ok&&LV.room){LV.room=r.room;lvRender()}}).catch(()=>{})}
   }
 }
 function lvMusicApply(mu){
@@ -6300,11 +6348,11 @@ function lvMusicApply(mu){
   bar.classList.remove('hide');
   $('lvMusicTitle').textContent=(mu.playing?'🎵 ':'⏸ ')+track.title;
   const repTxt=mu.repeat==='one'?'🔂 មួយបទវិលជុំ':mu.repeat==='all'?'🔁 វិលជុំទាំងអស់':'➡ លេងបន្ត';
-  $('lvMusicSub').textContent='បទ '+(mu.index+1)+'/'+mu.queue.length+' · '+repTxt+' · 🎧 គុណភាពដើម 100% · ដាក់ដោយ '+track.by;
+  $('lvMusicSub').textContent='បទ '+(mu.index+1)+'/'+mu.queue.length+' · '+repTxt+' · 🎵 '+lvMusicVol()+'% 🎤 '+lvMicVol()+'% · ដាក់ដោយ '+track.by;
   const bp=$('lvMusicBarPlay');bp.classList.toggle('hide',!lvMuCtl());bp.textContent=mu.playing?'⏸':'▶';
   /* original file, full quality: plain <audio> only, NO WebAudio/EQ
      degradation, volume 100%, preload current + next track */
-  a.volume=1;a.muted=false;a.preload='auto';
+  a.volume=lvMusicVol()/100;a.muted=false;a.preload='auto';
   if(lvMu.trackId!==track.id||a.dataset.url!==track.url){
     lvMu.trackId=track.id;lvMu.playTriedFor=null;a.dataset.url=track.url;a.src=track.url;
     a.playbackRate=1;try{a.load()}catch(e){}
@@ -6334,7 +6382,7 @@ function lvMusicApply(mu){
     }else if(lvMu.playTriedFor!==track.id+':'+mu.playId){
       lvMu.playTriedFor=track.id+':'+mu.playId;lvMu.bufferWaitSince=0;
       try{const e2=lvMuExpected(mu);if(Math.abs((a.currentTime||0)-e2)>1.5)a.currentTime=e2}catch(e){}
-      a.volume=1;a.muted=false;a.playbackRate=1;
+      a.volume=lvMusicVol()/100;a.muted=false;a.playbackRate=1;
       const pr=a.play();
       if(pr&&pr.catch)pr.catch(()=>{lvMu.soundOn=false;lvMu.playTriedFor=null;$('lvMusicSound').classList.remove('hide')});
       else lvMu.soundOn=true;
@@ -6370,7 +6418,7 @@ $('lvMusicAudio').addEventListener('ended',async()=>{
   const r=await lvApi('music-control',{op:'ended',playId:lvMu.playId});
   if(r.ok){LV.room=r.room;lvRender()}
 });
-$('lvMusicSound').onclick=()=>{const a=$('lvMusicAudio');a.volume=1;a.muted=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>toast('ចុចម្តងទៀតដើម្បីបើកសំឡេង 🔊'));lvMu.soundOn=true;$('lvMusicSound').classList.add('hide');toast('🔊 សំឡេងច្បាស់ គុណភាពដើម 100%')};
+$('lvMusicSound').onclick=()=>{const a=$('lvMusicAudio');a.volume=lvMusicVol()/100;a.muted=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>toast('ចុចម្តងទៀតដើម្បីបើកសំឡេង 🔊'));lvMu.soundOn=true;$('lvMusicSound').classList.add('hide');toast('🔊 ភ្លេង '+lvMusicVol()+'% · Mic '+lvMicVol()+'% — ឮទាំងពីរច្បាស់')};
 $('lvMusicBarPlay').onclick=async()=>{
   const mu=LV.room&&LV.room.music;if(!mu)return;const a=$('lvMusicAudio');
   const r=await lvApi('music-control',{op:mu.playing?'pause':'play',pos:a.currentTime||lvMuExpected(mu)});
@@ -6396,6 +6444,10 @@ function lvMusicSheetRender(force){
   '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">🎵 ចាក់បទចម្រៀងក្នុង Live</b><span class="lvPill">'+mu.queue.length+' បទ</span><button class="lvX" id="lvMuX">✕</button></div>'
   +(track?'<div style="text-align:center;margin-top:8px"><div style="font-size:34px">'+(mu.playing?'🎶':'🎵')+'</div><div style="font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(track.title)+'</div><div style="font-size:11px;opacity:.85">បទ '+(mu.index+1)+'/'+mu.queue.length+' · ដាក់ដោយ '+esc(track.by)+' · គ្រប់គ្នាក្នុងបន្ទប់លឺដូចគ្នា 🔊</div></div>'
         :'<div style="text-align:center;opacity:.9;font-size:13px;line-height:1.7;margin-top:8px">មិនទាន់មានបទទេ<br>'+(ctl?'Add បទខាងក្រោម — ចាក់ឲ្យគ្រប់គ្នាលឺភ្លាម 🎵':'រង់ចាំ Host Add បទ 🎵')+'</div>')
+  +'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(240,171,252,.35);border-radius:14px;padding:10px 12px;margin-top:10px">'
+  +'<div style="display:flex;align-items:center;gap:8px"><span style="font-weight:900;font-size:12.5px;flex:none;width:104px">🎵 សំឡេងភ្លេង</span><input type="range" id="lvMuVol" min="0" max="100" step="1" value="'+lvMusicVol()+'" style="flex:1;accent-color:#ec4899;height:28px"><b id="lvMuVolPct" style="flex:none;width:42px;text-align:right">'+lvMusicVol()+'%</b></div>'
+  +'<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="font-weight:900;font-size:12.5px;flex:none;width:104px">🎤 សំឡេង Mic</span><input type="range" id="lvMicVol" min="0" max="100" step="1" value="'+lvMicVol()+'" style="flex:1;accent-color:#22c55e;height:28px"><b id="lvMicVolPct" style="flex:none;width:42px;text-align:right">'+lvMicVol()+'%</b></div>'
+  +'<div style="font-size:11px;opacity:.85;margin-top:5px;text-align:center">ភ្លេង + Mic ឮទាំងពីរច្បាស់ — អូសបន្ថយ/បង្កើនដាច់ពីគ្នា 0–100</div></div>'
   +(ctl?'<div class="lvCtl"><button id="lvMuPrev" title="បទមុន">⏮</button><button class="big" id="lvMuPlay">'+(mu.playing?'⏸':'▶')+'</button><button id="lvMuNext" title="បទបន្ទាប់">⏭</button><button id="lvMuRepeat" class="'+(mu.repeat!=='off'?'on':'')+'" title="វិលជុំ">'+repBtn[0]+'</button></div>'
         +'<div style="text-align:center;font-size:11.5px;font-weight:800;opacity:.9">'+repBtn[0]+' '+repBtn[1]+' (ចុចប្តូរ: វិលជុំទាំងអស់ → មួយបទ → មិនវិល)</div>'
         +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:11px;font-weight:800" id="lvMuTime">0:00 / 0:00</span><input type="range" id="lvMuSeek" min="0" max="100" step="1" value="0" style="flex:1;accent-color:#ec4899"></div>'
@@ -6411,6 +6463,8 @@ function lvMusicSheetRender(force){
     :'<div style="opacity:.8;font-size:12.5px;padding:4px 2px">Playlist ទទេ</div>')
   +(ctl&&mu.queue.length?'<button class="lvBtn wide" id="lvMuClear" style="width:100%;height:40px;margin-top:4px">🗑 លុប Playlist ទាំងអស់</button>':'');
   $('lvMuX').onclick=()=>$('lvMusicSheet').classList.add('hide');
+  const _mv=$('lvMuVol');if(_mv)_mv.addEventListener('input',e=>{const v=Math.max(0,Math.min(100,Number(e.target.value)||0));try{localStorage.setItem('movchat-live-music-vol',String(v))}catch(err){}const pc=$('lvMuVolPct');if(pc)pc.textContent=v+'%';lvApplyMusicVol()});
+  const _micv=$('lvMicVol');if(_micv)_micv.addEventListener('input',e=>{const v=Math.max(0,Math.min(100,Number(e.target.value)||0));try{localStorage.setItem('movchat-live-mic-vol',String(v))}catch(err){}const pc=$('lvMicVolPct');if(pc)pc.textContent=v+'%';lvApplyMicVol()});
   if(!ctl)return;
   const ctlApi=async(extra)=>{const r=await lvApi('music-control',extra);if(r.ok){LV.room=r.room;lvMu.sheetSig='';lvRender()}else toast(r.error||'បញ្ជាបទមិនបាន')};
   if($('lvMuPlay'))$('lvMuPlay').onclick=()=>ctlApi({op:mu.playing?'pause':'play',pos:$('lvMusicAudio').currentTime||0});
