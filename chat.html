@@ -1843,7 +1843,9 @@ body.heat-on .tabs .centerPlus{animation:none!important}
    immediately in lobby, adjust beauty/title/bots, then GO LIVE. Voice = no camera. */
 .lvLobbyCard{padding:14px!important;border-radius:22px!important}
 .lvPrev{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(420px 260px at 50% 0%,rgba(217,70,239,.45),transparent 65%),linear-gradient(160deg,#3b1470,#12052e);border:1.5px solid rgba(240,171,252,.5);aspect-ratio:4/3;max-height:320px;margin:0 auto 12px;display:grid;place-items:center}
-#lvLobbyPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:var(--lv-beauty-filter)}
+#lvLobbyPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);z-index:0;background:#1b0738}
+.lvPrev.lvPrevLive #lvLobbyPreview{filter:var(--lv-beauty-filter)}
+.lvPrev .lvPrevFace{pointer-events:none}
 .lvPrev .lvPrevFace{font-size:64px;text-align:center;line-height:1.25;z-index:1}
 .lvPrev .lvPrevFace small{display:block;font-size:13px;font-weight:900;opacity:.92}
 .lvPrevBar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:8px}
@@ -1865,6 +1867,14 @@ body.heat-on .tabs .centerPlus{animation:none!important}
 .lvLobbyLinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
 .lvLobbyLinks button{padding:12px 6px!important;font-size:13.5px!important;border-radius:16px!important}
 @media(max-width:380px){.lvPrev{aspect-ratio:1/1;max-height:280px}.lvModeCards button b{font-size:13.5px}}
+/* Oun 2026-12-20 video: sticky header transparent -> Rank bar scrolled under
+   and overlapped MovChat/INVITE. Solid header, brand shrinks, buttons fixed. */
+body.homeDark header{background:rgba(18,5,46,.96)!important;backdrop-filter:blur(14px);border-bottom:1px solid rgba(240,171,252,.22);z-index:60}
+.hbar .hbrand{flex:1 1 auto;min-width:0}
+.hbar .htitle{min-width:0}
+.hbar .htitle h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar .hdrPremium,.hbar .hdrCompose{flex:none}
+#rankHomeBtn{position:relative;z-index:1}
 </style>
 <!-- LIVE ROOM (Oun 2026-12-20, Bigo-style) -->
 <div id="liveView" class="hide">
@@ -4630,27 +4640,57 @@ function lvLobbySetMode(mode){
   if(mode!=='video')$('lvLobbyBeauty').classList.add('hide');
   if(mode==='video')lvLobbyPreviewStart();else lvLobbyPreviewStop(true);
 }
-async function lvLobbyPreviewStart(){
+async function lvLobbyPreviewStart(retry){
   if(LV.room||LV.mode!=='video')return;
-  const v=$('lvLobbyPreview'),face=$('lvPrevFace');
+  const v=$('lvLobbyPreview'),face=$('lvPrevFace'),box=$('lvPrevBox');
   face.innerHTML='📹<small>កំពុងបើក Camera…</small>';face.classList.remove('hide');
+  if(box)box.classList.remove('lvPrevLive');
   lvLobbyStatus('📹 កំពុងបើក Camera…');
-  if(lvLobbyPrevBusy)return;lvLobbyPrevBusy=true;
+  if(lvLobbyPrevBusy&&!retry)return;lvLobbyPrevBusy=true;
   try{
     /* Mic+Camera together in ONE Allow; mic stays muted in lobby preview */
     const ms=await mcAcquire(true,true,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}});
     if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide')){lvLobbyPrevBusy=false;return}
     ms.getAudioTracks().forEach(t=>t.enabled=false);
-    const vt=ms.getVideoTracks().find(t=>t.readyState==='live');
+    let vt=ms.getVideoTracks().find(t=>t.readyState==='live');
     if(!vt)throw new Error('NoCamera');
+    /* iOS: a camera track left over from Live/call can be muted (no frames)
+       yet readyState=live -> purple empty preview. Get a FRESH track. */
+    if(vt.muted&&!retry){
+      try{vt.stop()}catch(e){}
+      if(typeof _mcStream!=='undefined'&&_mcStream)_mcStream.removeTrack(vt);
+      lvLobbyPrevStream=null;lvLobbyPrevBusy=false;
+      return lvLobbyPreviewStart(1);
+    }
     vt.enabled=true;
     if(!lvLobbyPrevStream||lvLobbyPrevStream.getVideoTracks()[0]!==vt)lvLobbyPrevStream=new MediaStream([vt]); /* camera-only stream: iOS renders it */
-    v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.autoplay=true;
-    if(v.srcObject!==lvLobbyPrevStream)v.srcObject=lvLobbyPrevStream;
-    v.classList.remove('hide');face.classList.add('hide');
+    v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('muted','');v.autoplay=true;
+    try{v.disablePictureInPicture=true}catch(e){}
+    if(v.srcObject!==lvLobbyPrevStream){v.srcObject=null;v.srcObject=lvLobbyPrevStream}
+    v.classList.remove('hide');
     const play=()=>{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})};
     v.onloadedmetadata=play;v.oncanplay=play;play();setTimeout(play,350);
-    lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
+    /* Only claim "Camera open" once real frames arrive; no frames -> fresh track once */
+    const framesOk=()=>v.videoWidth>0&&v.readyState>=2&&!vt.muted;
+    const showLive=()=>{if(box)box.classList.add('lvPrevLive');face.classList.add('hide');lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE')};
+    if(framesOk())showLive();
+    else{
+      v.onplaying=()=>{if(framesOk())showLive()};
+      setTimeout(async()=>{
+        if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
+        if(framesOk()){showLive();return}
+        if(!retry){
+          try{vt.stop()}catch(e){}
+          if(typeof _mcStream!=='undefined'&&_mcStream)_mcStream.removeTrack(vt);
+          lvLobbyPrevStream=null;lvLobbyPrevBusy=false;
+          lvLobbyPreviewStart(1);
+        }else{
+          face.innerHTML='📹<small>Camera គ្មានរូប — ចុចលើផ្ទាំងនេះសាកម្តងទៀត<br>ឬជ្រើស 🎤 Voice Live</small>';face.classList.remove('hide');
+          lvLobbyStatus('⚠️ Camera គ្មានរូប — ចុចផ្ទាំង Camera សាកម្តងទៀត');
+        }
+      },1600);
+    }
+    vt.onmute=()=>{if(!LV.room&&LV.mode==='video'&&!$('liveView').classList.contains('hide')){lvLobbyPrevBusy=false;lvLobbyPreviewStart(1)}};
   }catch(e){
     v.classList.add('hide');face.classList.remove('hide');
     face.innerHTML='📹<small>បើក Camera មិនបាន ('+esc((e&&e.name)||'Error')+')<br>ចុច Allow Camera ឬជ្រើស 🎤 Voice Live</small>';
@@ -4658,6 +4698,15 @@ async function lvLobbyPreviewStart(){
   }
   lvLobbyPrevBusy=false;
 }
+/* Tap the preview = retry/play (user gesture helps iOS start camera frames) */
+document.addEventListener('click',e=>{
+  if(!e.target.closest||!e.target.closest('#lvPrevBox'))return;
+  if(e.target.closest('#lvLobbyBeautyBtn'))return;
+  if(LV.room||LV.mode!=='video')return;
+  const v=$('lvLobbyPreview');
+  if(v&&v.videoWidth>0){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});return}
+  lvLobbyPrevBusy=false;lvLobbyPreviewStart(1);
+});
 function lvLobbyPreviewStop(voiceFace){
   const v=$('lvLobbyPreview'),face=$('lvPrevFace');
   if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
