@@ -3887,7 +3887,7 @@ mcQueryPerm();
 async function mcAcquire(audio,video,videoC){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
   const _vt0=video?mcTrack('video'):null;
-  if(_vt0&&_vt0.muted)mcReleaseTrack('video'); /* muted kept track = no frames, reacquire fresh */
+  /* iOS: muted=true can still deliver frames — never kill a live track, reuse it (instant, no reacquire) */
   if(mcHas(audio,video))return mcEnable(audio,video);
   if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcEnable(audio,video)}
   const needA=audio&&!mcTrack('audio'),needV=video&&!mcTrack('video');
@@ -4731,7 +4731,7 @@ async function lvLobbyPreviewStart(force,prewarm){
   const warm=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
   if(warm&&warm.readyState==='live'&&!force){
     warm.enabled=true;
-    if(!prewarm)lvLobbyAttach(v,lvLobbyPrevStream);
+    lvLobbyAttach(v,lvLobbyPrevStream); /* attached already = face instant on lobby open */
     return;
   }
   if(lvLobbyPrevBusy&&!force)return;
@@ -4740,7 +4740,7 @@ async function lvLobbyPreviewStart(force,prewarm){
   if(shared&&shared.readyState==='live'&&!shared.muted&&!force){
     shared.enabled=true;
     lvLobbyPrevStream=new MediaStream([shared]);lvLobbyBorrowed=true;
-    if(!prewarm)lvLobbyAttach(v,lvLobbyPrevStream);
+    lvLobbyAttach(v,lvLobbyPrevStream);
     return;
   }
   const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;lvDiag={};
@@ -4766,7 +4766,7 @@ async function lvLobbyPreviewStart(force,prewarm){
     try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
     /* Attach + play immediately; frames render themselves, no wait loop,
        no frames-ok gate, no diagnostic. */
-    if(!$('liveView').classList.contains('hide'))lvLobbyAttach(v,ms);
+    lvLobbyAttach(v,ms); /* attach now even hidden: frames ready before lobby opens */
     v.addEventListener('loadedmetadata',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'loadedmetadata')},{once:true});
     v.addEventListener('canplay',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'canplay')},{once:true});
   }catch(e){
@@ -4820,20 +4820,48 @@ function lvLobbyPreviewStop(voiceFace){
     face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ · Camera បិទ<br>🪑 បើក '+(LV.seatCount||12)+' កៅអី — ជ្រើសខាងក្រោម រួចចុច GO LIVE</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live · 🪑 '+(LV.seatCount||12)+' កៅអី');
     return;
   }
-  /* Leaving the lobby: keep the stream READY (Bigo-instant reopen).
-     Preview stays attached+playing hidden; auto-stop after 2 minutes. */
-  clearTimeout(lvLobbyWarmTimer);
-  lvLobbyWarmTimer=setTimeout(()=>{
-    lvLobbyWarmTimer=null;
-    if(LV.room||!$('liveView').classList.contains('hide'))return;
-    lvLobbyPrevGen++;
-    if(v){try{v.pause()}catch(e){}v.srcObject=null}
-    if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
-    lvLobbyPrevStream=null;lvLobbyBorrowed=false;
-  },120000);
+  /* Leaving the lobby: stream stays ALIVE whole visible session like a
+     native app (Bigo) — reopen = face instant, zero reacquire.
+     Battery guard: only stops after app hidden 2 minutes (below). */
+  clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
 }
 (function(){const b=document.querySelector('.centerPlus');if(b){b.addEventListener('pointerdown',()=>lvLobbyPrewarm(),{passive:true});b.addEventListener('touchstart',()=>lvLobbyPrewarm(),{passive:true})}})();
-addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);if(lvLobbyPrevStream&&!lvLobbyBorrowed&&!LV.room){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}});
+/* Session camera (Oun: Website/App same, instant like Bigo): if Camera
+   permission already granted, pre-warm on app open + first tap anywhere,
+   keep the ONE stream alive the whole visible session. Lobby attaches it
+   instantly, GO LIVE adopts the same track — never reacquire.
+   Never surprise-prompt: only when permission is already granted. */
+let _camSessionTried=false;
+function mcCamSessionPrewarm(){
+  if(!auth||LV.room||LV.mode!=='video')return;
+  if(document.visibilityState==='hidden')return;
+  const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
+  if(vt&&vt.readyState==='live')return;
+  if(typeof mcPermKnown==='function'&&mcPermKnown('cam')){lvLobbyPreviewStart(false,true);return}
+  if(typeof mcQueryPerm==='function')mcQueryPerm().then(()=>{if(mcPermKnown('cam')&&auth&&!LV.room)lvLobbyPreviewStart(false,true)}).catch(()=>{});
+}
+setTimeout(mcCamSessionPrewarm,600); /* app open */
+addEventListener('pointerdown',()=>{if(!_camSessionTried){_camSessionTried=true;mcCamSessionPrewarm()}},{passive:true,capture:true});
+addEventListener('touchstart',()=>{if(!_camSessionTried){_camSessionTried=true;mcCamSessionPrewarm()}},{passive:true,capture:true});
+/* Battery guard: hidden 2 minutes -> stop camera; back visible -> pre-warm again */
+let _camHiddenTimer=null;
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){
+    clearTimeout(_camHiddenTimer);
+    _camHiddenTimer=setTimeout(()=>{
+      _camHiddenTimer=null;
+      if(LV.room)return;
+      lvLobbyPrevGen++;lvLobbyPrevBusy=false;
+      const v=$('lvLobbyPreview');if(v){try{v.pause()}catch(e){}v.srcObject=null}
+      if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+      lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+    },120000);
+  }else{
+    clearTimeout(_camHiddenTimer);_camHiddenTimer=null;
+    _camSessionTried=false;mcCamSessionPrewarm();
+  }
+});
+addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);clearTimeout(_camHiddenTimer);if(lvLobbyPrevStream&&!lvLobbyBorrowed&&!LV.room){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}});
 function lvLobbyRefresh(){ /* lobby (re)opened: video = camera preview right away */
   $('lvModeVideo').classList.toggle('on',LV.mode==='video');
   $('lvModeAudio').classList.toggle('on',LV.mode!=='video');
