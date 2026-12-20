@@ -4023,7 +4023,13 @@ async function mcAcquire(audio,video,videoC){
   if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcApply(audio,video)}
   /* ALLOW ONCE: first media need asks Mic+Camera TOGETHER in one prompt,
      both tracks kept alive whole session, reused voice/call/Live. */
-  const needA=!mcTrack('audio')&&(audio||!mcTrack('video')),needV=!mcTrack('video')&&(video||!mcTrack('audio')); /* both only first time (Allow once); after that acquire only the missing requested kind */
+  /* PRE-MOVIES restore: Mic+Camera ALWAYS acquired TOGETHER. Acquiring one
+     kind while holding the other = iOS muted track, no face/no voice.
+     Release held kind first, then one getUserMedia both (permission stays). */
+  if(audio&&video&&(!mcTrack('audio')||!mcTrack('video'))){mcReleaseTrack('audio');mcReleaseTrack('video')}
+  if(audio&&!video&&!mcTrack('audio')&&mcTrack('video'))mcReleaseTrack('video'); /* voice-only fresh mic: held camera mutes it */
+  if(video&&!audio&&!mcTrack('video')&&mcTrack('audio'))mcReleaseTrack('audio');
+  const needA=!mcTrack('audio')&&(audio||!mcTrack('video')),needV=!mcTrack('video')&&(video||!mcTrack('audio'));
   const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}};
   const camC=videoC||{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
   const tries=[];
@@ -4770,7 +4776,7 @@ function lvSeated(){const m=lvMe();return !!(m&&m.seat>=0)}
 async function lvApi(action,extra){const r=await api('/api/movchat/live',Object.assign({id:auth.id,token:auth.token,action,roomId:LV.room?LV.room.id:undefined},extra||{}),10000);return r}
 function openLive(){
   if(!auth){toast('Sign In សិន ទើប Live បាន',5000);return}
-  try{const _mv=document.getElementById('mvPlayer');if(_mv&&!_mv.classList.contains('hide')&&window._mvClosePlayer)window._mvClosePlayer()}catch(e){} /* Movies decoder must not fight Live camera */
+  try{if(window._mvClosePlayer)window._mvClosePlayer();const _mvv=document.getElementById('moviesView');if(_mvv)_mvv.classList.add('hide');const _mvf=document.getElementById('mvFrame');if(_mvf){if(_mvf.tagName==='VIDEO'){_mvf.pause();_mvf.removeAttribute('src');_mvf.load()}else _mvf.src='about:blank'}}catch(e){} /* ISOLATE Movies: player+view fully closed before camera (moviesView z145 > liveView z120 covered Live) */
   /* Bigo-instant (Oun): camera starts in the SAME tap, before anything else */
   $('liveView').classList.remove('hide');
   if(!LV.room&&LV.mode==='video'&&typeof lvLobbyPreviewStart==='function')lvLobbyPreviewStart();
@@ -4861,24 +4867,12 @@ let lvLobbyWarmTimer=null,lvLobbyBorrowed=false;
 function lvLobbyAttach(v,ms){
   lvLobbyPrimeVideo(v);
   const _gen=lvLobbyPrevGen;
-  setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video')return;if(lvLobbyFramesOk())return;const _t=ms.getVideoTracks()[0];if(_t&&_t.readyState==='live'){_t.enabled=false;setTimeout(()=>{if(_gen!==lvLobbyPrevGen)return;_t.enabled=true;lvLobbyPlay(v,'watchdog-toggle')},250);setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||lvLobbyFramesOk())return;mcReleaseTrack('video');lvLobbyPrevStream=null;lvLobbyPrevBusy=false;lvLobbyPreviewStart(true)},2200)}},2600); /* no frames: toggle once, then release+fresh acquire once */
+  setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video')return;if(lvLobbyFramesOk())return;const _t=ms.getVideoTracks()[0];if(_t&&_t.readyState==='live'){_t.enabled=false;setTimeout(()=>{if(_gen!==lvLobbyPrevGen)return;_t.enabled=true;lvLobbyPlay(v,'watchdog-toggle')},250);setTimeout(()=>{if(_gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||lvLobbyFramesOk())return;mcReleaseTrack('video');mcReleaseTrack('audio');lvLobbyPrevStream=null;lvLobbyPrevBusy=false;lvLobbyPreviewStart(true)},2200)}},2600); /* no frames: toggle once, then release+fresh acquire once */
   v.classList.remove('hide');v.style.visibility='visible';v.style.opacity='1';
   if(v.srcObject!==ms)v.srcObject=ms;
-  const box=$('lvPrevBox'),face=$('lvPrevFace');
-  if(box)box.classList.add('lvPrevLive');
-  if(face)face.classList.add('hide'); /* face shows itself the moment frames land */
   lvLobbyPlay(v,'attach');
-  lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
-}
-function lvLobbyPrewarm(){
-  if(!(typeof mcPermKnown==='function'&&mcPermKnown('cam')&&mcPermKnown('mic')))return; /* no surprise prompt */
-  /* Center + pointerdown: warm the camera hardware before the click lands,
-     so the lobby preview is already alive when it appears (Bigo-style). */
-  if(!auth||LV.room||LV.mode!=='video')return;
-  const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
-  if(vt&&vt.readyState==='live')return;
-  if(lvLobbyPrevBusy)return;
-  lvLobbyPreviewStart(false,true);
+  lvLobbyStatus('📹 កំពុងបើក Camera...');
+  const _fw=setInterval(()=>{if(_gen!==lvLobbyPrevGen||LV.room){clearInterval(_fw);return}if(lvLobbyFramesOk()){clearInterval(_fw);lvLobbyShowLive()}},300);setTimeout(()=>clearInterval(_fw),8000); /* claim open only on real frames */
 }
 async function lvLobbyPreviewStart(force,prewarm){
   if(LV.room||LV.mode!=='video')return;
@@ -4909,7 +4903,7 @@ async function lvLobbyPreviewStart(force,prewarm){
   try{
     /* ONE shared stream: preview borrows shared camera. mcAcquire asks
        Mic+Camera in ONE Allow first time, reuses alive tracks after. */
-    const sharedMs=await mcAcquire(false,true,{facingMode:'user',width:{ideal:640},height:{ideal:480}});
+    const sharedMs=await mcAcquire(true,true,{facingMode:'user',width:{ideal:640},height:{ideal:480}}); /* Mic+Camera together like pre-Movies */
     if(!LV.room){const _at=mcTrack('audio');if(_at)_at.enabled=false} /* lobby preview: mic off until GO LIVE */
     if(gen!==lvLobbyPrevGen)return;
     const vt=sharedMs.getVideoTracks()[0];
@@ -4981,22 +4975,7 @@ function lvLobbyPreviewStop(voiceFace){
   clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
 }
 /* No center+ prewarm: holding camera tracks outside Live broke call/Live/Edit (2026-12-20). Camera starts on Live lobby open tap only. */
-/* Session camera (Oun: Website/App same, instant like Bigo): if Camera
-   permission already granted, pre-warm on app open + first tap anywhere,
-   keep the ONE stream alive the whole visible session. Lobby attaches it
-   instantly, GO LIVE adopts the same track — never reacquire.
-   Never surprise-prompt: only when permission is already granted. */
-let _camSessionTried=false;
-function mcCamSessionPrewarm(){
-  if(!auth||LV.room||LV.mode!=='video')return;
-  if(typeof call!=='undefined'&&call)return;
-  if(document.visibilityState==='hidden')return;
-  const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
-  if(vt&&vt.readyState==='live')return;
-  if(typeof mcPermKnown==='function'&&mcPermKnown('cam')&&mcPermKnown('mic')){lvLobbyPreviewStart(false,true);return}
-  if(typeof mcQueryPerm==='function')mcQueryPerm().then(()=>{if(mcPermKnown('cam')&&mcPermKnown('mic')&&auth&&!LV.room)lvLobbyPreviewStart(false,true)}).catch(()=>{});
-}
-/* No session prewarm on app open/first tap (2026-12-20 regression): camera only when Oun opens Live lobby / video call. */
+/* No session/lobby prewarm at all: camera only on Live tap (pre-Movies). */
 /* Battery guard: hidden 2 minutes -> stop camera; back visible -> pre-warm again */
 let _camHiddenTimer=null;
 document.addEventListener('visibilitychange',()=>{
@@ -5012,7 +4991,6 @@ document.addEventListener('visibilitychange',()=>{
     },120000);
   }else{
     clearTimeout(_camHiddenTimer);_camHiddenTimer=null;
-    _camSessionTried=false;mcCamSessionPrewarm();
   }
 });
 addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);clearTimeout(_camHiddenTimer);if(!LV.room)mcDisableAll()}); /* never stop: Allow once */
