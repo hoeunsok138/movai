@@ -4137,12 +4137,13 @@ async function mcAcquire(audio,video,videoC){
   if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcApply(audio,video)}
   /* ALLOW ONCE: first media need asks Mic+Camera TOGETHER in one prompt,
      both tracks kept alive whole session, reused voice/call/Live. */
-  /* PRE-MOVIES restore: Mic+Camera ALWAYS acquired TOGETHER. Acquiring one
-     kind while holding the other = iOS muted track, no face/no voice.
-     Release held kind first, then one getUserMedia both (permission stays). */
-  if(audio&&video&&(!mcTrack('audio')||!mcTrack('video'))){mcReleaseTrack('audio');mcReleaseTrack('video')}
-  if(audio&&!video&&!mcTrack('audio')&&mcTrack('video'))mcReleaseTrack('video'); /* voice-only fresh mic: held camera mutes it */
-  if(video&&!audio&&!mcTrack('video')&&mcTrack('audio'))mcReleaseTrack('audio');
+  /* ROOT FIX 2026-12-20 (Oun Live face never showed): NEVER stop a held
+     working track to acquire the other kind. Lobby camera was showing his
+     face, then GO LIVE stopped it and re-acquired Mic+Camera fresh; iOS
+     handed back a live-but-MUTED video track (no frames) and every layer
+     treated readyState=live as success, so the tile stayed avatar forever.
+     Acquire ONLY the missing kind; the held face/mic keeps running.
+     Callers that want a kind OFF release it explicitly themselves. */
   const needA=!!audio&&!mcTrack('audio'),needV=!!video&&!mcTrack('video'); /* ONLY what is actually used: voice = Mic only, no Camera indicator */
   const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}};
   const camC=videoC||{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
@@ -5202,10 +5203,12 @@ async function lvStartNow(){
   catch(e){lvStartFail((e&&e.message)||'ពិនិត្យ Internet')}
   finally{$('lvStart').disabled=false;$('lvStart').textContent='🔴 GO LIVE'}};
 function lvEnterRoom(r){
-  /* No adopt: lvEnsureStream releases preview + acquires Mic+Camera together
-     (adopt + mic-only acquire muted the mic = Live voice inaudible) */
   if(LV.mode!=='video'){try{lvLobbyPreviewStop(true)}catch(e){}mcReleaseTrack('video')} /* voice Live: camera fully off */
-  LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
+  LV.room=r.room;
+  /* ADOPT the exact lobby camera track already showing his face; only the
+     Mic is added after. Stopping/re-acquiring it was the blank-face cause. */
+  if(LV.mode==='video'&&lvSeated()){try{lvLobbyAdoptPreview()}catch(e){}if(_mcStream&&_mcStream.getTracks().length)LV.stream=_mcStream}
+  else if(LV.mode==='video'){try{lvLobbyPreviewStop(false)}catch(e){}} /* audience: camera off */LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
   LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvRelayStop();lvRelay.seq=0;lvRelay.queue=[];lvRelay.playing=false;lvRelay.lastChunkAt=0;lvRelay.seen={};lvRelay.nextPlay={};lvRelay.sent=0;lvRelay.clientSeq=0;LV.outFlowAt=0;LV.peerFlowAt={};lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();
   try{lvRender()}catch(e){toast('បង្ហាញ Live មានបញ្ហា៖ '+((e&&e.message)||e),8000)}
@@ -5346,6 +5349,7 @@ function lvAttachVideos(){
     if(v&&wrap){if(v.parentElement!==wrap)wrap.appendChild(v);lvMarkVideo(v,wrap);lvPlayVideo(v)}
     else if(wrap)wrap.classList.remove('hasVideo');
   });
+  if(typeof lvCamFrameWatch==='function')lvCamFrameWatch();
 }
 function lvVideoEl(uid,kind){
   let v=null;
@@ -5372,35 +5376,57 @@ function lvAudioC(){return {echoCancellation:true,noiseSuppression:true,autoGain
 function lvWantMicNow(){const me=lvMe();return LV.wantMic!=null?LV.wantMic:!!(me&&me.mic)}
 function lvWantCamNow(){const me=lvMe();return LV.wantCam!=null?LV.wantCam:!!(me&&me.media==='video'&&me.cam)}
 async function lvGetMic(){return mcAcquire(true,lvWantCamNow(),window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}})} /* mic on while camera on = reacquire both, face returns too */
+function lvSelfFramesOk(){const v=LV.localVideoTile;return !!(v&&v.videoWidth>0&&v.readyState>=2)}
+function lvCamFrameWatch(){
+  /* A live-but-muted iOS track delivers no frames and onmute never fires
+     again: without this the tile stays avatar forever (Oun). Verify real
+     frames; if none, replace ONLY the video track (Mic untouched), max 2. */
+  if(!LV.room||!lvSeated()||!lvWantCamNow()){LV.camWatchN=0;return}
+  if(lvSelfFramesOk()){LV.camWatchN=0;return}
+  if(LV.camWatchT||(LV.camWatchN||0)>=2)return;
+  LV.camWatchT=setTimeout(async()=>{LV.camWatchT=null;
+    if(!LV.room||!lvSeated()||!lvWantCamNow()||lvSelfFramesOk()){LV.camWatchN=0;return}
+    if(LV.camToggling||(LV.camWatchN||0)>=2)return;
+    LV.camWatchN=(LV.camWatchN||0)+1;
+    mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null;
+    await lvAcquireCam();lvCamFrameWatch();
+  },2800);
+}
 async function lvAcquireCam(){
   if(!LV.room||!lvSeated())return false;
-  if(LV.stream&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')){LV.stream.getVideoTracks().forEach(t=>t.enabled=true);return true}
+  const _cur=LV.stream?LV.stream.getVideoTracks().find(t=>t.readyState==='live'):null;
+  if(_cur&&(!_cur.muted||lvSelfFramesOk())){_cur.enabled=true;lvAttachVideos();lvCamFrameWatch();return true}
+  if(_cur&&_cur.muted&&!lvSelfFramesOk()){mcReleaseTrack('video');LV.previewStream=null;LV.previewTrackId=null} /* muted no-frame track: replace video only */
   try{
     const ms=await mcAcquire(lvWantMicNow(),true,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}); /* camera on; Mic only if actually wanted on */
     const track=ms.getVideoTracks()[0];if(!track)return false;
     LV.stream=ms;LV.previewTrackId=null;
     lvReplaceSenders();Object.values(LV.peers).forEach(pp=>lvAddTracks(pp));
     if(typeof lvSfuPublishSync==='function')lvSfuPublishSync();
-    lvAttachVideos();LV.seatSig='';lvRender();return true;
+    lvAttachVideos();LV.seatSig='';lvRender();lvCamFrameWatch();return true;
   }catch(e){toast('បើក Camera មិនបាន ('+((e&&e.name)||e)+') — នៅជា 🎤 សំឡេងសិន');return false}
 }
 async function lvSetMedia(media){
   const me=lvMe();if(!me||LV.camToggling)return;
-  LV.camToggling=true;LV.wantCam=(media==='video'); /* local intent BEFORE acquire/release: the 700ms poll must not undo the tap while the server reply is still coming (that race made Camera reopen stuck/black) */
+  const _micWanted=lvWantMicNow(); /* seat-request forces mic=true server-side; preserve his Mic choice */
+  LV.camToggling=true;LV.camWatchN=0;LV.wantCam=(media==='video'); /* local intent BEFORE acquire/release: the 700ms poll must not undo the tap while the server reply is still coming (that race made Camera reopen stuck/black) */
   try{
   if(media==='video'){const ok=await lvAcquireCam();if(!ok){media='voice';LV.wantCam=false}}
   if(media!=='video'){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null;const _w=document.querySelector('[data-lvtilewrap="'+auth.id+'"]');if(_w){_w.querySelectorAll(':scope>video').forEach(x=>x.remove());_w.classList.remove('hasVideo')}} /* camera off = track stops, red indicator off, face tile clears at once */
   else if(LV.stream)LV.stream.getVideoTracks().forEach(t=>t.enabled=true);
   const r=await lvApi('seat-request',{media});
-  if(r.ok){LV.room=r.room;LV.seatSig='';lvRender();lvEnsureStream();lvSyncPeers();lvAttachVideos();toast(media==='video'?'📹 វីដេអូ — គេឃើញមុខអ្នកក្នុងការ៉េ':'🎤 សំឡេងតែប៉ុណ្ណោះ')}
+  if(r.ok){LV.room=r.room;
+    if(!_micWanted){LV.wantMic=false;lvReleaseMic();const r2=await lvApi('mic',{on:false}).catch(()=>null);if(r2&&r2.ok)LV.room=r2.room}
+    LV.seatSig='';lvRender();lvEnsureStream();lvSyncPeers();lvAttachVideos();lvCamFrameWatch();toast(media==='video'?'📹 វីដេអូ — គេឃើញមុខអ្នកក្នុងការ៉េ':'🎤 សំឡេងតែប៉ុណ្ណោះ')}
   else{LV.wantCam=null;toast(r.error||'ប្តូរមិនបាន')}
   }finally{LV.camToggling=false}
 }
 async function lvEnsureStream(){
+  if(!LV.stream&&_mcStream&&_mcStream.getTracks().length&&LV.room&&lvSeated())LV.stream=_mcStream; /* adopted lobby camera */
   if(LV.room&&!lvSeated()&&LV.stream){lvStopStream();return} /* kicked/left seat = audience: Mic+Camera off at once */
   if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();const wantMic=lvWantMicNow(),wantCam=lvWantCamNow(); /* local tap intent wins over stale server state until the reply lands */
     if(me0&&!wantMic&&LV.stream.getAudioTracks().some(t=>t.readyState==='live')&&!LV.micReacquiring&&!LV.micToggling)lvReleaseMic(); /* host-muted/mic off: Mic stops */
-    if(me0&&!wantCam&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')&&!LV.camToggling){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&wantCam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt&&!LV.camToggling)lvAcquireCam();else if(_vt&&!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}if(me0&&wantMic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}else if(me0&&wantMic){const _at=LV.stream.getAudioTracks().find(t=>t.readyState==='live');if(_at&&!_at.enabled)_at.enabled=true}lvMicMeterStart();return}
+    if(me0&&!wantCam&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')&&!LV.camToggling){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&wantCam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt&&!LV.camToggling)lvAcquireCam();else if(_vt){_vt.enabled=true;lvAttachVideos();lvCamFrameWatch()}}if(me0&&wantMic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}else if(me0&&wantMic){const _at=LV.stream.getAudioTracks().find(t=>t.readyState==='live');if(_at&&!_at.enabled)_at.enabled=true}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const wantVideo=lvWantCamNow();const wantAudio=lvWantMicNow();
@@ -5413,7 +5439,7 @@ async function lvEnsureStream(){
     LV.stream.getVideoTracks().forEach(t=>t.enabled=lvWantCamNow());
     /* add tracks to existing peers + renegotiate */
     Object.values(LV.peers).forEach(p=>lvAddTracks(p));lvMicMeterStart();
-    LV.seatSig='';lvRender();
+    LV.seatSig='';lvRender();lvCamFrameWatch();
   }catch(e){LV.micError=(e&&e.name)||'MicError';toast('បើក Mic មិនបាន ('+LV.micError+') — ចុច Allow Microphone ក្នុង Settings Browser');lvVoiceUI()}
   LV.startingStream=false;
 }
@@ -5671,9 +5697,10 @@ async function lvSfuPublishSync(){
   if(seated&&!lvSfu.canPublish){lvSfuStop();lvSfuStart();return} /* audience token cannot publish: re-token as seated */
   try{
     /* prune publications whose track was stopped (mic/cam off): no ghost publish */
+    const _sendNow=lvSendTracks();
     for(const pub of [...room.localParticipant.trackPublications.values()]){
       const _mt=pub.track&&pub.track.mediaStreamTrack;
-      if(!_mt||_mt.readyState!=='live'||!LV.stream||!lvSendTracks().includes(_mt)){
+      if(!_mt||_mt.readyState!=='live'||!LV.stream||!_sendNow.includes(_mt)){
         try{await room.localParticipant.unpublishTrack(pub.track,false)}catch(e){}
         if(pub.track&&lvSfu.published[pub.track.kind])delete lvSfu.published[pub.track.kind];
       }
@@ -5681,7 +5708,7 @@ async function lvSfuPublishSync(){
     if(seated&&me&&me.media==='video'&&me.cam&&(!LV.stream||!LV.stream.getVideoTracks().some(t=>t.readyState==='live'))&&!lvSfu.camBusy){lvSfu.camBusy=true;lvAcquireCam().finally(()=>{lvSfu.camBusy=false;lvAttachVideos()})}
     if(seated&&LV.stream){
       for(const track of lvSendTracks()){
-        const want=track.kind==='audio'?!!(me&&me.mic):!!(me&&me.media==='video'&&me.cam); /* music + mic BOTH audible: music never mutes mic */
+        const want=track.kind==='audio'?lvWantMicNow():lvWantCamNow(); /* local tap intent wins over stale server state; music never mutes mic */
         track.enabled=want;
         if(track.kind==='video'&&!want&&lvSfu.published.video!==track.id)continue;
         const _pub=[...room.localParticipant.trackPublications.values()].find(x=>x.track&&x.track.mediaStreamTrack===track);
@@ -6348,7 +6375,7 @@ async function lvReacquireMic(forceOn){
     const _vt=ms.getVideoTracks()[0];if(_vt)_vt.enabled=lvWantCamNow();
     lvReplaceSenders();Object.values(LV.peers).forEach(p=>lvAddTracks(p));
     if(typeof lvSfuPublishSync==='function')lvSfuPublishSync();
-    lvAttachVideos();lvMicMeterStart();lvVoiceUI();
+    lvAttachVideos();lvMicMeterStart();lvVoiceUI();lvCamFrameWatch();
     return true;
   }catch(e){return false}finally{LV.micReacquiring=false}
 }
@@ -6944,13 +6971,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    Now they are overlay sheets above the toolbar: capped height, own
    scroll, X always visible. Every .lvSheet same: dvh cap + scroll. */
 #liveView{height:100dvh;max-height:100dvh}
-.lvSheet{max-height:min(78dvh,calc(100dvh - 64px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:80!important;padding-bottom:calc(20px + env(safe-area-inset-bottom))!important}
-.lvSheet .lvX{position:sticky;top:0;z-index:5;flex:none;align-self:flex-start;width:40px;height:40px;font-size:16px;background:rgba(255,255,255,.2)}
+.lvSheet{max-height:min(78dvh,calc(100dvh - 64px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:80!important;padding-top:58px!important;padding-bottom:calc(20px + env(safe-area-inset-bottom))!important}
+.lvSheet .lvX{position:absolute;top:10px;right:10px;z-index:6;width:42px;height:42px;font-size:17px;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.55)}
 #lvBeautyPanel,#lvOptPanel{position:absolute;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));margin:0!important;max-height:min(58dvh,calc(100dvh - 150px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:75;box-shadow:0 -10px 36px rgba(0,0,0,.55)}
 #lvBeautyPanel.hide,#lvOptPanel.hide{display:none!important}
 .lvPanelX{flex:none;width:40px;height:40px;margin-left:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-size:16px;font-weight:900;display:grid;place-items:center;cursor:pointer;padding:0}
-#lvOptPanel .lvPanelX{position:absolute;top:8px;right:8px;margin:0;z-index:3}
-#lvOptPanel{padding-top:16px!important}
+#lvOptPanel .lvPanelX,#lvBeautyPanel .lvPanelX{position:absolute;top:8px;right:8px;margin:0;z-index:3}
+#lvOptPanel{padding-top:56px!important}
+#lvBeautyPanel{padding-top:56px!important}
 @media(max-width:430px){
  #lvBeautyPanel{padding:10px 11px!important}
  #lvBeautyPanel .beautyChips button{width:50px!important}
