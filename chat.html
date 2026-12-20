@@ -4154,7 +4154,8 @@ async function mcAcquire(audio,video,videoC){
   _mcPending=(async()=>{
     for(const c of tries){
       try{
-        const ms=await navigator.mediaDevices.getUserMedia(c);
+        const _gum=navigator.mediaDevices.getUserMedia(c);
+        const ms=await Promise.race([_gum,new Promise((_,rej)=>setTimeout(()=>{_gum.then(_s=>_s.getTracks().forEach(_t=>{try{_t.stop()}catch(e){}})).catch(()=>{});const _e=new Error('Camera/Microphone timeout');_e.name='TimeoutError';rej(_e)},9000))]); /* hung acquire rejects in 9s so the next tap can retry, never stuck */
         if(!_mcStream)_mcStream=new MediaStream();
         ms.getTracks().forEach(t=>{
           const old=mcTrack(t.kind);
@@ -5270,11 +5271,13 @@ function lvRender(){
     c.scrollTop=c.scrollHeight;const last=r.chat[r.chat.length-1];if(last&&last.sys&&/ផ្ញើ/.test(last.text)&&LV.lastGiftChat!==last.id){LV.lastGiftChat=last.id;const ic=(last.text.match(/^[\u{1F300}-\u{1FAFF}❤️⭐👑🚀🏰🌹]/u)||['🎁'])[0];lvBurst(innerWidth/2,innerHeight*0.42,ic+' 🎁')}}
   /* controls */
   const seated=lvSeated();
+  if(me&&LV.wantMic!=null&&LV.wantMic===!!me.mic&&!LV.micToggling)LV.wantMic=null;
+  if(me&&LV.wantCam!=null&&LV.wantCam===!!(me.media==='video'&&me.cam)&&!LV.camToggling)LV.wantCam=null;
   $('lvSeatBtn').classList.toggle('hide',seated||lvIsHost());
   $('lvMicBtn').classList.toggle('hide',!seated);
   $('lvCamBtn').classList.toggle('hide',!seated);
-  if(me){$('lvMicBtn').className='lvBtn'+(me.mic?' on':' off');$('lvMicBtn').title=me.mic?'Mic បើក — គេឮអ្នក':'Mic បិទ — ចុចបើក';$('lvMicBtn').setAttribute('aria-label',$('lvMicBtn').title);
-    $('lvCamBtn').className='lvBtn'+(me.cam?' on':' off');$('lvCamBtn').title=me.cam?'Camera បើក':'Camera បិទ — ចុចបើក';$('lvCamBtn').setAttribute('aria-label',$('lvCamBtn').title)}
+  if(me){const _wm=lvWantMicNow(),_wc=lvWantCamNow();$('lvMicBtn').className='lvBtn'+(_wm?' on':' off');$('lvMicBtn').title=_wm?'Mic បើក — គេឮអ្នក':'Mic បិទ — ចុចបើក';$('lvMicBtn').setAttribute('aria-label',$('lvMicBtn').title);
+    $('lvCamBtn').className='lvBtn'+(_wc?' on':' off');$('lvCamBtn').title=_wc?'Camera បើក':'Camera បិទ — ចុចបើក';$('lvCamBtn').setAttribute('aria-label',$('lvCamBtn').title)}
   if(typeof lvOptSync==='function')lvOptSync();
   lvVoiceUI();
   $('lvPkBtn').classList.toggle('hide',!lvIsHost());
@@ -5366,13 +5369,14 @@ function lvVideoEl(uid,kind){
 }
 /* ---- local mic/camera ---- */
 function lvAudioC(){return {echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}}}
-async function lvGetMic(){const _me=lvMe();return mcAcquire(true,!!(_me&&_me.media==='video'&&_me.cam),window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}})} /* mic on while camera on = reacquire both, face returns too */
+function lvWantMicNow(){const me=lvMe();return LV.wantMic!=null?LV.wantMic:!!(me&&me.mic)}
+function lvWantCamNow(){const me=lvMe();return LV.wantCam!=null?LV.wantCam:!!(me&&me.media==='video'&&me.cam)}
+async function lvGetMic(){return mcAcquire(true,lvWantCamNow(),window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}})} /* mic on while camera on = reacquire both, face returns too */
 async function lvAcquireCam(){
   if(!LV.room||!lvSeated())return false;
   if(LV.stream&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')){LV.stream.getVideoTracks().forEach(t=>t.enabled=true);return true}
   try{
-    const _me=lvMe();
-    const ms=await mcAcquire(!!(_me&&_me.mic),true,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}); /* camera on; Mic only if actually on */
+    const ms=await mcAcquire(lvWantMicNow(),true,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}); /* camera on; Mic only if actually wanted on */
     const track=ms.getVideoTracks()[0];if(!track)return false;
     LV.stream=ms;LV.previewTrackId=null;
     lvReplaceSenders();Object.values(LV.peers).forEach(pp=>lvAddTracks(pp));
@@ -5381,29 +5385,32 @@ async function lvAcquireCam(){
   }catch(e){toast('បើក Camera មិនបាន ('+((e&&e.name)||e)+') — នៅជា 🎤 សំឡេងសិន');return false}
 }
 async function lvSetMedia(media){
-  const me=lvMe();if(!me)return;
-  if(media==='video'){const ok=await lvAcquireCam();if(!ok)media='voice'}
-  if(media!=='video'){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null} /* camera off = track stops, red indicator off */
+  const me=lvMe();if(!me||LV.camToggling)return;
+  LV.camToggling=true;LV.wantCam=(media==='video'); /* local intent BEFORE acquire/release: the 700ms poll must not undo the tap while the server reply is still coming (that race made Camera reopen stuck/black) */
+  try{
+  if(media==='video'){const ok=await lvAcquireCam();if(!ok){media='voice';LV.wantCam=false}}
+  if(media!=='video'){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null;const _w=document.querySelector('[data-lvtilewrap="'+auth.id+'"]');if(_w){_w.querySelectorAll(':scope>video').forEach(x=>x.remove());_w.classList.remove('hasVideo')}} /* camera off = track stops, red indicator off, face tile clears at once */
   else if(LV.stream)LV.stream.getVideoTracks().forEach(t=>t.enabled=true);
   const r=await lvApi('seat-request',{media});
-  if(r.ok){LV.room=r.room;LV.seatSig='';lvRender();lvEnsureStream();lvSyncPeers();toast(media==='video'?'📹 វីដេអូ — គេឃើញមុខអ្នកក្នុងការ៉េ':'🎤 សំឡេងតែប៉ុណ្ណោះ')}
-  else toast(r.error||'ប្តូរមិនបាន');
+  if(r.ok){LV.room=r.room;LV.seatSig='';lvRender();lvEnsureStream();lvSyncPeers();lvAttachVideos();toast(media==='video'?'📹 វីដេអូ — គេឃើញមុខអ្នកក្នុងការ៉េ':'🎤 សំឡេងតែប៉ុណ្ណោះ')}
+  else{LV.wantCam=null;toast(r.error||'ប្តូរមិនបាន')}
+  }finally{LV.camToggling=false}
 }
 async function lvEnsureStream(){
   if(LV.room&&!lvSeated()&&LV.stream){lvStopStream();return} /* kicked/left seat = audience: Mic+Camera off at once */
-  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();
-    if(me0&&!me0.mic&&LV.stream.getAudioTracks().some(t=>t.readyState==='live')&&!LV.micReacquiring)lvReleaseMic(); /* host-muted/mic off: Mic stops */
-    if(me0&&(me0.media!=='video'||!me0.cam)&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&me0.media==='video'&&me0.cam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt)lvAcquireCam();else if(!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}if(me0&&me0.mic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
+  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();const wantMic=lvWantMicNow(),wantCam=lvWantCamNow(); /* local tap intent wins over stale server state until the reply lands */
+    if(me0&&!wantMic&&LV.stream.getAudioTracks().some(t=>t.readyState==='live')&&!LV.micReacquiring&&!LV.micToggling)lvReleaseMic(); /* host-muted/mic off: Mic stops */
+    if(me0&&!wantCam&&LV.stream.getVideoTracks().some(t=>t.readyState==='live')&&!LV.camToggling){mcReleaseTrack('video');lvDetachSender('video');lvUnpublishKind('video');LV.previewStream=null;LV.previewTrackId=null}if(me0&&wantCam){const _vt=LV.stream.getVideoTracks().find(t=>t.readyState==='live');if(!_vt&&!LV.camToggling)lvAcquireCam();else if(_vt&&!_vt.enabled){_vt.enabled=true;lvAttachVideos()}}if(me0&&wantMic&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}else if(me0&&wantMic){const _at=LV.stream.getAudioTracks().find(t=>t.readyState==='live');if(_at&&!_at.enabled)_at.enabled=true}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
-  const _meW=lvMe();const wantVideo=!!(_meW&&_meW.media==='video'&&_meW.cam);const wantAudio=!!(_meW&&_meW.mic);
+  const wantVideo=lvWantCamNow();const wantAudio=lvWantMicNow();
   if(!wantAudio&&!wantVideo){LV.stream=_mcStream||new MediaStream();_mcStream=LV.stream;LV.startingStream=false;LV.seatSig='';lvRender();return} /* seated but Mic+Camera both off: nothing opens, no indicator */
   try{
     try{LV.stream=await mcAcquire(wantAudio,wantVideo,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}})}
     catch(e){if(wantAudio){LV.stream=await lvGetMic();if(wantVideo)toast('បើក Camera មិនបាន — Live សំឡេងជំនួស 🎤')}else throw e}
     const me=lvMe();
-    LV.stream.getAudioTracks().forEach(t=>{t.enabled=!!(me&&me.mic);try{t.contentHint='speech'}catch(e){}});LV.stream.getVideoTracks().forEach(t=>{try{t.contentHint='motion'}catch(e){}});
-    LV.stream.getVideoTracks().forEach(t=>t.enabled=!!(me&&me.cam));
+    LV.stream.getAudioTracks().forEach(t=>{t.enabled=lvWantMicNow();try{t.contentHint='speech'}catch(e){}});LV.stream.getVideoTracks().forEach(t=>{try{t.contentHint='motion'}catch(e){}});
+    LV.stream.getVideoTracks().forEach(t=>t.enabled=lvWantCamNow());
     /* add tracks to existing peers + renegotiate */
     Object.values(LV.peers).forEach(p=>lvAddTracks(p));lvMicMeterStart();
     LV.seatSig='';lvRender();
@@ -6041,12 +6048,15 @@ $('lvReqBox').addEventListener('click',async e=>{
   if(a){const r=await lvApi('seat-approve',{targetId:a.dataset.lvapprove});if(r.ok){LV.room=r.room;LV.seatSig='';lvRender()}}
   if(d){const r=await lvApi('seat-decline',{targetId:d.dataset.lvdecline});if(r.ok){LV.room=r.room;lvRender()}}
 });
-$('lvMicBtn').onclick=async()=>{const me=lvMe();if(!me)return;const on=!me.mic;if(on&&LV.room&&LV.room.music&&LV.room.music.playing)lvMu.micOverride=true;if(on)LV.micAutoMuted=false;
-  if(on){await lvReacquireMic(true);if(LV.stream)LV.stream.getAudioTracks().forEach(t=>t.enabled=true)}
+$('lvMicBtn').onclick=async()=>{const me=lvMe();if(!me||LV.micToggling)return;const on=!lvWantMicNow();LV.micToggling=true;LV.wantMic=on; /* intent first: poll must not release/reacquire against the tap */
+  if(on&&LV.room&&LV.room.music&&LV.room.music.playing)lvMu.micOverride=true;if(on)LV.micAutoMuted=false;lvRender();
+  try{
+  if(on){const ok=await lvReacquireMic(true);if(LV.stream)LV.stream.getAudioTracks().forEach(t=>t.enabled=true);if(!ok){LV.wantMic=null;toast('បើក Mic មិនបាន — ចុច Mic សាកម្តងទៀត');return}}
   else lvReleaseMic(); /* mic off = track stops, yellow indicator off */
-  const r=await lvApi('mic',{on});if(r.ok){LV.room=r.room;lvRender();toast(on?'🎤 Mic បើកហើយ — គេឮអ្នកនិយាយ':'🔇 Mic បិទហើយ')}else toast('ប្តូរ Mic មិនបាន សាកម្តងទៀត')};
+  const r=await lvApi('mic',{on});if(r.ok){LV.room=r.room;lvRender();toast(on?'🎤 Mic បើកហើយ — គេឮអ្នកនិយាយ':'🔇 Mic បិទហើយ')}else{LV.wantMic=null;toast('ប្តូរ Mic មិនបាន សាកម្តងទៀត')}
+  }finally{LV.micToggling=false;if(LV.room)lvRender()}};
 $('lvHearBtn').onclick=()=>{lvHearUnlock();toast('🔊 បើកសំឡេង Live ហើយ')};
-$('lvCamBtn').onclick=()=>{const me=lvMe();if(me)lvSetMedia(me.media==='video'&&me.cam?'voice':'video')};
+$('lvCamBtn').onclick=()=>{const me=lvMe();if(me)lvSetMedia(lvWantCamNow()?'voice':'video')};
 async function lvSendChat(){const t=$('lvChatInp').value.trim();if(!t)return;$('lvChatInp').value='';
   const r=await lvApi('chat',{text:t});if(r.ok){LV.room=r.room;lvRender()}else toast(r.error||'ផ្ញើមិនបាន')}
 $('lvSend').onclick=lvSendChat;
@@ -6327,19 +6337,20 @@ function lvReleaseMic(){
   lvDetachSender('audio');lvUnpublishKind('audio');lvMicGainTeardown();mcReleaseTrack('audio');lvRelayStop();
 }
 async function lvReacquireMic(forceOn){
-  if(!LV.room||!lvSeated()||LV.micReacquiring)return;
+  if(!LV.room||!lvSeated())return false;
+  if(LV.micReacquiring){for(let i=0;i<40&&LV.micReacquiring;i++)await new Promise(r=>setTimeout(r,250));return !!(LV.stream&&LV.stream.getAudioTracks().some(t=>t.readyState==='live'))}
   LV.micReacquiring=true;
   try{
     const ms=await lvGetMic(); /* permission already granted; camera reacquired too if it was on */
-    const track=ms.getAudioTracks()[0];if(!track)throw new Error('NoMic');
+    const track=ms.getAudioTracks().find(t=>t.readyState==='live');if(!track)throw new Error('NoMic');
     LV.stream=ms;LV.previewTrackId=null;
-    const me2=lvMe();track.enabled=!!(forceOn||(me2&&me2.mic));
-    const _vt=ms.getVideoTracks()[0];if(_vt)_vt.enabled=!!(me2&&me2.media==='video'&&me2.cam);
+    track.enabled=!!(forceOn||lvWantMicNow());
+    const _vt=ms.getVideoTracks()[0];if(_vt)_vt.enabled=lvWantCamNow();
     lvReplaceSenders();Object.values(LV.peers).forEach(p=>lvAddTracks(p));
     if(typeof lvSfuPublishSync==='function')lvSfuPublishSync();
     lvAttachVideos();lvMicMeterStart();lvVoiceUI();
-  }catch(e){}
-  LV.micReacquiring=false;
+    return true;
+  }catch(e){return false}finally{LV.micReacquiring=false}
 }
 function lvMusicMicGuard(playing){
   /* Music + Mic BOTH audible clear (Oun): music NEVER mutes the mic or
@@ -6533,7 +6544,8 @@ $('lvMusicFile').addEventListener('change',async e=>{
 (function(){
 var mode='auto';try{mode=localStorage.getItem('movchat-heat')||'auto'}catch(e){}
 if(['auto','on','off'].indexOf(mode)<0)mode='auto';
-var active=false,batt=null,liveSince=0,callSince=0,ticks={};
+var active=false,batt=null,liveSince=0,callSince=0,ticks={},lastWhy=[],wasInLive=false,noticeT=null;
+function showNotice(why){badge.textContent='🔥 ការពារកំដៅ'+(why&&why.length?' · '+why.join(' · '):'')+' — ទូរស័ព្ទត្រជាក់ជាងមុន';badge.style.display='block';clearTimeout(noticeT);noticeT=setTimeout(function(){badge.style.display='none'},5000)} /* notice 5s then disappears, never covers Live (Oun) */
 var badge=document.createElement('div');badge.id='heatBadge';badge.textContent='🔥 ការពារកំដៅ';badge.style.display='none';document.body.appendChild(badge);
 function smallDevice(){return Math.min(screen.width||999,innerWidth||999)<=400||(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)}
 function frameCount(){try{return document.querySelectorAll('.frameImg,.avwrap[class*="frame-"]').length}catch(e){return 0}}
@@ -6545,9 +6557,9 @@ function reasons(){
   if(inCall){if(!callSince)callSince=now}else callSince=0;
   if(batt&&!batt.charging&&batt.level<=0.25)r.push('ថ្មទាប '+Math.round(batt.level*100)+'%');
   if(navigator.connection&&navigator.connection.saveData)r.push('Save Data');
-  if(liveSince&&now-liveSince>10*60000)r.push('Live យូរ');
+  if(liveSince&&now-liveSince>5*60000)r.push('Live យូរ');
   if(callSince&&now-callSince>10*60000)r.push('ខល Video យូរ');
-  if(smallDevice()&&liveSince&&now-liveSince>3*60000)r.push('ទូរស័ព្ទតូច + Live');
+  if(smallDevice()&&liveSince&&now-liveSince>60000)r.push('ទូរស័ព្ទតូច + Live'); /* heat protection in Live too, sooner on small phone */
   if(smallDevice()&&frameCount()>15)r.push('ស៊ុមចលនាច្រើន');
   return r;
 }
@@ -6558,10 +6570,11 @@ function applyTracks(){
 }
 function lazyImgs(){if(!active)return;document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async'})}
 function setActive(on,why){
+  lastWhy=why||[];
   if(on===active){updNote(why);return}
   active=on;window.HEAT_ON=on;
   document.body.classList.toggle('heat-on',on);
-  badge.style.display=on?'block':'none';
+  if(on)showNotice(why);else{badge.style.display='none';clearTimeout(noticeT)}
   applyTracks();lazyImgs();updNote(why);
 }
 function updNote(why){
@@ -6571,9 +6584,12 @@ function updNote(why){
   document.querySelectorAll('#heatSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.h===mode)});
 }
 function evaluate(){
-  if(mode==='on'){setActive(true,['បើកដោយដៃ']);return}
-  if(mode==='off'){setActive(false,[]);return}
-  var r=reasons();setActive(r.length>0,r);if(active)lazyImgs();
+  var inLive=typeof LV!=='undefined'&&LV&&!!LV.room;
+  if(mode==='on')setActive(true,['បើកដោយដៃ']);
+  else if(mode==='off')setActive(false,[]);
+  else{var r=reasons();setActive(r.length>0,r);if(active)lazyImgs()}
+  if(active&&inLive&&!wasInLive)showNotice(lastWhy); /* entering Live while heat on: notice again, 5s only */
+  wasInLive=inLive;
 }
 window.heatSkip=function(kind){
   if(!active)return false;
@@ -6594,7 +6610,7 @@ if(navigator.getBattery)navigator.getBattery().then(function(b){batt=b;b.addEven
 var scrollT=null;
 addEventListener('scroll',function(){document.body.classList.add('heat-scroll');clearTimeout(scrollT);scrollT=setTimeout(function(){document.body.classList.remove('heat-scroll')},160)},{passive:true,capture:true});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)evaluate()});
-setInterval(evaluate,15000);evaluate();
+setInterval(evaluate,5000);evaluate();
 })();
 </script>
 
@@ -6620,7 +6636,7 @@ setInterval(evaluate,15000);evaluate();
 .pfCodeBtns{display:flex;gap:8px;margin-top:11px}
 .pfCodeBtns .btn2{flex:1;padding:10px 8px!important;font-size:12.5px!important}
 /* heat indicator: small, top-right under header, never over content */
-#heatBadge{left:auto!important;right:10px;bottom:auto!important;top:calc(58px + env(safe-area-inset-top));padding:3px 8px!important;font-size:10px!important;opacity:.92}
+#heatBadge{left:auto!important;right:10px;bottom:auto!important;top:calc(58px + env(safe-area-inset-top));padding:5px 11px!important;font-size:11px!important;opacity:.96;z-index:220!important;max-width:82vw}
 /* floating pill + raised LIVE button clearance everywhere */
 .wrap{padding-bottom:calc(122px + env(safe-area-inset-bottom))!important}
 @media(max-width:380px){
@@ -6919,6 +6935,62 @@ window.lvOptSync=function(){
   if(bot&&botBtn&&botBtn.dataset.label)bot.textContent=botBtn.dataset.label;
 };
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+<style>/* Live sheets fit small phone (Oun 2026-12-20): Beauty/Options were
+   in-flow flex children, so on his small iPhone they pushed the toolbar
+   off-screen and their own bottom (sliders) was buried with no X.
+   Now they are overlay sheets above the toolbar: capped height, own
+   scroll, X always visible. Every .lvSheet same: dvh cap + scroll. */
+#liveView{height:100dvh;max-height:100dvh}
+.lvSheet{max-height:min(78dvh,calc(100dvh - 64px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:80!important;padding-bottom:calc(20px + env(safe-area-inset-bottom))!important}
+.lvSheet .lvX{position:sticky;top:0;z-index:5;flex:none;align-self:flex-start;width:40px;height:40px;font-size:16px;background:rgba(255,255,255,.2)}
+#lvBeautyPanel,#lvOptPanel{position:absolute;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));margin:0!important;max-height:min(58dvh,calc(100dvh - 150px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:75;box-shadow:0 -10px 36px rgba(0,0,0,.55)}
+#lvBeautyPanel.hide,#lvOptPanel.hide{display:none!important}
+.lvPanelX{flex:none;width:40px;height:40px;margin-left:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-size:16px;font-weight:900;display:grid;place-items:center;cursor:pointer;padding:0}
+#lvOptPanel .lvPanelX{position:absolute;top:8px;right:8px;margin:0;z-index:3}
+#lvOptPanel{padding-top:16px!important}
+@media(max-width:430px){
+ #lvBeautyPanel{padding:10px 11px!important}
+ #lvBeautyPanel .beautyChips button{width:50px!important}
+ #lvBeautyPanel .beautyChips .bCirc{width:40px!important;height:40px!important}
+ #lvBeautyPanel .rowB label{width:62px!important}
+ .lvSheet{padding-left:12px!important;padding-right:12px!important}
+}
+</style>
+<script>/* Live panel X buttons (Oun: no way to close buried Beauty/Options) */
+(function(){
+function build(){
+  var panel=document.getElementById('lvBeautyPanel');
+  if(panel&&!document.getElementById('lvBeautyX')){
+    var head=panel.firstElementChild;
+    var x=document.createElement('button');x.id='lvBeautyX';x.className='lvPanelX';x.type='button';
+    x.textContent='✕';x.title='បិទ Beauty';x.setAttribute('aria-label','បិទ Beauty');
+    x.onclick=function(){panel.classList.add('hide')};
+    if(head)head.appendChild(x);else panel.appendChild(x);
+  }
+  var opt=document.getElementById('lvOptPanel');
+  if(opt&&!document.getElementById('lvOptX')){
+    var x2=document.createElement('button');x2.id='lvOptX';x2.className='lvPanelX';x2.type='button';
+    x2.textContent='✕';x2.title='បិទជម្រើស';x2.setAttribute('aria-label','បិទជម្រើស');
+    x2.onclick=function(){if(window.lvOptSetOpen)window.lvOptSetOpen(false);else opt.classList.add('hide')};
+    opt.appendChild(x2);
+  }
+  /* opening one panel closes the other: never stacked/buried together */
+  var bb=document.getElementById('lvBeautyBtn');
+  if(bb&&!bb.dataset.lvSheetFix){bb.dataset.lvSheetFix='1';bb.addEventListener('click',function(){
+    var p=document.getElementById('lvBeautyPanel');
+    if(p&&!p.classList.contains('hide')&&window.lvOptSetOpen)window.lvOptSetOpen(false);
+  })}
+  var plus=document.getElementById('lvPlusBtn');
+  if(plus&&!plus.dataset.lvSheetFix){plus.dataset.lvSheetFix='1';plus.addEventListener('click',function(){
+    var o=document.getElementById('lvOptPanel'),p=document.getElementById('lvBeautyPanel');
+    if(o&&!o.classList.contains('hide')&&p)p.classList.add('hide');
+  })}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+setTimeout(build,800);
 })();
 </script>
 <script>/* 🎬 MovChat Movies (Oun 2026-12-20): legal free full films, in-app YouTube player */
