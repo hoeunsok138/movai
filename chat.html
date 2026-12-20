@@ -6529,9 +6529,11 @@ function playMovie(id,ep){
  $('mvPTitle').textContent=(cur.pl?'📺 ':'🎬 ')+cur.t+(cur.pl?' · ភាគ '+curEp:'');
  $('mvPMeta').textContent=cur.y+' · '+cur.d+' · '+genreLine(cur)+(cur.src?' · '+cur.src:'')+' · FREE ស្របច្បាប់';
  $('mvPDesc').textContent=cur.desc;
- const _q='autoplay=1&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);
- $('mvFrame').src=cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+cur.pl+'&index='+(curEp-1)+'&'+_q):('https://www.youtube-nocookie.com/embed/'+cur.id+'?'+_q);
- ytReady=false;$('mvPlayBtn').textContent='⏸';$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';loadYT();
+ const _q='autoplay=1&controls=1&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+ const _src=cur.pl?('https://www.youtube-nocookie.com/embed/videoseries?list='+cur.pl+'&index='+(curEp-1)+'&'+_q):('https://www.youtube-nocookie.com/embed/'+cur.id+'?'+_q);
+ /* iPhone fix: fresh iframe every episode, native controls visible (controls=0+API left black 0:00, no tap-to-play) */
+ const _old=$('mvFrame'),_fr=document.createElement('iframe');_fr.className='mvFrame';_fr.id='mvFrame';_fr.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';_fr.allowFullscreen=true;_fr.setAttribute('referrerpolicy','strict-origin-when-cross-origin');_fr.src=_src;_old.replaceWith(_fr);
+ ytP=null;ytReady=false;$('mvPlayBtn').textContent='▶';$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';loadYT();
  $('mvPlayer').classList.remove('hide');
  if(!ep)$('mvPlayer').querySelector('.mvPBody').scrollTop=0;
  renderEps();paintFav();
@@ -6539,9 +6541,9 @@ function playMovie(id,ep){
 }
 function fmtT(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 function loadYT(){if(window.YT&&YT.Player){makeYT();return}if(document.getElementById('ytApi'))return;const sc=document.createElement('script');sc.id='ytApi';sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);window.onYouTubeIframeAPIReady=makeYT}
-function makeYT(){try{if(ytP&&ytP.destroy)ytP.destroy()}catch(e){}try{ytP=new YT.Player('mvFrame',{events:{onReady:e=>{ytReady=true;try{e.target.setVolume(+$('mvVol').value);e.target.playVideo()}catch(_){} },onStateChange:e=>{ $('mvPlayBtn').textContent=e.data===1?'⏸':'▶';if(e.data===0&&cur&&cur.pl&&curEp<cur.eps)playMovie(cur.id,curEp+1); }}})}catch(e){}
+function makeYT(){if(ytP)return;try{ytP=new YT.Player('mvFrame',{events:{onReady:e=>{ytReady=true;try{e.target.setVolume(+$('mvVol').value);e.target.playVideo()}catch(_){} },onStateChange:e=>{ $('mvPlayBtn').textContent=e.data===1?'⏸':'▶';if(e.data===0&&cur&&cur.pl&&curEp<cur.eps)playMovie(cur.id,curEp+1); }}})}catch(e){}
  clearInterval(ytTimer);ytTimer=setInterval(()=>{if(!ytReady||!ytP||!ytP.getDuration)return;try{const d=ytP.getDuration(),t=ytP.getCurrentTime();if(d>0){$('mvSeek').value=Math.round(t/d*1000);$('mvTime').textContent=fmtT(t)+' / '+fmtT(d)}}catch(e){}},500)}
-function closePlayer(){clearInterval(ytTimer);try{if(ytP&&ytP.stopVideo)ytP.stopVideo()}catch(e){}$('mvFrame').src='';$('mvPlayer').classList.add('hide');cur=null}
+function closePlayer(){clearInterval(ytTimer);try{if(ytP&&ytP.stopVideo)ytP.stopVideo()}catch(e){}ytP=null;ytReady=false;const _f=$('mvFrame');if(_f)_f.src='about:blank';$('mvPlayer').classList.add('hide');cur=null}
 function paintFav(){const on=cur&&favs().includes(cur.id);$('mvFavBtn').textContent=on?'❤️ ចូលចិត្តហើយ':'🤍 ចូលចិត្ត';$('mvFavBtn').classList.toggle('on',!!on)}
 $('moviesHomeBtn').onclick=openMovies;
 const mp=$('moviesProfileBtn');if(mp)mp.onclick=openMovies;
