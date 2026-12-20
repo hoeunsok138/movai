@@ -4663,7 +4663,7 @@ function lvLobbyFramesOk(){
   const v=$('lvLobbyPreview'),vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
   /* Frames = real picture size. Do NOT require !vt.muted: iOS can keep
      muted=true on a track that is already delivering frames. */
-  return !!(v&&vt&&vt.readyState==='live'&&vt.enabled&&v.videoWidth>0&&v.readyState>=2);
+  return !!(v&&vt&&vt.readyState==='live'&&vt.enabled&&v.videoWidth>0&&(v.readyState>=2||!v.paused||v.currentTime>0));
 }
 function lvLobbyShowLive(){
   const box=$('lvPrevBox'),face=$('lvPrevFace');
@@ -4679,11 +4679,30 @@ function lvLobbyDiag(step,state,detail){
   lvDiag[step]={state:state,detail:detail||''};
   const face=$('lvPrevFace');if(!face||lvLobbyFramesOk())return;
   const rows=[['allow','1. Allow Camera'],['gum','2. បើក Camera (getUserMedia)'],['attach','3. ដាក់រូបចូលផ្ទាំង (srcObject)'],['play','4. ចាក់វីដេអូ (play)'],['frames','5. រូបចេញ (frames)']];
-  face.innerHTML='<div style="font-size:13px;font-weight:900;text-align:left;line-height:1.9;padding:0 14px">📹 កំពុងបើក Camera…<br>'+rows.map(function(r){
+  face.innerHTML='<div style="position:absolute;top:8px;left:8px;right:8px;background:rgba(10,3,26,.55);border-radius:12px;font-size:12px;font-weight:900;text-align:left;line-height:1.75;padding:8px 12px;pointer-events:none">📹 កំពុងបើក Camera…<br>'+rows.map(function(r){
     const d=lvDiag[r[0]];const ic=!d?'⚪':(d.state==='ok'?'✅':(d.state==='err'?'❌':'⏳'));
     return ic+' '+r[1]+(d&&d.detail?' <small style="opacity:.85">'+esc(d.detail)+'</small>':'');
   }).join('<br>')+'<br><small>បើគាំង ចុចលើផ្ទាំងនេះម្តង</small></div>';
   face.classList.remove('hide');
+}
+function lvLobbyPrimeVideo(v){
+  /* iOS autoplay: muted/defaultMuted/volume=0/playsInline must ALL be set
+     BEFORE srcObject, or play() hangs forever (Oun diagnostic: play stuck,
+     readyState 0, dimensions 480x640 already known). */
+  try{v.muted=true}catch(e){}
+  try{v.defaultMuted=true}catch(e){}
+  try{v.volume=0}catch(e){}
+  v.playsInline=true;v.autoplay=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('autoplay','');
+  try{v.disablePictureInPicture=true}catch(e){}
+}
+function lvLobbyPlay(v,why){
+  lvLobbyPrimeVideo(v);
+  try{
+    const pr=v.play();
+    if(pr&&pr.then)pr.then(()=>lvLobbyDiag('play','ok',why||'')).catch(e=>lvLobbyDiag('play','err',((e&&e.name)||'PlayError')+(why?' · '+why:'')));
+    else lvLobbyDiag('play','ok',why||'');
+  }catch(e){lvLobbyDiag('play','err',((e&&e.name)||'PlayError')+(why?' · '+why:''))}
 }
 async function lvLobbyPreviewStart(force){
   if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
@@ -4700,9 +4719,7 @@ async function lvLobbyPreviewStart(force){
   if(typeof mcReleaseTrack==='function')mcReleaseTrack('video'); /* free shared camera, no sleep: stay in tap gesture */
   if(box)box.classList.remove('lvPrevLive');
   lvLobbyStatus('📹 កំពុងបើក Camera…');
-  v.muted=true;v.playsInline=true;v.autoplay=true;
-  v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('muted','');
-  try{v.disablePictureInPicture=true}catch(e){}
+  lvLobbyPrimeVideo(v); /* BEFORE srcObject — iOS play() hang fix */
   v.classList.remove('hide');v.style.visibility='visible';v.style.opacity='1';
   lvLobbyDiag('allow','wait','');
   const tries=[
@@ -4726,18 +4743,25 @@ async function lvLobbyPreviewStart(force){
     const _set=(vt.getSettings&&vt.getSettings())||{};
     lvLobbyDiag('gum','ok',vt.readyState+(vt.muted?' muted':'')+(_set.width?' '+_set.width+'×'+_set.height:''));
     lvLobbyPrevStream=ms;
+    lvLobbyPrimeVideo(v);
     v.srcObject=ms; /* ONCE — never null-then-set, never re-created */
     lvLobbyDiag('attach','ok','');
     lvLobbyDiag('play','wait','');
-    try{const pr=v.play();if(pr&&pr.then)pr.then(()=>lvLobbyDiag('play','ok','')).catch(e=>lvLobbyDiag('play','err',(e&&e.name)||''))}
-    catch(e){lvLobbyDiag('play','err',(e&&e.name)||'')}
+    /* play() can hang/reject if called before metadata on iOS: retry on
+       loadedmetadata/canplay, mark ok on the real 'playing' event. */
+    const _retry=ev=>{if(gen===lvLobbyPrevGen&&!lvLobbyFramesOk())lvLobbyPlay(v,ev)};
+    v.addEventListener('loadedmetadata',()=>_retry('loadedmetadata'),{once:true});
+    v.addEventListener('canplay',()=>_retry('canplay'),{once:true});
+    v.addEventListener('playing',()=>{if(gen===lvLobbyPrevGen)lvLobbyDiag('play','ok','playing '+v.videoWidth+'×'+v.videoHeight)},{once:true});
+    lvLobbyPlay(v,'start');
     lvLobbyDiag('frames','wait','រង់ចាំរូប…');
     /* Wait for real frames up to 12s WITHOUT killing the track. */
-    const end=Date.now()+12000;let ok=false;
+    const end=Date.now()+12000;let ok=false,_lastPlay=Date.now();
     while(Date.now()<end){
       if(gen!==lvLobbyPrevGen||LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide'))return;
-      if(v.videoWidth>0&&v.readyState>=2){ok=true;break}
+      if(v.videoWidth>0&&(v.readyState>=2||!v.paused||v.currentTime>0)){ok=true;break}
       if(vt.readyState!=='live')break;
+      if(v.paused&&Date.now()-_lastPlay>1500){_lastPlay=Date.now();lvLobbyPlay(v,'retry')}
       await new Promise(r=>setTimeout(r,250));
     }
     if(gen!==lvLobbyPrevGen)return;
@@ -4780,7 +4804,7 @@ document.addEventListener('click',e=>{
   const v=$('lvLobbyPreview');
   if(lvLobbyFramesOk()){try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(err){}lvLobbyShowLive();return}
   const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
-  if(vt&&vt.readyState==='live'){vt.enabled=true;try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(err){}lvLobbyDiag('play','wait','ចុចហើយ');return}
+  if(vt&&vt.readyState==='live'){vt.enabled=true;lvLobbyDiag('play','wait','ចុចហើយ');lvLobbyPlay(v,'tap');return}
   lvLobbyPrevBusy=false;lvLobbyPreviewStart(true);
 });
 function lvLobbyAdoptPreview(){
