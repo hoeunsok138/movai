@@ -33,6 +33,17 @@
 <link rel="apple-touch-icon-precomposed" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
 <link rel="icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
 <link rel="shortcut icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png">
+<script>/* Crash fix Safari (Oun 2026-12-20): iPhone small/iOS = Lite from first paint.
+   iOS has no deviceMemory, so old low-end detect never fired on his phone:
+   42 backdrop-blur + 69 infinite animations + big posters filled memory
+   and Safari killed the page ("problem repeatedly occurred"). */
+(function(){try{var ua=navigator.userAgent||'';var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);var small=Math.min(screen.width||999,innerWidth||999)<=430;if(ios||small||(navigator.deviceMemory&&navigator.deviceMemory<=3))document.documentElement.classList.add('mc-lite')}catch(e){}})();</script>
+<style>html.mc-lite *,html.mc-lite *::before,html.mc-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.mc-lite .row,html.mc-lite .msgrow,html.mc-lite .mvCard,html.mc-lite .premCard,html.mc-lite .frameCard{content-visibility:auto;contain-intrinsic-size:auto 72px}
+html.mc-lite .frameImg,html.mc-lite .frameImgWrap::before,html.mc-lite .frameImgWrap::after,html.mc-lite .frameOrn *,html.mc-lite .avwrap[class*="fx-"],html.mc-lite .avwrap[class*="fx-"]::before,html.mc-lite .avwrap[class*="fx-"]::after,html.mc-lite .proBadge,html.mc-lite .liveBadge,html.mc-lite [class*="anim-"]{animation:none!important}
+html.mc-lite .row,html.mc-lite .tabs,html.mc-lite .card,html.mc-lite .mvCard{box-shadow:none!important}
+html.mc-lite #threadView::after{display:none!important}
+html.mc-lite .lvTile video,html.mc-lite .lvSeat .inner video{filter:brightness(1.10) saturate(1.06)!important}</style>
 <style>/* heat protection (Oun 2026-12-20) */
 #heatBadge{position:fixed;left:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:65;background:rgba(124,45,18,.92);color:#ffedd5;border:1px solid rgba(251,146,60,.8);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:900;pointer-events:none}
 body.heat-on *,body.heat-on *::before,body.heat-on *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}
@@ -3031,7 +3042,7 @@ function frameImageHTML(fr){
   else if(FRAME_IMG_LEGACY[fr]){mile=FRAME_IMG_LEGACY[fr];hue=String(fr).startsWith('pkg-')?24:0}
   if(!mile||!FRAME_IMG[mile])return frameOrnamentSVG(fr);
   const sc=lv&&lv%10?(.95+((lv-1)%10)*.012):1;
-  return '<span class="frameImgWrap" style="filter:hue-rotate('+hue+'deg)"><img class="frameImg" src="'+FRAME_IMG[mile]+'" alt="" loading="lazy" decoding="async" fetchpriority="low" style="scale:'+sc.toFixed(3)+'"></span>';
+  return '<span class="frameImgWrap" style="filter:hue-rotate('+hue+'deg)"><img class="frameImg" src="'+FRAME_IMG[mile].replace('/image/upload/','/image/upload/w_192,c_limit,f_auto,q_auto/')+'" alt="" loading="lazy" decoding="async" fetchpriority="low" style="scale:'+sc.toFixed(3)+'"></span>';
 }
 function avHTML(u,cls){
   cls=cls||'';
@@ -3131,7 +3142,7 @@ $('signupBox').onsubmit=async e=>{e.preventDefault();
 /* ---------- state ---------- */
 let _lsBusy=false,_lsGen=0,_lsStarted=0,_stateSig='';
 function stateSig(r){try{const ms=r.messages||[],last=ms[ms.length-1];return [ms.length,last?last.id+last.read+last.listened:'',(r.stories||[]).length,(r.requestsIn||[]).length,(r.friends||[]).length,(r.users||[]).length,r.me&&r.me.avatar,r.me&&r.me.name,r.me&&r.me.level,ms.filter(m=>m.to===r.me.id&&!m.read).length,ms.filter(m=>m.listened).length,(r.groups||[]).map(g=>g.id+g.name+(g.members||[]).length).join(','),ms.filter(m=>m.groupId).length].join('|')}catch(e){return ''}}
-function cacheState(r){try{const c=Object.assign({},r);localStorage.setItem('movchat-state-cache',JSON.stringify(c))}catch(e){try{const c=Object.assign({},r,{messages:(r.messages||[]).slice(-200),stories:[]});localStorage.setItem('movchat-state-cache',JSON.stringify(c))}catch(e2){}}}
+function cacheState(r){try{const c=Object.assign({},r,{messages:(r.messages||[]).slice(-120),stories:(r.stories||[]).slice(0,30)});localStorage.setItem('movchat-state-cache',JSON.stringify(c))}catch(e){try{localStorage.removeItem('movchat-state-cache')}catch(e2){}}}
 async function loadState(first){
   if(!auth){showSignup();return}
   /* Force refresh: a hung request must never lock polling forever.
@@ -3164,7 +3175,7 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
 function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).then(r=>{if(r&&r.pendingInvite&&typeof onSignal==='function'&&(!window.call||call.id!==r.pendingInvite.callId))onSignal(r.pendingInvite);if(r&&r.pendingGroupCall&&typeof onPendingGroupCall==='function')onPendingGroupCall(r.pendingGroupCall)}).catch(()=>{})}
 /* Speed (Oun two phones slow): adaptive poll — 900ms in thread,
    1400ms elsewhere visible, 5s hidden; heat doubles it. */
-(function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const idle=window.__ssIdle&&Date.now()-window.__ssIdle>120000&&!threadId;const delay=document.hidden?8000:(threadId?900:1400)*(heat?2:1)*(idle?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})(); /* Super Smooth: idle/hidden poll slower, wake instant */
+(function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const idle=window.__ssIdle&&Date.now()-window.__ssIdle>120000&&!threadId;const delay=document.hidden?8000:(threadId?(document.documentElement.classList.contains('mc-lite')?1500:900):(document.documentElement.classList.contains('mc-lite')?2500:1400))*(heat?2:1)*(idle?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})(); /* Super Smooth: idle/hidden poll slower, wake instant */
 setInterval(()=>{if(!(window.heatSkip&&heatSkip('beat')))beat()},5000);beat(); /* state poll also refreshes presence */ /* heat: heartbeat 6s, online grace 90s */
 function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
@@ -3518,7 +3529,7 @@ function renderChats(){
       (un?'<span class="badge">'+un+'</span>':'')+'</div></div></button>'});
   }
   rows.sort((a,b)=>b.t-a.t);
-  $('chatList').innerHTML=rows.slice(0,80).map(r=>r.html).join('');
+  $('chatList').innerHTML=rows.slice(0,document.documentElement.classList.contains('mc-lite')?40:80).map(r=>r.html).join('');
 }
 $('chatList').addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if(b)openThread(b.dataset.chat)});
 $('hdrInvite').onclick=()=>openInvite();
@@ -3559,7 +3570,7 @@ function renderPeople(){
   let users=(S.users||[]).slice();
   if(peopleInt)users=users.filter(u=>(u.interests||[]).includes(peopleInt));
   if(q)users=users.filter(u=>u.name.toLowerCase().includes(q)||u.code.toLowerCase().includes(q)||(u.interests||[]).some(i=>intLabel(i).toLowerCase().includes(q)));
-  users.sort((a,b)=>(isOwner(b)?1:0)-(isOwner(a)?1:0)||(isNewUser(b)?1:0)-(isNewUser(a)?1:0)||(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen); users=users.slice(0,100); /* Super Smooth: cap people DOM */
+  users.sort((a,b)=>(isOwner(b)?1:0)-(isOwner(a)?1:0)||(isNewUser(b)?1:0)-(isNewUser(a)?1:0)||(isPrem(b)?1:0)-(isPrem(a)?1:0)||(isOnline(b)?1:0)-(isOnline(a)?1:0)||b.lastSeen-a.lastSeen); users=users.slice(0,document.documentElement.classList.contains('mc-lite')?50:100); /* Super Smooth: cap people DOM */
   $('peopleList').innerHTML=users.length?users.map(personRow).join('')
     :'<div class="empty">'+(q?'រកមិនឃើញទេ':'មិនទាន់មានអ្នកផ្សេងនៅឡើយទេ<br>Share Invite ឲ្យមិត្តចូល MovChat 💜')+'</div>';
 }
@@ -3798,7 +3809,7 @@ function renderThread(scroll){
   if(hb){if(isFr){hb.classList.add('hide');hb.innerHTML=''}else{const left=Math.max(0,2-helloSentTo(u.id));const inc=(S.requestsIn||[]).some(x=>x.id===u.id);hb.classList.remove('hide');
     hb.innerHTML='👋 មិនទាន់ជាមិត្ត — ផ្ញើ Hi/រូបភាពបានទៀត <b>'+left+'/2</b> ដង'+(inc?'<button id="helloAccept">✓ ទទួលជាមិត្ត</button>':'<button id="helloAdd">＋ Add Friend</button>');
     const ha=$('helloAccept'),hd=$('helloAdd');if(ha)ha.onclick=()=>friendAction(u.id,'accept');if(hd)hd.onclick=()=>friendAction(u.id,'request')}}}
-  const msAll=(S.messages||[]).filter(m=>m.from===threadId||m.to===threadId);const ms=msAll.slice(-150);
+  const msAll=(S.messages||[]).filter(m=>m.from===threadId||m.to===threadId);const ms=msAll.slice(document.documentElement.classList.contains('mc-lite')?-80:-150);
   const otherUnread=(S.messages||[]).filter(m=>m.to===S.me.id&&m.from!==threadId&&!m.read).length+((S.groups||[]).filter(g=>g.id!==threadId).reduce((a,g)=>a+groupUnread(g.id),0));
   const bb=$('backBadge');bb.textContent=otherUnread>99?'99+':otherUnread;bb.classList.toggle('hide',!otherUnread);
   const box=$('msgs');
@@ -6649,7 +6660,7 @@ function scan(){
   if(io)document.querySelectorAll('.frameImgWrap:not([data-ss]),.avwrap:not([data-ss])').forEach(function(el){el.dataset.ss='1';io.observe(el)});
 }
 var scanT=null;
-function queueScan(){if(scanT)return;scanT=setTimeout(function(){scanT=null;scan()},250)}
+function queueScan(){if(scanT)return;scanT=setTimeout(function(){scanT=null;scan()},1000)}
 if('MutationObserver' in window){new MutationObserver(queueScan).observe(document.body,{childList:true,subtree:true})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)queueScan()});
 scan();
@@ -7025,7 +7036,7 @@ const mvHist=()=>{try{return JSON.parse(localStorage.getItem('movchat-mv-history
 function mvSaveHist(){if(!cur)return;let h=mvHist().filter(x=>x.id!==cur.id);h.unshift({id:cur.id,ep:curEp,ts:Date.now()});try{localStorage.setItem('movchat-mv-history',JSON.stringify(h.slice(0,60)))}catch(e){}}
 const escM=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function genreLine(m){return m.c.map(c=>GEN[c]).filter(Boolean).join(' · ')}
-function card(m){const poster=m.thumb||m.vid||(!m.pl&&!m.own?m.id:'');const img=poster?'<img loading="lazy" src="https://i.ytimg.com/vi/'+poster+'/hqdefault.jpg" alt="">':'<div class="mvPosterEmoji">'+ICO.clap+'</div>';const _h=mvHist().find(x=>x.id===m.id);const badge=m.c.includes('khmerdub')?'<span class="mvBadge">និយាយខ្មែរ</span>':'';const hist=_h?'<span class="mvHist">មើលដល់ភាគ '+(_h.ep||1)+'</span>':'';const ownB=m.own?'<span class="mvOwnBadge">ម្ចាស់ដាក់</span>':'';const del=(m.own&&mvIsOwner())?'<span class="mvDel" data-mvdel="'+m.id+'" title="លុបរឿងនេះ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg></span>':'';return '<button class="mvCard" data-mv="'+m.id+'"><div class="mvPoster">'+img+MVCHET+badge+hist+ownB+del+'<span class="mvPlay"><span>'+ICO.play+'</span></span></div><div class="mvInfo"><b>'+escM(m.t)+'</b><small>'+m.y+(m.pl?' · ភាគ 1–'+m.eps:' · '+m.d)+'</small></div></button>'}
+function card(m){const poster=m.thumb||m.vid||(!m.pl&&!m.own?m.id:'');const img=poster?'<img loading="lazy" decoding="async" src="https://i.ytimg.com/vi/'+poster+'/mqdefault.jpg" alt="">':'<div class="mvPosterEmoji">'+ICO.clap+'</div>';const _h=mvHist().find(x=>x.id===m.id);const badge=m.c.includes('khmerdub')?'<span class="mvBadge">និយាយខ្មែរ</span>':'';const hist=_h?'<span class="mvHist">មើលដល់ភាគ '+(_h.ep||1)+'</span>':'';const ownB=m.own?'<span class="mvOwnBadge">ម្ចាស់ដាក់</span>':'';const del=(m.own&&mvIsOwner())?'<span class="mvDel" data-mvdel="'+m.id+'" title="លុបរឿងនេះ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg></span>':'';return '<button class="mvCard" data-mv="'+m.id+'"><div class="mvPoster">'+img+MVCHET+badge+hist+ownB+del+'<span class="mvPlay"><span>'+ICO.play+'</span></span></div><div class="mvInfo"><b>'+escM(m.t)+'</b><small>'+m.y+(m.pl?' · ភាគ 1–'+m.eps:' · '+m.d)+'</small></div></button>'}
 function renderCats(){$('mvCats').innerHTML=CATS.map(c=>'<button data-cat="'+c[0]+'" class="'+(cat===c[0]?'on':'')+'">'+c[1]+'</button>').join('')}
 function renderGrid(){const f=favs();let list=mvAll().filter(m=>{if(cat==='fav'&&!f.includes(m.id))return false;if(cat==='history'&&!mvHist().some(x=>x.id===m.id))return false;if(cat!=='all'&&cat!=='fav'&&cat!=='history'&&!m.c.includes(cat))return false;if(q&&!(m.t.toLowerCase().includes(q)||genreLine(m).toLowerCase().includes(q)||String(m.src||'').toLowerCase().includes(q)))return false;return true});if(cat==='history'){const _o=mvHist().map(x=>x.id);list.sort((a,b)=>_o.indexOf(a.id)-_o.indexOf(b.id))}$('mvGrid').innerHTML=list.length?list.map(card).join(''):'<div class="mvEmpty">'+(cat==='history'?'មិនទាន់មើលរឿងណាទេ ចុចរឿងមើល វានឹងមកនៅទីនេះ':'រកមិនឃើញរឿងនេះទេ')+'</div>'}
 function openMovies(){if(!auth){toast('Sign In សិន');return}$('moviesView').classList.remove('hide');$('moviesView').scrollTop=0;$('mvAddBtn').classList.toggle('hide',!mvIsOwner());if(!mvIsOwner())$('mvAddForm').classList.add('hide');renderCats();renderGrid();mvLoadOwn()}
@@ -7036,7 +7047,7 @@ function renderEps(){
  wrap.classList.remove('hide');
  $('mvEpTitle').textContent='ជ្រើសភាគ 1 ដល់ '+cur.eps+' — ចុចលេខភាគ មើលភ្លាម';
  $('mvEpNow').textContent='កំពុងមើល៖ ភាគ '+curEp+' / '+cur.eps+' · '+cur.src+' · Free ស្របច្បាប់';
- const th=cur.thumb;let h='';for(let i=1;i<=cur.eps;i++)h+='<button data-ep="'+i+'" class="'+(i===curEp?'on':'')+'"><div class="epThumb">'+(th?'<img loading="lazy" src="https://i.ytimg.com/vi/'+th+'/hqdefault.jpg" alt="">':'<div class="mvPosterEmoji">'+ICO.clap+'</div>')+MVCHET+'<span class="epPlay"><span>'+ICO.play+'</span></span></div><span class="epNum">ភាគ '+i+(i===curEp?' · កំពុងមើល':'')+'</span></button>';
+ const th=cur.thumb;let h='';for(let i=1;i<=cur.eps;i++)h+='<button data-ep="'+i+'" class="'+(i===curEp?'on':'')+'"><div class="epThumb">'+(th?'<img loading="lazy" decoding="async" src="https://i.ytimg.com/vi/'+th+'/mqdefault.jpg" alt="">':'<div class="mvPosterEmoji">'+ICO.clap+'</div>')+MVCHET+'<span class="epPlay"><span>'+ICO.play+'</span></span></div><span class="epNum">ភាគ '+i+(i===curEp?' · កំពុងមើល':'')+'</span></button>';
  $('mvEps').innerHTML=h;
  $('mvEpPrev').disabled=curEp<=1;$('mvEpNext').disabled=curEp>=cur.eps;
 }
@@ -7050,7 +7061,7 @@ function playMovie(id,ep){
  setPlayIco(true);$('mvSeek').value=0;$('mvTime').textContent='0:00 / 0:00';const _vol=Math.max(0,Math.min(100,parseInt(localStorage.getItem('movchat-mv-vol')||'100',10)||100));$('mvVol').value=_vol;$('mvVolPct').textContent=_vol+'%';setMuteIco(true);$('mvMuteBtn').classList.toggle('mvNeedSound',_vol>0); /* MUTED AUTOPLAY (Oun screenshots 15:52): unmuted autoplay is blocked by iPhone -> paused 0:00 + red YouTube play/Watch overlay. Start muted so video plays immediately, speaker pulses, tap speaker = sound at saved volume. */
  if(cur.mp4){
   /* Direct MP4 clean player: no YouTube overlay at all. Muted autoplay (iPhone rule), tap speaker for sound. */
-  const _v=document.createElement('video');_v.className='mvFrame';_v.id='mvFrame';_v.src=cur.mp4;_v.poster='https://i.ytimg.com/vi/'+cur.id+'/hqdefault.jpg';
+  const _v=document.createElement('video');_v.className='mvFrame';_v.id='mvFrame';_v.src=cur.mp4;_v.poster='https://i.ytimg.com/vi/'+cur.id+'/mqdefault.jpg';
   _v.muted=true;_v.volume=_vol/100;_v.autoplay=true;_v.playsInline=true;_v.setAttribute('playsinline','');_v.preload='auto';
   $('mvFrame').replaceWith(_v);mvVid=_v;
   _v.addEventListener('timeupdate',()=>{if(_v.duration>0){$('mvSeek').value=Math.round(_v.currentTime/_v.duration*1000);$('mvTime').textContent=fmtT(_v.currentTime)+' / '+fmtT(_v.duration)}});
