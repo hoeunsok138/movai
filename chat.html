@@ -3293,7 +3293,12 @@ function renderThread(scroll){
   lastMsgCount=ms.length;
 }
 $('msgs').addEventListener('scroll',()=>{if(threadScrollGuard)return;const box=$('msgs');threadStickBottom=(box.scrollHeight-box.scrollTop-box.clientHeight<90)},{passive:true});
-let voiceAudio=null,voiceBtn=null;
+let voiceAudio=null,voiceBtn=null,voiceChain=false;
+const voiceStopX=document.createElement('button');voiceStopX.id='voiceStopX';voiceStopX.textContent='✕ ឈប់ស្តាប់បន្ត';voiceStopX.className='hide';
+voiceStopX.style.cssText='position:fixed;right:14px;bottom:96px;z-index:999;background:linear-gradient(135deg,#dc2626,#a855f7);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:900;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.4)';
+document.body.appendChild(voiceStopX);
+function voiceChainUI(){voiceStopX.classList.toggle('hide',!(voiceChain&&voiceAudio&&!voiceAudio.paused))}
+voiceStopX.onclick=()=>{voiceChain=false;if(voiceAudio){voiceAudio.pause();try{voiceAudio.currentTime=0}catch(e){}}if(voiceBtn){voiceBtn.innerHTML=playSVG;voiceBtn.classList.remove('playing');const _m=voiceBtn.closest('.msg');const _v=_m?_m.querySelector('.voice'):null;if(_v)_v.classList.remove('playing')}voiceAudio=null;voiceBtn=null;voiceChainUI();toast('ឈប់ស្តាប់សំឡេងបន្តហើយ ✕')};
 function markVoiceListened(b){
   if(!b||b.dataset.music||b.dataset.vmine||!b.dataset.vmid)return;
   const row=b.closest('.voice');const dot=row?row.querySelector('.vdot'):null;if(dot)dot.remove();
@@ -3307,14 +3312,14 @@ $('msgs').addEventListener('click',async e=>{
   const fi=e.target.closest('[data-full]');if(fi){openLightbox(fi.dataset.full,'image');return}
   const fv=e.target.closest('[data-fullv]');if(fv){openLightbox(fv.dataset.fullv,'video');return}
   const b=e.target.closest('[data-voice]');if(!b)return;
-  const isMusic=!!b.dataset.music;
+  const isMusic=!!b.dataset.music;if(!isMusic)voiceChain=true;
   const bubble=b.closest('.msg');
   const vrow=bubble?bubble.querySelector('.voice'):b.closest('.voice');
   const bars=vrow?vrow.querySelectorAll('.wave i'):[],vdur=vrow?vrow.querySelector('.vdur'):null;
   const setBtn=(playing)=>{b.innerHTML=playing?(isMusic?stopSVG:pauseSVG):playSVG;b.classList.toggle('playing',playing);b.setAttribute('aria-label',playing?(isMusic?'ឈប់បទចម្រៀង':'ផ្អាកសំឡេង'):(isMusic?'ចាក់បទចម្រៀង':'ចាក់សំឡេង'));if(vrow)vrow.classList.toggle('playing',playing)};
   if(voiceAudio&&voiceBtn===b){
-    if(voiceAudio.paused){voiceAudio.play().then(()=>{setBtn(true);markVoiceListened(b)}).catch(()=>toast('ចាក់សំឡេងមិនបានទេ'))}
-    else{voiceAudio.pause();if(isMusic){try{voiceAudio.currentTime=0}catch(err){}bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent=''}setBtn(false)}
+    if(voiceAudio.paused){voiceAudio.play().then(()=>{setBtn(true);markVoiceListened(b);voiceChainUI()}).catch(()=>toast('ចាក់សំឡេងមិនបានទេ'))}
+    else{voiceAudio.pause();if(isMusic){try{voiceAudio.currentTime=0}catch(err){}bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent=''}setBtn(false);voiceChainUI()}
     return;
   }
   if(voiceAudio){voiceAudio.pause();if(voiceBtn){voiceBtn.innerHTML=playSVG;voiceBtn.classList.remove('playing');const ob=voiceBtn.closest('.msg');const ov=ob?ob.querySelector('.voice'):voiceBtn.closest('.voice');if(ov)ov.classList.remove('playing')}}
@@ -3325,11 +3330,14 @@ $('msgs').addEventListener('click',async e=>{
   voiceAudio=new Audio(_mp3Url);voiceBtn=b;setBtn(true);
   const au=voiceAudio;
   au.ontimeupdate=()=>{if(voiceAudio!==au||!au.duration)return;const p=au.currentTime/au.duration;bars.forEach((bar,i)=>bar.classList.toggle('played',i/bars.length<=p));if(vdur){const r=Math.max(0,Math.ceil(au.duration-au.currentTime));vdur.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0')}};
-  au.onended=()=>{if(voiceAudio!==au)return;setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent='';voiceAudio=null;voiceBtn=null};
+  au.onended=()=>{if(voiceAudio!==au)return;setBtn(false);bars.forEach(bar=>bar.classList.remove('played'));if(vdur)vdur.textContent='';voiceAudio=null;voiceBtn=null;
+    if(voiceChain&&!isMusic){const all=[...document.querySelectorAll('#msgs [data-voice]:not([data-music])')];const i=all.indexOf(b);const nxt=i>=0?all[i+1]:null;
+      if(nxt){nxt.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{if(voiceChain)nxt.click()},350);return}}
+    voiceChain=false;voiceChainUI()};
   let _triedOrig=false;
   const _voiceFail=()=>{if(voiceAudio!==au)return;if(!_triedOrig&&_mp3Url!==_origUrl){_triedOrig=true;au.src=_origUrl;au.play().then(()=>markVoiceListened(b)).catch(()=>{toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);if(voiceAudio===au){voiceAudio=null;voiceBtn=null}});return}toast('ចាក់សំឡេងមិនបានទេ');setBtn(false);voiceAudio=null;voiceBtn=null};
   au.onerror=_voiceFail;
-  au.play().then(()=>markVoiceListened(b)).catch(_voiceFail);
+  au.play().then(()=>{markVoiceListened(b);voiceChainUI()}).catch(_voiceFail);
 });
 let replyTarget=null;
 function setReply(m){replyTarget=m;const b=$('replyBar');if(!m){b.classList.add('hide');b.innerHTML='';return}b.classList.remove('hide');b.innerHTML='<span>↩</span><b>'+esc(m.text||m.name||({voice:'🎤 សំឡេង',image:'🖼️ រូបភាព',video:'🎬 វីដេអូ',music:'🎵 បទចម្រៀង',file:'📁 ឯកសារ',sticker:'Sticker'}[m.kind]||'សារ'))+'</b><button id="replyX" aria-label="បោះបង់ Reply">✕</button>';$('replyX').onclick=()=>setReply(null);msgInp.focus()}
