@@ -3877,6 +3877,7 @@ function mcSavePerm(){try{localStorage.setItem('movchat-media-perm',JSON.stringi
 function mcTrack(kind){return _mcStream?_mcStream.getTracks().find(t=>t.kind===kind&&t.readyState==='live'):null}
 function mcHas(audio,video){return (!audio||!!mcTrack('audio'))&&(!video||!!mcTrack('video'))}
 function mcEnable(audio,video){if(audio&&mcTrack('audio'))mcTrack('audio').enabled=true;if(video&&mcTrack('video'))mcTrack('video').enabled=true;return _mcStream}
+function mcApply(audio,video){if(mcTrack('audio'))mcTrack('audio').enabled=!!audio;if(mcTrack('video'))mcTrack('video').enabled=!!video;return _mcStream} /* disable unrequested, tracks ALIVE */
 function mcDisableAll(){if(_mcStream)_mcStream.getTracks().forEach(t=>{t.enabled=false})}
 /* Release one shared track for real (remove + stop). iOS: a kept-alive
    camera track (even disabled/muted) still HOLDS the camera, so a fresh
@@ -3906,22 +3907,23 @@ async function mcAcquire(audio,video,videoC){
   /* REGRESSION FIX: session/lobby prewarm holds camera in a SEPARATE preview
      stream. Acquiring a second video track while it lives = iOS muted track,
      no face in video call / Live. Adopt that exact track into shared first. */
-  if(video&&!mcTrack('video')){
-    if(audio&&typeof lvLobbyReleasePreview==='function'){try{lvLobbyReleasePreview()}catch(e){}} /* Mic+Camera together like before: mic-only acquire while preview camera held muted the mic (Live voice inaudible) */
-    else if(typeof lvLobbyAdoptPreview==='function'){try{lvLobbyAdoptPreview()}catch(e){}}
-  }
-  if(audio&&mcTrack('audio')&&mcTrack('audio').muted)mcReleaseTrack('audio'); /* muted mic = Live voice inaudible */
+  /* Preview uses this SAME shared stream (no separate holder). Muted
+     track: enable + reuse, NEVER stop — stopping made iOS ask Allow
+     again and again (Oun 13:42). */
   const _vt0=video?mcTrack('video'):null;
   /* iOS: muted=true can still deliver frames — never kill a live track, reuse it (instant, no reacquire) */
-  if(mcHas(audio,video))return mcEnable(audio,video);
-  if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcEnable(audio,video)}
-  const needA=audio&&!mcTrack('audio'),needV=video&&!mcTrack('video');
+  if(mcHas(audio,video))return mcApply(audio,video);
+  if(_mcPending){await _mcPending.catch(()=>{});if(mcHas(audio,video))return mcApply(audio,video)}
+  /* ALLOW ONCE: first media need asks Mic+Camera TOGETHER in one prompt,
+     both tracks kept alive whole session, reused voice/call/Live. */
+  const needA=!mcTrack('audio'),needV=!mcTrack('video');
   const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:{ideal:48000}};
   const camC=videoC||{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
   const tries=[];
   if(needA&&needV)tries.push({audio:audioC,video:camC},{audio:true,video:{facingMode:'user'}},{audio:true,video:true});
   else if(needV)tries.push({audio:false,video:camC},{audio:false,video:{facingMode:'user'}},{audio:false,video:true});
   else if(needA)tries.push({audio:audioC,video:false},{audio:true,video:false});
+  if(needA&&needV&&audio&&!video)tries.push({audio:audioC,video:false},{audio:true,video:false}); /* cam busy/no-cam must not kill voice; NotAllowed breaks, no 2nd prompt */
   let lastErr=null;
   _mcPending=(async()=>{
     for(const c of tries){
@@ -3948,7 +3950,7 @@ async function mcAcquire(audio,video,videoC){
   })();
   try{await _mcPending}finally{_mcPending=null}
   if(!mcHas(audio,video))throw lastErr||new Error('Camera/Microphone not available');
-  return mcEnable(audio,video);
+  return mcApply(audio,video);
 }
 
 /* voice record — Oun speed: press once, speak immediately.
@@ -4738,6 +4740,7 @@ function lvLobbyAttach(v,ms){
   lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
 }
 function lvLobbyPrewarm(){
+  if(!(typeof mcPermKnown==='function'&&mcPermKnown('cam')&&mcPermKnown('mic')))return; /* no surprise prompt */
   /* Center + pointerdown: warm the camera hardware before the click lands,
      so the lobby preview is already alive when it appears (Bigo-style). */
   if(!auth||LV.room||LV.mode!=='video')return;
@@ -4763,35 +4766,25 @@ async function lvLobbyPreviewStart(force,prewarm){
   if(lvLobbyPrevBusy&&!force)return;
   /* Borrow the shared camera if a call/Live just used it: instant face. */
   const shared=(typeof mcTrack==='function')?mcTrack('video'):null;
-  if(shared&&shared.readyState==='live'&&!shared.muted&&!force){
+  if(shared&&shared.readyState==='live'&&!force){
     shared.enabled=true;
     lvLobbyPrevStream=new MediaStream([shared]);lvLobbyBorrowed=true;
     lvLobbyAttach(v,lvLobbyPrevStream);
     return;
   }
   const gen=++lvLobbyPrevGen;lvLobbyPrevBusy=true;lvDiag={};
-  if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
-  lvLobbyPrevStream=null;lvLobbyBorrowed=false;
-  if(typeof mcReleaseTrack==='function')mcReleaseTrack('video');
   if(!prewarm){const face=$('lvPrevFace');if(face){face.innerHTML='📹';face.classList.remove('hide')}}
   lvLobbyPrimeVideo(v);
   try{
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia not supported');
-    let ms=null,lastErr=null;
-    for(const c of [{audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}},{audio:false,video:true}]){
-      if(gen!==lvLobbyPrevGen)return;
-      try{ms=await navigator.mediaDevices.getUserMedia(c);break}
-      catch(e){lastErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break}
-    }
-    if(!ms)throw lastErr||new Error('Camera not available');
-    if(gen!==lvLobbyPrevGen){ms.getTracks().forEach(t=>{try{t.stop()}catch(e){}});return}
-    const vt=ms.getVideoTracks()[0];
+    /* ONE shared stream: preview borrows shared camera. mcAcquire asks
+       Mic+Camera in ONE Allow first time, reuses alive tracks after. */
+    const sharedMs=await mcAcquire(false,true,{facingMode:'user',width:{ideal:640},height:{ideal:480}});
+    if(gen!==lvLobbyPrevGen)return;
+    const vt=sharedMs.getVideoTracks()[0];
     if(!vt){const _e=new Error('NoCamera');_e.name='NoCamera';throw _e}
     vt.enabled=true;
-    lvLobbyPrevStream=ms;
-    try{_mcPerm.cam='granted';mcSavePerm()}catch(e){}
-    /* Attach + play immediately; frames render themselves, no wait loop,
-       no frames-ok gate, no diagnostic. */
+    const ms=new MediaStream([vt]);
+    lvLobbyPrevStream=ms;lvLobbyBorrowed=true;
     lvLobbyAttach(v,ms); /* attach now even hidden: frames ready before lobby opens */
     v.addEventListener('loadedmetadata',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'loadedmetadata')},{once:true});
     v.addEventListener('canplay',()=>{if(gen===lvLobbyPrevGen)lvLobbyPlay(v,'canplay')},{once:true});
@@ -4819,8 +4812,7 @@ document.addEventListener('click',e=>{
 function lvLobbyReleasePreview(){
   lvLobbyPrevGen++;lvLobbyPrevBusy=false;clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
   const v=$('lvLobbyPreview');if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
-  if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
-  lvLobbyPrevStream=null;lvLobbyBorrowed=false;
+  lvLobbyPrevStream=null;lvLobbyBorrowed=false; /* detach only, track alive */
 }
 function lvLobbyAdoptPreview(){
   /* GO LIVE / join: hand the working preview camera to the shared stream
@@ -4846,9 +4838,8 @@ function lvLobbyPreviewStop(voiceFace){
     lvLobbyPrevGen++;lvLobbyPrevBusy=false;clearTimeout(lvLobbyWarmTimer);lvLobbyWarmTimer=null;
     if(box)box.classList.remove('lvPrevLive');
     if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
-    if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
     lvLobbyPrevStream=null;lvLobbyBorrowed=false;
-    if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false} /* mic stays: disabling it made Live voice inaudible */
+    if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false} /* disable only, never stop */
     face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ · Camera បិទ<br>🪑 បើក '+(LV.seatCount||12)+' កៅអី — ជ្រើសខាងក្រោម រួចចុច GO LIVE</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live · 🪑 '+(LV.seatCount||12)+' កៅអី');
     return;
   }
@@ -4870,8 +4861,8 @@ function mcCamSessionPrewarm(){
   if(document.visibilityState==='hidden')return;
   const vt=lvLobbyPrevStream&&lvLobbyPrevStream.getVideoTracks()[0];
   if(vt&&vt.readyState==='live')return;
-  if(typeof mcPermKnown==='function'&&mcPermKnown('cam')){lvLobbyPreviewStart(false,true);return}
-  if(typeof mcQueryPerm==='function')mcQueryPerm().then(()=>{if(mcPermKnown('cam')&&auth&&!LV.room)lvLobbyPreviewStart(false,true)}).catch(()=>{});
+  if(typeof mcPermKnown==='function'&&mcPermKnown('cam')&&mcPermKnown('mic')){lvLobbyPreviewStart(false,true);return}
+  if(typeof mcQueryPerm==='function')mcQueryPerm().then(()=>{if(mcPermKnown('cam')&&mcPermKnown('mic')&&auth&&!LV.room)lvLobbyPreviewStart(false,true)}).catch(()=>{});
 }
 setTimeout(mcCamSessionPrewarm,600); /* app open */
 addEventListener('pointerdown',()=>{if(!_camSessionTried){_camSessionTried=true;mcCamSessionPrewarm()}},{passive:true,capture:true});
@@ -4886,7 +4877,7 @@ document.addEventListener('visibilitychange',()=>{
       if(LV.room)return;
       lvLobbyPrevGen++;lvLobbyPrevBusy=false;
       const v=$('lvLobbyPreview');if(v){try{v.pause()}catch(e){}v.srcObject=null}
-      if(lvLobbyPrevStream&&!lvLobbyBorrowed){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+      mcDisableAll(); /* disable only: stopping = Allow again on return */
       lvLobbyPrevStream=null;lvLobbyBorrowed=false;
     },120000);
   }else{
@@ -4894,7 +4885,7 @@ document.addEventListener('visibilitychange',()=>{
     _camSessionTried=false;mcCamSessionPrewarm();
   }
 });
-addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);clearTimeout(_camHiddenTimer);if(lvLobbyPrevStream&&!lvLobbyBorrowed&&!LV.room){lvLobbyPrevStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});lvLobbyPrevStream=null}});
+addEventListener('pagehide',()=>{clearTimeout(lvLobbyWarmTimer);clearTimeout(_camHiddenTimer);if(!LV.room)mcDisableAll()}); /* never stop: Allow once */
 function lvLobbyRefresh(){ /* lobby (re)opened: video = camera preview right away */
   $('lvModeVideo').classList.toggle('on',LV.mode==='video');
   $('lvModeAudio').classList.toggle('on',LV.mode!=='video');
@@ -4959,7 +4950,7 @@ async function lvStartNow(){
 function lvEnterRoom(r){
   /* No adopt: lvEnsureStream releases preview + acquires Mic+Camera together
      (adopt + mic-only acquire muted the mic = Live voice inaudible) */
-  if(LV.mode!=='video'){try{lvLobbyPreviewStop(true)}catch(e){}if(typeof mcReleaseTrack==='function')mcReleaseTrack('video')}
+  if(LV.mode!=='video'){try{lvLobbyPreviewStop(true)}catch(e){}const _vt=mcTrack('video');if(_vt)_vt.enabled=false} /* disable only */
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
   LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvRelayStop();lvRelay.seq=0;lvRelay.queue=[];lvRelay.playing=false;lvRelay.lastChunkAt=0;lvRelay.seen={};lvRelay.nextPlay={};lvRelay.sent=0;lvRelay.clientSeq=0;LV.outFlowAt=0;LV.peerFlowAt={};lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();
@@ -5096,7 +5087,7 @@ function lvVideoEl(uid,kind){
     if(!track.enabled)return null;
     if(!LV.previewStream||LV.previewTrackId!==track.id){LV.previewStream=new MediaStream([track]);LV.previewTrackId=track.id;
       track.onunmute=()=>{lvAttachVideos();lvVoiceUI()};
-      track.onmute=()=>{lvVoiceUI();if(lvMe()&&lvMe().media==='video'&&lvMe().cam&&!LV.camRecovering){LV.camRecovering=true;setTimeout(()=>{LV.camRecovering=false;const t2=LV.stream&&LV.stream.getVideoTracks()[0];if(t2&&t2.muted&&LV.room){try{t2.stop()}catch(e){}if(LV.stream)LV.stream.removeTrack(t2);LV.previewStream=null;LV.previewTrackId='';lvSfu.published&&delete lvSfu.published.video;lvAcquireCam()}},1200)}};
+      track.onmute=()=>{lvVoiceUI();if(lvMe()&&lvMe().media==='video'&&lvMe().cam&&!LV.camRecovering){LV.camRecovering=true;setTimeout(()=>{LV.camRecovering=false;const t2=LV.stream&&LV.stream.getVideoTracks()[0];if(t2&&t2.muted&&LV.room){t2.enabled=false;setTimeout(()=>{if(LV.room)t2.enabled=true},300);lvAttachVideos()} /* toggle, never stop */},1200)}};
     }
     const key=kind==='tile'?'localVideoTile':'localVideoSeat';
     if(!LV[key]){LV[key]=document.createElement('video');LV[key].muted=true;LV[key].playsInline=true;LV[key].setAttribute('playsinline','');LV[key].setAttribute('muted','');LV[key].autoplay=true}
