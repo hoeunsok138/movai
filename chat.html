@@ -1839,19 +1839,57 @@ body.heat-on .tabs .centerPlus{animation:none!important}
 @keyframes lvCdPop{0%{transform:scale(1.25);opacity:.4}35%{transform:scale(1);opacity:1}100%{transform:scale(.94);opacity:.85}}
 #lvCdCancel{margin-top:16px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:12px 26px;font-weight:900;font-size:14px;cursor:pointer}
 </style>
+<style>/* Live lobby clean + camera preview (Oun 2026-12-20): choose Video = camera opens
+   immediately in lobby, adjust beauty/title/bots, then GO LIVE. Voice = no camera. */
+.lvLobbyCard{padding:14px!important;border-radius:22px!important}
+.lvPrev{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(420px 260px at 50% 0%,rgba(217,70,239,.45),transparent 65%),linear-gradient(160deg,#3b1470,#12052e);border:1.5px solid rgba(240,171,252,.5);aspect-ratio:4/3;max-height:320px;margin:0 auto 12px;display:grid;place-items:center}
+#lvLobbyPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:var(--lv-beauty-filter)}
+.lvPrev .lvPrevFace{font-size:64px;text-align:center;line-height:1.25;z-index:1}
+.lvPrev .lvPrevFace small{display:block;font-size:13px;font-weight:900;opacity:.92}
+.lvPrevBar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:8px}
+.lvPrevStatus{flex:1;min-width:0;background:rgba(10,3,26,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lvLobbyBeautyBtn{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(145deg,#f43f8e,#7c3aed);color:#fff;font-size:21px;box-shadow:0 8px 22px rgba(217,70,239,.55);cursor:pointer}
+#lvLobbyBeauty{margin:0 0 12px;padding:10px 12px;border-radius:16px;background:rgba(24,10,48,.92);border:1px solid rgba(240,171,252,.5);color:#fff}
+#lvLobbyBeauty .rowB{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:900;margin-top:7px}
+#lvLobbyBeauty .rowB label{width:74px;flex:none}
+#lvLobbyBeauty input[type=range]{flex:1;min-width:0;accent-color:#e879f9;height:26px}
+.lvModeCards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.lvModeCards button{border-radius:18px;padding:14px 8px 12px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);color:#fff;cursor:pointer;text-align:center}
+.lvModeCards button .mi{font-size:30px;display:block;line-height:1.2}
+.lvModeCards button b{font-size:15px;display:block;margin-top:3px}
+.lvModeCards button small{font-size:11px;opacity:.85;font-weight:800;display:block;margin-top:2px;line-height:1.45}
+.lvModeCards button.on{background:linear-gradient(145deg,rgba(244,63,94,.9),rgba(168,85,247,.9));border-color:rgba(255,255,255,.75);box-shadow:0 10px 26px rgba(217,70,239,.5)}
+.lvBotRow{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+.lvBotRow .bl{font-size:12.5px;font-weight:900;flex:none}
+.lvBotRow .lvBotSeg{flex:1;margin:0}
+.lvLobbyLinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.lvLobbyLinks button{padding:12px 6px!important;font-size:13.5px!important;border-radius:16px!important}
+@media(max-width:380px){.lvPrev{aspect-ratio:1/1;max-height:280px}.lvModeCards button b{font-size:13.5px}}
+</style>
 <!-- LIVE ROOM (Oun 2026-12-20, Bigo-style) -->
 <div id="liveView" class="hide">
 <div class="lvTop"><span class="lvPill red" id="lvLivePill">🔴 LIVE</span><div class="ttl" id="lvTitle">MovChat Live</div><button id="lvTopViewers" title="អ្នកមើលទាំងអស់"><span class="tvAvs" id="lvTopAvs"></span><span class="tvN" id="lvViewers">👁 0</span></button><span class="lvPill" id="lvHearts">❤️ 0</span><button class="lvPill" id="lvCoins" title="Wallet កាត">🃏 0</button></div><button id="lvClose" aria-label="បិទ Live">✕</button>
 <div class="lvBody" id="lvLobby">
-<div class="lvCard"><h3>🔴 ចាប់ផ្តើម Live របស់អ្នក</h3>
+<div class="lvCard lvLobbyCard"><h3>🔴 ចាប់ផ្តើម Live របស់អ្នក</h3>
+<div class="lvPrev" id="lvPrevBox">
+<video id="lvLobbyPreview" class="hide" muted playsinline autoplay></video>
+<div class="lvPrevFace" id="lvPrevFace">📹<small>កំពុងបើក Camera…</small></div>
+<div class="lvPrevBar"><div class="lvPrevStatus" id="lvPrevStatus">📹 Video Live</div><button id="lvLobbyBeautyBtn" class="hide" title="Beauty — មុខស្អាត រលោង" aria-label="Beauty">✨</button></div>
+</div>
+<div id="lvLobbyBeauty" class="hide"></div>
+<div class="lvModeCards">
+<button id="lvModeVideo" class="on"><span class="mi">📹</span><b>Video Live</b><small>បើក Camera ឃើញមុខភ្លាម</small></button>
+<button id="lvModeAudio"><span class="mi">🎤</span><b>Voice Live</b><small>សំឡេងតែប៉ុណ្ណោះ · គ្មាន Camera</small></button>
+</div>
 <input class="lvInp" id="lvNewTitle" maxlength="80" placeholder="ចំណងជើង Live (ឧ. ច្រៀងជាមួយគ្នា 🎤)">
-<div class="lvSeg"><button id="lvModeVideo" class="on">📹 Video Live</button><button id="lvModeAudio">🎤 សំឡេងតែប៉ុណ្ណោះ</button></div>
-<div style="font-size:12px;font-weight:900;margin-top:4px">🤖 Bot អ្នកមើល (ចូលមើល/ស្តាប់ដូចមនុស្ស · មានស្លាក BOT · មិនផ្ញើកាតទេ)</div>
-<div class="lvBotSeg" id="lvBotSeg"><button data-lvbot="0">បិទ</button><button data-lvbot="5">5</button><button data-lvbot="10" class="on">10</button><button data-lvbot="15">15</button><button data-lvbot="20">20</button></div>
+<div class="lvBotRow"><span class="bl">🤖 Bot អ្នកមើល</span>
+<div class="lvBotSeg" id="lvBotSeg"><button data-lvbot="0">បិទ</button><button data-lvbot="5">5</button><button data-lvbot="10" class="on">10</button><button data-lvbot="15">15</button><button data-lvbot="20">20</button></div></div>
 <button class="lvGo" id="lvStart">🔴 GO LIVE</button><div id="lvStartErr" class="hide" style="margin-top:8px;background:rgba(244,63,94,.16);border:1px solid #f43f5e;border-radius:12px;padding:10px;font-size:13px;font-weight:800;line-height:1.6"></div>
-<div style="font-size:11.5px;opacity:.85;margin-top:8px;line-height:1.6">អ្នកជា Host · ភ្ញៀវចុច + ឡើងកៅអីភ្លាម 11 នាក់ (សរុប 12 កៅអី) មិនបាច់រង់ចាំ Hostបើក Mic/Camera បាន · ផ្ញើអំណោយ 🎁 · ប្រកួត PK ⚔️</div></div>
-<button class="lvGo" id="lvWalletLobby" style="background:linear-gradient(135deg,#0891b2,#a855f7)">🃏 Wallet កាត · ទិញកាត · ដកលុយ · ស៊ុមរូប</button>
-<button class="lvGo" id="lvRankLobby" style="background:linear-gradient(135deg,#f59e0b,#ec4899,#7c3aed);margin-top:10px">🏆 Rank Top 1 · Lv.ធំ · កាតច្រើន</button>
+<div style="font-size:11.5px;opacity:.85;margin-top:8px;text-align:center">កែ Beauty · ចំណងជើង · Bot រួច ចាំចុច GO LIVE (រាប់ 5 វិនាទី)</div></div>
+<div class="lvLobbyLinks">
+<button class="lvGo" id="lvWalletLobby" style="background:linear-gradient(135deg,#0891b2,#a855f7)">🃏 Wallet កាត</button>
+<button class="lvGo" id="lvRankLobby" style="background:linear-gradient(135deg,#f59e0b,#ec4899,#7c3aed)">🏆 Rank Top 1</button>
+</div>
 <h3 style="margin:12px 2px 8px;font-size:14px">បន្ទប់កំពុង Live</h3>
 <div id="lvRoomList"><div style="opacity:.8;font-size:13px;padding:8px 2px">កំពុងផ្ទុក...</div></div>
 </div>
@@ -4551,8 +4589,8 @@ function openLive(){
   if(LV.room){lvShowRoom()}else{lvShowLobby();lvLoadList();
     clearInterval(LV.listPoll);LV.listPoll=setInterval(()=>{if(!$('liveView').classList.contains('hide')&&!LV.room)lvLoadList()},2500)}
 }
-function lvShowLobby(){$('lvLobby').classList.remove('hide');$('lvRoom').classList.add('hide');$('lvTitle').textContent='MovChat Live';$('lvLivePill').textContent='🔴 LIVE';$('lvViewers').textContent='👁 0'}
-function lvShowRoom(){$('lvLobby').classList.add('hide');$('lvRoom').classList.remove('hide');clearInterval(LV.listPoll)}
+function lvShowLobby(){$('lvLobby').classList.remove('hide');$('lvRoom').classList.add('hide');$('lvTitle').textContent='MovChat Live';$('lvLivePill').textContent='🔴 LIVE';$('lvViewers').textContent='👁 0';if(typeof lvLobbyRefresh==='function')lvLobbyRefresh()}
+function lvShowRoom(){$('lvLobby').classList.add('hide');$('lvRoom').classList.remove('hide');clearInterval(LV.listPoll);const _pv=$('lvLobbyPreview');if(_pv){try{_pv.pause()}catch(e){}_pv.srcObject=null}}
 async function lvLoadList(){
   try{const r=await api('/api/movchat/live/list?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&_='+Date.now(),null,8000);
   if(!r.ok){$('lvRoomList').innerHTML='<div style="padding:12px;line-height:1.7">⚠️ '+esc(r.error||'ផ្ទុក Live មិនបាន')+'<br><button class="lvGo" onclick="lvLoadList()">↻ សាកម្តងទៀត</button></div>';return}LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.gifts=r.gifts;lvCoinsUI();
@@ -4575,8 +4613,87 @@ async function lvJoinRoomById(roomId){if(!auth){toast('Sign In សិន ទើ�
 $('lvRoomList').addEventListener('click',e=>{const b=e.target.closest('[data-lvjoin]');if(b)lvJoinRoomById(b.dataset.lvjoin)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-livejoin]');if(!b)return;e.preventDefault();e.stopPropagation();lvJoinRoomById(b.dataset.livejoin)},true);
 $('lvBotSeg').addEventListener('click',e=>{const b=e.target.closest('[data-lvbot]');if(!b)return;LV.botTarget=Number(b.dataset.lvbot);document.querySelectorAll('#lvBotSeg button').forEach(x=>x.classList.toggle('on',x===b))});
-$('lvModeVideo').onclick=()=>{LV.mode='video';$('lvModeVideo').classList.add('on');$('lvModeAudio').classList.remove('on')};
-$('lvModeAudio').onclick=()=>{LV.mode='audio';$('lvModeAudio').classList.add('on');$('lvModeVideo').classList.remove('on')};
+$('lvModeVideo').onclick=()=>lvLobbySetMode('video');
+$('lvModeAudio').onclick=()=>lvLobbySetMode('audio');
+/* Lobby preview (Oun): Video choice opens Camera immediately here — adjust
+   Beauty/title/bots first, then GO LIVE. Voice = camera off, no preview. */
+let lvLobbyPrevStream=null,lvLobbyPrevBusy=false;
+function lvLobbyStatus(t){const e=$('lvPrevStatus');if(e)e.textContent=t}
+function lvLobbySetMode(mode){
+  LV.mode=mode;
+  $('lvModeVideo').classList.toggle('on',mode==='video');
+  $('lvModeAudio').classList.toggle('on',mode==='audio');
+  $('lvLobbyBeautyBtn').classList.toggle('hide',mode!=='video');
+  if(mode!=='video')$('lvLobbyBeauty').classList.add('hide');
+  if(mode==='video')lvLobbyPreviewStart();else lvLobbyPreviewStop(true);
+}
+async function lvLobbyPreviewStart(){
+  if(LV.room||LV.mode!=='video')return;
+  const v=$('lvLobbyPreview'),face=$('lvPrevFace');
+  face.innerHTML='📹<small>កំពុងបើក Camera…</small>';face.classList.remove('hide');
+  lvLobbyStatus('📹 កំពុងបើក Camera…');
+  if(lvLobbyPrevBusy)return;lvLobbyPrevBusy=true;
+  try{
+    /* Mic+Camera together in ONE Allow; mic stays muted in lobby preview */
+    const ms=await mcAcquire(true,true,window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}});
+    if(LV.room||LV.mode!=='video'||$('liveView').classList.contains('hide')){lvLobbyPrevBusy=false;return}
+    ms.getAudioTracks().forEach(t=>t.enabled=false);
+    const vt=ms.getVideoTracks().find(t=>t.readyState==='live');
+    if(!vt)throw new Error('NoCamera');
+    vt.enabled=true;
+    if(!lvLobbyPrevStream||lvLobbyPrevStream.getVideoTracks()[0]!==vt)lvLobbyPrevStream=new MediaStream([vt]); /* camera-only stream: iOS renders it */
+    v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.autoplay=true;
+    if(v.srcObject!==lvLobbyPrevStream)v.srcObject=lvLobbyPrevStream;
+    v.classList.remove('hide');face.classList.add('hide');
+    const play=()=>{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})};
+    v.onloadedmetadata=play;v.oncanplay=play;play();setTimeout(play,350);
+    lvLobbyStatus('📹 Camera បើកហើយ — កែរួចចុច GO LIVE');
+  }catch(e){
+    v.classList.add('hide');face.classList.remove('hide');
+    face.innerHTML='📹<small>បើក Camera មិនបាន ('+esc((e&&e.name)||'Error')+')<br>ចុច Allow Camera ឬជ្រើស 🎤 Voice Live</small>';
+    lvLobbyStatus('⚠️ Camera មិនបើក — ចុច 📹 Video Live សាកម្តងទៀត');
+  }
+  lvLobbyPrevBusy=false;
+}
+function lvLobbyPreviewStop(voiceFace){
+  const v=$('lvLobbyPreview'),face=$('lvPrevFace');
+  if(v){try{v.pause()}catch(e){}v.srcObject=null;v.classList.add('hide')}
+  lvLobbyPrevStream=null;
+  if(!LV.room){const vt=typeof mcTrack==='function'?mcTrack('video'):null;if(vt)vt.enabled=false;const at=typeof mcTrack==='function'?mcTrack('audio'):null;if(at)at.enabled=false}
+  if(voiceFace){face.innerHTML='🎤<small>Voice Live — សំឡេងតែប៉ុណ្ណោះ<br>Camera បិទ</small>';face.classList.remove('hide');lvLobbyStatus('🎤 Voice Live — គ្មាន Camera')}
+}
+function lvLobbyRefresh(){ /* lobby (re)opened: video = camera preview right away */
+  $('lvModeVideo').classList.toggle('on',LV.mode==='video');
+  $('lvModeAudio').classList.toggle('on',LV.mode!=='video');
+  $('lvLobbyBeautyBtn').classList.toggle('hide',LV.mode!=='video');
+  if(LV.mode==='video')lvLobbyPreviewStart();else lvLobbyPreviewStop(true);
+}
+/* Lobby Beauty: same presets/state as in-room Live Beauty */
+function lvLobbyBeautyState(){
+  let st={on:true,preset:'beauty',smooth:55,bright:56};
+  try{const b=JSON.parse(localStorage.getItem('movchat-live-beauty')||'null');if(b)st={on:b.on!==false,preset:BEAUTY_PRESETS.some(x=>x.id===b.preset)?b.preset:'beauty',smooth:Math.max(0,Math.min(100,+b.smooth||0)),bright:Math.max(0,Math.min(100,+b.bright||50))}}catch(e){}
+  return st;
+}
+function lvLobbyBeautyApply(st){
+  const pr=BEAUTY_PRESETS.find(x=>x.id===st.preset)||BEAUTY_PRESETS[1];
+  const f=(st.on&&pr.id!=='original')?('brightness('+(0.82+st.bright/100*.58).toFixed(3)+') contrast('+(pr.contrast||1.04)+') saturate('+(pr.sat||1.10)+')'+(pr.sepia?' sepia('+pr.sepia+')':'')+(pr.gray?' grayscale(1)':'')+' blur('+(st.smooth/100*.65).toFixed(2)+'px)'):'none';
+  document.documentElement.style.setProperty('--lv-beauty-filter',f);
+  try{localStorage.setItem('movchat-live-beauty',JSON.stringify(st))}catch(e){}
+  try{window.dispatchEvent(new Event('lv-beauty-sync'))}catch(e){}
+}
+function lvLobbyBeautyRender(){
+  const el=$('lvLobbyBeauty');if(!el)return;
+  const st=lvLobbyBeautyState();
+  const pr=BEAUTY_PRESETS.find(x=>x.id===st.preset)||BEAUTY_PRESETS[1];
+  el.innerHTML='<div style="display:flex;align-items:center;font-weight:900;font-size:13px"><span>✨ '+esc(pr.name)+' — មុខស្អាត រលោង</span></div>'
+    +'<div class="beautyChips">'+beautyChipsHtml('data-lvlobbybeauty',st.on?st.preset:'')+'</div>'
+    +'<div class="rowB"><label>🧴 រលោង</label><input type="range" id="lvLobbySmooth" min="0" max="100" value="'+st.smooth+'"><b>'+st.smooth+'%</b></div>'
+    +'<div class="rowB"><label>☀️ ភ្លឺ</label><input type="range" id="lvLobbyBright" min="0" max="100" value="'+st.bright+'"><b>'+st.bright+'%</b></div>';
+  el.querySelectorAll('[data-lvlobbybeauty]').forEach(b=>b.onclick=()=>{const p2=BEAUTY_PRESETS.find(x=>x.id===b.dataset.lvlobbybeauty);if(!p2)return;st.preset=p2.id;st.smooth=p2.smooth;st.bright=p2.bright;st.on=true;lvLobbyBeautyApply(st);lvLobbyBeautyRender()});
+  $('lvLobbySmooth').oninput=e=>{if(st.preset==='original')st.preset='natural';st.smooth=+e.target.value;st.on=true;e.target.nextElementSibling.textContent=st.smooth+'%';lvLobbyBeautyApply(st)};
+  $('lvLobbyBright').oninput=e=>{if(st.preset==='original')st.preset='natural';st.bright=+e.target.value;st.on=true;e.target.nextElementSibling.textContent=st.bright+'%';lvLobbyBeautyApply(st)};
+}
+$('lvLobbyBeautyBtn').onclick=()=>{const el=$('lvLobbyBeauty');el.classList.toggle('hide');if(!el.classList.contains('hide'))lvLobbyBeautyRender()};
 function lvStartFail(msg){const e=$('lvStartErr');e.innerHTML='⚠️ បើក Live មិនបាន៖ '+esc(msg)+'<br><button class="lvGo" style="margin-top:8px" onclick="document.getElementById(\'lvStart\').click()">↻ សាកម្តងទៀត</button>';e.classList.remove('hide');toast('បើក Live មិនបាន៖ '+msg,8000)}
 let lvCdTimer=null;
 function lvCountdownThenGo(){
@@ -5215,6 +5332,7 @@ $('lvClose').onclick=async()=>{
     lvCleanup();
   }
   clearInterval(LV.listPoll);
+  if(typeof lvLobbyPreviewStop==='function')lvLobbyPreviewStop(false); /* leaving lobby: camera/mic off */
   $('liveView').classList.add('hide');
 };
 function lvCleanup(){
@@ -5869,6 +5987,8 @@ function apply(){
   document.documentElement.style.setProperty('--lv-beauty-filter',f);
   try{localStorage.setItem('movchat-live-beauty',JSON.stringify(st))}catch(e){}
 }
+var syncFn=null;
+window.addEventListener('lv-beauty-sync',function(){try{var b=JSON.parse(localStorage.getItem('movchat-live-beauty')||'null');if(b)st={on:b.on!==false,preset:PRESETS.some(function(x){return x.id===b.preset})?b.preset:'beauty',smooth:Math.max(0,Math.min(100,+b.smooth||0)),bright:Math.max(0,Math.min(100,+b.bright||50))}}catch(e){}apply();if(syncFn)syncFn()});
 function build(){
   var bar=document.querySelector('.lvToolBar');if(!bar||document.getElementById('lvBeautyBtn'))return;
   var btn=document.createElement('button');btn.className='lvBtn';btn.id='lvBeautyBtn';btn.textContent='✨';btn.title='Beauty — មុខស្អាត រលោង';btn.setAttribute('aria-label',btn.title);
@@ -5892,7 +6012,7 @@ function build(){
   panel.querySelector('#lvBeautyTog').onclick=function(){st.on=!st.on;apply();sync()};
   panel.querySelector('#lvBeautySmooth').oninput=function(e){if(st.preset==='original')st.preset='natural';st.smooth=+e.target.value;st.on=true;apply();sync()};
   panel.querySelector('#lvBeautyBright').oninput=function(e){if(st.preset==='original')st.preset='natural';st.bright=+e.target.value;st.on=true;apply();sync()};
-  sync();
+  syncFn=sync;sync();
 }
 apply();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
