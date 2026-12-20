@@ -53,7 +53,7 @@ select.text-input option{color:#111}
 </div>
 <div id="appView" class="hidden">
 <header class="top"><h1>💜 MovChat Admin</h1><span class="sp"></span><a class="btn" href="chat.html" style="text-decoration:none">MovChat</a><button class="btn" id="logoutBtn" type="button">ចេញ</button></header>
-<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-cards">🃏 កាត</a><a href="#sec-withdraw">💸 ដកលុយ</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
+<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-cards">🃏 កាត</a><a href="#sec-withdraw">💸 ដកលុយ</a><a href="#sec-invite">🎁 Invite</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
 <div class="section-card sec" id="sec-overview">
 <h2>💜 MovChat Admin</h2>
 <p class="desc">គ្រប់គ្រង MovChat ទាំងអស់៖ អ្នកប្រើ · Premium/Storage orders · Storage usage · Ban/Delete</p>
@@ -85,6 +85,12 @@ select.text-input option{color:#111}
 <p class="desc">លក់/ដក 65 កាតទទួលបាន = $0.50 · Approve = កាត់កាតទទួលបានរបស់គេ ហើយ Admin បង់តាម KHQR ដោយដៃតាមចំនួន $ · Reject = កាតនៅដដែល</p>
 <div id="mcWithdrawList"></div>
 <div class="state-box hidden" id="mcWithdrawEmpty"><div class="big">មិនមានសំណើដកលុយទេ</div></div>
+</div>
+<div class="section-card sec" id="sec-invite">
+<h2>🎁 Invite Rewards · ដកលុយ Invite</h2>
+<p class="desc">Invite ម្នាក់បាន 1,000៛ (មិត្តលេងរាល់ថ្ងៃ · ឧបករណ៍/IP តែមួយមិនបានរង្វាន់) · Approve = កាត់លុយ Invite របស់គេ ហើយ Admin បង់តាម KHQR ដោយដៃតាមចំនួន ៛ · Reject = លុយនៅដដែល</p>
+<div id="mcInviteList"></div>
+<div class="state-box hidden" id="mcInviteEmpty"><div class="big">មិនមានសំណើដកលុយ Invite ទេ</div></div>
 </div>
 <div class="section-card sec" id="sec-users">
 <h2>👥 MovChat Users</h2>
@@ -190,7 +196,7 @@ function setOk(m){var e=document.getElementById("mcOk");if(e)e.textContent=m||""
 function stat(v,l){return '<div class="mc-stat"><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>'}
 function renderStats(st){var el=document.getElementById("mcStats");if(!el||!st)return;
  el.innerHTML=stat(st.totalUsers,"Users ទាំងអស់")+stat(st.onlineNow,"Online ឥឡូវ")+stat(st.newToday,"ថ្មីថ្ងៃនេះ")
- +stat(st.premiumActive,"Premium ♛")+stat(st.storageActive,"Storage Active")+stat(st.pendingOrders,"Orders រង់ចាំ")+stat(st.pendingWithdrawals||0,"ដកលុយរង់ចាំ 💸")
+ +stat(st.premiumActive,"Premium ♛")+stat(st.storageActive,"Storage Active")+stat(st.pendingOrders,"Orders រង់ចាំ")+stat(st.pendingWithdrawals||0,"ដកលុយរង់ចាំ 💸")+stat(st.pendingInviteWithdrawals||0,"Invite ដករង់ចាំ 🎁")+stat((st.inviteCredited||0)+"/"+(st.inviteTotal||0),"Invite បានរង្វាន់/សរុប")
  +stat("$"+Number(st.revenueApproved||0).toFixed(2),"ចំណូល Approved")+stat(st.totalMessages,"Messages")
  +stat(st.storiesActive,"Stories 24h")+stat(st.bannedUsers,"Banned")
  +stat(fmtBytes(st.storageUsedBytes)+" / "+fmtBytes(st.storageQuotaBytes),"Storage ប្រើ / Quota")
@@ -218,7 +224,7 @@ function renderOrders(){var el=document.getElementById("mcOrdersList"),empty=doc
  var cards=orders.filter(function(o){return o.kind==="movchat-cards"});
  var cel=document.getElementById("mcCardsList"),cempty=document.getElementById("mcCardsEmpty");
  if(cel){cel.innerHTML=cards.map(orderCard).join("");bindOrderBtns(cel);if(cempty)cempty.classList.toggle("hidden",cards.length>0)}
- renderWithdrawals();
+ renderWithdrawals();renderInviteWithdrawals();
 }
 function renderWithdrawals(){
  var el=document.getElementById("mcWithdrawList"),empty=document.getElementById("mcWithdrawEmpty");if(!el)return;
@@ -244,6 +250,30 @@ function withdrawDecide(id,approve,btn){
  .then(function(){setOk(approve?"✓ Approved ហើយ — កុំភ្លេចបង់ KHQR ឲ្យគេ":"✕ Rejected ហើយ");return window.loadMovChatAdmin()})
  .catch(function(e){btn.disabled=false;setErr(e.message)});
 }
+function renderInviteWithdrawals(){
+ var el=document.getElementById("mcInviteList"),empty=document.getElementById("mcInviteEmpty");if(!el)return;
+ var wds=(data&&data.inviteWithdrawals)||[];
+ var rank={pending:0,approved:1,rejected:2};
+ wds=wds.slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||((b.at||0)-(a.at||0))});
+ if(empty)empty.classList.toggle("hidden",wds.length>0);
+ el.innerHTML=wds.map(function(w){
+  var badge=w.status==="pending"?"⏳ រង់ចាំ":w.status==="approved"?"✅ អនុម័ត · បង់ KHQR":"✕ បដិសេធ";
+  return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>🎁 '+Number(w.amountRiel||0).toLocaleString()+'៛</b><span class="status-badge '+esc(w.status)+'">'+badge+'</span></div>'
+  +'<div class="mc-meta">'+esc(w.name)+' ('+esc(w.code)+') · '+esc(fmtDate(w.at))+'<br>រង្វាន់ Invite 1,000៛/នាក់'
+  +(w.khqrName?'<br>KHQR: '+esc(w.khqrName):'')+(w.note?'<br>'+esc(w.note):'')
+  +(w.adminNote?'<br>'+esc(w.adminNote):'')+'</div>'
+  +(w.status==="pending"?'<div class="mc-actions"><button class="btn btn-primary" data-iwd-approve="'+esc(w.id)+'" type="button">✓ Approve · កាត់លុយ + បង់ '+Number(w.amountRiel||0).toLocaleString()+'៛</button><button class="btn btn-reject" data-iwd-reject="'+esc(w.id)+'" type="button">✕ Reject</button></div>':'')
+  +'</div>'}).join("");
+ el.querySelectorAll("[data-iwd-approve]").forEach(function(b){b.onclick=function(){inviteWithdrawDecide(b.getAttribute("data-iwd-approve"),true,b)}});
+ el.querySelectorAll("[data-iwd-reject]").forEach(function(b){b.onclick=function(){inviteWithdrawDecide(b.getAttribute("data-iwd-reject"),false,b)}});
+}
+function inviteWithdrawDecide(id,approve,btn){
+ if(!confirm(approve?"Approve ដកលុយ Invite នេះ? លុយ Invite របស់គេនឹងត្រូវកាត់ ហើយអ្នកបង់តាម KHQR ដោយដៃ។":"Reject សំណើដកលុយ Invite នេះ? លុយរបស់គេនៅដដែល។"))return;
+ btn.disabled=true;setErr("");setOk("");
+ api("/api/movchat/admin/invite-withdraw-action",{method:"POST",body:{id:id,action:approve?"approve":"reject"}})
+ .then(function(){setOk(approve?"✓ Approved ហើយ — កុំភ្លេចបង់ KHQR ឲ្យគេ":"✕ Rejected ហើយ");return window.loadMovChatAdmin()})
+ .catch(function(e){btn.disabled=false;setErr(e.message)});
+}
 function decide(id,approve,btn){
  if(!confirm(approve?"Approve Order នេះ? Premium/Storage/កាត នឹងចូលគណនីគេភ្លាម។":"Reject Order នេះ?"))return;
  btn.disabled=true;setErr("");setOk("");
@@ -263,7 +293,7 @@ function renderUsers(){var el=document.getElementById("mcUsersList"),empty=docum
   +'<div class="mc-meta"><span class="mc-dot" style="background:'+(u.online&&!u.banned?"#22c55e":"#9ca3af")+'"></span> '
   +(u.online&&!u.banned?"Online":"Offline · "+ago(u.lastSeen))+" · "+esc(u.code)+" · "+esc(u.gender)+" · អាយុ "+esc(u.age)
   +"<br>Friends "+u.friends+" · Messages "+u.messages+" · Stories "+u.stories+" · ចូល "+esc(fmtDate(u.createdAt))
-  +("<br>🃏 កាត "+Number(u.cards||0).toLocaleString()+" · 💰 កាតទទួលបាន "+Number(u.receivedCards||0).toLocaleString()+" · ❤️ "+Number(u.heartsReceived||0).toLocaleString()+" · ⭐ Lv."+Number(u.level||1)+(Number(u.level)>=150?" MAX":"")+(u.avatarFrame?" · 🖼️ ស៊ុម "+esc(u.frameName||u.avatarFrame)+(u.frameExpiry?" · ផុត "+esc(fmtDate(u.frameExpiry)):" · អចិន្ត្រៃយ៍"):""))
+  +("<br>🃏 កាត "+Number(u.cards||0).toLocaleString()+" · 💰 កាតទទួលបាន "+Number(u.receivedCards||0).toLocaleString()+" · ❤️ "+Number(u.heartsReceived||0).toLocaleString()+"<br>🎁 Invite "+Number(u.inviteCount||0).toLocaleString()+" នាក់ · លុយ Invite "+Number(u.inviteBalanceRiel||0).toLocaleString()+"៛ (បានសរុប "+Number(u.inviteEarnedRiel||0).toLocaleString()+"៛)"+(u.invitedByCode?" · មកពី Invite "+esc(u.invitedByCode):"")+" · ⭐ Lv."+Number(u.level||1)+(Number(u.level)>=150?" MAX":"")+(u.avatarFrame?" · 🖼️ ស៊ុម "+esc(u.frameName||u.avatarFrame)+(u.frameExpiry?" · ផុត "+esc(fmtDate(u.frameExpiry)):" · អចិន្ត្រៃយ៍"):""))
   +(u.premium?"<br>♛ Premium ដល់ "+esc(fmtDate(u.premiumUntil)):"")
   +(u.storageActive?"<br>🗄️ Storage "+u.storageGB+"GB ដល់ "+esc(fmtDate(u.storageUntil)):"<br>🗄️ Storage: មិនទាន់ទិញ")
   +"<br>Vault: "+fmtBytes(u.storageUsedBytes)+(u.storageQuotaBytes?" / "+fmtBytes(u.storageQuotaBytes)+" ("+pct+"%)":"")+" · "+u.files+" files"
