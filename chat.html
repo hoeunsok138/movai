@@ -23,6 +23,8 @@
 <meta name="twitter:image" content="https://res.cloudinary.com/kdcvjh9z/image/upload/v1797685947/movai/chat-edits/mxufsp68-995742.png">
 <meta name="twitter:image:alt" content="MovChat logo">
 <link rel="manifest" href="manifest-chat.json?v=5">
+<link rel="preconnect" href="https://movai-proxy-wasr.onrender.com" crossorigin>
+<link rel="dns-prefetch" href="https://res.cloudinary.com">
 <meta name="theme-color" content="#160833">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2737,7 +2739,7 @@ function frameImageHTML(fr){
 }
 function avHTML(u,cls){
   cls=cls||'';
-  const inner=u&&u.avatar?'<img src="'+esc(u.avatar)+'" alt="">':(u&&u.bot?humanBotAvatarSVG(u):letterAvatarSVG(u||{}));
+  const inner=u&&u.avatar?'<img src="'+esc(u.avatar)+'" alt="" loading="lazy" decoding="async">':(u&&u.bot?humanBotAvatarSVG(u):letterAvatarSVG(u||{}));
   const fr=u&&u.avatarFrame?String(u.avatarFrame):'';
   return '<span class="avwrap'+avFx(u)+(fr?' frame-'+esc(fr):'')+'"><span class="av '+cls+'" style="display:grid">'+inner+'</span>'+(fr?frameImageHTML(fr)+(frameLevelOf(fr)?'<span class="frameBadge lvPill">Lv.'+frameLevelOf(fr)+(frameLevelOf(fr)>=150?' MAX':'')+'</span>':'<span class="frameBadge">'+frameIcon(fr)+'</span>'):'')+'<span class="dot '+(isOnline(u)?'on':'')+'" data-dot="'+esc(u?u.id:'')+'"></span></span>';
 }
@@ -2864,8 +2866,10 @@ function showSignup(){document.body.classList.remove('homeDark');$('bootSpin').c
    throttles background timers itself, and gating made presence fall off
    and invites arrive after they expired. Wake hooks poll immediately. */
 function beat(){if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token},5000).catch(()=>{})}
-setInterval(()=>{if(auth&&!(window.heatSkip&&heatSkip('state')))loadState()},3000); /* heat: state 6s */
-setInterval(()=>{if(!(window.heatSkip&&heatSkip('beat')))beat()},3000);beat(); /* heat: heartbeat 6s, online grace 90s */
+/* Speed (Oun two phones slow): adaptive poll — 900ms in thread,
+   1400ms elsewhere visible, 5s hidden; heat doubles it. */
+(function stateLoop(){const heat=window.heatSkip&&heatSkip('state');const delay=document.hidden?5000:(threadId?900:1400)*(heat?2:1);setTimeout(()=>{if(auth)loadState();stateLoop()},delay)})();
+setInterval(()=>{if(!(window.heatSkip&&heatSkip('beat')))beat()},5000);beat(); /* state poll also refreshes presence */ /* heat: heartbeat 6s, online grace 90s */
 function wakePoll(){if(!auth)return;beat();loadState(true);try{pollCalls(true)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);if(!document.hidden)wakePoll()});
 addEventListener('focus',wakePoll);addEventListener('pageshow',wakePoll);addEventListener('online',wakePoll);
@@ -2952,7 +2956,7 @@ function showStory(){
   svSyncCounts(s);svMarkView(s);
   $('storyMedia').innerHTML=s.kind==='video'
     ?'<video src="'+esc(s.url)+'" autoplay playsinline controls></video>'
-    :'<img src="'+esc(s.url)+'">';
+    :'<img src="'+esc(s.url)+'" loading="lazy" decoding="async">';
   clearTimeout(svTimer);
   const bar=$('storyBars').children[svIdx].firstChild;
   requestAnimationFrame(()=>{bar.style.transition='width 5s linear';bar.style.width='100%'});
@@ -3354,7 +3358,7 @@ async function sendMsg(payload,onProg){
   const r=onProg?await apiProgress('/api/movchat/message',body,onProg):await api('/api/movchat/message',body);
   if(!r.ok)throw new Error(r.error||'ផ្ញើមិនបាន');
   setReply(null);
-  if(payload.kind==='voice'){loadState().then(()=>renderThread(true)).catch(()=>{});renderThread(true);return r}
+  if(['voice','text','sticker'].includes(payload.kind)){loadState().then(()=>renderThread(true)).catch(()=>{});renderThread(true);return r}
   await loadState();renderThread(true);
 }
 function openLightbox(url,kind){
@@ -3374,7 +3378,9 @@ msgInp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.prevent
 $('sendBtn').onclick=async()=>{
   const text=msgInp.value.trim();if(!text)return;
   msgInp.value='';msgInp.dispatchEvent(new Event('input'));
-  try{await sendMsg({kind:'text',text})}catch(err){toast(err.message);msgInp.value=text}
+  const tmp={id:'tmp'+Date.now(),from:S.me.id,to:threadId,kind:'text',text,at:Date.now(),read:false};
+  S.messages.push(tmp);lastThreadSig='';renderThread(true); /* bubble instantly */
+  try{await sendMsg({kind:'text',text})}catch(err){S.messages=S.messages.filter(m=>m.id!==tmp.id);lastThreadSig='';renderThread(false);toast(err.message);msgInp.value=text}
 };
 $('likeBtn').onclick=async()=>{try{await sendMsg({kind:'text',text:'❤️'})}catch(err){toast(err.message)}};
 /* emoji + stickers */
@@ -4224,7 +4230,7 @@ function openLive(){
   if(!auth){toast('Sign In សិន ទើប Live បាន');return}
   $('liveView').classList.remove('hide');
   if(LV.room){lvShowRoom()}else{lvShowLobby();lvLoadList();
-    clearInterval(LV.listPoll);LV.listPoll=setInterval(()=>{if(!$('liveView').classList.contains('hide')&&!LV.room)lvLoadList()},4000)}
+    clearInterval(LV.listPoll);LV.listPoll=setInterval(()=>{if(!$('liveView').classList.contains('hide')&&!LV.room)lvLoadList()},2500)}
 }
 function lvShowLobby(){$('lvLobby').classList.remove('hide');$('lvRoom').classList.add('hide');$('lvTitle').textContent='MovChat Live';$('lvLivePill').textContent='🔴 LIVE';$('lvViewers').textContent='👁 0'}
 function lvShowRoom(){$('lvLobby').classList.add('hide');$('lvRoom').classList.remove('hide');clearInterval(LV.listPoll)}
@@ -4263,7 +4269,7 @@ function lvEnterRoom(r){
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
   LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;LV.micError='';lvFetchIce();try{lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{})}catch(e){}
   lvShowRoom();lvRender();lvEnsureStream();lvSyncPeers();
-  clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1500);lvPoll(); /* heat: live poll 3s */
+  clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1000);lvPoll(); /* heat: live poll 3s */
 }
 async function lvPoll(){
   if(!LV.room||!auth)return;
