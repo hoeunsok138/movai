@@ -1561,6 +1561,15 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 .lvTile .tileMic{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;z-index:3;border:2px solid rgba(255,255,255,.85)}
 .lvTile .tileMic.on{background:#16a34a}.lvTile .tileMic.off{background:#dc2626}
 .lvTile .tileMode{position:absolute;top:5px;left:5px;background:rgba(10,2,32,.72);border-radius:999px;padding:2px 7px;font-size:9.5px;font-weight:900;z-index:3}
+/* Oun: video playing = face full square, frame/avatar overlay gone, small nameplate only */
+.lvTile.hasVideo .tileAv,.lvTile.hasVideo .tileMode{display:none!important}
+.lvTile.hasVideo video{z-index:2}
+.lvTile .tileName{left:50%!important;right:auto!important;transform:translateX(-50%);max-width:calc(100% - 10px);bottom:4px!important;padding:1px 7px!important;font-size:9.5px!important}
+.lvTile .tileName .lvBadge,.lvTile .tileName .liveBadge{display:none!important}
+.lvSeat.hasVideo button.ring{border-radius:12px!important;background:none!important;box-shadow:none!important;animation:none!important;padding:0!important;overflow:hidden!important}
+.lvSeat.hasVideo .inner{border-radius:12px!important;overflow:hidden!important}
+.lvSeat.hasVideo .inner .avwrap{display:none!important}
+.lvSeat.hasVideo .inner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px!important;display:block}
 .lvJoinBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .lvJoinBtns button{border:0;border-radius:16px;padding:18px 8px;color:#fff;font-size:16px;font-weight:900;cursor:pointer;line-height:1.5}
 .lvJoinBtns .jv{background:linear-gradient(135deg,#f43f8e,#7c3aed)}
@@ -5054,18 +5063,26 @@ function lvRenderStage(){
   }).join('');
   lvAttachVideos();
 }
+function lvMarkVideo(v,host){
+  if(!v||!host)return;
+  v._lvHost=host;
+  const upd=()=>{const h=v._lvHost;if(h)h.classList.toggle('hasVideo',!!(v.videoWidth>0&&!v.paused&&!v.ended))};
+  if(!v._lvMarkBound){v._lvMarkBound=true;['playing','canplay','loadeddata','pause','emptied','ended'].forEach(ev=>v.addEventListener(ev,upd))}
+  upd();
+}
 function lvAttachVideos(){
   document.querySelectorAll('[data-lvvid]').forEach(slot=>{
-    const uid=slot.dataset.lvvid,m=lvSeatMember(uid);
+    const uid=slot.dataset.lvvid,m=lvSeatMember(uid),seat=slot.closest('.lvSeat');
     const v=(m&&m.media==='video'&&m.cam)?lvVideoEl(uid,'seat'):null;
-    if(v){if(v.parentElement!==slot)slot.appendChild(v);v.muted=true;v.playsInline=true;const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
-    else slot.querySelectorAll('video').forEach(x=>x.remove());
+    if(v){if(v.parentElement!==slot)slot.appendChild(v);v.muted=true;v.playsInline=true;lvMarkVideo(v,seat);const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    else{slot.querySelectorAll('video').forEach(x=>x.remove());if(seat)seat.classList.remove('hasVideo')}
   });
   document.querySelectorAll('[data-lvtile]').forEach(slot=>{
     const uid=slot.dataset.lvtile,m=lvSeatMember(uid),wrap=slot.parentElement;
-    if(!m||m.media!=='video'||!m.cam){if(wrap)wrap.querySelectorAll(':scope>video').forEach(x=>x.remove());return}
+    if(!m||m.media!=='video'||!m.cam){if(wrap){wrap.querySelectorAll(':scope>video').forEach(x=>x.remove());wrap.classList.remove('hasVideo')}return}
     const v=(LV.sfuVideoEls&&LV.sfuVideoEls[uid])||lvVideoEl(uid,'tile');
-    if(v&&wrap){if(v.parentElement!==wrap)wrap.appendChild(v);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    if(v&&wrap){if(v.parentElement!==wrap)wrap.appendChild(v);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');lvMarkVideo(v,wrap);const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+    else if(wrap)wrap.classList.remove('hasVideo');
   });
 }
 function lvVideoEl(uid,kind){
