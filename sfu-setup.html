@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160833">
+<title>MovChat Live SFU Setup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:#160833;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+main{max-width:430px;margin:0 auto}
+h1{font-size:22px;margin:6px 0 4px}
+p{color:#cfc6f5;font-size:14px;line-height:1.55;margin:0 0 18px}
+label{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+input{width:100%;padding:13px 14px;border:1px solid #5b4a9e;border-radius:14px;background:#22114f;color:#fff;font-size:16px;outline:none}
+input:focus{border-color:#e879f9}
+button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:16px;background:linear-gradient(90deg,#ec4899,#8b5cf6);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#result{display:none;margin-top:16px;padding:13px 14px;border-radius:14px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+#result.ok{display:block;background:#052e22;border:1px solid #10b981;color:#a7f3d0}
+#result.err{display:block;background:#3b0a1e;border:1px solid #f43f5e;color:#fecdd3}
+</style>
+</head>
+<body>
+<main>
+<h1>🟢 MovChat Live SFU</h1>
+<p>ដាក់លេខកូដ + API Secret រួចចុច Save។ URL និង API Key បំពេញស្រាប់ហើយ។</p>
+<form id="f">
+<label for="code">លេខកូដ · Code</label>
+<input id="code" name="code" autocomplete="off" autocapitalize="none" required>
+<label for="url">LiveKit URL</label>
+<input id="url" name="url" value="wss://movchat-arimo36t.livekit.cloud" autocomplete="off" autocapitalize="none" required>
+<label for="apiKey">API Key</label>
+<input id="apiKey" name="apiKey" value="API3dwg7uxuKs9J" autocomplete="off" autocapitalize="none" required>
+<label for="apiSecret">API Secret</label>
+<input id="apiSecret" name="apiSecret" type="password" autocomplete="off" required>
+<button id="save" type="submit">💾 Save</button>
+</form>
+<div id="result" role="status"></div>
+</main>
+<script>
+var f=document.getElementById('f'),btn=document.getElementById('save'),res=document.getElementById('result');
+f.addEventListener('submit',function(e){
+  e.preventDefault();
+  var body={
+    code:document.getElementById('code').value.trim(),
+    url:document.getElementById('url').value.trim(),
+    apiKey:document.getElementById('apiKey').value.trim(),
+    apiSecret:document.getElementById('apiSecret').value.trim()
+  };
+  btn.disabled=true;btn.textContent='⏳ កំពុង Save...';
+  res.className='';res.style.display='none';
+  fetch('https://movai-proxy-wasr.onrender.com/api/movchat/live/sfu-setup',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body)
+  }).then(function(r){
+    return r.text().then(function(t){
+      var d=null;try{d=JSON.parse(t)}catch(_){}
+      if(r.ok&&(!d||d.ok!==false)){
+        res.className='ok';
+        res.textContent='✅ Save រួចហើយ! Live SFU ដើរហើយ។'+(d&&d.message?'\n'+d.message:'');
+        document.getElementById('apiSecret').value='';
+      }else{
+        res.className='err';
+        res.textContent='❌ Save មិនកើត៖ '+((d&&(d.error||d.message))||t||('HTTP '+r.status));
+      }
+    });
+  }).catch(function(err){
+    res.className='err';
+    res.textContent='❌ Save មិនកើត៖ '+(err&&err.message?err.message:err);
+  }).then(function(){
+    btn.disabled=false;btn.textContent='💾 Save';
+  });
+});
+</script>
+</body>
+</html>
