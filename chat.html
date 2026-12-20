@@ -1536,6 +1536,10 @@ button:has(>.avwrap),button:has(.frameImgWrap){overflow:visible!important}
 .lvSeat .frameBadge{max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lvSeat .micOn{position:absolute;right:-3px;bottom:-3px;background:#16a34a;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;font-size:8px;border:2px solid #1c0a3d;z-index:3}
 #lvMicBtn.on{background:#16a34a!important;color:#fff!important;box-shadow:0 0 0 2px #86efac,0 4px 14px rgba(22,163,74,.6)}
+#lvVoiceBar{display:flex;align-items:center;gap:7px;padding:5px 10px;flex:none;background:rgba(18,6,42,.66);font-size:11px;font-weight:900}
+#lvMicMeter{flex:0 0 74px;height:9px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}#lvMicMeter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s}
+#lvVoiceStatus{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
+#lvHearBtn{flex:none;background:linear-gradient(135deg,#f43f5e,#a855f7);color:#fff;border:0;border-radius:999px;padding:7px 11px;font-weight:900;font-size:11.5px}
 #lvMicBtn.off{background:#dc2626!important;color:#fff!important;box-shadow:0 0 0 2px #fca5a5}
 @media(max-width:380px){.lvSeats{gap:12px 3px!important;padding:16px 8px 5px!important}}
 </style>
@@ -1797,6 +1801,7 @@ body.heat-on .tabs .centerPlus{animation:none!important}
 <div class="lvSeats" id="lvSeats"></div><div class="lvAudience" id="lvAudience"></div>
 <div id="lvReqBox" style="padding:0 12px;flex:none"></div>
 <div class="lvChat" id="lvChat"></div>
+<div id="lvVoiceBar" class="hide"><span>🎤</span><div id="lvMicMeter"><i></i></div><span id="lvVoiceStatus">Mic…</span><button id="lvHearBtn" class="hide">🔊 ចុចស្តាប់សំឡេង</button></div>
 <div class="lvToolBar">
 <input class="lvInp" id="lvChatInp" maxlength="300" placeholder="សរសេរឆាត...">
 <button class="lvBtn" id="lvSend" title="ផ្ញើ">➤</button>
@@ -4226,7 +4231,8 @@ $('lvStart').onclick=async()=>{
   finally{$('lvStart').disabled=false;$('lvStart').textContent='🔴 GO LIVE'}};
 function lvEnterRoom(r){
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=0;LV.seatSig='';LV.chatSig='';LV.stageUid=null;LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;
-  lvShowRoom();lvRender();lvEnsureStream();
+  LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;
+  lvShowRoom();lvRender();lvEnsureStream();lvSyncPeers();
   clearInterval(LV.poll);LV.poll=setInterval(()=>{if(!(window.heatSkip&&heatSkip('live')))lvPoll()},1500);lvPoll(); /* heat: live poll 3s */
 }
 async function lvPoll(){
@@ -4234,7 +4240,7 @@ async function lvPoll(){
   try{const r=await api('/api/movchat/live/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&roomId='+encodeURIComponent(LV.room.id)+'&since='+LV.seq+'&_='+Date.now(),null,8000);
   if(!r.ok){if(r.ended){toast('បន្ទប់ Live ចប់ហើយ');lvCleanup();lvShowLobby();lvLoadList()}return}
   LV.room=r.room;LV.coins=(r.cards!=null?r.cards:r.coins);LV.diamonds=(r.receivedCards!=null?r.receivedCards:r.diamonds);LV.cards=LV.coins;LV.receivedCards=LV.diamonds;LV.seq=r.nextSeq;
-  (r.signals||[]).forEach(lvOnSignal);
+  for(const _sig of (r.signals||[]))await lvOnSignal(_sig);
   lvRender();lvEnsureStream();lvSyncPeers();
   }catch(e){}
 }
@@ -4293,6 +4299,7 @@ function lvRender(){
   $('lvCamBtn').classList.toggle('hide',!seated||r.mode!=='video');
   if(me){$('lvMicBtn').className='lvBtn'+(me.mic?' on':' off');$('lvMicBtn').textContent=me.mic?'🎤':'🔇';$('lvMicBtn').title=me.mic?'Mic បើក — គេឮអ្នក':'Mic បិទ — ចុចបើក';$('lvMicBtn').setAttribute('aria-label',$('lvMicBtn').title);
     $('lvCamBtn').className='lvBtn'+(me.cam?' on':' off');$('lvCamBtn').textContent=me.cam?'📹':'🚫'}
+  lvVoiceUI();
   $('lvPkBtn').classList.toggle('hide',!lvIsHost());
   $('lvPkBtn').textContent=(r.pk&&r.pk.active)?'⚔️ ឈប់ PK':'⚔️ PK';
   $('lvBotBtn').classList.toggle('hide',!lvIsHost());
@@ -4329,14 +4336,14 @@ function lvVideoEl(uid,stage){
     if(!LV.localVideo){LV.localVideo=document.createElement('video');LV.localVideo.muted=true;LV.localVideo.playsInline=true;LV.localVideo.setAttribute('playsinline','');LV.localVideo.autoplay=true}
     v=LV.localVideo;if(v.srcObject!==LV.stream)v.srcObject=LV.stream;
   }else{const p=LV.peers[uid];if(!p||!p.stream||!p.stream.getVideoTracks().length)return null;
-    if(!p.video){p.video=document.createElement('video');p.video.playsInline=true;p.video.setAttribute('playsinline','');p.video.autoplay=true}
+    if(!p.video){p.video=document.createElement('video');p.video.muted=true;p.video.playsInline=true;p.video.setAttribute('playsinline','');p.video.autoplay=true}
     v=p.video;if(v.srcObject!==p.stream)v.srcObject=p.stream}
   const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{});
   return v;
 }
 /* ---- local mic/camera ---- */
 async function lvEnsureStream(){
-  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();if(me0&&me0.mic&&!LV.micAutoMuted&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live'))lvReacquireMic();return}
+  if(LV.room&&LV.stream&&lvSeated()){const me0=lvMe();const musicOn=!!(LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);if(me0&&me0.mic&&!musicOn&&!LV.stream.getAudioTracks().some(t=>t.readyState==='live')){LV.micAutoMuted=false;lvReacquireMic()}lvMicMeterStart();return}
   if(!LV.room||LV.stream||LV.startingStream||!lvSeated())return;
   LV.startingStream=true;
   const wantVideo=LV.room.mode==='video';
@@ -4347,7 +4354,7 @@ async function lvEnsureStream(){
     LV.stream.getAudioTracks().forEach(t=>t.enabled=!!(me&&me.mic));
     LV.stream.getVideoTracks().forEach(t=>t.enabled=!!(me&&me.cam));
     /* add tracks to existing peers + renegotiate */
-    Object.values(LV.peers).forEach(p=>lvAddTracks(p));
+    Object.values(LV.peers).forEach(p=>lvAddTracks(p));lvMicMeterStart();
     LV.seatSig='';lvRender();
   }catch(e){toast('បើក Mic មិនបានទេ — សូមចុច Allow Microphone/Camera')}
   LV.startingStream=false;
@@ -4355,15 +4362,58 @@ async function lvEnsureStream(){
 function lvStopStream(){if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}LV.localVideo=null}
 function lvAddTracks(p){
   if(!LV.stream||!p.pc)return;
-  const have=p.pc.getSenders().map(s=>s.track).filter(Boolean);
-  LV.stream.getTracks().forEach(t=>{if(!have.includes(t))try{p.pc.addTrack(t,LV.stream)}catch(e){}});
+  LV.stream.getTracks().forEach(t=>{
+    if(p.pc.getSenders().some(s=>s.track===t))return;
+    /* reuse a same-kind transceiver left by recvonly/music replaceTrack(null)
+       and force sendrecv — a recvonly direction silently sends NO mic */
+    const tr=p.pc.getTransceivers().find(x=>x.receiver&&x.receiver.track&&x.receiver.track.kind===t.kind&&!x.sender.track);
+    if(tr){try{tr.direction='sendrecv'}catch(e){}try{tr.sender.replaceTrack(t);return}catch(e){}}
+    try{const sender=p.pc.addTrack(t,LV.stream);const tr2=p.pc.getTransceivers().find(x=>x.sender===sender);if(tr2)try{tr2.direction='sendrecv'}catch(e){}}catch(e){}
+  });
+}
+function lvVoiceUI(){
+  const bar=$('lvVoiceBar');if(!bar)return;
+  const inRoom=!!LV.room;bar.classList.toggle('hide',!inRoom);if(!inRoom)return;
+  const me=lvMe(),seated=lvSeated();
+  const peers=Object.values(LV.peers||{});
+  const conn=peers.filter(x=>x.pc&&x.pc.connectionState==='connected').length;
+  const hearing=peers.filter(x=>x.audio&&x.stream&&x.stream.getAudioTracks().length).length;
+  $('lvHearBtn').classList.toggle('hide',!LV.hearBlocked);
+  $('lvVoiceStatus').textContent=!seated?('👁 កំពុងស្តាប់ · ភ្ជាប់ '+conn+'/'+peers.length+(hearing?' · សំឡេង '+hearing+' នាក់':''))
+    :(me&&me.mic?('🎤 Mic បើក និយាយសាកមើលរបារលោត · ភ្ជាប់ '+conn+'/'+peers.length):'🔇 Mic បិទ — ចុច 🎤 ខាងក្រោមបើក');
+}
+let lvMeterCtx=null,lvMeterTimer=null,lvMeterSrc=null;
+function lvMicMeterStart(){
+  if(lvMeterTimer||!LV.stream||!LV.stream.getAudioTracks().some(t=>t.readyState==='live'))return;
+  try{
+    lvMeterCtx=lvMeterCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{});
+    const an=lvMeterCtx.createAnalyser();an.fftSize=512;
+    lvMeterSrc=lvMeterCtx.createMediaStreamSource(LV.stream);lvMeterSrc.connect(an);
+    const buf=new Uint8Array(an.frequencyBinCount);
+    lvMeterTimer=setInterval(()=>{
+      const bar=document.querySelector('#lvMicMeter i');if(!bar)return;
+      if(!LV.room||!LV.stream||!LV.stream.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled)){bar.style.width='0%';return}
+      an.getByteTimeDomainData(buf);let peak=0;
+      for(let i=0;i<buf.length;i++)peak=Math.max(peak,Math.abs(buf[i]-128)/128);
+      bar.style.width=Math.min(100,Math.round(peak*260))+'%';
+    },120);
+  }catch(e){}
+}
+function lvHearUnlock(){
+  LV.hearBlocked=false;
+  Object.values(LV.peers||{}).forEach(pp=>{
+    if(pp.audio){pp.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);pp.audio.volume=1;const pr=pp.audio.play&&pp.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()})}
+  });
+  if(lvMeterCtx&&lvMeterCtx.state==='suspended')lvMeterCtx.resume().catch(()=>{});
+  lvVoiceUI();
 }
 /* ---- WebRTC mesh (perfect negotiation) ---- */
 function lvSignal(to,type,data){api('/api/movchat/live/signal',{id:auth.id,token:auth.token,roomId:LV.room.id,to,type,data},8000).catch(()=>{})}
 function lvPeer(uid){
   if(LV.peers[uid])return LV.peers[uid];
   const pc=new RTCPeerConnection(ICE);
-  const p={pc,stream:null,video:null,audio:null,polite:auth.id>uid,makingOffer:false,ignoreOffer:false};
+  const p={pc,stream:null,video:null,audio:null,polite:auth.id>uid,makingOffer:false,ignoreOffer:false,iceQueue:[],restartAt:0};
   LV.peers[uid]=p;
   /* Remote AUDIO must play even with camera off / audio-only Live:
      before, audio only rode the seat <video>, and lvVideoEl returns
@@ -4374,11 +4424,21 @@ function lvPeer(uid){
     if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.setAttribute('playsinline','');p.audio.style.display='none';document.body.appendChild(p.audio)}
     if(p.audio.srcObject!==p.stream)p.audio.srcObject=p.stream;
     p.audio.muted=!!(LV.room&&LV.room.music&&LV.room.music.playing&&!lvMu.micOverride);p.audio.volume=1;
-    const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{});
-    LV.seatSig='';lvRender()};
+    const pr=p.audio.play&&p.audio.play();if(pr&&pr.catch)pr.catch(()=>{LV.hearBlocked=true;lvVoiceUI()});
+    LV.seatSig='';lvRender();lvVoiceUI()};
   pc.onicecandidate=e=>{if(e.candidate)lvSignal(uid,'ice',e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
   pc.onnegotiationneeded=async()=>{try{p.makingOffer=true;await pc.setLocalDescription();lvSignal(uid,'offer',pc.localDescription)}catch(e){}finally{p.makingOffer=false}};
-  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)&&LV.peers[uid]===p){try{pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}delete LV.peers[uid]}};
+  pc.onconnectionstatechange=()=>{
+    lvVoiceUI();
+    if(pc.connectionState==='disconnected'||pc.connectionState==='failed'){
+      /* mobile NAT drops: ICE restart instead of silent dead peer */
+      const now=Date.now();
+      if(now-p.restartAt>4000){p.restartAt=now;setTimeout(()=>{if(LV.peers[uid]!==p||!LV.room)return;
+        try{if(pc.restartIce)pc.restartIce();else if(lvSeated()){p.makingOffer=true;pc.setLocalDescription().then(()=>lvSignal(uid,'offer',pc.localDescription)).catch(()=>{}).finally(()=>p.makingOffer=false)}}catch(e){}
+        setTimeout(()=>{if(LV.peers[uid]===p&&pc.connectionState==='failed'){try{pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}delete LV.peers[uid];lvSyncPeers()}},6000);
+      },1200)}
+    }
+  };
   return p;
 }
 function lvSyncPeers(){
@@ -4403,14 +4463,21 @@ async function lvOnSignal(sig){
       const collision=p.makingOffer||pc.signalingState!=='stable';
       p.ignoreOffer=!p.polite&&collision;
       if(p.ignoreOffer)return;
+      /* iOS Safari needs explicit rollback on glare, implicit fails silently */
+      if(collision&&pc.signalingState==='have-local-offer'){try{await pc.setLocalDescription({type:'rollback'})}catch(e){}}
       await pc.setRemoteDescription(sig.data);
+      for(const c of p.iceQueue.splice(0)){try{await pc.addIceCandidate(c)}catch(e){}}
       if(lvSeated())lvAddTracks(p);
       await pc.setLocalDescription();
       lvSignal(sig.from,'answer',pc.localDescription);
     }else if(sig.type==='answer'){
-      if(pc.signalingState==='have-local-offer')await pc.setRemoteDescription(sig.data);
+      if(pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(sig.data);
+        for(const c of p.iceQueue.splice(0)){try{await pc.addIceCandidate(c)}catch(e){}}}
     }else if(sig.type==='ice'){
-      try{await pc.addIceCandidate(sig.data)}catch(e){if(!p.ignoreOffer)throw e}
+      /* queue until remote description exists — dropped ICE on mobile NAT
+         = peer never connects = talking not heard while chat works */
+      if(!pc.remoteDescription){p.iceQueue.push(sig.data);return}
+      try{await pc.addIceCandidate(sig.data)}catch(e){if(!p.ignoreOffer)p.iceQueue.push(sig.data)}
     }
   }catch(e){}
 }
@@ -4427,7 +4494,7 @@ $('lvClose').onclick=async()=>{
 function lvCleanup(){
   clearInterval(LV.poll);LV.poll=null;
   Object.values(LV.peers).forEach(p=>{try{p.pc.close()}catch(e){}if(p.audio){try{p.audio.pause();p.audio.srcObject=null;p.audio.remove()}catch(e){}}});
-  LV.peers={};lvStopStream();LV.room=null;LV.seatSig='';LV.chatSig='';LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;const _eb=$('lvEntrance');if(_eb)_eb.innerHTML='';
+  LV.peers={};lvStopStream();LV.micAutoMuted=false;lvMu.micOverride=false;LV.hearBlocked=false;lvVoiceUI();LV.room=null;LV.seatSig='';LV.chatSig='';LV.knownMembers=null;LV.enterQueue=[];LV.enterBusy=false;const _eb=$('lvEntrance');if(_eb)_eb.innerHTML='';
   $('lvGiftSheet').classList.add('hide');$('lvSeatSheet').classList.add('hide');$('lvMusicSheet').classList.add('hide');$('lvBotSheet').classList.add('hide');lvMusicStop();
 }
 $('lvSeats').addEventListener('click',e=>{
@@ -4460,6 +4527,7 @@ $('lvReqBox').addEventListener('click',async e=>{
 $('lvMicBtn').onclick=async()=>{const me=lvMe();if(!me)return;const on=!me.mic;if(on&&LV.room&&LV.room.music&&LV.room.music.playing)lvMu.micOverride=true;if(on)LV.micAutoMuted=false;
   if(on)await lvReacquireMic();if(LV.stream)LV.stream.getAudioTracks().forEach(t=>t.enabled=on);
   const r=await lvApi('mic',{on});if(r.ok){LV.room=r.room;lvRender();toast(on?'🎤 Mic បើកហើយ — គេឮអ្នកនិយាយ':'🔇 Mic បិទហើយ')}else toast('ប្តូរ Mic មិនបាន សាកម្តងទៀត')};
+$('lvHearBtn').onclick=()=>{lvHearUnlock();toast('🔊 បើកសំឡេង Live ហើយ')};
 $('lvCamBtn').onclick=async()=>{const me=lvMe();if(!me)return;const on=!me.cam;
   if(LV.stream)LV.stream.getVideoTracks().forEach(t=>t.enabled=on);
   const r=await lvApi('cam',{on});if(r.ok){LV.room=r.room;LV.seatSig='';lvRender()}};
@@ -4696,7 +4764,12 @@ async function lvReacquireMic(){
     const track=ms.getAudioTracks()[0];
     if(!LV.stream)LV.stream=new MediaStream();
     LV.stream.addTrack(track);
-    Object.values(LV.peers).forEach(p=>{let done=false;try{p.pc.getSenders().forEach(s=>{if(!done&&(!s.track||s.track.kind==='audio')){s.replaceTrack(track);done=true}})}catch(e){}if(!done)try{p.pc.addTrack(track,LV.stream)}catch(e){}});
+    const me2=lvMe();track.enabled=!!(me2&&me2.mic);
+    Object.values(LV.peers).forEach(p=>{let done=false;
+      try{const tr=p.pc.getTransceivers().find(x=>x.receiver&&x.receiver.track&&x.receiver.track.kind==='audio'&&!x.sender.track);
+        if(tr){try{tr.direction='sendrecv'}catch(e){}tr.sender.replaceTrack(track);done=true}}catch(e){}
+      if(!done)try{p.pc.addTrack(track,LV.stream)}catch(e){}});
+    lvMicMeterStart();lvVoiceUI();
   }catch(e){}
   LV.micReacquiring=false;
 }
@@ -4717,7 +4790,7 @@ function lvMusicMicGuard(playing){
 function lvMusicApply(mu){
   const bar=$('lvMusicBar'),a=$('lvMusicAudio');if(!bar||!a)return;
   const track=mu&&mu.queue&&mu.index>=0?mu.queue[mu.index]:null;
-  if(!track){bar.classList.add('hide');if(!a.paused)try{a.pause()}catch(e){}lvMu.trackId=null;if(!$('lvMusicSheet').classList.contains('hide'))lvMusicSheetRender(true);return}
+  if(!track){bar.classList.add('hide');if(!a.paused)try{a.pause()}catch(e){}lvMu.trackId=null;lvMusicMicGuard(false);if(!$('lvMusicSheet').classList.contains('hide'))lvMusicSheetRender(true);return}
   bar.classList.remove('hide');
   $('lvMusicTitle').textContent=(mu.playing?'🎵 ':'⏸ ')+track.title;
   const repTxt=mu.repeat==='one'?'🔂 មួយបទវិលជុំ':mu.repeat==='all'?'🔁 វិលជុំទាំងអស់':'➡ លេងបន្ត';
