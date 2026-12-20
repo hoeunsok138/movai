@@ -3267,6 +3267,7 @@ async function sendMsg(payload,onProg){
   const r=onProg?await apiProgress('/api/movchat/message',body,onProg):await api('/api/movchat/message',body);
   if(!r.ok)throw new Error(r.error||'ផ្ញើមិនបាន');
   setReply(null);
+  if(payload.kind==='voice'){loadState().then(()=>renderThread(true)).catch(()=>{});renderThread(true);return r}
   await loadState();renderThread(true);
 }
 function openLightbox(url,kind){
@@ -3445,7 +3446,7 @@ $('micBtn').onclick=async()=>{
   if(!navigator.mediaDevices||!window.MediaRecorder){toast('ទូរស័ព្ទនេះថតសំឡេងក្នុង Browser មិនបានទេ');return}
   try{
     recStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    recChunks=[];const isAndroid=/Android/i.test(navigator.userAgent);const cands=isAndroid?['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4','audio/aac']:['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm'];const mime=cands.find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});recorder=mime?new MediaRecorder(recStream,{mimeType:mime}):new MediaRecorder(recStream);recorder._mime=recorder.mimeType||mime||'audio/webm';
+    recChunks=[];const isAndroid=/Android/i.test(navigator.userAgent);const cands=isAndroid?['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4','audio/aac']:['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm'];const mime=cands.find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});recorder=mime?new MediaRecorder(recStream,{mimeType:mime,audioBitsPerSecond:32000}):new MediaRecorder(recStream,{audioBitsPerSecond:32000});recorder._mime=recorder.mimeType||mime||'audio/webm';
     recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
     recorder.start(250);recStart=Date.now();
     $('recBar').classList.remove('hide');$('recSec').textContent='0';
