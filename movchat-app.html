@@ -696,6 +696,7 @@ nav .plus{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,2
 <div id="bellPill" role="status" aria-live="polite"></div>
 <button id="vStop" type="button">⏹ ឈប់ Auto · Stop</button>
 <input type="file" id="bgIn" accept="image/*" hidden>
+<div id="pushFixBar" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 86px);z-index:95;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);border-radius:20px;box-shadow:0 14px 34px rgba(90,40,160,.25);padding:12px 14px;align-items:center;gap:10px"><div style="flex:1;font-size:14px;font-weight:700;color:#241b3a">🔔 ដំណឹងមិនទាន់បើកលើទូរស័ព្ទនេះទេ</div><button id="pushFixBtn" type="button" style="border:0;border-radius:999px;padding:10px 16px;font-weight:800;color:#fff;background:linear-gradient(135deg,#06b6d4,#7c3aed,#ec4899)">បើកដំណឹង</button><button id="pushFixX" type="button" aria-label="Close" style="border:0;background:transparent;font-size:18px;color:#6b7390">✕</button></div>
 <div id="permGate" role="dialog" aria-modal="true" aria-labelledby="permTitle"><div class="permcard">
   <h2 id="permTitle">អនុញ្ញាត MovChat ម្ដង · Allow MovChat</h2>
   <div class="permrow"><span class="permic" data-permic="bell"></span><span><b>ដំណឹង · Notifications</b></span><span class="permstate" id="permStateBell">រង់ចាំ</span></div>
@@ -986,7 +987,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-splash-flower-spin-movchet-3d';
+const APP_VER='2026-12-22-push-fix-reenable';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2246,9 +2247,17 @@ async function pushStateUI(){const el=$('pushState');if(!el)return;
  else el.textContent='នៅមិនទាន់បើកទេ — ចុចប៊ូតុងខាងលើ ហើយចុច Allow';}
 async function ensurePushSubscription(){
   const reg=await pushReg();await navigator.serviceWorker.ready;
+  const k=await api('/api/movchat/push/key');if(!k||!k.publicKey)throw new Error('key');
+  const want=b64uToBytes(k.publicKey);
   let sub=await reg.pushManager.getSubscription();
-  if(!sub){const k=await api('/api/movchat/push/key');if(!k||!k.publicKey)throw new Error('key');
-   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(k.publicKey)})}
+  /* Dead-subscription fix (Oun 2026-12-22 notifications stopped): a
+     subscription made under an old VAPID key, or left over after the
+     Home Screen icon was deleted/re-added, looks alive on the phone
+     but Apple/Google silently reject every push. If the saved key is
+     not the server key, drop it and subscribe fresh. */
+  if(sub){try{const cur=sub.options&&sub.options.applicationServerKey?new Uint8Array(sub.options.applicationServerKey):null;
+   if(!cur||cur.length!==want.length||cur.some((b,i)=>b!==want[i])){await sub.unsubscribe();sub=null}}catch(e){try{await sub.unsubscribe()}catch(e2){}sub=null}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want});
   return sub;
 }
 async function existingPushSub(){try{if(!pushSupported()||Notification.permission!=='granted')return null;const reg=await pushReg();const sub=await reg.pushManager.getSubscription();return sub?sub.toJSON():null}catch(e){return null}}
@@ -2268,7 +2277,7 @@ async function pushEnable(manual){
  }catch(e){if(manual)toast('បើកដំណឹងមិនបានទេ — សាកម្ដងទៀត');pushStateUI();return false}}
 async function pushTest(){if(!auth)return;const ok=await pushEnable(true);if(!ok)return;
  const r=await api('/api/movchat/push/test',{id:auth.id,token:auth.token});
- toast(r&&r.ok?'ផ្ញើដំណឹងសាកហើយ 🔔 មើលលើទូរស័ព្ទ':((r&&r.error)||'ផ្ញើមិនបានទេ'))}
+ toast(r&&r.ok?('ផ្ញើដំណឹងសាកហើយ 🔔 មើលលើទូរស័ព្ទ ('+(r.results||[]).join(',')+')'):((r&&r.error)||'ផ្ញើមិនបានទេ'))}
 let pushCallAction=null;
 function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.searchParams.get('chat');
  const act=u.searchParams.get('call');
@@ -2360,8 +2369,33 @@ $('permAllow').onclick=async()=>{
  }catch(e){btn.disabled=false;btn.textContent='អនុញ្ញាតទាំងអស់ · Allow all'}
 };
 window.permGateMaybe=permGateMaybe;
+let pushFixShown=false;
+async function pushFixMaybe(){
+ /* Notifications stopped (Oun 2026-12-22): deleting/re-adding the Home
+    Screen icon (or the WebClip profile) resets notification permission
+    and kills the old subscription, and the first-open card never showed
+    again. Every open, if this phone cannot receive push, show one small
+    bar with the exact button — X hides it only until next open. */
+ try{
+  if(pushFixShown||!auth||sessionStorage.getItem('movchat-pushfix-x'))return;
+  let bad=false;
+  if(!pushSupported())bad=true;
+  else if(Notification.permission!=='granted')bad=true;
+  else{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();if(!sub)bad=true}
+  if(!bad)return;
+  pushFixShown=true;const bar=$('pushFixBar');bar.style.display='flex';
+  $('pushFixX').onclick=()=>{try{sessionStorage.setItem('movchat-pushfix-x','1')}catch(e){}bar.style.display='none'};
+  $('pushFixBtn').onclick=async()=>{
+   if(!pushSupported()){toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ លុប Icon ចាស់ រួចបើក Link ក្នុង Safari → Share → Add to Home Screen → បើក Icon ថ្មី 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');return}
+   const ok=await pushEnable(true);
+   if(ok){bar.style.display='none';pushTest()}
+  };
+ }catch(e){}
+}
+window.pushFixMaybe=pushFixMaybe;
+
 const _startApp=startApp;
-startApp=function(){_startApp();pushEnable(false);permGateMaybe();
+startApp=function(){_startApp();pushEnable(false).then(()=>pushFixMaybe());permGateMaybe();
  const q=new URLSearchParams(location.search);
  if(q.get('chat'))setTimeout(()=>pushOpenUrl(location.href),900);};
 /* Restore login before showing Sign In / code screen: IndexedDB is
