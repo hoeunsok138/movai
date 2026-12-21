@@ -286,6 +286,9 @@ a.personrow:active{background:#f5f3ff;border-radius:16px}
 .verifycard .vbtn:active{transform:scale(.98)}
 .verifycard .vnote{position:relative;text-align:center;margin-top:10px;font-size:13.5px;font-weight:800;line-height:1.6}
 .verifycard input[type=file]{position:relative;margin-top:12px;width:100%;background:rgba(255,255,255,.92);color:#14532d;border-radius:16px;padding:11px;font-weight:800}
+.verifycard .vreq{position:relative;margin-top:12px;width:100%;border:2px solid rgba(255,255,255,.9);border-radius:999px;padding:15px;font-size:17px;font-weight:900;background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;cursor:pointer;box-shadow:0 12px 26px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;gap:9px}
+.verifycard .vreq:active{transform:scale(.98)}
+.verifycard .vreq:disabled{opacity:.72;cursor:default}
 /* Coffee thank-you card (Oun 2026-12-22): two coffee choices $0.50 / $1.25, top of Settings */
 .vipcard{position:relative;overflow:hidden;margin:2px 6px 14px;border-radius:26px;padding:18px 16px 16px;color:#fff;background:radial-gradient(circle at 88% 8%,rgba(255,214,165,.55) 0 52px,transparent 53px),radial-gradient(circle at 6% 96%,rgba(236,72,153,.35) 0 64px,transparent 65px),linear-gradient(135deg,#92400e,#b45309 34%,#ec4899 78%,#7c3aed);box-shadow:0 14px 34px rgba(180,83,9,.42),inset 0 1px 0 rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.55)}
 .vipcard:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 46%);pointer-events:none}
@@ -1116,7 +1119,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-verify-badge-green-check';
+const APP_VER='2026-12-22-verify-request-admin-button';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1568,7 +1571,8 @@ function verifyCardHTML(){
  else if(verifyPend)inner+='<div class="vnote">⏳ បានផ្ញើវិក្កយបត្រហើយ កំពុងរង់ចាំ Admin អនុម័ត<br>អនុម័តហើយ សញ្ញាគ្រីសបៃតងលេចខាងស្ដាំឈ្មោះភ្លាម</div>';
  inner+='<button class="vbtn" id="verifyBuy" type="button">'+(active?'បង់បន្ត Verify · $1.99 / 3 ខែ':'ទិញ Verify · $1.99 / 3 ខែ')+'</button>'
   +'<input type="file" id="verifyReceipt" accept="image/*" aria-label="រូបវិក្កយបត្រ">'
-  +'<div class="vnote">ចុចទិញ → Scan KHQR $1.99 → ជ្រើសរូបវិក្កយបត្រខាងលើ<br>ដាច់ 3 ខែ សញ្ញាបាត់ខ្លួនឯង បង់បន្តឬឈប់ ស៊ីសងលើអ្នក</div>';
+  +'<button class="vreq" id="verifyRequestAdmin" type="button"'+(verifyPend?' disabled':'')+'>'+(verifyPend?'✓ បានស្នើទៅ Admin ហើយ · កំពុងរង់ចាំអនុម័ត':'ស្នើទៅ Admin')+'</button>'
+  +'<div class="vnote">១ ចុចទិញ → Scan KHQR $1.99<br>២ ជ្រើសរូបវិក្កយបត្រ → ៣ ចុច «ស្នើទៅ Admin»<br>Admin អនុម័តហើយ សញ្ញាគ្រីសបៃតងលេចខាងស្ដាំឈ្មោះ<br>ដាច់ 3 ខែ សញ្ញាបាត់ខ្លួនឯង បង់បន្តឬឈប់ ស៊ីសងលើអ្នក</div>';
  return '<div class="verifycard" id="verifyCard">'+inner+'</div>';
 }
 function verifyAttach(){
@@ -1578,13 +1582,14 @@ function verifyAttach(){
    if(S&&S.me&&(!!S.me.verified!==!!r.verified)){S.me.verified=r.verified;S.me.verifiedUntil=r.verifiedUntil;render(true)}
    else if(was!==verifyPend&&tab==='settings'){const c=$('verifyCard');if(c){c.outerHTML=verifyCardHTML();verifyAttach()}}}
  }).catch(()=>{});
- b.onclick=async()=>{
+ b.onclick=()=>{showCoffeeKhqr(1.99);toast('Scan KHQR $1.99 រួចជ្រើសរូបវិក្កយបត្រ ហើយចុច «ស្នើទៅ Admin»')};
+ const rq=$('verifyRequestAdmin');if(!rq)return;
+ rq.onclick=async()=>{
   const f=($('verifyReceipt')||{}).files&&$('verifyReceipt').files[0];
-  showCoffeeKhqr(1.99);
-  if(!f){toast('Scan KHQR $1.99 ហើយជ្រើសរូបវិក្កយបត្រក្នុងកាត Verify រួចចុចទិញម្ដងទៀត');return}
+  if(!f){toast('សូមជ្រើសរូបវិក្កយបត្រជាមុនសិន រួចចុច «ស្នើទៅ Admin»');const inp=$('verifyReceipt');if(inp)inp.focus();return}
   const email=(S.me&&S.me.email)||'';
   if(!email){toast('សូមដាក់ Gmail ក្នុង Edit Profile ជាមុនសិន');return}
-  b.disabled=true;b.textContent='កំពុងផ្ញើវិក្កយបត្រ…';
+  rq.disabled=true;rq.textContent='កំពុងស្នើទៅ Admin…';
   try{
    const b64=await new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(f);
     img.onload=()=>{const sc=Math.min(1,1280/Math.max(img.width,img.height));const cv=document.createElement('canvas');
@@ -1594,10 +1599,10 @@ function verifyAttach(){
    const rd=await api('/api/public/purchase-receipt',{email,filename:f.name,data:b64});
    if(!rd||!rd.ok||!rd.url)throw new Error((rd&&rd.error)||'ផ្ទុកវិក្កយបត្រមិនបានទេ');
    const r=await api('/api/movchat/badge/request',{id:auth.id,token:auth.token,email,receiptUrl:rd.url});
-   if(r&&r.ok){verifyPend=true;closeCoffeeKhqr();toast('ផ្ញើវិក្កយបត្រហើយ ✓ រង់ចាំ Admin អនុម័ត Verify');render(true)}
-   else if(r&&r.alreadySent){verifyPend=true;toast('បានផ្ញើរួចហើយ កំពុងរង់ចាំ Admin អនុម័ត');render(true)}
+   if(r&&r.ok){verifyPend=true;closeCoffeeKhqr();toast('ស្នើទៅ Admin ហើយ ✓ រង់ចាំ Admin អនុម័ត Verify');render(true)}
+   else if(r&&r.alreadySent){verifyPend=true;toast('បានស្នើទៅ Admin រួចហើយ កំពុងរង់ចាំអនុម័ត');render(true)}
    else throw new Error((r&&r.error)||'ផ្ញើមិនបានទេ');
-  }catch(e){toast(e.message||'ផ្ញើមិនបានទេ សូមសាកម្ដងទៀត');b.disabled=false;b.textContent='ទិញ Verify · $1.99 / 3 ខែ'}
+  }catch(e){toast(e.message||'ផ្ញើមិនបានទេ សូមសាកម្ដងទៀត');rq.disabled=false;rq.textContent='ស្នើទៅ Admin'}
  };
 }
 function personRow(u,force){
