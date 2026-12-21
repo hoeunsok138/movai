@@ -42,6 +42,9 @@ select.text-input option{color:#111}
 .mc-form{display:grid;gap:8px;margin-top:10px}
 .mc-form label{font-size:13px;color:var(--text-dim)}
 .mc-link{background:linear-gradient(90deg,#7c3aed,#db2777)}
+.bellbtn{position:relative;width:48px;height:48px;border-radius:50%;background:#ffffff16;border:1px solid var(--line);color:#fff;font-size:22px;cursor:pointer;flex:none}
+.bellbtn .cnt{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:99px;background:#e11d48;color:#fff;font-size:12.5px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 6px;border:2px solid #1d0b33}
+.bellbtn.has .cnt{display:flex}
 </style></head><body>
 <div class="wrap">
 <div id="loginView" class="login hidden">
@@ -52,8 +55,8 @@ select.text-input option{color:#111}
 <p><a href="chat.html">↗ បើក MovChat</a></p>
 </div>
 <div id="appView" class="hidden">
-<header class="top"><h1>💜 MovChat Admin</h1><span class="sp"></span><a class="btn" href="chat.html" style="text-decoration:none">MovChat</a><button class="btn" id="logoutBtn" type="button">ចេញ</button></header>
-<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-orders">♛ Orders</a><a href="#sec-cards">🃏 កាត</a><a href="#sec-withdraw">💸 ដកលុយ</a><a href="#sec-invite">🎁 Invite</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
+<header class="top"><h1>💜 MovChat Admin</h1><span class="sp"></span><button class="bellbtn" id="verifyBell" type="button" aria-label="Verify requests bell">🔔<span class="cnt" id="verifyBellCnt">0</span></button><a class="btn" href="chat.html" style="text-decoration:none">MovChat</a><button class="btn" id="logoutBtn" type="button">ចេញ</button></header>
+<nav class="tabs"><a href="#sec-overview">📊 ទិដ្ឋភាព</a><a href="#sec-verify">🔔 Verify <span id="verifyTabCnt"></span></a><a href="#sec-orders">♛ Orders</a><a href="#sec-cards">🃏 កាត</a><a href="#sec-withdraw">💸 ដកលុយ</a><a href="#sec-invite">🎁 Invite</a><a href="#sec-users">👥 Users</a><a href="#sec-ringtones">🎵 Ringtone</a><a href="#sec-accounts">🗄️ Accounts</a><a href="#sec-security">🛡️ ការពារ</a></nav>
 <div class="section-card sec" id="sec-overview">
 <h2>💜 MovChat Admin</h2>
 <p class="desc">គ្រប់គ្រង MovChat ទាំងអស់៖ អ្នកប្រើ · Premium/Storage orders · Storage usage · Ban/Delete</p>
@@ -67,6 +70,12 @@ select.text-input option{color:#111}
 <div class="alert alert-ok" id="mcOk" role="status"></div>
 <p class="save-status" id="mcStatus" style="text-align:left"></p>
 <div class="mc-stats" id="mcStats"></div>
+</div>
+<div class="section-card sec" id="sec-verify">
+<h2>🔔 ផ្ទៀងផ្ទាត់គណនីថ្មី · Verification Requests</h2>
+<p class="desc">User ចុះឈ្មោះឈ្មោះ + Password → សំណើ <b>Pending</b> លេចនៅទីនេះភ្លាម (កណ្តឹង 🔔) → ចុចលើ User រួចចុច <b>Send Verification Code</b> → កូដ 6 ខ្ទង់ទៅដល់កណ្តឹងក្នុង Web App របស់គេ គេ Copy → Paste → ផ្ទៀងខ្លួនឯង → គណនីដំណើរការ។ មិនត្រូវការ SMS ទេ។</p>
+<div id="verifyList"></div>
+<div class="state-box hidden" id="verifyEmpty"><div class="big">មិនមានសំណើរង់ចាំទេ ✅</div></div>
 </div>
 <div class="section-card sec" id="sec-orders">
 <h2>♛ Premium / Storage / Cards Orders</h2>
@@ -562,6 +571,72 @@ document.getElementById("backupDlBtn").onclick=function(){downloadBackup("")};
 var origLoad=window.loadMovChatAdmin;
 window.loadMovChatAdmin=function(){var p=origLoad?origLoad():Promise.resolve();return Promise.resolve(p).then(loadSecurity)};
 if(k())loadSecurity();
+})();
+</script>
+
+<script>
+/* Admin Bell Verification (Oun 2026-12-21, no SMS): bell + count
+   pushed over WebSocket, REST poll fallback every 5s. */
+(function(){
+var API="https://movai-proxy-wasr.onrender.com";
+function k(){try{return localStorage.getItem("movchat_admin_key")||localStorage.getItem("movai_admin_key")||""}catch(e){return""}}
+function api(path,opts){opts=opts||{};var h={Authorization:"Bearer "+k()};if(opts.body)h["Content-Type"]="application/json";
+ return fetch(API+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){return r.json().catch(function(){return null}).then(function(j){if(!j||j.ok===false)throw new Error((j&&j.error)||("Server "+r.status));return j})})}
+function esc(v){return String(v==null?"":v).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmtDate(ts){if(!ts)return"—";var d=new Date(ts);return isNaN(d)?"—":d.toLocaleString()}
+function setErr(m){var e=document.getElementById("mcError");if(e)e.textContent=m||""}
+function setOk(m){var e=document.getElementById("mcOk");if(e)e.textContent=m||""}
+var ws=null;
+function render(j){
+ var list=(j&&j.requests)||[],count=Number(j&&j.count)||0;
+ var bell=document.getElementById("verifyBell"),cnt=document.getElementById("verifyBellCnt"),tab=document.getElementById("verifyTabCnt");
+ if(bell)bell.classList.toggle("has",count>0);
+ if(cnt)cnt.textContent=count;
+ if(tab)tab.textContent=count?"("+count+")":"";
+ var el=document.getElementById("verifyList"),empty=document.getElementById("verifyEmpty");
+ if(!el)return;
+ if(empty)empty.classList.toggle("hidden",list.length>0);
+ el.innerHTML=list.map(function(r){
+  var sent=r.status==="CodeSent";
+  return '<div class="mc-card"><div class="mc-row" style="justify-content:space-between"><b>'+esc(r.name)+' <span style="color:#f0abfc">('+esc(r.code)+')</span></b>'
+  +'<span class="status-badge '+(sent?"approved":"")+'">'+(sent?"ផ្ញើកូដហើយ · CodeSent":"Pending · រង់ចាំ")+'</span></div>'
+  +'<div class="mc-meta">User ID: '+esc(r.user_id)+'<br>'+esc(r.gender||"")+' · អាយុ '+esc(r.age||"—")+' · '+esc(r.country||"")+'<br>សុំនៅ '+esc(fmtDate(r.created_at))+(sent?'<br>ផ្ញើកូដនៅ '+esc(fmtDate(r.codeSentAt)):"")+'</div>'
+  +'<div class="mc-actions"><button class="btn btn-primary" data-verify-send="'+esc(r.request_id)+'" type="button">🔔 Send Verification Code'+(sent?" (ផ្ញើម្តងទៀត)":"")+'</button>'
+  +'<button class="btn btn-reject" data-verify-reject="'+esc(r.request_id)+'" type="button">✕ Reject</button></div></div>';
+ }).join("");
+ el.querySelectorAll("[data-verify-send]").forEach(function(btn){btn.onclick=function(){
+  btn.disabled=true;btn.textContent="កំពុងផ្ញើកូដ...";
+  api("/api/movchat/admin/verify-send",{method:"POST",body:{requestId:btn.getAttribute("data-verify-send")}})
+   .then(function(){setOk("✓ ផ្ញើកូដ 6 ខ្ទង់ទៅកណ្តឹងរបស់ User ហើយ 🔔");return loadVerify()})
+   .catch(function(e){setErr(e.message);btn.disabled=false;btn.textContent="🔔 Send Verification Code"});
+ }});
+ el.querySelectorAll("[data-verify-reject]").forEach(function(btn){btn.onclick=function(){
+  if(!confirm("បដិសេធសំណើនេះមែនទេ?"))return;
+  api("/api/movchat/admin/verify-reject",{method:"POST",body:{requestId:btn.getAttribute("data-verify-reject")}})
+   .then(function(){setOk("✓ Reject ហើយ");return loadVerify()}).catch(function(e){setErr(e.message)});
+ }});
+}
+function loadVerify(){if(!k())return Promise.resolve();
+ return api("/api/movchat/admin/verify-requests").then(render).catch(function(){});}
+function connectWs(){
+ if(!k())return;
+ try{if(ws)ws.close()}catch(e){}
+ try{
+  ws=new WebSocket(API.replace(/^http/,"ws")+"/api/movchat/verify-ws?role=admin&key="+encodeURIComponent(k()));
+  ws.onmessage=function(ev){try{var m=JSON.parse(ev.data);
+   if(m.type==="verify-new"){try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}setOk("🔔 សំណើចុះឈ្មោះថ្មី: "+((m.request&&m.request.name)||"")+" ("+((m.request&&m.request.code)||"")+") Pending");}
+   loadVerify();}catch(e){}};
+  ws.onclose=function(){ws=null;setTimeout(connectWs,8000)};
+ }catch(e){ws=null}
+}
+var bell=document.getElementById("verifyBell");
+if(bell)bell.onclick=function(){
+ var a=document.querySelector('nav.tabs a[href="#sec-verify"]');if(a)a.click();
+ loadVerify();
+};
+var origLoad=window.loadMovChatAdmin;
+window.loadMovChatAdmin=function(){var p=origLoad?origLoad():Promise.resolve();return Promise.resolve(p).then(loadVerify)};
+loadVerify();connectWs();setInterval(loadVerify,5000);
 })();
 </script>
 </body></html>
