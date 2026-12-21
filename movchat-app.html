@@ -282,6 +282,49 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
  #thread.on+#threadEmpty{display:none}
 }
 @media(max-width:899px){#threadEmpty{display:none}}
+
+/* Compact UI + bottom flush + small call banner (Oun 2026-12-21) */
+.logo,.hbtn{width:44px;height:44px}.search{top:calc(env(safe-area-inset-top) + 60px);height:42px}
+#list{padding-top:calc(env(safe-area-inset-top) + 110px);padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
+body[data-tab='settings'] #list{padding-top:calc(env(safe-area-inset-top) + 62px)}
+.row{padding:8px 11px;border-radius:18px;margin-bottom:7px}.row .avimg,.row svg{width:44px!important;height:44px!important}
+.rname{font-size:15px}.rsub{font-size:12.5px}
+nav{bottom:calc(env(safe-area-inset-bottom) + 6px);padding:5px;gap:4px}
+nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
+.thead{padding-top:calc(env(safe-area-inset-top) + 6px);gap:7px}
+.thead .back,.callbtn{flex-basis:42px;width:42px;height:42px}
+#tAv .avimg,#tAv svg{width:40px!important;height:40px!important}
+.thead .rmeta{padding:5px 13px}.thead .rname{font-size:12.5px}
+#msgs{padding:10px}.mrow{margin-bottom:7px}.bub{font-size:14.5px;padding:8px 12px;border-radius:18px}
+.vbtn{flex-basis:38px;width:38px;height:38px}.vplay{min-width:180px;gap:8px}.vbars{height:24px}
+/* Composer flush to bottom edge: no cut white strip below */
+.composer{margin:0;border-radius:26px 26px 0 0;border-left:0;border-right:0;border-bottom:0;padding:7px 8px calc(env(safe-area-inset-bottom) + 7px);gap:6px}
+.cbtn{flex-basis:38px;width:38px;height:38px}#send{flex-basis:42px;width:42px;height:42px}
+#cin{padding:8px 14px;border-radius:20px}
+#emojis{margin:0 8px 6px}
+.pill{height:50px}.bigbtn{height:52px;font-size:16px}.auth-card h1{font-size:23px}
+.setrow{padding:11px 13px;border-radius:20px}.setic{flex-basis:40px;width:40px;height:40px}
+.pavatar,.pavatar .avimg,.pavatar svg{width:92px;height:92px}
+.callmeta{padding-top:calc(env(safe-area-inset-top) + 34px)}
+.callav .avimg,.callav svg{width:88px;height:88px}
+.callmeta .cname{font-size:20px;margin-top:10px}
+.cact{width:56px;height:56px}.callbar{gap:14px;padding-bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#localVideo{width:86px;height:118px;border-radius:16px}
+/* Incoming / voice call: small top banner like iPhone, timer records talk time */
+#callUI.banner{inset:auto 10px auto 10px;top:calc(env(safe-area-inset-top) + 8px);border-radius:30px;flex-direction:row;align-items:center;padding:9px 10px 9px 12px;box-shadow:0 18px 44px rgba(23,32,58,.35);background:rgba(255,255,255,.82);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);animation:callBannerIn .38s cubic-bezier(.2,1.2,.3,1)}
+@keyframes callBannerIn{from{transform:translateY(-90px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+#callUI.banner::before{display:none}
+#callUI.banner #remoteVideo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#callUI.banner #localVideo{display:none!important}
+#callUI.banner .callmeta{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:0}
+#callUI.banner .callav .avimg,#callUI.banner .callav svg{width:44px;height:44px;border-width:2px;box-shadow:0 8px 20px rgba(124,58,237,.30)}
+#callUI.banner .cname{font-size:15.5px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#callUI.banner .cstat{font-size:12.5px;margin:2px 0 0;padding:3px 10px}
+#callUI.banner .callbar{margin:0;padding:0;gap:9px}
+#callUI.banner .cact{width:46px;height:46px}
+#callUI.banner.ringing #callMute,#callUI.banner.ringing #callCam{display:none!important}
+.recdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e11d48;margin-right:6px;animation:pulse 1s infinite;vertical-align:1px}
+@media(max-width:380px){.composer .cbtn{flex-basis:36px;width:36px;height:36px}#send{flex-basis:40px;width:40px;height:40px}.thead .back{flex-basis:40px;width:40px;height:40px}.callbtn{flex-basis:40px;width:40px;height:40px}nav button,nav .plus{width:48px;height:48px;flex-basis:48px}}
 </style>
 </head>
 <body>
@@ -1434,14 +1477,20 @@ function ringStart(){
 function ringStop(){if(ringT)clearInterval(ringT);ringT=null;if(navigator.vibrate)navigator.vibrate(0)}
 function callUI(){
  const ui=$('callUI');
- if(!call){ui.classList.remove('on');return}
+ if(!call){ui.classList.remove('on','banner','ringing');return}
  ui.classList.add('on');
+ /* Small top banner for incoming + voice (timer stays on top);
+    video becomes full-screen only after it connects. */
+ const banner=call.kind==='voice'||call.state==='ringing';
+ ui.classList.toggle('banner',banner);
+ ui.classList.toggle('ringing',call.state==='ringing');
+ if(call.state==='connected'&&!call.timerT)call.timerT=setInterval(callUI,1000);
  $('callAv').innerHTML=avatarHTML(userById(call.peerId)||{name:call.peerName},118);
  $('callName').textContent=call.peerName;
  const st=call.state==='ringing'?(call.outgoing?'🔴 កំពុងខលទៅ...':'🔴 ខលចូល · '+(call.kind==='video'?'Video':'Voice'))
    :call.state==='connecting'?'🟢 កំពុងភ្ជាប់...'
-   :'🟢 '+vFmt(Math.floor((Date.now()-(call.connectedAt||Date.now()))/1000));
- $('callStat').textContent=st;
+   :'<span class="recdot"></span>'+vFmt(Math.floor((Date.now()-(call.connectedAt||Date.now()))/1000));
+ $('callStat').innerHTML=st;
  $('callAccept').style.display=(!call.outgoing&&call.state==='ringing')?'flex':'none';
  $('callCam').style.display=call.kind==='video'?'flex':'none';
  $('callMute').classList.toggle('off',!!call.muted);
@@ -1454,6 +1503,7 @@ function makePC(){
  const pc=new RTCPeerConnection(ICECFG);
  pc.onicecandidate=e=>{if(e.candidate&&call)callSig(call.peerId,'ice',e.candidate.toJSON())};
  pc.ontrack=e=>{
+  try{const rc=pc.getReceivers().find(r=>r.track===e.track);if(rc&&'jitterBufferTarget' in rc)rc.jitterBufferTarget=50}catch(err){}
   const stream=e.streams[0]||new MediaStream([e.track]);
   const rv=$('remoteVideo');if(rv.srcObject!==stream)rv.srcObject=stream;
   rv.play().catch(()=>{});
@@ -1467,7 +1517,19 @@ function makePC(){
  return pc;
 }
 async function getCallStream(kind){
- return navigator.mediaDevices.getUserMedia({audio:true,video:kind==='video'?{facingMode:'user',width:{ideal:1280},height:{ideal:720}}:false});
+ return navigator.mediaDevices.getUserMedia({
+  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000},
+  video:kind==='video'?{facingMode:'user',width:{ideal:1280,max:1280},height:{ideal:720,max:720},frameRate:{ideal:30,max:30}}:false});
+}
+/* Clear voice, smooth video: Opus-friendly bitrate caps, no slow/stutter */
+function tuneCallSenders(pc){
+ try{pc.getSenders().forEach(sn=>{
+  if(!sn.track)return;
+  const prm=sn.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
+  if(sn.track.kind==='audio'){prm.encodings[0].maxBitrate=64000;prm.encodings[0].priority='high'}
+  else{prm.encodings[0].maxBitrate=1500000;prm.encodings[0].maxFramerate=30;prm.degradationPreference='maintain-framerate'}
+  sn.setParameters(prm).catch(()=>{});
+ })}catch(e){}
 }
 async function startCall(kind){
  if(!openId||openGroup)return;
@@ -1482,7 +1544,7 @@ async function startCall(kind){
  $('localVideo').srcObject=stream;callUI();ringStart();
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));tuneCallSenders(call.pc);
   const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
   await call.pc.setLocalDescription(offer);
   const inv=await callSig(openId,'invite',{sdp:call.pc.localDescription});
@@ -1503,7 +1565,7 @@ async function acceptCall(){
  call.localStream=stream;$('localVideo').srcObject=stream;
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));tuneCallSenders(call.pc);
   await call.pc.setRemoteDescription(call.offer);
   for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}
   call.iceQueue=[];
