@@ -339,7 +339,13 @@ function openThread(id,group){
  renderThread(true);setTimeout(()=>loadState(),600);
 }
 function threadMsgs(){return (S.messages||[]).filter(m=>openGroup?m.groupId===openId:(!m.groupId&&((m.from===openId&&m.to===S.me.id)||(m.from===S.me.id&&m.to===openId))))}
-function playableUrl(url){let u=String(url||'');if(/res\.cloudinary\.com\//.test(u)&&/\.(webm|ogg|opus|amr|3gp)(\?|$)/i.test(u)){if(u.includes('/video/upload/'))u=u.replace('/video/upload/','/video/upload/f_mp3/');else if(u.includes('/raw/upload/'))u=u.replace('/raw/upload/','/video/upload/f_mp3/');u=u.replace(/\.(webm|ogg|opus|amr|3gp)(\?|$)/i,'.mp3$2')}return u}
+function playableUrl(url){let u=String(url||'');if(/res\.cloudinary\.com\//.test(u)&&/\.(webm|ogg|opus|amr|3gp)(\?|$)/i.test(u)&&u.includes('/video/upload/')){u=u.replace('/video/upload/','/video/upload/f_mp3/').replace(/\.(webm|ogg|opus|amr|3gp)(\?|$)/i,'.mp3$2')}return u}
+function voiceCandidates(url){const u=String(url||''),out=[];const add=x=>{if(x&&!out.includes(x))out.push(x)};
+ add(playableUrl(u));add(u);
+ /* Server may already have rewritten a raw-stored voice to a video/f_mp3
+    URL that 404s (raw assets cannot transcode). Derive originals back. */
+ if(u.includes('/video/upload/f_mp3/')&&/\.mp3(\?|$)/i.test(u)){for(const ext of['webm','ogg','opus','amr','3gp']){add(u.replace('/video/upload/f_mp3/','/raw/upload/').replace(/\.mp3(\?|$)/i,'.'+ext+'$1'));add(u.replace('/video/upload/f_mp3/','/video/upload/').replace(/\.mp3(\?|$)/i,'.'+ext+'$1'))}}
+ return out}
 const vAudio=new Audio();vAudio.preload='auto';let vPlayingId=null;
 function vFmt(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 function vPaint(){document.querySelectorAll('[data-vplay]').forEach(b=>{const on=b.dataset.vplay===vPlayingId&&!vAudio.paused;
@@ -352,18 +358,21 @@ function vPaint(){document.querySelectorAll('[data-vplay]').forEach(b=>{const on
  const d=b.querySelector('.vdur');if(d)d.textContent=vFmt(b.dataset.vplay===vPlayingId&&cur?cur:dur);})}
 vAudio.addEventListener('timeupdate',vPaint);vAudio.addEventListener('play',vPaint);vAudio.addEventListener('pause',vPaint);
 vAudio.addEventListener('ended',()=>{vPlayingId=null;vPaint()});
-vAudio.addEventListener('error',()=>{if(vPlayingId){toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត');vPlayingId=null;vPaint()}});
+let vCands=[],vCandIdx=0;
+vAudio.addEventListener('error',async()=>{if(!vPlayingId)return;
+ if(vCandIdx+1<vCands.length){vCandIdx++;vAudio.src=vCands[vCandIdx];vAudio.load();try{await vAudio.play();vPaint();return}catch(e){}}
+ toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត');vPlayingId=null;vPaint()});
 async function toggleVoice(id,url,dur){
  if(vPlayingId===id&&!vAudio.paused){vAudio.pause();return}
- if(vPlayingId!==id){vPlayingId=id;vAudio.src=playableUrl(url);vAudio.load()}
- try{await vAudio.play()}catch(e){toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត')}
+ if(vPlayingId!==id){vPlayingId=id;vCands=voiceCandidates(url);vCandIdx=0;vAudio.src=vCands[0];vAudio.load()}
+ try{await vAudio.play()}catch(e){if(vCandIdx+1<vCands.length){vCandIdx++;vAudio.src=vCands[vCandIdx];vAudio.load();try{await vAudio.play()}catch(e2){toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត')}}else toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត')}
  vPaint();
  if(auth&&id)api('/api/movchat/voice-listened',{id:auth.id,token:auth.token,msgId:id}).catch(()=>{});
 }
 function voiceHTML(m){
  const seed=String(m.id||'x');let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;
  let bars='';for(let i=0;i<24;i++){h=(h*1103515245+12345)>>>0;bars+='<i style="height:'+(7+(h%22))+'px"></i>'}
- return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(playableUrl(m.url))+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vdur">'+vFmt(m.dur)+'</span></button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
+ return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vdur">'+vFmt(m.dur)+'</span></button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
 }
 function msgHTML(m){
  const me=m.from===S.me.id;let body='';
