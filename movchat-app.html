@@ -920,7 +920,28 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-bottom-bar-even-glass-shine';
+const APP_VER='2026-12-21-apple-add-home-force-update';
+/* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
+   page (Apple button still jumped to Sign). Check the live page version;
+   if newer, reload once with cache-bust so the phone updates itself. */
+let updBusy=false;
+async function checkForceUpdate(){
+ if(updBusy||document.hidden)return;
+ if(typeof call!=='undefined'&&call)return; /* never reload mid-call */
+ updBusy=true;
+ try{
+  const r=await fetch(location.pathname+'?upd='+Date.now(),{cache:'no-store'});
+  const t=await r.text();const m=t.match(/APP_VER='([^']+)'/);
+  if(m&&m[1]!==APP_VER){
+   let tried='';try{tried=sessionStorage.getItem('movchat-upd-tried')||''}catch(e){}
+   if(tried!==m[1]){try{sessionStorage.setItem('movchat-upd-tried',m[1])}catch(e){}
+    location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));return}
+  }
+ }catch(e){}finally{updBusy=false}
+}
+setTimeout(checkForceUpdate,2500);setInterval(checkForceUpdate,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForceUpdate()});
+addEventListener('focus',checkForceUpdate);addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -1619,7 +1640,8 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 addEventListener('appinstalled',()=>{installPrompt=null;toast('ដាក់ MovChat នៅ Home Screen ហើយ ✓')});
 const isStandaloneApp=()=>!!(navigator.standalone||matchMedia('(display-mode:standalone)').matches);
 async function appleInstall(){
- if(isStandaloneApp())return toast('MovChat នៅលើ Home Screen ហើយ ✓');
+ /* Oun 2026-12-21 23:38: tap Apple must pop Add to Home Screen automatic,
+    NEVER jump to the Sign page. No Sign link anywhere in this flow. */
  if(installPrompt){const p=installPrompt;installPrompt=null;p.prompt();
   try{const c=await p.userChoice;if(c&&c.outcome==='accepted')toast('កំពុងដាក់ MovChat… ✓')}catch(e){}
   return}
