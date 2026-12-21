@@ -633,6 +633,11 @@ function render(force){
    +field('Password ថ្មីម្ដងទៀត · New Password Again','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass2" type="password" autocomplete="new-password" placeholder="ដាក់ម្ដងទៀតឲ្យដូចគ្នា"></div>')
    +'<button class="bigbtn" id="passSave" type="button">'+ic('shield',21,'#fff')+'ដូរ Password · Change Password</button>'
    +'<div style="color:var(--mut);line-height:1.6;margin-top:12px;text-align:left">🔔 កូដផ្ទៀងផ្ទាត់ និងដំណឹងមិត្តថ្មី មកតាមសញ្ញាកណ្ដឹងខាងស្ដាំលើ លានចេញ 5 វិនាទី។<br>🔒 លេខទូរស័ព្ទ / ទីតាំង ដាក់ Private ឬ Public បាននៅ Edit Profile ខាងលើ។</div></div>'
+   +'<div class="pcard" id="pushCard"><h3>'+ic('bell',21,'#7c3aed')+'ដំណឹង · Notifications</h3>'
+   +'<div style="color:var(--mut);line-height:1.6;text-align:left">បើកដំណឹងហើយ សារថ្មី មិត្ត Add និងការខល នឹងលោតដល់ទូរស័ព្ទ iPhone / Oppo / Samsung / Android ទោះបិទ App ក៏ដោយ។<br>📱 iPhone៖ ត្រូវបើកពី Icon MovChat នៅ Home Screen សិន ទើបចុចបើកដំណឹងបាន។</div>'
+   +'<button class="bigbtn" id="pushEnable" type="button">'+ic('bell',21,'#fff')+'បើកដំណឹង · Turn on Notifications</button>'
+   +'<button class="bigbtn" id="pushTest" type="button" style="background:#eef2ff;color:#5b21b6;box-shadow:none">សាកផ្ញើដំណឹង · Send test</button>'
+   +'<div id="pushState" style="color:var(--mut);margin-top:8px;text-align:left"></div></div>'
    +vipCardHTML()
    +'<div class="sect">Invite friends</div><button class="row" id="inviteBtn"><span class="rmeta"><span class="rname">Copy invite link</span><div class="rsub">មិត្តចូលតាម Link នេះនឹង Add អ្នកភ្លាម</div></span>'+ic('share',24,'#7c3aed')+'</button>'
    +'<button class="row" id="logoutBtn"><span class="rmeta"><span class="rname" style="color:#e11d48">Log out</span><div class="rsub">ចេញពីគណនីនេះ</div></span></button>';
@@ -640,6 +645,7 @@ function render(force){
  if(tab==='settings'&&!force&&$('profileForm'))return; /* poll never rebuilds Profile: rebuilding destroyed the focused phone/location input and the keyboard jumped out */
  $('list').innerHTML=h;
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
+ const pe=$('pushEnable');if(pe){pe.onclick=()=>pushEnable(true);pushStateUI()} const pt=$('pushTest');if(pt)pt.onclick=pushTest;
  document.querySelectorAll('[data-friend]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();friendAct(b.dataset.friend,b.dataset.act)});
  document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>showPerson(b.dataset.person));
  const pf=$('profileForm');
@@ -1469,6 +1475,46 @@ $('callMute').onclick=()=>{if(!call||!call.localStream)return;call.muted=!call.m
 $('callCam').onclick=()=>{if(!call||!call.localStream)return;call.camOff=!call.camOff;
  call.localStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);callUI()};
 
+
+/* ===== Web Push Notifications (Oun 2026-12-21) =====
+   Real push to iPhone (Home Screen app iOS 16.4+) / Oppo / Samsung /
+   Android even when MovChat is closed: new message, friend request,
+   incoming call. User taps «បើកដំណឹង» once and allows. */
+const pushSupported=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+const b64uToBytes=t=>{const pad='='.repeat((4-t.length%4)%4);const raw=atob((t+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
+async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js')}
+async function pushStateUI(){const el=$('pushState');if(!el)return;
+ if(!pushSupported()){el.textContent=/iphone|ipad/i.test(navigator.userAgent)?'📱 iPhone៖ បើក MovChat ពី Icon នៅ Home Screen សិន (Safari → Share → Add to Home Screen) ទើបបើកដំណឹងបាន':'ទូរស័ព្ទ/Browser នេះមិនទាន់គាំទ្រដំណឹងទេ';return}
+ if(Notification.permission==='granted'){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();el.textContent=sub?'✅ ដំណឹងបើកហើយ — សារថ្មីនឹងលោតដល់ទូរស័ព្ទនេះ':'ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}catch(e){el.textContent='ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}}
+ else if(Notification.permission==='denied')el.textContent='❌ ដំណឹងត្រូវបានបិទ — បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications';
+ else el.textContent='នៅមិនទាន់បើកទេ — ចុចប៊ូតុងខាងលើ ហើយចុច Allow';}
+async function pushEnable(manual){
+ try{
+  if(!auth)return false;
+  if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
+  let perm=Notification.permission;
+  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission()}
+  if(perm!=='granted'){if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
+  const reg=await pushReg();await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){const k=await api('/api/movchat/push/key');if(!k||!k.publicKey)throw new Error('key');
+   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(k.publicKey)})}
+  const r=await api('/api/movchat/push/subscribe',{id:auth.id,token:auth.token,subscription:sub.toJSON(),ua:navigator.userAgent});
+  if(r&&r.ok){if(manual)toast('បើកដំណឹងហើយ ✓ សារថ្មីនឹងលោតដល់ទូរស័ព្ទ 🔔');pushStateUI();return true}
+  if(manual)toast((r&&r.error)||'បើកដំណឹងមិនបានទេ');return false;
+ }catch(e){if(manual)toast('បើកដំណឹងមិនបានទេ — សាកម្ដងទៀត');pushStateUI();return false}}
+async function pushTest(){if(!auth)return;const ok=await pushEnable(true);if(!ok)return;
+ const r=await api('/api/movchat/push/test',{id:auth.id,token:auth.token});
+ toast(r&&r.ok?'ផ្ញើដំណឹងសាកហើយ 🔔 មើលលើទូរស័ព្ទ':((r&&r.error)||'ផ្ញើមិនបានទេ'))}
+function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.searchParams.get('chat');
+ if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
+ if(d.type==='movchat-push-open')pushOpenUrl(d.url);
+ if(d.type==='movchat-push-resubscribe')pushEnable(false)});}
+const _startApp=startApp;
+startApp=function(){_startApp();pushEnable(false);
+ const q=new URLSearchParams(location.search);
+ if(q.get('chat'))setTimeout(()=>pushOpenUrl(location.href),900);};
 if(auth)startApp();else if(vf&&vf.requestId&&vf.secret)vfShow();
 </script>
 </body>
