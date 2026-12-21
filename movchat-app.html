@@ -1556,12 +1556,13 @@ async function startCall(kind){
   call.ringTimer=setTimeout(()=>{if(call===mine&&call.state==='ringing'){toast('គេមិនទទួលទេ');endCall(true)}},75000);
  }catch(e){toast('ខលមិនបានទេ សូមសាកម្ដងទៀត');endCall(false)}
 }
-async function acceptCall(){
+async function acceptCall(auto){
  if(!call||call.outgoing||call.state!=='ringing')return;
  ringStop();call.state='connecting';callUI();
  let stream;
  try{stream=await getCallStream(call.kind)}
- catch(e){toast(call.kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ');endCall(true,'reject');return}
+ catch(e){toast(call.kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ');
+  if(auto){call.state='ringing';callUI();ringStart()}else endCall(true,'reject');return}
  call.localStream=stream;$('localVideo').srcObject=stream;
  try{
   call.pc=makePC();
@@ -1600,6 +1601,11 @@ async function onCallSignal(x){
   call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind==='video'?'video':'voice',
     state:'ringing',outgoing:false,offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[],connectedAt:0};
   callUI();ringStart();
+  if(pushCallAction&&pushCallAction.peer===x.from&&Date.now()-pushCallAction.at<30000){
+   const act=pushCallAction.act;pushCallAction=null;
+   setTimeout(()=>{if(call&&call.state==='ringing'&&!call.outgoing){
+    if(act==='answer')acceptCall(true);
+    else{handledInvites.add(call.id);endCall(true,'reject')}}},350)}
   const mine=call;
   call.ringTimer=setTimeout(()=>{if(call===mine&&call.state==='ringing'){handledInvites.add(mine.id);endCall(false)}},75000);
   return;
@@ -1620,7 +1626,7 @@ async function onCallSignal(x){
 }
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
-$('callAccept').onclick=acceptCall;
+$('callAccept').onclick=()=>acceptCall(false);
 $('callEnd').onclick=()=>{if(call&&!call.outgoing&&call.state==='ringing'){handledInvites.add(call.id);endCall(true,'reject')}else endCall(true)};
 $('callMute').onclick=()=>{if(!call||!call.localStream)return;call.muted=!call.muted;
  call.localStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI()};
@@ -1637,7 +1643,7 @@ const b64uToBytes=t=>{const pad='='.repeat((4-t.length%4)%4);const raw=atob((t+p
 async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js')}
 async function pushStateUI(){const el=$('pushState');if(!el)return;
  if(!pushSupported()){el.textContent=/iphone|ipad/i.test(navigator.userAgent)?'📱 iPhone៖ បើក MovChat ពី Icon នៅ Home Screen សិន (Safari → Share → Add to Home Screen) ទើបបើកដំណឹងបាន':'ទូរស័ព្ទ/Browser នេះមិនទាន់គាំទ្រដំណឹងទេ';return}
- if(Notification.permission==='granted'){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();el.textContent=sub?'✅ ដំណឹងបើកហើយ — សារថ្មីនឹងលោតដល់ទូរស័ព្ទនេះ':'ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}catch(e){el.textContent='ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}}
+ if(Notification.permission==='granted'){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();el.textContent=sub?'✅ ដំណឹងបើកហើយ — សារ/ខលនឹងលោតលើ Home និង Lock Screen ទោះបិទ App':'ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}catch(e){el.textContent='ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}}
  else if(Notification.permission==='denied')el.textContent='❌ ដំណឹងត្រូវបានបិទ — បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications';
  else el.textContent='នៅមិនទាន់បើកទេ — ចុចប៊ូតុងខាងលើ ហើយចុច Allow';}
 async function pushEnable(manual){
@@ -1658,7 +1664,14 @@ async function pushEnable(manual){
 async function pushTest(){if(!auth)return;const ok=await pushEnable(true);if(!ok)return;
  const r=await api('/api/movchat/push/test',{id:auth.id,token:auth.token});
  toast(r&&r.ok?'ផ្ញើដំណឹងសាកហើយ 🔔 មើលលើទូរស័ព្ទ':((r&&r.error)||'ផ្ញើមិនបានទេ'))}
+let pushCallAction=null;
 function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.searchParams.get('chat');
+ const act=u.searchParams.get('call');
+ if(act==='answer'||act==='decline'){pushCallAction={peer:chat,act,at:Date.now()};
+  /* Invite may arrive a moment after opening from Lock Screen: keep
+     polling briefly; onCallSignal acts as soon as it rings. */
+  let n=0;const t=setInterval(()=>{n++;callPoll();
+   if(!pushCallAction||n>10)clearInterval(t)},700)}
  if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);

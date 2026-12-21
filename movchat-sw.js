@@ -8,20 +8,40 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'MovChat';
+  const isCall = d.kind === 'call';
+  const baseUrl = d.url || '/movchat-app.html';
+  const sep = baseUrl.includes('?') ? '&' : '?';
   const opts = {
     body: d.body || 'មានដំណឹងថ្មី 🔔',
     icon: 'https://res.cloudinary.com/kdcvjh9z/image/upload/v1797685947/movai/chat-edits/mxufsp68-995742.png',
     badge: 'https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png',
     tag: d.tag || 'movchat',
     renotify: true,
-    vibrate: [120, 60, 120],
-    data: { url: d.url || '/movchat-app.html' }
+    silent: false,
+    timestamp: Date.now(),
+    /* Call: stay on Home/Lock screen until answered/declined (Android),
+       vibrate like a ringing phone. iPhone shows it on Lock Screen and
+       tapping it opens MovChat straight into answering the call. */
+    requireInteraction: isCall,
+    vibrate: isCall ? [500, 200, 500, 200, 500, 200, 800] : [160, 80, 160],
+    actions: isCall ? [
+      { action: 'answer', title: '📞 ទទួល · Answer' },
+      { action: 'decline', title: 'បដិសេធ · Decline' }
+    ] : [],
+    data: { url: baseUrl, kind: d.kind || 'message',
+      answerUrl: baseUrl + sep + 'call=answer',
+      declineUrl: baseUrl + sep + 'call=decline' }
   };
   e.waitUntil(self.registration.showNotification(title, opts));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/movchat-app.html';
+  const nd = e.notification.data || {};
+  /* Answer button, or tapping the call notification itself (iPhone Lock
+     Screen), opens MovChat and answers; Decline opens and rejects. */
+  const url = e.action === 'decline' ? (nd.declineUrl || nd.url || '/movchat-app.html')
+    : nd.kind === 'call' ? (nd.answerUrl || nd.url || '/movchat-app.html')
+    : (nd.url || '/movchat-app.html');
   e.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of list) {
