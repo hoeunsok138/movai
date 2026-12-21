@@ -133,10 +133,10 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .vbars{flex:1;display:flex;align-items:center;gap:2.5px;height:30px;overflow:hidden}
 .vbars i{flex:1;min-width:2.5px;border-radius:99px;background:currentColor;opacity:.32}
 .vbars i.on{opacity:1}
-.vdur{font-size:13px;font-weight:800;opacity:.85;flex:0 0 auto}
+.vdur{font-size:13px;font-weight:800;opacity:.85;flex:0 0 auto}.vmeta{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:0 0 auto;line-height:1.15}.vtime{font-size:11px;font-weight:700;opacity:.72;white-space:nowrap}.vtime .tick{font-size:11px}
 .mwho{font-size:12px;font-weight:800;color:var(--violet);margin-bottom:3px}
 .mtime{font-size:11px;opacity:.65;margin-top:4px;text-align:right}
-.composer{display:flex;align-items:flex-end;gap:7px;margin:0 10px calc(env(safe-area-inset-bottom) + 10px);padding:8px;border-radius:34px;background:rgba(255,255,255,.60);border:1px solid rgba(255,255,255,.92);box-shadow:0 16px 38px rgba(76,29,149,.22),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6)}
+.composer{display:flex;align-items:flex-end;gap:7px;margin:0 10px 0;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);border-radius:34px;background:rgba(255,255,255,.60);border:1px solid rgba(255,255,255,.92);box-shadow:0 16px 38px rgba(76,29,149,.22),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6)}
 .cbtn{flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center}
 .cbtn{color:var(--violet)}.cbtn.rec{background:#e11d48;border-color:#fff;color:#fff;box-shadow:0 10px 26px rgba(225,29,72,.5);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.12)}}
@@ -520,7 +520,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?'You: ':'';
  if(m.kind==='image')return pre+'📷 Photo';if(m.kind==='voice')return pre+'🎤 Voice message';
  if(m.kind==='video')return pre+'🎬 Video';if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 Location';
- if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
+ if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
 const APP_VER='2026-12-21-settings-accordion-call-history';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
@@ -923,34 +923,39 @@ async function toggleVoice(id,url,dur,auto){
  if(vPlayingId!==id){vPlayingId=id;vCands=voiceCandidates(url);vCandIdx=0;vAudio.src=vCands[0];vAudio.load()}
  try{await vAudio.play()}catch(e){if(vCandIdx+1<vCands.length){vCandIdx++;vAudio.src=vCands[vCandIdx];vAudio.load();try{await vAudio.play()}catch(e2){toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត')}}else toast('បើកសំឡេងមិនបានទេ សូមចុចម្ដងទៀត')}
  vPaint();
- const mm=(S.messages||[]).find(x=>x.id===id);if(mm){mm.listened=true;mm.listenedBy=[...(mm.listenedBy||[]),S.me.id];const d=document.querySelector('[data-vdot="'+CSS.escape(id)+'"]');if(d)d.remove()}
- if(auth&&id)api('/api/movchat/voice-listened',{id:auth.id,token:auth.token,messageId:id,msgId:id}).catch(()=>{});
+ const mm=(S.messages||[]).find(x=>x.id===id);
+ /* Oun 2026-12-21: only the OTHER person listening clears the blue dot.
+    Playing your OWN sent voice never marks it listened / never removes dot. */
+ if(mm&&mm.from!==S.me.id){mm.listened=true;if(!(mm.listenedBy||[]).includes(S.me.id))mm.listenedBy=[...(mm.listenedBy||[]),S.me.id];const d=document.querySelector('[data-vdot="'+CSS.escape(id)+'"]');if(d)d.remove();
+  if(auth&&id)api('/api/movchat/voice-listened',{id:auth.id,token:auth.token,messageId:id,msgId:id}).catch(()=>{})}
 }
-function voiceHTML(m){
+function voiceHTML(m,tick){
  const seed=String(m.id||'x');let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;
  let bars='';for(let i=0;i<24;i++){h=(h*1103515245+12345)>>>0;bars+='<i style="height:'+(7+(h%22))+'px"></i>'}
  const lb=(m.listenedBy||[]);const unheard=m.kind==='voice'&&(m.from!==S.me.id?!lb.includes(S.me.id):!lb.some(id=>id!==S.me.id));
- return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vdur">'+vFmt(m.dur)+'</span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់ · Not listened yet"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
+ return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vmeta"><span class="vdur">'+vFmt(m.dur)+'</span><span class="vtime">'+esc(fmtTime(m.at))+(tick||'')+'</span></span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់ · Not listened yet"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
 }
 function msgHTML(m){
  const me=m.from===S.me.id;
  if(m.kind==='call'){const vid=m.callKind==='video';const oc=m.callOutcome||'completed';
-  const lab=oc==='missed'?'ខលមិនបានទទួល · Missed call':oc==='rejected'?'បដិសេធការខល · Declined':oc==='busy'?'រវល់ · Busy':oc==='cancelled'?'បោះបង់ការខល · Cancelled':(vid?'ខលវីដេអូ · Video call':'ខលសំឡេង · Voice call');
+  const lab=oc==='calling'?(vid?'កំពុងខលវីដេអូ · Calling video':'កំពុងខលសំឡេង · Calling') :oc==='missed'?'ខលមិនបានទទួល · Missed call':oc==='rejected'?'បដិសេធការខល · Declined':oc==='busy'?'រវល់ · Busy':oc==='cancelled'?'បោះបង់ការខល · Cancelled':(vid?'ខលវីដេអូ · Video call':'ខលសំឡេង · Voice call');
   const dir=me?'ខលចេញ · Outgoing':'ខលចូល · Incoming';
   const dt=new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
   return '<div class="callhist'+((oc==='missed'||oc==='rejected')&&!me?' missed':'')+'" data-mid="'+esc(m.id)+'"><span class="chpill">'+ic(vid?'video':'phone',19,(oc==='missed'||oc==='rejected')&&!me?'#be123c':'#7c3aed')+'<span>'+lab+'<br><small>'+dir+(m.dur?' · '+vFmt(m.dur):'')+' · '+esc(dt)+'</small></span></span></div>'}
+ const isRead0=m.read||(openGroup&&(m.readBy||[]).length>1);
+ const tick0=!me?'':(m._pending?' <span class="tick">◷</span>':m._failed?' <span class="tick" style="color:#fda4af">!</span>':' <span class="tick'+(isRead0?' read':'')+'">'+(isRead0?'✓✓':'✓')+'</span>');
  let body='';
  if(m.kind==='image'&&m.url)body='<img class="thumb" data-photo="'+esc(m.id)+'" src="'+esc(m.url)+'" alt="photo" loading="lazy">'+(m.text?'<div>'+esc(m.text)+'</div>':'');
  else if(m.kind==='video'&&m.url)body='<video src="'+esc(m.url)+'" controls playsinline></video>';
- else if((m.kind==='voice'||m.kind==='music')&&m.url)body=voiceHTML(m);
+ else if((m.kind==='voice'||m.kind==='music')&&m.url)body=voiceHTML(m,tick0);
  else if(m.kind==='file'&&m.url)body='<a href="'+esc(m.url)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📎 '+esc(m.name||'File')+'</a>';
  else if(m.kind==='location')body='<a href="https://maps.google.com/?q='+Number(m.lat)+','+Number(m.lng)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📍 Location</a>';
  else body=esc(m.text||'');
  const who=openGroup&&!me?'<div class="mwho">'+esc((userById(m.from)||{}).name||'')+'</div>':'';
- const isRead=m.read||(openGroup&&(m.readBy||[]).length>1);
- const tick=!me?'':(m._pending?' <span class="tick">◷</span>':m._failed?' <span class="tick" style="color:#fda4af">!</span>':' <span class="tick'+(isRead?' read':'')+'">'+(isRead?'✓✓':'✓')+'</span>');
+ const tick=tick0;
  const failNote=m._failed?'<div style="font-size:12px;font-weight:800;margin-top:3px">ផ្ញើមិនបាន · ចុចដើម្បីសាកម្ដងទៀត</div>':'';
- return '<div class="mrow'+(me?' me':'')+(m._pending?' pending':'')+(m._failed?' failed':'')+'" data-mid="'+esc(m.id)+'"><div class="bub">'+who+body+failNote+'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div></div></div>';
+ const timeRow=(m.kind==='voice'||m.kind==='music')&&m.url?'':'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div>';
+ return '<div class="mrow'+(me?' me':'')+(m._pending?' pending':'')+(m._failed?' failed':'')+'" data-mid="'+esc(m.id)+'"><div class="bub">'+who+body+failNote+timeRow+'</div></div>';
 }
 function chatBgKey(){return openGroup?('g:'+openId):('u:'+[S.me.id,openId].sort().join(':'))}
 function curChatBg(){return (S.chatBgs||{})[chatBgKey()]||(S.me&&S.me.defaultChatBg)||{style:0,blur:0,image:''}}
