@@ -893,7 +893,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-fade-line-up';
+const APP_VER='2026-12-21-apple-add-home-auto';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -1034,9 +1034,8 @@ function render(force){
    +'<button class="bigbtn" id="revokeOthers" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none;display:none">'+ic('shield',20,'#be123c')+'បិទឧបករណ៍ផ្សេងទាំងអស់ · Log out other devices</button>'
    +'<div class="sect" style="text-align:left;margin-top:14px">ប្រវត្តិ Login · Login history</div><div id="loginInfo" style="color:var(--mut);text-align:left">…</div></div>'
    +'<div class="pcard setpanel" id="downloadCard"><h3>'+ic('save',21,'#7c3aed')+'Download · ទាញយក App</h3>'
-   +'<a class="bigbtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChet.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
-   +'<a class="bigbtn" href="https://movai-78r6.onrender.com/esign.html" target="_blank" rel="noopener" style="text-decoration:none;background:#17203a;box-shadow:none">'+ic('apple',26,'#fff')+'MovChet · Apple iPhone</a>'
-   +'<div style="color:var(--mut);margin-top:8px;text-align:left">iPhone៖ Safari → Share → Add to Home Screen</div></div>'
+   +'<a class="bigbtn" id="apkBtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChat.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
+   +'<button class="bigbtn" id="appleInstallBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',26,'#fff')+'MovChet · Apple iPhone</button></div>'
    +'<div class="pcard setpanel" id="aboutCard" style="text-align:center"><div style="display:flex;justify-content:center">'+logoSVG(64)+'</div>'
    +'<div style="font-size:20px;font-weight:900;margin-top:6px">MovChat · MovChet</div>'
    +'<div style="color:var(--mut);margin-top:4px">Version 1.0 · '+APP_VER+'</div>'
@@ -1054,6 +1053,7 @@ function render(force){
  const listEl=$('list'),keepScroll=listEl.scrollTop;listEl.innerHTML=h;if(keepScroll)listEl.scrollTop=keepScroll;
  if(tab==='settings'&&openSetId&&$(openSetId)){$(openSetId).classList.add('open');const rb=document.querySelector('[data-setgo="'+openSetId+'"]');if(rb)rb.classList.add('open')}
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
+ const aib=$('appleInstallBtn');if(aib)aib.onclick=appleInstall; const apkb=$('apkBtn');if(apkb)apkb.onclick=()=>toast('កំពុងទាញ MovChat.apk · Downloading APK…');
  const r1p=$('ring1Play');if(r1p)r1p.onclick=()=>ringPreview(r1p); const r1r=$('ring1Row');if(r1r)r1r.onclick=()=>ringPreview($('ring1Play'));
  const pe=$('pushEnable');if(pe){pe.onclick=()=>pushEnable(true);pushStateUI()} const pt=$('pushTest');if(pt)pt.onclick=pushTest;
  /* devices/storage load only when their Settings menu is tapped */
@@ -1582,6 +1582,40 @@ $('backBtn').onclick=()=>{$('thread').classList.remove('on');openId=null;loadSta
  box.addEventListener('touchend',cancel);box.addEventListener('touchcancel',cancel);
  box.addEventListener('contextmenu',e=>{if(e.target.closest('.bub,button,a,video'))return;e.preventDefault();showBgMenu()});
 })();
+
+/* Download (Oun 2026-12-21 23:30): tap Apple picture -> Add to Home Screen
+   pops automatic, no hunting. iOS Safari has no install-prompt API, so the
+   native share sheet (which contains Add to Home Screen) is opened directly
+   on tap; Chromium uses the real beforeinstallprompt. Android = real APK. */
+let installPrompt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+addEventListener('appinstalled',()=>{installPrompt=null;toast('ដាក់ MovChat នៅ Home Screen ហើយ ✓')});
+const isStandaloneApp=()=>!!(navigator.standalone||matchMedia('(display-mode:standalone)').matches);
+async function appleInstall(){
+ if(isStandaloneApp())return toast('MovChat នៅលើ Home Screen ហើយ ✓');
+ if(installPrompt){const p=installPrompt;installPrompt=null;p.prompt();
+  try{const c=await p.userChoice;if(c&&c.outcome==='accepted')toast('កំពុងដាក់ MovChat… ✓')}catch(e){}
+  return}
+ if(navigator.share){
+  try{await navigator.share({title:'MovChat',text:'MovChat',url:location.origin+'/movchat-app.html'});
+   toast('បើចុច Add ហើយ បើក Icon MovChat នៅ Home Screen ✓');return}
+  catch(e){/* cancelled or unavailable: show the automatic sheet below */}}
+ appleSheet();
+}
+function appleSheet(){
+ $('sheetCard').innerHTML='<h2>Add to Home Screen</h2>'
+  +'<div style="display:flex;align-items:center;gap:14px;text-align:left">'+logoSVG(56)
+  +'<span><b style="font-size:18px">MovChat</b><br><span style="color:var(--mut)">movai-78r6.onrender.com</span></span></div>'
+  +'<div style="text-align:left;line-height:1.9;margin-top:14px;font-size:16px">'
+  +'១. ចុចប៊ូតុង <b>Share</b> នៅបាត Safari ខាងក្រោម ⬇<br>'
+  +'២. ចុច <b>Add to Home Screen</b> រួចចុច <b>Add</b></div>'
+  +'<button class="bigbtn" id="appleShareBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',24,'#fff')+'បើកផ្ទាំង Add · Open</button>'
+  +'<button class="bigbtn" id="appleClose" type="button" style="background:#eef2ff;color:#5b21b6;box-shadow:none">យល់ហើយ · Got it</button>';
+ $('sheet').classList.add('on');
+ $('appleClose').onclick=closeSheet;
+ const sb=$('appleShareBtn');sb.onclick=async()=>{closeSheet();
+  if(navigator.share){try{await navigator.share({title:'MovChat',text:'MovChat',url:location.origin+'/movchat-app.html'})}catch(e){}}};
+}
 function closeSheet(){$('sheet').classList.remove('on')}
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 $('plusBtn').onclick=()=>{
