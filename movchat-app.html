@@ -148,6 +148,12 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
 .ctxcard .danger{color:#e11d48}
 .qrwrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}
 .qrbox{background:#fff;border:2px solid var(--line);border-radius:26px;padding:16px;box-shadow:var(--shadow);line-height:0}
+.vipcard{margin:4px 6px 12px;border-radius:22px;padding:16px;color:#fff;background:linear-gradient(135deg,#f59e0b,#ec4899 55%,#7c3aed);box-shadow:0 10px 26px rgba(219,39,119,.35)}
+.vipcard .vrow{display:flex;align-items:center;gap:10px}.vipcard .vtitle{font-size:19px;font-weight:900}.vipcard .vsub{opacity:.92;font-size:13.5px;margin-top:2px;line-height:1.5}
+.vipcard .vbtn{margin-top:13px;width:100%;border:0;border-radius:999px;padding:13px;font-size:16px;font-weight:900;background:#fff;color:#be185d;cursor:pointer}
+.vipcard .vsess{margin-top:11px;background:rgba(255,255,255,.18);border-radius:16px;padding:11px 13px;font-size:13.5px;line-height:1.65;word-break:break-all}
+.vipcard .vacts{display:flex;gap:8px;margin-top:10px}.vipcard .vacts button{flex:1;border:0;border-radius:999px;padding:10px 4px;font-weight:800;font-size:13.5px;cursor:pointer;background:rgba(255,255,255,.92);color:#7c2d12}
+.vipcard .vacts button.ghost{background:rgba(255,255,255,.22);color:#fff}
 .profilebio{color:var(--mut);font-size:15px;margin-top:6px;max-width:340px;margin-left:auto;margin-right:auto;line-height:1.5}
 .qrbtn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:var(--violet);border:2px solid var(--line);font-weight:800;border-radius:999px;padding:9px 17px;font-size:14.5px}
 .qrbtn:active{transform:scale(.95)}
@@ -374,6 +380,7 @@ x:'<path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="2.6" strok
 globe:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.6 3.9 9S14.6 18.5 12 21c-2.6-2.5-3.9-5.6-3.9-9S9.4 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="2.1"/>',
 phone:'<path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" fill="currentColor"/>',
 video:'<rect x="2.5" y="6.5" width="13" height="11" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 10.5 21.5 7v10l-6-3.5z" fill="currentColor"/>',
+crown:'<path d="M3.5 17.5 2.8 8l5.2 3.6L12 5l4 6.6L21.2 8l-.7 9.5z" fill="currentColor"/><rect x="4" y="18.6" width="16" height="2.2" rx="1.1" fill="currentColor"/>',
 group:'<circle cx="8.5" cy="9" r="3.4" fill="white" opacity=".95"/><circle cx="16" cy="9.5" r="2.8" fill="white" opacity=".75"/><path d="M2.8 19.5c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8M15.4 15c2.3.2 4 1.7 4.6 4.5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/>'
 };
 const ic=(n,s=24,c)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" '+(c?'style="color:'+c+'"':'')+'>'+P[n]+'</svg>';
@@ -485,6 +492,7 @@ function render(){
    +'<div style="color:var(--mut);margin-top:8px">'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+'</div></div>'
    +'<div class="sect">Bio</div><div class="pill" style="margin:0 6px 12px"><input id="bioIn" maxlength="160" placeholder="Write something about you..." value="'+esc(me.bio||'')+'"></div>'
    +'<button class="bigbtn" id="bioSave" style="margin:0 6px;width:calc(100% - 12px)">Save Profile</button>'
+   +vipCardHTML()
    +'<div class="sect">Invite friends</div><button class="row" id="inviteBtn"><span class="rmeta"><span class="rname">Copy invite link</span><div class="rsub">មិត្តចូលតាម Link នេះនឹង Add អ្នកភ្លាម</div></span>'+ic('users',24,'#7c3aed')+'</button>'
    +'<button class="row" id="logoutBtn"><span class="rmeta"><span class="rname" style="color:#e11d48">Log out</span><div class="rsub">ចេញពីគណនីនេះ</div></span></button>';
  }
@@ -499,6 +507,7 @@ function render(){
    if(ok){toast('Copy ID ហើយ ✓ '+code);const old=cb.innerHTML;cb.innerHTML=ic('check',17,'#fff')+'Copied ✓';setTimeout(()=>{if(document.body.contains(cb))cb.innerHTML=old},1800)}
    else prompt('Copy ID',code)};
  const qb=$('qrBtn');if(qb)qb.onclick=()=>showMyQR();
+ vipAttach();
  const ib=$('inviteBtn');if(ib)ib.onclick=async()=>{const link=location.origin+location.pathname+'?add='+encodeURIComponent(S.me.code);
    try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
  const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
@@ -526,6 +535,38 @@ function showMyQR(){
  $('qrClose').onclick=closeSheet;
  $('qrShare').onclick=async()=>{try{if(navigator.share){await navigator.share({title:'MovChat',text:'Add me on MovChat',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}
    try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
+}
+
+/* ===== VIP purchase session (Oun 2026-12-21 doc part 1) =====
+   POST /api/vip/session creates a NEW session_id on every buy click,
+   amount fixed $0.25 server-side, status Pending/Completed/Expired.
+   Failed/cancelled -> session deleted on the server; buying again
+   creates a brand-new ID. */
+let vipSess=null;try{vipSess=JSON.parse(localStorage.getItem('movchat-vip-session')||'null')}catch(e){}
+function vipSave(){try{if(vipSess)localStorage.setItem('movchat-vip-session',JSON.stringify(vipSess));else localStorage.removeItem('movchat-vip-session')}catch(e){}}
+function vipCardHTML(){
+ let inner='<div class="vrow">'+ic('crown',30,'#fff')+'<span><div class="vtitle">VIP · $0.25</div><div class="vsub">ទិញ VIP តម្លៃ $0.25 · រាល់ការចុចទិញ បង្កើត Session ID ថ្មី</div></span></div>';
+ if(vipSess&&vipSess.session_id){
+  inner+='<div class="vsess">Session: <b>'+esc(vipSess.session_id)+'</b><br>Amount: <b>$'+Number(vipSess.amount||0.25).toFixed(2)+'</b> · Status: <b>'+esc(vipSess.status||'Pending')+'</b></div>';
+  if(vipSess.status==='Pending')inner+='<div class="vacts"><button id="vipComplete">បញ្ចប់ · Complete</button><button class="ghost" id="vipCheck">ផ្ទៀងស្ថានភាព</button><button class="ghost" id="vipFail">បោះបង់</button></div>';
+  else inner+='<button class="vbtn" id="vipBuy">ទិញម្ដងទៀត · Buy VIP $0.25</button>';
+ }else inner+='<button class="vbtn" id="vipBuy">ទិញ VIP · Buy $0.25</button>';
+ return '<div class="sect">VIP</div><div class="vipcard">'+inner+'</div>';
+}
+function vipAttach(){
+ const b=$('vipBuy');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='កំពុងបង្កើត Session…';
+  const r=await api('/api/vip/session',{id:auth.id,token:auth.token});
+  if(r&&r.ok&&r.session){vipSess=r.session;vipSave();toast('បង្កើត Session ថ្មីហើយ ✓ '+r.session.session_id)}
+  else toast((r&&r.error)||'បង្កើត Session មិនបានទេ សូមសាកម្ដងទៀត');
+  renderList()};
+ const c=$('vipComplete');if(c)c.onclick=async()=>{const r=await api('/api/vip/session/complete',{id:auth.id,token:auth.token,session_id:vipSess.session_id});
+  if(r&&r.session){vipSess=r.session;vipSave()}toast(r&&r.ok?'Completed ✓':((r&&r.error)||'មិនបានទេ'));renderList()};
+ const k=$('vipCheck');if(k)k.onclick=async()=>{try{const r=await(await fetch(API+'/api/vip/session?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&session_id='+encodeURIComponent(vipSess.session_id))).json();
+  if(r&&r.ok&&r.session){vipSess=r.session;vipSave();toast('Status: '+r.session.status)}else toast((r&&r.error)||'ផ្ទៀងមិនបានទេ')}catch(e){toast('ផ្ទៀងមិនបានទេ')}renderList()};
+ const f=$('vipFail');if(f)f.onclick=async()=>{if(!confirm('បោះបង់ការទិញនេះ? Session នឹងត្រូវលុបចោល'))return;
+  const r=await api('/api/vip/session/fail',{id:auth.id,token:auth.token,session_id:vipSess.session_id});
+  if(r&&r.ok){vipSess=null;vipSave();toast('លុប Session ហើយ · ចុចទិញម្ដងទៀតបាន ID ថ្មី')}else toast((r&&r.error)||'លុបមិនបានទេ');
+  renderList()};
 }
 function personRow(u,force){
  const fr=isFriend(u.id),out=(S.requestsOut||[]).includes(u.id);
