@@ -672,6 +672,7 @@ img,video{-webkit-user-drag:none}
       <nav>
         <button data-tab="chats" class="on"><span data-ic="chat"></span>Chats</button>
         <button data-tab="people"><span data-ic="users"></span>People</button>
+        <button data-tab="movies" id="moviesBtn"><span data-ic="video"></span>Movie</button>
         <button class="plus" id="plusBtn" aria-label="New group"><span data-ic="plus"></span></button>
         <button data-tab="settings"><span data-ic="gear"></span>Settings</button>
       </nav>
@@ -701,6 +702,38 @@ img,video{-webkit-user-drag:none}
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
   </section>
 </main>
+<style>
+#mvFeed{position:fixed;inset:0;z-index:70;background:#000;display:none}
+#mvFeed.on{display:block}
+#mvScroll{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+#mvScroll::-webkit-scrollbar{display:none}
+.mvSlide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:#000;overflow:hidden}
+.mvSlide iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mvTap{position:absolute;inset:0;z-index:3}
+.mvInfo{position:absolute;left:14px;right:84px;bottom:calc(env(safe-area-inset-bottom) + 22px);z-index:4;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);pointer-events:none}
+.mvInfo b{font-size:18px;line-height:1.35;display:block}
+.mvInfo small{opacity:.92;font-size:13px}
+.mvRail{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:5;display:flex;flex-direction:column;gap:16px;align-items:center}
+.mvRail button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.38);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+.mvRail button.liked{color:#ff2e63;background:rgba(255,46,99,.22)}
+.mvRail span{color:#fff;font-size:12px;font-weight:800;text-shadow:0 1px 6px #000;margin-top:-12px}
+#mvClose{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;z-index:8;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.4);color:#fff;font-size:20px}
+#mvTitle{position:absolute;top:calc(env(safe-area-inset-top) + 20px);left:0;right:0;z-index:7;text-align:center;color:#fff;font-weight:900;font-size:18px;text-shadow:0 2px 10px #000;pointer-events:none}
+.mvHeart{position:absolute;z-index:6;pointer-events:none;transform:translate(-50%,-50%) scale(.4);opacity:0;transition:all .55s cubic-bezier(.2,1.6,.4,1)}
+.mvHeart.pop{transform:translate(-50%,-70%) scale(1.25) rotate(-8deg);opacity:1}
+.mvPlayIc{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);color:#fff;opacity:0;pointer-events:none;transition:opacity .2s;filter:drop-shadow(0 4px 16px rgba(0,0,0,.7))}
+.mvPlayIc.show{opacity:.95}
+#mvCmt{position:absolute;left:0;right:0;bottom:0;z-index:9;background:#fff;border-radius:26px 26px 0 0;max-height:62%;display:none;flex-direction:column;padding:14px 16px calc(env(safe-area-inset-bottom) + 12px)}
+#mvCmt.on{display:flex}
+#mvCmtList{overflow-y:auto;flex:1;min-height:80px}
+.mvCmtRow{padding:8px 2px;border-bottom:1px solid #f1eafd}
+.mvCmtRow b{color:#5b21b6}
+#mvCmtBar{display:flex;gap:8px;margin-top:10px}
+#mvCmtIn{flex:1;border:1.5px solid #e5defc;border-radius:999px;padding:12px 16px;font-size:16px}
+#mvCmtSend{border:0;border-radius:999px;padding:0 20px;color:#fff;font-weight:900;background:linear-gradient(135deg,#06b6d4,#7c3aed,#ec4899)}
+</style>
+<div id="mvFeed"><div id="mvScroll"></div><button id="mvClose" aria-label="Close">✕</button><div id="mvTitle">🎬 Movie</div>
+<div id="mvCmt"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">💬 ខមិន · Comments</b><button id="mvCmtX" style="border:0;background:#f3efff;border-radius:50%;width:38px;height:38px;font-size:17px">✕</button></div><div id="mvCmtList"></div><div id="mvCmtBar"><input id="mvCmtIn" placeholder="សរសេរខមិន..."><button id="mvCmtSend">ផ្ញើ</button></div></div></div>
 <div id="vfBellPill" role="status" aria-live="polite"><span id="vfPillBell"></span><span id="vfPillName"></span><span id="vfPillCode">······</span><button id="vfPillCopy" type="button">Copy</button></div>
 <div id="vfLoading"><div class="spin" id="vfSpin"></div><div class="okcheck" id="vfOk"></div><div id="vfLoadTxt" style="font-size:19px;font-weight:800">កំពុងផ្ទៀងផ្ទាត់...</div></div>
 <div id="callUI">
@@ -1026,7 +1059,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-coffee-options-050-125';
+const APP_VER='2026-12-22-movies-tiktok-feed';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2480,6 +2513,215 @@ startApp=function(){_startApp();pushEnable(false).then(()=>pushFixMaybe());permG
 (async()=>{if(!auth){const saved=await authIdb('get');if(saved&&saved.id&&saved.token)auth=saved}
  if(auth){saveAuth(auth);if(vf)vfClear();startApp()}
  else{if(vf&&vf.requestId&&vf.secret)vfShow();permGateMaybe()}})();
+
+/* ===== Movies TikTok feed (Oun 2026-12-22): old catalog brought into new
+   app. Swipe up = next title. Series: episode ends -> next episode auto;
+   last episode ends -> next title. Single movie ends -> next title.
+   Autoplay on open, tap pause/play, double-tap heart, Like/Share/Comment. */
+const MV_OLD=[
+/* NEWEST: Chinese AI movies, official/creator-original YouTube only
+   (Oun 2026-12-20). Jetsen Huashi official AI full movie; creator
+   official original AI series. No re-upload/aggregator channels. */
+{id:'p7olEJrqtiY',t:'Code of the Mythic Beasts 山海经密码',y:'AI',d:'ភាពយន្តពេញ AI',src:'Jetsen Huashi Official',c:['chinaai','chinese','fantasy','action','drama'],desc:'រឿងចិន AI ពេញ៖ ព្រះអង្គម្ចាស់វ័យក្មេងសម័យបុរាណ ចូលដែនអាថ៌កំបាំង ប្រយុទ្ធសត្វចម្លែក និងទឹកជំនន់។ ធ្វើដោយ AI ទាំងស្រុង ពី Channel ផ្លូវការ Jetsen Huashi។'},
+{id:'54k_GOCgq_U',t:'The Inverted Realm 反相之地 · ភាគ 10',y:'AI',d:'AI Sci-Fi',src:'Creator Official (潘鱼晏)',c:['chinaai','chinese','scifi','horror','drama'],desc:'រឿងចិន AI វិទ្យាសាស្ត្រ-អាថ៌កំបាំង៖ ពិភពពិត និងពិភពក្លែងក្លាយ បែងចែកលែងដាច់។ ពី Channel ផ្លូវការរបស់អ្នកបង្កើតផ្ទាល់។'},
+{id:'x2GukN2_JaM',t:'Zombie Survival AI 默歸：圍牆之內 ភាគ 1–10',y:'AI',d:'ភាគ 1–10 ចប់',src:'Creator Official Original',c:['chinaai','chinese','horror','action','drama'],desc:'រឿងចិន AI ស៊េរីខ្លី៖ សិស្សរួមគ្នារស់រានពីវីរុស Zombie ក្នុងសាលា។ ភាគ 1 ដល់ 10 ចប់ ពី Channel អ្នកបង្កើតដើមផ្លូវការ។'},
+/* NEWEST FIRST (Oun 2026-12-20): famous cartoons, legal official YouTube only.
+   Larva S1/S2 official compilations verified playlist 7 videos each (S1 ep1-104, S2 ep1-52).
+   Tom & Jerry WB Kids playlist verified 68 videos. Masha English playlist verified 29.
+   Peppa Pig Tales official playlist verified 100+ (capped buttons at 100).
+   Oggy/Grizzy official compilations. Doraemon/Pokemon skipped: no verified legal
+   official playlist for Cambodia (Pokemon TV region-locked in Asia). */
+{id:'s-larva-s1',t:'Larva Season 1',y:2011,d:'ភាគ 1–104 ចប់ · 7 វីដេអូ',eps:7,pl:'PLxrv_vTPuZ6R_yx6tdSqk3bE6tC1-XJsI',thumb:'9U2t4UL6Bc4',src:'Larva Tuba Official',c:['series','anim','comedy'],desc:'តុក្កតាកំប្លែងល្បី Larva៖ ដង្កូវក្រហម និងលឿង រស់នៅក្នុងលូទឹក ប្រជែងអាហារគ្នារាល់ថ្ងៃ។ Season 1 ភាគ 1 ដល់ 104 ចប់ ជា 7 វីដេអូធំ ពី Channel ផ្លូវការ Larva Tuba។'},
+{id:'s-larva-s2',t:'Larva Season 2',y:2012,d:'ភាគ 1–52 ចប់ · 7 វីដេអូ',eps:7,pl:'PLxrv_vTPuZ6SV9xbTpkm2RwiKxqIviP8R',thumb:'9U2t4UL6Bc4',src:'Larva Tuba Official',c:['series','anim','comedy'],desc:'Larva Season 2៖ ដង្កូវក្រហម និងលឿង ផ្លាស់ទៅរស់នៅក្នុងផ្ទះមនុស្ស រឿងកំប្លែងថ្មីៗ។ ភាគ 1 ដល់ 52 ចប់ ជា 7 វីដេអូធំ ពី Channel ផ្លូវការ Larva Tuba។'},
+{id:'s-tom-jerry',t:'Tom & Jerry',y:'WB Kids',d:'68 វីដេអូ',eps:68,pl:'PLJYf0JdTApCqSeh0ZQNQDeR-Qc461ZUs4',src:'WB Kids Official',c:['series','anim','comedy','classic','hollywood'],desc:'តុក្កតាល្បីបំផុត Tom & Jerry៖ ឆ្មាដេញចាប់កណ្តុរ កំប្លែងគ្រប់ភាគ។ 68 វីដេអូពី Playlist ផ្លូវការ WB Kids។'},
+{id:'s-masha-bear',t:'Masha and the Bear',y:'English',d:'29 វីដេអូ',eps:29,pl:'PLXnIohISHNIsYAtAO9t59PejZqM4n4RZu',thumb:'bc18J42x4yY',src:'Masha and the Bear Official',c:['series','anim','comedy','drama'],desc:'តុក្កតាល្បី Masha and the Bear៖ ក្មេងស្រីខូច និងខ្លាធំចិត្តល្អ រស់នៅក្នុងព្រៃ។ 29 វីដេអូភាសាអង់គ្លេសពី Channel ផ្លូវការ។'},
+{id:'s-peppa-tales',t:'Peppa Pig Tales',y:'Official',d:'100 វីដេអូ',eps:100,pl:'PLFEgnf4tmQe_KZhnbBCXONH6H8OWIYwfj',thumb:'IVSm9M0AZWs',src:'Peppa Pig Official',c:['series','anim','comedy','drama'],desc:'តុក្កតាល្បី Peppa Pig៖ Peppa, George និងគ្រួសារ រឿងខ្លីៗកំប្លែងសម្រាប់ក្មេង។ 100 វីដេអូពី Playlist ផ្លូវការ Peppa Pig Tales។'},
+{id:'EIcduAuKrCU',t:'Oggy and the Cockroaches — Welcome to the Jungle!',y:'Official',d:'Compilation ពេញ',src:'Oggy Official (Xilam)',c:['anim','comedy'],desc:'តុក្កតាកំប្លែងល្បី Oggy៖ ឆ្មា Oggy ប្រជែងនឹងកន្លាត 3 ក្បាលរាល់ថ្ងៃ។ Compilation ពេញពី Channel ផ្លូវការ Oggy (Xilam)។'},
+{id:'KpziJDwgCCU',t:'Oggy and the Cockroaches — Out of Control!',y:'Official',d:'Compilation ពេញ',src:'Oggy & His Friends Official (Xilam)',c:['anim','comedy'],desc:'Oggy and the Cockroaches Compilation កំប្លែងពេញ ពី Channel ផ្លូវការ Oggy & His Friends (Xilam)។'},
+{id:'9zX64ukwGI4',t:'Grizzy & the Lemmings — Lemming Gum',y:'Official',d:'40 នាទី · 6 ភាគ',src:'Grizzy & the Lemmings Official (HARI)',c:['anim','comedy'],desc:'តុក្កតាកំប្លែងល្បី Grizzy & the Lemmings៖ ខ្លាធំប្រជែងនឹងសត្វ Lemming តូចៗរាប់រយ។ Compilation 40 នាទី 6 ភាគ ពី Channel ផ្លូវការ។'},
+{id:'lmdpL2QgeG4',t:'Grizzy & the Lemmings — Jurassic Bear',y:'Official',d:'35 នាទី · 5 ភាគ',src:'Grizzy & the Lemmings Official (HARI)',c:['anim','comedy'],desc:'Grizzy & the Lemmings Compilation 35 នាទី 5 ភាគ ពី Channel ផ្លូវការ (HARI)។'},
+{id:'s-word-of-honor',t:'Word of Honor 山河令',y:2021,d:'ភាគ 1–36 ចប់',eps:36,pl:'PLIPiKkS-FpK8vzrUX38UYkoEuRH_jf8PC',thumb:'1Vf7l1_M8Tw',src:'YOUKU Official',c:['series','chinese','action','fantasy','romance','drama'],desc:'រឿងចិនក្បាច់គុនបុរាណ៖ អតីតមេក្រុមឃាតករ និងអ្នកប្រយុទ្ធអាថ៌កំបាំង ដើររួមគ្នារកកំណប់ និងគេចពីសត្រូវពេញលោក។ ភាគ 1 ដល់ 36 ចប់ ពី Channel ផ្លូវការ YOUKU មាន Sub អង់គ្លេស។'},
+{id:'s-go-ahead',t:'Go Ahead 以家人之名',y:2020,d:'ភាគ 1–40 ចប់',eps:40,pl:'PLiL-CuIBxVwMz9Zk9tUc2Q_lFUL_nBS8y',thumb:'HFZP9HJGVOs',src:'Huace TV English Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនគ្រួសារ + ស្នេហា៖ ក្មេង 3 នាក់មិនជាប់សាច់ឈាម រស់នៅផ្ទះតែមួយដូចបងប្អូន ធំឡើងជួយព្យាបាលរបួសចិត្តគ្នា។ ភាគ 1 ដល់ 40 ចប់ ពី Channel ផ្លូវការ Huace មាន Sub អង់គ្លេស។'},
+{id:'s-go-go-squid',t:'Go Go Squid! 亲爱的，热爱的',y:2019,d:'ភាគ 1–41 ចប់',eps:41,pl:'PLjjzpOKBM3mogUpdLBPBMqhG3wFFSVBAe',thumb:'9RhexrjG7Ec',src:'CROTON MEDIA English Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនស្នេហាកំប្លែង៖ ក្មេងស្រីពូកែ Computer តាមស្រឡាញ់អតីតម្ចាស់ជើងឯក E-Sports មុខត្រជាក់។ ភាគ 1 ដល់ 41 ចប់ ពី Channel ផ្លូវការ CROTON មាន Sub អង់គ្លេស។'},
+{id:'s-beverly-hillbillies',t:'The Beverly Hillbillies',y:1962,d:'Season 1 · ភាគ 1–36 ចប់',eps:36,pl:'PL1V2SSERycssvC_FFdtBA16Qhiityw_ii',thumb:'4e17jMfxtUQ',src:'Public Domain',c:['series','hollywood','comedy','classic','drama'],desc:'ស៊េរី Hollywood កំប្លែងបុរាណល្បី៖ គ្រួសារក្រីក្ររកឃើញប្រេង ក្លាយជាសេដ្ឋី ផ្លាស់ទៅរស់នៅ Beverly Hills។ Season 1 ភាគ 1 ដល់ 36 ចប់ ជា Public Domain ស្របច្បាប់។'},
+{id:'s-petticoat-junction',t:'Petticoat Junction',y:1963,d:'ភាគ 1–21 Public Domain',eps:21,pl:'PLLzvb8FHtA7-FFBpznim094SAV-aeb0cd',thumb:'rQAiIro39vw',src:'Public Domain',c:['series','hollywood','comedy','romance','classic'],desc:'ស៊េរី Hollywood កំប្លែងបុរាណ៖ ម្ចាស់សណ្ឋាគារជនបទ និងកូនស្រី 3 នាក់។ ភាគ 1 ដល់ 21 ជា Public Domain ស្របច្បាប់ (ភាគក្រោយពីនេះនៅមាន Copyright ដូច្នេះដាក់តែ 21 ភាគនេះ)។'},
+{id:'aqz-KE-bpKQ',mp4:'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',t:'Big Buck Bunny',y:2008,d:'10 នាទី',c:['anim','comedy'],desc:'ទន្សាយធំចិត្តល្អ ត្រូវក្មេងពាលក្នុងព្រៃរំខាន — គំនូរជីវចលកំប្លែងស្អាតខ្លាំង។ Blender Open Movie, Creative Commons។'},
+{id:'eRsGyueVLvQ',mp4:'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',t:'Sintel',y:2010,d:'15 នាទី',c:['anim','fantasy','drama'],desc:'ក្មេងស្រីដើររកនាគតូចដែលបាត់ — រឿងរំជួលចិត្ត ស្អាតដូចភាពយន្តធំ។ Blender Open Movie, Creative Commons។'},
+{id:'_cMxraX_5RE',t:'Sprite Fright',y:2021,d:'11 នាទី',c:['anim','horror','comedy'],desc:'ក្រុមក្មេងចូលព្រៃ ជួបផ្សិតតូចៗដែលមិនស្លូតដូចឃើញ — ភ័យ + កំប្លែង។ Blender Open Movie, Creative Commons។'},
+{id:'R6MlUcmOul8',mp4:'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',t:'Tears of Steel',y:2012,d:'12 នាទី',c:['scifi','action'],desc:'អនាគត មនុស្សយន្តបំផ្លាញទីក្រុង អ្នកវិទ្យាសាស្ត្រត្រឡប់ពេលវេលាកែអតីតកាល។ Blender Open Movie, Creative Commons។'},
+{id:'kqlXKPWo6xM',mp4:'https://archive.org/download/Nosferatu1922/Nosferatu-smaller2.mp4',t:'Nosferatu',y:1922,d:'1 ម៉ោង 34 នាទី',c:['horror','classic'],desc:'ភាពយន្តបិសាចជញ្ជក់ឈាមដំបូងគេលើលោក — ភ័យរន្ធត់បុរាណល្បីបំផុត។ Public Domain។'},
+{id:'qh9xUd7DFSc',t:'Night of the Living Dead',y:1968,d:'1 ម៉ោង 36 នាទី',c:['horror','classic','hollywood'],desc:'ខ្មោចដើរបានដំបូងគេ — មនុស្សជាប់ក្នុងផ្ទះតស៊ូរស់។ Public Domain។'},
+{id:'j17k6Svh27I',t:'Charade',y:1963,d:'1 ម៉ោង 53 នាទី',c:['romance','classic','hollywood','drama'],desc:'ស្នេហា + អាថ៌កំបាំងនៅប៉ារីស Cary Grant និង Audrey Hepburn។ Public Domain។'},
+{id:'JcvX3ENewSo',t:'His Girl Friday',y:1940,d:'1 ម៉ោង 32 នាទី',c:['comedy','romance','classic','hollywood'],desc:'កំប្លែងនិយាយលឿនបំផុត អ្នកកាសែតតាមប្រពន្ធចាស់មកធ្វើការ។ Public Domain។'},
+{id:'s-hi-venus',t:'Hi Venus 我可能遇到了救星',y:2022,d:'ភាគ 1–24 ចប់',eps:24,pl:'PLiL-CuIBxVwPDul5X29_dnhIwiSUZFPyE',thumb:'WPolLbRVArQ',src:'Huace Croton TV English Official',c:['series','chinese','comedy','romance','drama'],desc:'រឿងចិនកំប្លែងស្នេហា៖ ពេទ្យស្រីច្រឡំប្រធានមន្ទីរពេទ្យថ្មីជាអ្នកលក់ថ្នាំ រួចក្លាយជាជំនួយការរបស់គេ។ ភាគ 1 ដល់ 24 ចប់ Channel ផ្លូវការ Sub អង់គ្លេស។ និយាយខ្មែរស្របច្បាប់រកមិនឃើញ មិនដាក់រឿងលួចទេ។'},
+{id:'-yw3b3FubgE',t:'The Giant Gila Monster',y:1959,d:'1 ម៉ោង 14 នាទី',src:'Public Domain',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វចម្លែកយក្សវាយប្រយុទ្ធទីក្រុងអាមេរិក មនុស្សវ័យក្មេងតស៊ូការពារ។ ភាពយន្តពេញ Public Domain ស្របច្បាប់។ Transformers ជារឿងមានកម្មសិទ្ធិ គ្មាន Full Free ស្របច្បាប់ ដាក់រឿងសត្វចម្លែក/វាយប្រយុទ្ធស្រដៀងជំនួស។'},
+{id:'hLABfjSnKS0',t:'Attack of the Giant Leeches',y:1959,d:'1 ម៉ោង 2 នាទី',src:'Sci-Fi Central Licensed',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វឈ្លើងយក្សក្នុងវាលភក់អាមេរិក ចាប់មនុស្ស មន្ត្រីតស៊ូបំផ្លាញសំបុកវា។ ភាពយន្តពេញ Channel មានអាជ្ញាប័ណ្ណ។'},
+{id:'KKhkKXnLUAE',t:"The Brain That Wouldn't Die",y:1962,d:'1 ម៉ោង 11 នាទី',src:'FilmIsNow Licensed',c:['hollywood','action','scifi','horror','classic'],desc:'អ្នកវិទ្យាសាស្ត្រពិសោធន៍បង្កើតសត្វចម្លែកក្នុងបន្ទប់ពិសោធន៍ វារើបម្រះវាយប្រយុទ្ធ។ ភាពយន្តពេញ Channel មានអាជ្ញាប័ណ្ណ។'},
+{id:'s-when-i-fly',t:'When I Fly Towards You 当我飞奔向你',y:2023,d:'ភាគ 1–24 ចប់',eps:24,pl:'PLIPiKkS-FpK85Ldm2HSl-0Xwj2hN7T59g',thumb:'juqpXP34V48',src:'YOUKU Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនស្នេហាកំប្លែងវ័យសិក្សា៖ ក្មេងស្រីរីករាយតាមស្រឡាញ់សិស្សពូកែមុខត្រជាក់។ ភាគ 1 ដល់ 24 ចប់ Channel ផ្លូវការ YOUKU Sub អង់គ្លេស។'},
+{id:'s-falling-smile',t:'Falling into Your Smile 你微笑着时很美',y:2021,d:'ភាគ 1–31 ចប់',eps:31,pl:'PLIPiKkS-FpK8KCCeSQTpodI0VqMejybr9',thumb:'TFeO2fFXKzs',src:'YOUKU Official',c:['series','chinese','romance','comedy','action','drama'],desc:'រឿងចិន E-Sports ស្នេហាកំប្លែង៖ ក្មេងស្រីចូលក្រុមប្រកួតហ្គេមអាជីព ជួបប្រធានក្រុមមុខត្រជាក់។ ភាគ 1 ដល់ 31 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-everyone-loves-me',t:'Everyone Loves Me 别对我动心',y:2024,d:'ភាគ 1–24 ចប់',eps:24,pl:'PLIPiKkS-FpK8Q5DyWQXPpAdGsyH8BPUYA',thumb:'coOCjx8q8sQ',src:'YOUKU Official',c:['series','chinese','romance','comedy','drama'],desc:'រឿងចិនស្នេហាកំប្លែងការិយាល័យ៖ នាងលាឈប់ពីការងារ ជួបអ្នកដែលនាងលួចស្រឡាញ់ក្លាយជាមេថ្មី។ ភាគ 1 ដល់ 24 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-lighter-princess',t:'Lighter & Princess 点燃我，温暖你',y:2022,d:'ភាគ 1–35',eps:35,pl:'PLIPiKkS-FpK9cUoS9l_5spDGFvN2Crmdn',thumb:'z3on0qUUdGA',src:'YOUKU Official',c:['series','chinese','romance','drama'],desc:'រឿងចិនស្នេហាអ្នកសរសេរកូដ៖ សិស្សពូកែពីរនាក់បង្កើតក្រុមហ៊ុនជាមួយគ្នា ឆ្លងកាត់ការបែកបាក់ និងត្រឡប់មកវិញ។ Playlist ផ្លូវការ YOUKU 35 ភាគ Sub អង់គ្លេស។'},
+{id:'s-till-end-moon',t:'Till The End of The Moon 长月烬明',y:2023,d:'ភាគ 1–40 ចប់',eps:40,pl:'PLIPiKkS-FpK8MdPQg72ceDNUGjf0mhENz',thumb:'iEC4DBbzB-I',src:'YOUKU Official',c:['series','chinese','fantasy','romance','action','drama'],desc:'រឿងចិនអភិនីហារបុរាណ៖ នាងត្រឡប់ពេលវេលាទៅរារាំងម្ចាស់បិសាចពីការក្លាយជាមេអាក្រក់។ ភាគ 1 ដល់ 40 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'s-fall-in-love',t:'Fall In Love 一见倾心',y:2021,d:'ភាគ 1–36 ចប់',eps:36,pl:'PLIPiKkS-FpK8Pw_5ePaYUYO8wWkhwsgoo',thumb:'y1E3SIj4fEE',src:'YOUKU Official',c:['series','chinese','romance','action','drama','classic'],desc:'រឿងចិនស្នេហាសម័យសាធារណរដ្ឋ៖ មេទ័ពវ័យក្មេង និងកូនស្រីអ្នកជំនួញ រួមគ្នាតស៊ូក្នុងសម័យចលាចល។ ភាគ 1 ដល់ 36 ចប់ YOUKU ផ្លូវការ Sub អង់គ្លេស។'},
+{id:'W9O44B78bKc',t:'McLintock!',y:1963,d:'2 ម៉ោង 7 នាទី',src:'Public Domain',c:['hollywood','comedy','action','romance','classic','drama'],desc:'ភាពយន្ត Hollywood វាយប្រយុទ្ធ + កំប្លែង៖ John Wayne ជាម្ចាស់កសិដ្ឋានធំ ប្រពន្ធត្រឡប់មកវិញរឿងចលាចលពេញទីក្រុង។ ភាពយន្តពេញ Public Domain។'},
+{id:'VE5h1J18uBQ',t:'House on Haunted Hill',y:1959,d:'1 ម៉ោង 15 នាទី',src:'Public Domain',c:['hollywood','horror','classic','drama'],desc:'សេដ្ឋីឲ្យលុយអ្នកណានៅផ្ទះខ្មោចមួយយប់បាន — ភ័យរន្ធត់បុរាណ Vincent Price។ ភាពយន្តពេញ Public Domain។'},
+{id:'PC7pHTlHHn4',t:'The Little Shop of Horrors',y:1960,d:'1 ម៉ោង 12 នាទី',src:'Public Domain',c:['hollywood','comedy','horror','scifi','classic'],desc:'កំប្លែង + ភ័យ៖ រុក្ខជាតិនិយាយបានស៊ីមនុស្ស ធំឡើងៗ។ ភាពយន្តពេញ Public Domain។'},
+{id:'kLjaGSq0w6Q',t:'The Bad Man',y:1941,d:'1 ម៉ោង 10 នាទី',src:'Public Domain',c:['hollywood','comedy','action','classic','drama'],desc:'Hollywood កំប្លែងបុរាណ៖ ចោរល្បីចូលជួយគ្រួសារកសិករ។ ភាពយន្តពេញ Public Domain។'},
+{id:'J6xQtnNa9A4',t:'The Ghost and the Guest',y:1943,d:'59 នាទី',src:'Public Domain',c:['hollywood','comedy','horror','classic'],desc:'កំប្លែងអាថ៌កំបាំង៖ គូស្វាមីថ្មីទៅផ្ទះចាស់ដែលគេថាមានខ្មោច។ ភាពយន្តពេញ Public Domain។'},
+{id:'01twXKzlPBA',t:'The Killer Shrews',y:1959,d:'1 ម៉ោង 9 នាទី',src:'Film Masters / Public Domain',c:['hollywood','action','scifi','horror','classic'],desc:'សត្វកណ្តុរយក្សពិសោធន៍លើកោះ វាយប្រយុទ្ធមនុស្សក្នុងព្យុះ។ ភាពយន្តពេញ Public Domain។'},
+/* Added 2026-12-20 (Oun): cartoon / comedy / old Chinese martial arts / Khmer-dub licensed only */
+{id:'s-tvb-queens',t:'អ្នកម្នាងលិចកើត Queens of Diamonds and Hearts',y:'និយាយខ្មែរ',d:'ភាគ 1–25 ចប់ · និយាយខ្មែរ',eps:25,off:1,pl:'PLEf40CO_3PXChQh60FYRldUhjCgx26v-j',thumb:'9GTbQimgB3w',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','comedy','romance','classic','drama'],desc:'រឿងភាគហុងកុងបុរាណនិយាយខ្មែរ៖ អ្នកម្នាងពីរនាក់ប្រជែងគ្នាក្នុងវាំង កំប្លែង + ស្នេហា។ ភាគ 1 ដល់ 25 ចប់ ពី Channel ផ្លូវការ TVB Cambodia (របស់ TVB Anywhere) និយាយខ្មែរស្របច្បាប់។'},
+{id:'s-tvb-themis',t:'ទេពធីតាយុត្តិធម៌ Themis',y:'និយាយខ្មែរ',d:'ភាគ 1–25 ចប់ · និយាយខ្មែរ',eps:25,off:1,pl:'PLdHoX7ddAXuM',thumb:'QZyaAwh_0NA',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','drama'],desc:'រឿងភាគហុងកុងនិយាយខ្មែរ៖ ចៅក្រមស្រីល្បី ទៅធ្វើការនៅតុលាការក្មេងៗ ជួយកែប្រែជីវិតពួកគេ។ ភាគ 1 ដល់ 25 ចប់ ពី Channel ផ្លូវការ TVB Cambodia (របស់ TVB Anywhere) និយាយខ្មែរស្របច្បាប់។'},
+{id:'s-tvb-dead-ringer',t:'ស្រមោលពិឃាតក្រោយក្ដីឧក្រិដ្ឋកម្ម Dead Ringer',y:'និយាយខ្មែរ',d:'ភាគ 1–24 ចប់ · និយាយខ្មែរ',eps:24,off:1,pl:'PLQGCaFj_w4G-mmM9qv1QBJmIfSNvWUSue',thumb:'a_uV84oaerE',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','action','drama'],desc:'រឿងភាគហុងកុងនិយាយខ្មែរ វាយប្រយុទ្ធ + ស៊ើបអង្កេត៖ បងប្អូនភ្លោះស្រីម្នាក់ត្រូវគេសម្លាប់ ម្នាក់ទៀតបន្លំខ្លួនស្វែងរកការពិត។ ភាគ 1 ដល់ 24 ចប់ ពី Channel ផ្លូវការ TVB Cambodia (របស់ TVB Anywhere) និយាយខ្មែរស្របច្បាប់។'},
+{id:'XLgICNLi4JQ',t:'The Boxer From Shantung 馬永貞',y:1972,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណ Shaw Brothers៖ អ្នកប្រដាល់វ័យក្មេងឡើងពីសូន្យក្លាយជាមេធំនៅសៀងហៃ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'sB2l9Y6EOQU',t:'The Eight Diagram Pole Fighter 五郎八卦棍',y:1983,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណល្បីបំផុតមួយ៖ ព្រះសង្ឃប្រើដំបងប្រាំបីទិស សងសឹកឲ្យគ្រួសារ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'zN-KzsYLai4',t:'The Golden Knight 金衣大俠',y:1969,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','romance'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណ៖ វីរបុរសដាវមាសការពារយុត្តិធម៌។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'r-Z8TJA5agc',t:'The Anonymous Heroes 無名英雄',y:1971,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណ៖ បងប្អូនបីនាក់រួមគ្នាលួចកំណប់ពីមន្ត្រីអាក្រក់ជួយប្រជាជន។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'uzaeA6lSoNA',t:'Duel of Fists 拳擊',y:1971,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តចិនប្រដាល់បុរាណ៖ អ្នកប្រដាល់ចិនទៅប្រកួតនៅថៃ ស្វែងរកប្អូនប្រុសដែលបាត់។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'mYTh-_kfY2A',t:'The Flying Dagger 飛刀手',y:1968,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','romance'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណ៖ អ្នកបោះកាំបិតហោះ ការពារគ្រួសារពីចោរ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'PwqVl-93MiI',t:'Have Sword, Will Travel 保鏢',y:1969,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តចិនក្បាច់គុនបុរាណ៖ ក្រុមការពារកំណប់ ត្រូវចោរល្បីវាយប្រយុទ្ធតាមផ្លូវ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'iF6iuUTHUto',t:'Bastard Swordsman 天蠶變',y:1983,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','fantasy'],desc:'ភាពយន្តចិនក្បាច់គុនអភិនីហារបុរាណ៖ ក្មេងបម្រើរៀនក្បាច់ដង្កូវនាងក្លាយជាវីរបុរស។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'WhWc3b3KhnY',t:'Spring',y:2019,d:'8 នាទី',src:'Blender Studio · Creative Commons',c:['anim','fantasy','drama'],desc:'គំនូរជីវចល៖ ក្មេងស្រី និងឆ្កែ ប្រើតន្ត្រីដាស់ព្រលឹងព្រៃឲ្យរដូវផ្ការីកមកវិញ។ Blender Open Movie, Creative Commons។'},
+{id:'mN0zPOpADL4',t:'Agent 327: Operation Barbershop',y:2017,d:'4 នាទី',src:'Blender Studio · Creative Commons',c:['anim','comedy','action'],desc:'គំនូរជីវចលកំប្លែង + វាយប្រយុទ្ធ៖ ចារកម្មចូលហាងកាត់សក់ ជួបសត្រូវចាស់។ Blender Open Movie, Creative Commons។'},
+{id:'Y-rmzh0PI3c',t:'Cosmos Laundromat',y:2015,d:'12 នាទី',src:'Blender Studio · Creative Commons',c:['anim','fantasy','scifi','drama'],desc:'គំនូរជីវចល៖ បុរសម្នាក់ជួបអ្នកលក់ចម្លែកដែលឲ្យគាត់រស់នៅជីវិតផ្សេងៗ។ Blender Open Movie, Creative Commons។'},
+{id:'TLkA0RELQ1g',t:'Elephants Dream',y:2006,d:'11 នាទី',src:'Blender Studio · Creative Commons',c:['anim','scifi','fantasy'],desc:'គំនូរជីវចលបើកចំហដំបូងគេលើលោក៖ ដំណើរចូលក្នុងម៉ាស៊ីនយក្សគ្មានទីបញ្ចប់។ Blender Open Movie, Creative Commons។'},
+{id:'PVGeM40dABA',t:'Coffee Run',y:2020,d:'3 នាទី',src:'Blender Studio · Creative Commons',c:['anim','comedy','romance'],desc:'គំនូរជីវចលកំប្លែងខ្លី៖ នាងរត់ទៅទិញកាហ្វេ អតីតកាលស្នេហារត់តាម។ Blender Open Movie, Creative Commons។'},
+{id:'UXqq0ZvbOnk',t:'CHARGE',y:2022,d:'4 នាទី',src:'Blender Studio · Creative Commons',c:['anim','action','scifi'],desc:'គំនូរជីវចលវាយប្រយុទ្ធ៖ មនុស្សយន្តចាស់ និងឆ្កែរបស់គាត់ ត្រូវការថាមពលរស់។ Blender Open Movie, Creative Commons។'},
+{id:'u9lj-c29dxI',t:'WING IT!',y:2023,d:'4 នាទី',src:'Blender Studio · Creative Commons',c:['anim','comedy'],desc:'គំនូរជីវចលកំប្លែង៖ ឆ្កែឃ្លានចង់ចាប់បក្សី តែបក្សីឆ្លាតជាង។ Blender Open Movie, Creative Commons។'},
+{id:'SkVqJ1SGeL0',t:'Caminandes 3: Llamigos',y:2016,d:'3 នាទី',src:'Blender Studio · Creative Commons',c:['anim','comedy'],desc:'គំនូរជីវចលកំប្លែង៖ សត្វឡាម៉ា និងភេនឃ្វីនតូច ដណ្តើមផ្លែឈើគ្នា។ Blender Open Movie, Creative Commons។'},
+{id:'lrsvUK19X_U',t:'The General',y:1926,d:'1 ម៉ោង 18 នាទី',src:'Public Domain',c:['hollywood','comedy','action','classic'],desc:'កំប្លែងបុរាណល្បីបំផុត Buster Keaton៖ គាត់ដេញតាមរថភ្លើងដែលសត្រូវលួច និងគូស្នេហ៍របស់គាត់។ ភាពយន្តពេញ Public Domain។'},
+{id:'M3mYnke7YYA',t:'Safety Last!',y:1923,d:'ភាពយន្តពេញ',src:'Harold Lloyd Entertainment Official',c:['hollywood','comedy','classic','romance'],desc:'កំប្លែងបុរាណល្បី Harold Lloyd៖ ឡើងអគារខ្ពស់ ព្យួរលើនាឡិកា។ ភាពយន្តពេញពី Channel ផ្លូវការ Harold Lloyd Entertainment។'},
+{id:'UrkRJr0aUhw',t:'Sherlock Jr.',y:1924,d:'45 នាទី',src:'Public Domain',c:['hollywood','comedy','classic','romance'],desc:'កំប្លែងបុរាណ Buster Keaton៖ អ្នកចាក់ភាពយន្តដេកលក់ ចូលទៅក្នុងរឿងស៊ើបអង្កេត។ ភាពយន្តពេញ Public Domain។'},
+{id:'Gb05YZtJ3FE',t:'Steamboat Bill, Jr.',y:1928,d:'1 ម៉ោង 10 នាទី',src:'Public Domain',c:['hollywood','comedy','classic','drama'],desc:'កំប្លែងបុរាណ Buster Keaton៖ កូនប្រុសម្ចាស់ទូក ជួបព្យុះធំបំផ្លាញទីក្រុង។ ភាពយន្តពេញ Public Domain។'},
+/* Added 2026-12-20 round2 (Oun): Hong Kong / Bruce Lee / old martial arts / Khmer-dub licensed only. Bruce Lee full films have no legal free official YouTube upload found (Golden Harvest rights, rent/buy or AVOD elsewhere) - not pirated. Mr Vampire Khmer dub likewise no licensed source found. */
+{id:'s-tvb-lives-omission',t:'ប៉ូលិសសម្ងាត់ Lives of Omission',y:'និយាយខ្មែរ',d:'ភាគ 1–30 ចប់ · និយាយខ្មែរ',eps:30,off:1,pl:'PLQGCaFj_w4G-0a3ClTE8gnKOuga2f_pXZ',thumb:'Qu_leOFPEbI',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','action','drama'],desc:'រឿងភាគហុងកុងនិយាយខ្មែរ ប៉ូលិសសម្ងាត់៖ មន្ត្រីសម្ងាត់ជ្រៀតចូលក្រុមចោរ ក្លាយជាមិត្តនឹងមេក្រុម។ ភាគ 1 ដល់ 30 ចប់ ពី Channel ផ្លូវការ TVB Cambodia និយាយខ្មែរស្របច្បាប់។'},
+{id:'s-tvb-destiny',t:'ឥទ្ធិពលគម្ពីរជោគជតា A Change of Destiny',y:'និយាយខ្មែរ',d:'ភាគ 1–20 ចប់ · និយាយខ្មែរ',eps:20,off:1,pl:'PLEf40CO_3PXCgMFjFOHMBO97D6JJdnR_7',thumb:'ahIsU64WzYU',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','comedy','romance','classic','fantasy','drama'],desc:'រឿងភាគហុងកុងបុរាណនិយាយខ្មែរ៖ អ្នកទាយជោគជតា និងគម្ពីរអាថ៌កំបាំង កំប្លែង + ស្នេហា។ ភាគ 1 ដល់ 20 ចប់ ពី Channel ផ្លូវការ TVB Cambodia និយាយខ្មែរស្របច្បាប់។'},
+{id:'s-tvb-war-beauty',t:'សង្គ្រាមសម្រស់ក្នុងរាជវាំង War and Beauty',y:'និយាយខ្មែរ',d:'ភាគ 1–30 ចប់ · និយាយខ្មែរ',eps:30,off:1,pl:'PLEf40CO_3PXA1VyE6ZDnr3hR9kkE2yCes',src:'TVB Cambodia Official (TVB Anywhere) · និយាយខ្មែរ',c:['series','khmerdub','chinese','romance','classic','drama'],desc:'រឿងភាគហុងកុងបុរាណនិយាយខ្មែរល្បី៖ អ្នកម្នាងប្រជែងគ្នាក្នុងវាំង ដណ្តើមបេះដូងស្តេច។ ភាគ 1 ដល់ 30 ចប់ ពី Channel ផ្លូវការ TVB Cambodia និយាយខ្មែរស្របច្បាប់។'},
+{id:'Ff3agqAJcho',t:'The Condemned 死囚',y:1976,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណ Shaw Brothers៖ អ្នកទោសពីរនាក់រត់គេច ស្វែងរកយុត្តិធម៌។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'v7xxXxXUnqM',t:'The Lady Hermit 鍾馗娘子',y:1969,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','romance'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណ៖ វីរនារីដាវល្បី ត្រឡប់មកសងសឹក និងបង្រៀនសិស្សស្រី។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'EUxU-yN9FUs',t:'Heaven and Hell 第三類打鬥',y:1978,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','fantasy','horror'],desc:'ភាពយន្តហុងកុងក្បាច់គុនអភិនីហារបុរាណ៖ បុណ្យសួគ៌ មនុស្ស និងនរក វាយប្រយុទ្ធគ្នា។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'9CWufgcknrc',t:'Friends 朋友',y:1974,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណ៖ មិត្តពីរនាក់ខុសវណ្ណៈ រួមគ្នាតស៊ូ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
+{id:'rmsxtVmCZDk',t:'Come Drink With Me 大醉俠',y:1966,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','romance'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណល្បីបំផុតមួយ៖ វីរនារីដាវ និងអ្នកស្រវឹងអាថ៌កំបាំង ជួយសង្គ្រោះមន្ត្រី។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'}
+];
+let mvList=null,mvIdx=0,mvPlayer=null,mvSocial={},mvEp=0,mvCmtId=null,mvTapT=0,mvObs=null,mvYtReady=false;
+window.onYouTubeIframeAPIReady=()=>{mvYtReady=true;if($('mvFeed').classList.contains('on'))mvPlay(mvIdx)};
+function mvThumb(m){const v=m.thumb||m.vid||(/^[A-Za-z0-9_-]{11}$/.test(m.id)?m.id:'');return v?'https://i.ytimg.com/vi/'+v+'/hqdefault.jpg':''}
+async function mvOpen(){
+ $('mvFeed').classList.add('on');
+ if(!mvList){
+  let own=[];try{const r=await api('/api/movchat/movies?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token),null,'GET');if(r&&r.ok)own=r.movies||[]}catch(e){}
+  mvList=own.concat(MV_OLD);
+  try{const s=await api('/api/movchat/movie-social?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token),null,'GET');if(s&&s.ok)mvSocial=s.social||{}}catch(e){}
+  $('mvScroll').innerHTML=mvList.map((m,i)=>{
+   const soc=mvSocial[m.id]||{likes:0,liked:false,comments:[]};
+   return '<section class="mvSlide" data-i="'+i+'" style="background:#000 url('+mvThumb(m)+') center/cover no-repeat">'
+   +'<div id="mvPlayer'+i+'"></div><div class="mvTap" data-mvtap="'+i+'"></div>'
+   +'<div class="mvPlayIc" id="mvPlayIc'+i+'">'+ic('video',76,'#fff')+'</div>'
+   +'<div class="mvInfo"><b>'+esc(m.t)+'</b><small>'+esc(m.d||'')+(m.eps?' · ភាគ <span id="mvEp'+i+'">1</span>/'+m.eps:'')+' · '+esc(m.src||'')+'</small><div style="font-size:13px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(m.desc||'')+'</div></div>'
+   +'<div class="mvRail">'
+   +'<button data-mvlike="'+i+'" class="'+(soc.liked?'liked':'')+'" aria-label="Like">'+ic('heart',27,'currentColor')+'</button><span id="mvLikeN'+i+'">'+(soc.likes||0)+'</span>'
+   +'<button data-mvcmt="'+i+'" aria-label="Comment">'+ic('chat',26,'#fff')+'</button><span id="mvCmtN'+i+'">'+((soc.comments||[]).length)+'</span>'
+   +'<button data-mvshare="'+i+'" aria-label="Share">'+ic('share',26,'#fff')+'</button><span>Share</span>'
+   +'</div></section>'}).join('');
+  mvBind();
+ }
+ if(!window.YT){const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
+ else if(mvYtReady)mvPlay(mvIdx);
+}
+function mvBind(){
+ const sc=$('mvScroll');
+ mvObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.65){const i=+e.target.dataset.i;if(i!==mvIdx||!mvPlayer)mvPlay(i)}})},{root:sc,threshold:[.65]});
+ document.querySelectorAll('.mvSlide').forEach(s=>mvObs.observe(s));
+ document.querySelectorAll('[data-mvtap]').forEach(el=>el.onclick=ev=>{
+  const now=Date.now();
+  if(now-mvTapT<320){mvTapT=0;mvHeartPop(el,ev);mvLike(+el.dataset.mvtap,true)}
+  else{mvTapT=now;setTimeout(()=>{if(mvTapT&&Date.now()-mvTapT>=300){mvTapT=0;mvToggle()}},330)}
+ });
+ document.querySelectorAll('[data-mvlike]').forEach(b=>b.onclick=()=>mvLike(+b.dataset.mvlike,false));
+ document.querySelectorAll('[data-mvcmt]').forEach(b=>b.onclick=()=>mvComments(+b.dataset.mvcmt));
+ document.querySelectorAll('[data-mvshare]').forEach(b=>b.onclick=()=>mvShare(+b.dataset.mvshare));
+}
+function mvPlay(i){
+ if(!mvYtReady||!mvList||!mvList[i])return;
+ mvIdx=i;mvEp=0;const m=mvList[i];
+ if(mvPlayer){try{mvPlayer.destroy()}catch(e){}mvPlayer=null}
+ document.querySelectorAll('.mvSlide iframe').forEach(f=>f.remove());
+ const host=$('mvPlayer'+i);if(!host)return;
+ const vars={autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0};
+ if(m.pl){vars.listType='playlist';vars.list=m.pl}
+ mvPlayer=new YT.Player(host,{width:'100%',height:'100%',videoId:m.vid||(/^[A-Za-z0-9_-]{11}$/.test(m.id)?m.id:m.thumb)||undefined,playerVars:vars,events:{
+  onReady:e=>{try{e.target.playVideo()}catch(_){}},
+  onStateChange:e=>{
+   const icEl=$('mvPlayIc'+mvIdx);
+   if(e.data===YT.PlayerState.PLAYING&&icEl)icEl.classList.remove('show');
+   if(e.data===YT.PlayerState.PAUSED&&icEl)icEl.classList.add('show');
+   if(e.data===YT.PlayerState.ENDED){
+    const cur=mvList[mvIdx];
+    let epIdx=0;try{epIdx=mvPlayer.getPlaylistIndex()}catch(_){}
+    if(cur.pl&&cur.eps&&epIdx>=0&&epIdx<cur.eps-1){try{mvPlayer.nextVideo()}catch(_){}}
+    else mvNext();
+   }
+   try{const pi=mvPlayer.getPlaylistIndex();const epEl=$('mvEp'+mvIdx);if(epEl&&pi>=0)epEl.textContent=pi+1}catch(_){}
+  },
+  onError:()=>setTimeout(mvNext,1200)
+ }});
+}
+function mvNext(){
+ const n=mvIdx+1;
+ if(n>=mvList.length){toast('ចប់រឿងទាំងអស់ហើយ 🎬');return}
+ const el=document.querySelector('.mvSlide[data-i="'+n+'"]');
+ if(el)el.scrollIntoView({behavior:'smooth'});
+}
+function mvToggle(){
+ if(!mvPlayer)return;
+ try{const st=mvPlayer.getPlayerState();if(st===YT.PlayerState.PLAYING)mvPlayer.pauseVideo();else mvPlayer.playVideo()}catch(e){}
+}
+function mvHeartPop(el,ev){
+ const r=el.getBoundingClientRect();const h=document.createElement('div');h.className='mvHeart';
+ h.innerHTML=ic('heart',110,'#ff2e63');h.style.left=(ev.clientX-r.left)+'px';h.style.top=(ev.clientY-r.top)+'px';
+ el.parentElement.appendChild(h);requestAnimationFrame(()=>h.classList.add('pop'));
+ setTimeout(()=>h.remove(),700);
+}
+async function mvLike(i,fromDouble){
+ const m=mvList[i];const soc=mvSocial[m.id]||(mvSocial[m.id]={likes:0,liked:false,comments:[]});
+ if(fromDouble&&soc.liked)return;
+ soc.liked=!soc.liked;soc.likes=Math.max(0,(soc.likes||0)+(soc.liked?1:-1));
+ const btn=document.querySelector('[data-mvlike="'+i+'"]');if(btn)btn.classList.toggle('liked',soc.liked);
+ const n=$('mvLikeN'+i);if(n)n.textContent=soc.likes;
+ try{const r=await api('/api/movchat/movie-social',{id:auth.id,token:auth.token,action:'like',movieId:m.id});
+  if(r&&r.ok&&r.social){mvSocial[m.id]=r.social;const nn=$('mvLikeN'+i);if(nn)nn.textContent=r.social.likes;
+   const bb=document.querySelector('[data-mvlike="'+i+'"]');if(bb)bb.classList.toggle('liked',!!r.social.liked)}}catch(e){}
+}
+async function mvShare(i){
+ const m=mvList[i];const url='https://movai-78r6.onrender.com/movchat-app.html?movie='+encodeURIComponent(m.id);
+ try{if(navigator.share){await navigator.share({title:m.t,text:'🎬 '+m.t+' — MovChat Movie',url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url);toast('បានចម្លង Link រឿង ✓')}catch(e){toast(url)}
+}
+function mvComments(i){
+ const m=mvList[i];mvCmtId=m.id;const soc=mvSocial[m.id]||{comments:[]};
+ $('mvCmtList').innerHTML=(soc.comments||[]).length?soc.comments.map(c=>'<div class="mvCmtRow"><b>'+esc(c.name)+'</b> <span style="color:#999;font-size:12px">'+esc(fmtTime(c.at))+'</span><div>'+esc(c.text)+'</div></div>').join(''):'<div style="text-align:center;color:#999;padding:26px">មិនទាន់មានខមិនទេ សរសេរមុនគេ 💬</div>';
+ $('mvCmt').classList.add('on');setTimeout(()=>$('mvCmtIn').focus(),250);
+}
+async function mvSendComment(){
+ const text=$('mvCmtIn').value.trim();if(!text||!mvCmtId)return;
+ $('mvCmtIn').value='';
+ try{const r=await api('/api/movchat/movie-social',{id:auth.id,token:auth.token,action:'comment',movieId:mvCmtId,text});
+  if(r&&r.ok&&r.social){mvSocial[mvCmtId]=r.social;
+   const i=mvList.findIndex(m=>m.id===mvCmtId);const n=$('mvCmtN'+i);if(n)n.textContent=(r.social.comments||[]).length;
+   mvComments(i)}else toast((r&&r.error)||'ផ្ញើខមិនមិនបានទេ')}catch(e){toast('ភ្ជាប់ Server មិនបានទេ')}
+}
+function mvCloseFeed(){
+ $('mvFeed').classList.remove('on');$('mvCmt').classList.remove('on');
+ if(mvPlayer){try{mvPlayer.destroy()}catch(e){}mvPlayer=null}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const mb=$('moviesBtn');if(mb)mb.onclick=ev=>{ev.preventDefault();mvOpen()};
+ $('mvClose').onclick=mvCloseFeed;
+ $('mvCmtX').onclick=()=>$('mvCmt').classList.remove('on');
+ $('mvCmtSend').onclick=mvSendComment;
+ $('mvCmtIn').addEventListener('keydown',e=>{if(e.key==='Enter')mvSendComment()});
+});
+
 </script>
 </body>
 </html>
