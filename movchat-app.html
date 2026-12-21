@@ -55,6 +55,7 @@ svg{display:block}
 .vf-card{width:100%;max-width:520px;background:#fff;border:2px solid var(--line);border-radius:28px;padding:24px 20px;box-shadow:0 18px 44px rgba(76,29,149,.12);text-align:center}
 .vf-id{display:inline-block;background:#eef0fb;color:#5b21b6;font-weight:900;border-radius:99px;padding:8px 16px;margin:8px 0 4px;font-size:16px}
 .vf-status{color:var(--mut);line-height:1.65;font-size:15px;margin:10px 2px}
+.vf-count{display:inline-block;min-width:168px;background:#fff1f2;color:#be123c;border:2px solid #fecdd3;border-radius:999px;padding:8px 16px;font-weight:900;font-size:16px;margin:8px 0 2px}
 .vf-wait{display:flex;justify-content:center;margin:16px 0 4px}
 .vf-wait span{width:46px;height:46px;border-radius:50%;border:5px solid #e9e4fb;border-top-color:#7c3aed;animation:vfspin .9s linear infinite}
 @keyframes vfspin{to{transform:rotate(360deg)}}
@@ -243,9 +244,10 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
       <button class="vf-bell" id="vfBell" type="button" aria-label="Verification code bell"><span id="vfBellIc"></span><span class="reddot"></span></button>
     </div>
     <div class="vf-card">
-      <h1 style="margin:2px 0 4px;font-size:24px">រង់ចាំ Admin ផ្ទៀងផ្ទាត់ 🔔</h1>
+      <h1 style="margin:2px 0 4px;font-size:24px">កូដផ្ទៀងផ្ទាត់ស្វ័យប្រវត្តិ 🔔</h1>
       <div class="vf-id" id="vfId">MC-······</div>
-      <p class="vf-status" id="vfStatus">សំណើរបស់អ្នក <b>Pending</b> ហើយ។ Admin នឹងឃើញកណ្តឹង ហើយចុច <b>Send Verification Code</b> — កូដ 6 ខ្ទង់នឹងមកដល់កណ្តឹងខាងលើនេះ (ចំណុចក្រហម)។ មិនត្រូវការ SMS ទេ។</p>
+      <p class="vf-status" id="vfStatus">សំណើរបស់អ្នក <b>Pending</b> ហើយ។ ប្រព័ន្ធនឹងផ្ញើកូដ 6 ខ្ទង់មកកណ្តឹងខាងស្ដាំដោយស្វ័យប្រវត្តិក្នុង <b>5–10 វិនាទី</b> មិនត្រូវការ Admin ចុច ឬ SMS ទេ។</p>
+      <div class="vf-count" id="vfCountdown">កំពុងរង់ចាំកូដ…</div>
       <div class="vf-wait" id="vfWait"><span></span></div>
       <div class="codeboxes" id="vfBoxes" style="margin-top:14px">
         <input class="vfDigit" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 1" autocomplete="one-time-code">
@@ -304,8 +306,9 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
 <div id="vfModal"><div class="vf-modalcard">
   <div id="vfModalBell" style="display:flex;justify-content:center"></div>
   <h2 style="margin:10px 0 2px">កូដផ្ទៀងផ្ទាត់របស់អ្នក</h2>
-  <p style="color:var(--mut);margin:4px 0;line-height:1.55">Admin ផ្ញើកូដមកហើយ។ ចុច <b>Copy</b> រួច Paste ចូលប្រអប់កូដទាំង 6 — វានឹងផ្ទៀងផ្ទាត់ខ្លួនឯងភ្លាម។</p>
+  <p style="color:var(--mut);margin:4px 0;line-height:1.55">ប្រព័ន្ធផ្ញើកូដស្វ័យប្រវត្តិមកហើយ។ ចុច <b>Copy</b> រួច Paste ចូលប្រអប់កូដទាំង 6 — វានឹងផ្ទៀងផ្ទាត់ខ្លួនឯងភ្លាម។</p>
   <div class="vf-code" id="vfModalCode">······</div>
+  <div class="vf-count" id="vfModalCount">កូដផុតកំណត់ក្នុង 60 វិនាទី</div>
   <button class="bigbtn" id="vfCopyBtn" type="button">Copy កូដ</button>
   <button class="vflink" id="vfModalClose" type="button">បិទ</button>
 </div></div>
@@ -755,7 +758,7 @@ $('authBtn').onclick=async()=>{
    if(!gender){$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
    const add=new URLSearchParams(location.search).get('add')||'';
    r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add});
-   if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name});$('authBtn').disabled=false;vfShow();return}
+   if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();return}
   }else r=await api('/api/movchat/login',{name,password,deviceId});
   if(r&&r.ok&&r.id&&r.token){saveAuth({id:r.id,token:r.token});startApp()}
   else authError((r&&r.error)||'ចូលមិនបានទេ សូមសាកម្ដងទៀត');
@@ -830,12 +833,12 @@ $('micBtn').onclick=async()=>{
    6 boxes (auto-split) -> 6th box = auto-verify -> loading 5-10s
    -> green check -> dashboard. WS push + REST poll fallback. */
 let vf=null; try{vf=JSON.parse(localStorage.getItem('movchat-verify')||'null')}catch(e){}
-let vfCode='',vfPollT=null,vfWs=null,vfBusy=false;
+let vfCode='',vfPollT=null,vfWs=null,vfBusy=false,vfCountT=null,vfAutoAt=0,vfCodeExpiresAt=0,vfServerOffset=0,vfState='Pending';
 function vfSave(v){vf=v;try{localStorage.setItem('movchat-verify',JSON.stringify(v))}catch(e){}}
-function vfClear(){vf=null;vfCode='';try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
+function vfClear(){vf=null;vfCode='';vfAutoAt=0;vfCodeExpiresAt=0;try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);clearInterval(vfCountT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
 $('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfModalBell').innerHTML=ic('bell',44,'#7c3aed');
 function vfBellSync(has){$('vfBell').classList.toggle('has',!!has);$('authBell').classList.toggle('has',!!has)}
-$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('ចុះឈ្មោះសិន Admin នឹងផ្ញើកូដមកកណ្តឹងនេះ 🔔')};
+$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('ចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
 $('vfOk').innerHTML=ic('check',52,'#fff');
 const vfDigits=[...document.querySelectorAll('.vfDigit')];
 function vfCodeVal(){return vfDigits.map(i=>i.value).join('')}
@@ -854,11 +857,27 @@ vfDigits.forEach((inp,idx)=>{
   if(t){e.preventDefault();vfFill(t)}});
 });
 function vfErr(m){const e=$('vfErr');e.textContent=m||'';e.classList.toggle('show',!!m)}
+function vfNow(){return Date.now()+vfServerOffset}
+function vfTick(){
+ const el=$('vfCountdown');if(!el)return;
+ if(vfState==='CodeSent'&&vfCodeExpiresAt){
+  const left=Math.max(0,Math.ceil((vfCodeExpiresAt-vfNow())/1000));
+  el.textContent='កូដផុតកំណត់ក្នុង '+left+' វិនាទី';
+  const m=$('vfModalCount');if(m)m.textContent=el.textContent;
+  if(left<=0&&vfCode){vfCode='';vfBellSync(false);$('vfModal').classList.remove('on');vfFill('');vfPoll()}
+ }else if(vfAutoAt){
+  const left=Math.max(0,Math.ceil((vfAutoAt-vfNow())/1000));
+  el.textContent=left>0?('កូដថ្មីមកក្នុង '+left+' វិនាទី'):'កំពុងផ្ញើកូដ…';
+  if(left<=0)vfPoll();
+ }else el.textContent='កំពុងរង់ចាំកូដ…';
+}
 function vfShow(){
  if(!vf)return;
  $('auth').style.display='none';$('shell').classList.remove('on');$('verifySec').style.display='flex';
  $('vfId').textContent=(vf.name?vf.name+' · ':'')+(vf.code||'');
- vfErr('');vfPoll();clearInterval(vfPollT);vfPollT=setInterval(vfPoll,2500);vfConnectWs();
+ if(vf.autoSendAt)vfAutoAt=vf.autoSendAt;
+ vfErr('');vfTick();clearInterval(vfCountT);vfCountT=setInterval(vfTick,250);
+ vfPoll();clearInterval(vfPollT);vfPollT=setInterval(vfPoll,1000);vfConnectWs();
 }
 function vfConnectWs(){
  try{if(vfWs)vfWs.close()}catch(e){}
@@ -873,13 +892,23 @@ async function vfPoll(){
  try{
   const r=await api('/api/movchat/verify/status',{requestId:vf.requestId,secret:vf.secret});
   if(!r||!r.ok)return;
+  if(r.serverNow)vfServerOffset=r.serverNow-Date.now();
+  const idChanged=!!(r.code&&vf.code&&r.code!==vf.code);
+  if(r.code)vf.code=r.code;
+  if(r.name)vf.name=r.name;
+  if(r.generation)vf.generation=r.generation;
+  vf.autoSendAt=r.autoSendAt||0;vfSave(vf);
+  $('vfId').textContent=(vf.name?vf.name+' · ':'')+(vf.code||'');
+  vfState=r.status;vfAutoAt=r.autoSendAt||0;vfCodeExpiresAt=r.codeExpiresAt||0;
   if(r.status==='CodeSent'&&r.verifyCode){
    const isNew=vfCode!==r.verifyCode;vfCode=r.verifyCode;
    vfBellSync(true);$('vfWait').style.display='none';
-   $('vfStatus').innerHTML='Admin ផ្ញើកូដមកហើយ 🔔 ចុចកណ្តឹងខាងលើដើម្បីមើលកូដ រួច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6។';
+   $('vfStatus').innerHTML='កូដមកដល់កណ្តឹងខាងស្ដាំហើយ 🔔 ចុចកណ្តឹងដើម្បីមើលកូដ រួច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6។ កូដមានសុពលភាព <b>60 វិនាទី</b>។';
    if(isNew){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on');try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
   }else if(r.status==='Pending'){
+   if(vfCode||idChanged){vfFill('');$('vfModal').classList.remove('on')}
    vfCode='';vfBellSync(false);$('vfWait').style.display='flex';
+   $('vfStatus').innerHTML=(idChanged?'កូដចាស់ផុតកំណត់ហើយ <b>ID ថ្មី</b> ត្រូវបានបង្កើត។ ':'សំណើរបស់អ្នក <b>Pending</b> ហើយ។ ')+'ប្រព័ន្ធនឹងផ្ញើកូដ 6 ខ្ទង់មកកណ្តឹងខាងស្ដាំដោយស្វ័យប្រវត្តិក្នុង <b>5–10 វិនាទី</b> មិនត្រូវការ Admin ចុច ឬ SMS ទេ។';
   }else if(r.status==='Expired'||r.status==='Rejected'){
    vfClear();$('verifySec').style.display='none';$('auth').style.display='flex';
    authError(r.status==='Rejected'?'Admin បដិសេធសំណើនេះ សូមចុះឈ្មោះម្ដងទៀត':'សំណើផុតកំណត់ហើយ សូមចុះឈ្មោះម្ដងទៀត');
@@ -887,11 +916,12 @@ async function vfPoll(){
    vfClear();$('verifySec').style.display='none';$('auth').style.display='flex';
    toast('គណនីផ្ទៀងផ្ទាត់ហើយ ✓ សូម Sign In');
   }
+  vfTick();
  }catch(e){/* offline: poll again */}
 }
 $('vfBell').onclick=()=>{
  if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}
- else{toast('Admin មិនទាន់ផ្ញើកូដទេ សូមរង់ចាំ 🔔');vfPoll()}
+ else{toast('កូដកំពុងផ្ញើស្វ័យប្រវត្តិ សូមរង់ចាំ 🔔');vfPoll()}
 };
 $('vfModalClose').onclick=()=>$('vfModal').classList.remove('on');
 $('vfCopyBtn').onclick=async()=>{

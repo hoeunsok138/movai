@@ -69,7 +69,7 @@ nav.tabs button svg{width:17px;height:17px}nav.tabs button.on{background:linear-
 </div></section>
 
 <section class="sec" id="sec-verify"><div class="card"><h2>សំណើចុះឈ្មោះ · Verify</h2>
-<p class="desc">User ចុះឈ្មោះហើយរង់ចាំ Pending។ ចុច <b>Send Verification Code</b> កូដ ៦ ខ្ទង់ទៅកណ្តឹងក្នុង App របស់ User គេ Copy/Paste ផ្ទៀងខ្លួនឯងចូល App។</p>
+<p class="desc">User ចុះឈ្មោះហើយ ប្រព័ន្ធ API ផ្ញើកូដ ៦ ខ្ទង់ទៅកណ្តឹងក្នុង App របស់ User <b>ដោយស្វ័យប្រវត្តិក្នុង 5–10 វិនាទី</b> Admin មិនត្រូវចុចផ្ញើទេ។ កូដមានសុពលភាព <b>60 វិនាទី</b> ផុតកំណត់នឹងបង្កើត ID និងកូដថ្មីស្វ័យប្រវត្តិ។</p>
 <div id="verifyList"></div><div class="empty hidden" id="verifyEmpty">មិនមានសំណើរង់ចាំទេ</div></div></section>
 
 <section class="sec" id="sec-users"><div class="card"><h2>អ្នកប្រើ · Users</h2>
@@ -140,16 +140,13 @@ function renderVerify(list,count){
  document.getElementById("verifyEmpty").classList.toggle("hidden",list.length>0);
  var el=document.getElementById("verifyList");
  el.innerHTML=list.map(function(r){var sent=r.status==="CodeSent";
+  var timing=sent?("<br>ផ្ញើកូដស្វ័យប្រវត្តិនៅ "+esc(fmt(r.codeSentAt))+" · ផុតកំណត់ "+esc(fmt(r.codeExpiresAt))):("<br>កូដនឹងផ្ញើស្វ័យប្រវត្តិនៅ "+esc(fmt(r.autoSendAt)));
   return '<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(r.name)+' <span style="color:#f0abfc">('+esc(r.code)+')</span></b>'+
-  '<span class="badge '+(sent?"ok":"")+'">'+(sent?"ផ្ញើកូដហើយ":"Pending · រង់ចាំ")+"</span></div>"+
+  '<span class="badge '+(sent?"ok":"")+'">'+(sent?"ផ្ញើកូដស្វ័យប្រវត្តិហើយ":"Pending · រង់ចាំ Auto")+"</span></div>"+
   '<div class="meta">User ID: '+esc(r.user_id)+"<br>"+esc(r.gender||"")+" · អាយុ "+esc(r.age||"—")+" · "+esc(r.country||"")+
-  "<br>សុំនៅ "+esc(fmt(r.created_at))+(sent?"<br>ផ្ញើកូដនៅ "+esc(fmt(r.codeSentAt)):"")+"</div>"+
-  '<div class="actions"><button class="btn btn-primary" data-send="'+esc(r.request_id)+'" type="button">Send Verification Code'+(sent?" (ផ្ញើម្តងទៀត)":"")+"</button>"+
+  "<br>សុំនៅ "+esc(fmt(r.created_at))+timing+"</div>"+
+  '<div class="actions"><span class="badge ok">Auto API · 5–10s · កូដ 60s</span>'+
   '<button class="btn btn-reject" data-reject="'+esc(r.request_id)+'" type="button">Reject</button></div></div>'}).join("");
- el.querySelectorAll("[data-send]").forEach(function(b){b.onclick=function(){b.disabled=true;b.textContent="កំពុងផ្ញើកូដ...";
-  api("/api/movchat/admin/verify-send",{method:"POST",body:{requestId:b.getAttribute("data-send")}})
-  .then(function(){setOk("ផ្ញើកូដ ៦ ខ្ទង់ទៅកណ្តឹងរបស់ User ហើយ");setErr("");return loadVerify()})
-  .catch(function(e){setErr(e.message);b.disabled=false;b.textContent="Send Verification Code"})}});
  el.querySelectorAll("[data-reject]").forEach(function(b){b.onclick=function(){if(!confirm("បដិសេធសំណើនេះមែនទេ?"))return;
   api("/api/movchat/admin/verify-reject",{method:"POST",body:{requestId:b.getAttribute("data-reject")}})
   .then(function(){setOk("Reject ហើយ");return loadVerify()}).catch(function(e){setErr(e.message)})}});
