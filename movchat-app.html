@@ -738,7 +738,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-ringtone-1-oun-song';
+const APP_VER='2026-12-21-people-no-flicker';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -793,12 +793,12 @@ function rowHTML(r){
  +'<span class="rmeta"><span class="rname">'+esc(r.name)+(r.group?' <small style="color:var(--violet)">GROUP</small>':'')+'</span><div class="rsub">'+(r.m?esc(preview(r.m)):r.sub)+'</div></span>'
  +'<span class="rtime">'+(r.m?esc(fmtTime(r.m.at)):'')+(r.un?'<br><span class="unread">'+r.un+'</span>':'')+'</span></button>';
 }
-let profileDirty=false,openSetId=null;let privState={phoneVisibility:'private',locationVisibility:'public'};
+let profileDirty=false,openSetId=null,lastListSig='',lastBellSig='';let privState={phoneVisibility:'private',locationVisibility:'public'};
 function render(force){
  if(!S)return;
  document.body.dataset.tab=tab;
  const req=(S.requestsIn||[]).length;
- $('bellBtn').innerHTML=ic('bell',24,'#5b21b6')+(req?'<span class="badge">'+req+'</span>':'');
+ const bellSig=String(req);if(bellSig!==lastBellSig){lastBellSig=bellSig;$('bellBtn').innerHTML=ic('bell',24,'#5b21b6')+(req?'<span class="badge">'+req+'</span>':'')}
  const q=$('q').value.trim().toLowerCase();let h='';
  if(tab==='chats'){
   const rows=convRows();
@@ -807,7 +807,7 @@ function render(force){
   const reqIn=S.requestsIn||[];
   if(reqIn.length){h+='<div class="sect">Friend requests</div>'+reqIn.map(u=>personRow(u,'accept')).join('')}
   const people=(S.users||[]).filter(u=>!q||u.name.toLowerCase().includes(q)||String(u.code||'').toLowerCase().includes(q))
-    .sort((a,b)=>(b.online-a.online)||a.name.localeCompare(b.name));
+    .sort((a,b)=>a.name.localeCompare(b.name));
   h+='<div class="sect">People · '+people.length+'</div>'+(people.length?people.map(u=>personRow(u)).join(''):'<div class="empty">រកមិនឃើញទេ · Nobody found</div>');
  }else{
   const me=S.me;privState={phoneVisibility:me.phoneVisibility==='public'?'public':'private',locationVisibility:me.locationVisibility==='private'?'private':'public'};
@@ -881,7 +881,9 @@ function render(force){
    +'<button class="row" id="logoutBtn"><span class="rmeta"><span class="rname" style="color:#e11d48">Log out</span></span></button>';
  }
  if(tab==='settings'&&!force&&$('profileForm'))return; /* poll never rebuilds Profile: rebuilding destroyed the focused phone/location input and the keyboard jumped out */
- $('list').innerHTML=h;
+ /* Flicker fix (Oun video 2026-12-21): poll every 2.5s rebuilt the whole People/Chats list even when nothing changed, so rows/avatars flashed and jumped. Skip rebuild when HTML identical; keep scroll when it truly changes. */
+ const sig=tab+'|'+h;if(!force&&tab!=='settings'&&sig===lastListSig)return;lastListSig=sig;
+ const listEl=$('list'),keepScroll=listEl.scrollTop;listEl.innerHTML=h;if(keepScroll)listEl.scrollTop=keepScroll;
  if(tab==='settings'&&openSetId&&$(openSetId)){$(openSetId).classList.add('open');const rb=document.querySelector('[data-setgo="'+openSetId+'"]');if(rb)rb.classList.add('open')}
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
  const r1p=$('ring1Play');if(r1p)r1p.onclick=()=>ringPreview(r1p); const r1r=$('ring1Row');if(r1r)r1r.onclick=()=>ringPreview($('ring1Play'));
