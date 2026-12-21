@@ -563,6 +563,17 @@ nav .plus{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,2
 @keyframes mcSpark{0%{opacity:0;transform:translate(0,0) scale(.5)}25%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.25)}}
 @keyframes mcSplashOut{to{opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#mcSplash .sp-flower{animation-duration:.7s}#mcSplash .sp-name{animation-delay:.45s}#mcSplash{animation-delay:1.35s}}
+/* No long-press Copy/selection (Oun 2026-12-22 00:44): holding a finger on
+   the app must never pop the iOS Copy/selection callout again. Text
+   selection + touch callout are OFF everywhere in the app; only real
+   typing fields keep selection so he can still edit/paste what he types.
+   In-app long-press menus (photo/voice Save/Delete, chat background)
+   still work — they are the app's own menu, not the Copy popup. */
+html,body{-webkit-touch-callout:none}
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,video{-webkit-user-drag:none}
+.profilebox .code{-webkit-user-select:none;user-select:none}
 </style>
 <script>try{if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){var fh=Math.max(screen.height,innerHeight);document.documentElement.style.setProperty('--full-h',fh+'px')}}catch(e){}</script>
 </head>
@@ -711,6 +722,15 @@ nav .plus{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,2
 const API="https://movai-proxy-wasr.onrender.com";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* No long-press Copy (Oun 2026-12-22 00:44): kill the native context menu /
+   text selection / image drag everywhere except typing fields. App
+   long-press menus still receive their events (only the native popup and
+   selection are prevented). */
+const mcEditableEl=t=>!!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'));
+document.addEventListener('contextmenu',e=>{if(!mcEditableEl(e.target))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(!mcEditableEl(e.target))e.preventDefault()});
+document.addEventListener('dragstart',e=>{if(!mcEditableEl(e.target))e.preventDefault()});
+document.addEventListener('selectionchange',()=>{try{const sel=getSelection();if(!sel||sel.isCollapsed)return;const n=sel.anchorNode;const el=n&&(n.nodeType===1?n:n.parentElement);if(!mcEditableEl(el))sel.removeAllRanges()}catch(e){}});
 /* ===== SVG ALL: every icon / logo / avatar / background is hand-written SVG ===== */
 const P={
 chat:'<path d="M4 5a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor"/><circle cx="12.5" cy="10" r="1.4" fill="currentColor"/><circle cx="16.5" cy="10" r="1.4" fill="currentColor"/>',
@@ -987,7 +1007,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-push-fix-reenable';
+const APP_VER='2026-12-22-no-longpress-copy-mic-cam-lock';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1788,6 +1808,7 @@ $('micBtn').onclick=async()=>{
  if(rec&&rec.state==='recording'){rec.stop();return}
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  try{permSave({mic:'granted',micCamLocked:true,askedAt:Date.now()})}catch(e){}
   chunks=[];const mimePick=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
   rec=mimePick?new MediaRecorder(stream,{mimeType:mimePick}):new MediaRecorder(stream);recStart=Date.now();
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -2102,9 +2123,11 @@ function makePC(){
  return pc;
 }
 async function getCallStream(kind){
- return navigator.mediaDevices.getUserMedia({
+ const stream=await navigator.mediaDevices.getUserMedia({
   audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000},
   video:kind==='video'?{facingMode:'user',width:{ideal:1280,max:1280},height:{ideal:720,max:720},frameRate:{ideal:30,max:30}}:false});
+ try{permSave(Object.assign({mic:'granted',micCamLocked:true,askedAt:Date.now()},kind==='video'?{camera:'granted'}:{}))}catch(e){}
+ return stream;
 }
 /* Clear voice, smooth video: Opus-friendly bitrate caps, no slow/stutter */
 function tuneCallSenders(pc){
@@ -2307,11 +2330,18 @@ async function permQuery(name){
 }
 async function permStates(){
  const saved=permSaved();
+ /* Allow once, then LOCK (Oun 2026-12-22 00:44): he taps Allow for
+    Mic/Camera/Video call one time only and it must never ask again.
+    iOS cannot report mic/camera state (permissions.query unsupported),
+    so the old code read 'prompt' forever and re-showed the card every
+    open. Once asked (or already asked before this update: deniedSeenAt),
+    the saved result is locked and trusted. */
+ const locked=!!(saved.micCamLocked||saved.askedAt||saved.deniedSeenAt||saved.completedAt);
  const bell=!pushSupported()?'unsupported':Notification.permission;
- let mic=await permQuery('microphone'); if(!mic)mic=saved.mic==='granted'?'granted':'prompt';
- let cam=await permQuery('camera'); if(!cam)cam=saved.camera==='granted'?'granted':'prompt';
+ let mic=await permQuery('microphone'); if(!mic)mic=saved.mic==='granted'?'granted':(locked?'denied':'prompt');
+ let cam=await permQuery('camera'); if(!cam)cam=saved.camera==='granted'?'granted':(locked?'denied':'prompt');
  if(mic==='granted'||cam==='granted')permSave({mic:mic==='granted'?'granted':saved.mic,camera:cam==='granted'?'granted':saved.camera});
- return {bell,mic,cam};
+ return {bell,mic,cam,locked};
 }
 function permPaint(st){
  const paint=(id,v)=>{const el=$(id);if(!el)return;
@@ -2322,6 +2352,10 @@ function permPaint(st){
 let permGateShown=false;
 async function permGateMaybe(){
  if(permGateShown)return;
+ const saved0=permSaved();
+ /* Tapped Allow once -> locked forever: never show this card again.
+    Notifications keep their own small bar / Settings route. */
+ if(saved0.micCamLocked||saved0.askedAt||saved0.deniedSeenAt||saved0.completedAt)return;
  const st=await permStates();permPaint(st);
  const need=[st.bell,st.mic,st.cam].filter(v=>v!=='granted');
  if(!need.length){permSave({completedAt:Date.now()});return}
@@ -2343,13 +2377,14 @@ async function permAskMedia(){
   try{const a=await navigator.mediaDevices.getUserMedia({audio});mic='granted';a.getTracks().forEach(t=>t.stop())}catch(e2){}
   try{const v=await navigator.mediaDevices.getUserMedia({video});cam='granted';v.getTracks().forEach(t=>t.stop())}catch(e3){}
  }
- permSave({mic,camera:cam});
+ permSave({mic,camera:cam,micCamLocked:true,askedAt:Date.now()});
  return {mic,cam};
 }
 document.querySelectorAll('[data-permic]').forEach(el=>{el.innerHTML=ic(el.dataset.permic,22,'#7c3aed')});
-$('permLater').onclick=()=>{permSave({laterAt:Date.now()});$('permGate').classList.remove('on')};
+$('permLater').onclick=()=>{permSave({laterAt:Date.now(),micCamLocked:true,askedAt:Date.now()});$('permGate').classList.remove('on')}; /* Later also locks the card away (Oun: do not ask again); Mic/Camera still ask once from the phone itself when he records/calls */
 $('permAllow').onclick=async()=>{
- const btn=$('permAllow');btn.disabled=true;btn.textContent='កំពុងសុំអនុញ្ញាត…';
+ const btn=$('permAllow');if(btn.disabled)return;btn.disabled=true;btn.textContent='កំពុងសុំអនុញ្ញាត…';
+ permSave({askedAt:Date.now(),micCamLocked:true}); /* one tap, locked at once */
  try{
   /* 1) Notifications first, subscription saved on this device even
         before sign-in; bound to the account right after sign-in. */
@@ -2362,11 +2397,13 @@ $('permAllow').onclick=async()=>{
   const need=[st.bell,st.mic,st.cam].filter(v=>v!=='granted');
   if(!need.length){permSave({completedAt:Date.now()});$('permGate').classList.remove('on');
    toast('អនុញ្ញាតទាំងអស់ហើយ ✓ ទូរស័ព្ទនេះចាំជាប់ ទោះ Log out ក៏មិនដាច់ទេ 🔔');pushStateUI();return}
-  permSave({deniedSeenAt:Date.now()});
-  btn.textContent='បន្ត · Continue';btn.disabled=false;
-  btn.onclick=()=>$('permGate').classList.remove('on');
+  permSave({deniedSeenAt:Date.now(),micCamLocked:true});
+  /* Show the locked result briefly, then close by itself — no second
+     Continue tap, and this card never comes back. */
+  setTimeout(()=>$('permGate').classList.remove('on'),1100);
   toast(st.bell==='unsupported'?'iPhone៖ បើក MovChat ពី Icon នៅ Home Screen ទើបដំណឹងលោតបាន 📱':'បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications / Microphone / Camera');
- }catch(e){btn.disabled=false;btn.textContent='អនុញ្ញាតទាំងអស់ · Allow all'}
+  pushStateUI();return;
+ }catch(e){permSave({micCamLocked:true,askedAt:Date.now()});$('permGate').classList.remove('on');toast('បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Microphone / Camera')}
 };
 window.permGateMaybe=permGateMaybe;
 let pushFixShown=false;
