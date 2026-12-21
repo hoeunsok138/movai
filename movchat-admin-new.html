@@ -1,7 +1,7 @@
 <!doctype html><html lang="km"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#12071f"/><title>MovChat Admin ថ្មី</title>
-<link rel="manifest" href="manifest-movchat-admin-new.json"/>
+<link rel="manifest" href="manifest-movchat-admin-new.json"/><script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--line:#ffffff22;--card:#ffffff10;--dim:#cfc4e8;--red:#fb7185;--green:#4ade80}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:radial-gradient(900px 500px at 85% -10%,#db277766,transparent),radial-gradient(800px 500px at -10% 10%,#7c3aed66,transparent),#12071f;min-height:100dvh}
@@ -48,6 +48,20 @@ nav.tabs button svg{width:17px;height:17px}nav.tabs button.on{background:linear-
 <input class="input" id="keyInput" type="password" autocomplete="current-password" placeholder="Admin Key…"/>
 <div class="alert alert-error" id="loginError"></div>
 <button class="btn btn-primary" id="loginBtn" type="button">ចូល Admin</button>
+<div style="margin:18px 0 6px;color:var(--dim);font-size:14px">គ្មាន Key ទេ? បង្កើត Key ថ្មីឲ្យខ្លួនឯង</div>
+<p style="margin:0 0 10px">ចូល Google ជា Gmail Admin របស់ Oun សិន រួចប្រព័ន្ធបង្កើត Key ថ្មីលើទូរស័ព្ទនេះ។ Key បង្ហាញតែលើទូរស័ព្ទ Oun ទេ មិនផ្ញើទៅណាផ្សេងទេ។</p>
+<div id="gisBtn" style="display:flex;justify-content:center;min-height:44px"></div>
+<div id="newKeyBox" class="hidden" style="margin-top:14px;text-align:left">
+<label style="font-size:14px;color:var(--dim)">Admin Key ថ្មីរបស់ Oun — Copy រក្សាទុកឲ្យល្អ</label>
+<input class="input" id="newKeyInput" type="text" autocomplete="off" spellcheck="false"/>
+<div class="actions" style="justify-content:center">
+<button class="btn" id="genKeyBtn" type="button">បង្កើត Key ផ្សេង</button>
+<button class="btn" id="copyKeyBtn" type="button">Copy Key</button>
+</div>
+<button class="btn btn-primary" id="saveKeyBtn" type="button" style="margin-top:10px">រក្សាទុក Key ថ្មី និងចូល Admin</button>
+<p style="font-size:13px">ពេលរក្សាទុក Key ចាស់ឈប់ប្រើភ្លាម Key ថ្មីនេះប្រើចូល Admin ទាំងអស់។</p>
+</div>
+<div class="alert alert-ok" id="keyOk"></div>
 <p><a class="btn" href="movchat-app.html">បើក MovChat App</a></p>
 </div>
 
@@ -272,6 +286,65 @@ document.getElementById("logoutBtn").onclick=function(){
  document.getElementById("appView").classList.add("hidden");
  document.getElementById("loginView").classList.remove("hidden");
 };
+
+// ---- Create a NEW Admin Key (owner Google sign-in -> server reset) ----
+// The new key is generated on this device only and shown only here;
+// it is sent once to the server reset endpoint over HTTPS and stored
+// on this phone for login. It is never sent anywhere else.
+var GIS_CLIENT_ID="280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com";
+var gSession="";
+function genAdminKey(){
+ var cs="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",out="MC-",buf=new Uint32Array(16);
+ (window.crypto||{}).getRandomValues?crypto.getRandomValues(buf):buf.forEach(function(_,i){buf[i]=Math.floor(Math.random()*4294967296)});
+ for(var i=0;i<16;i++){if(i&&i%4===0)out+="-";out+=cs[buf[i]%cs.length]}
+ return out;
+}
+function keyStatus(m,ok){var e=document.getElementById(ok?"keyOk":"loginError");e.textContent=m||"";if(m&&ok)document.getElementById("loginError").textContent=""}
+function onGis(resp){
+ var tok=resp&&resp.credential;
+ if(!tok){keyStatus("Google sign-in មិនបានទេ សូមសាកម្ដងទៀត");return}
+ keyStatus("កំពុងផ្ទៀង Gmail Admin…",1);
+ fetch(API+"/api/admin/key/verify-google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:tok})})
+ .then(function(r){return r.json()})
+ .then(function(d){
+  if(!d||!d.ok||!d.session)throw new Error((d&&d.error)||"Gmail នេះមិនមែន Gmail Admin ទេ");
+  gSession=d.session;
+  document.getElementById("newKeyBox").classList.remove("hidden");
+  document.getElementById("newKeyInput").value=genAdminKey();
+  keyStatus("បានបង្កើត Key ថ្មីឲ្យ Oun ហើយ ✓ Copy រក្សាទុក រួចចុច «រក្សាទុក Key ថ្មី និងចូល Admin»",1);
+ }).catch(function(e){keyStatus(e.message)});
+}
+function initGis(){
+ var box=document.getElementById("gisBtn");if(!box)return;
+ if(!window.google||!google.accounts||!google.accounts.id){setTimeout(initGis,500);return}
+ try{google.accounts.id.initialize({client_id:GIS_CLIENT_ID,callback:onGis});
+ google.accounts.id.renderButton(box,{theme:"outline",size:"large",text:"signin_with",width:280});}
+ catch(e){keyStatus("បើក Google sign-in មិនបាន៖ "+e.message)}
+}
+document.getElementById("genKeyBtn").onclick=function(){document.getElementById("newKeyInput").value=genAdminKey();keyStatus("បានបង្កើត Key ផ្សេងហើយ ✓",1)};
+document.getElementById("copyKeyBtn").onclick=function(){
+ var v=document.getElementById("newKeyInput").value.trim();if(!v)return;
+ var done=function(){keyStatus("Copy Key ហើយ ✓",1)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done).catch(function(){});
+ else{var i=document.getElementById("newKeyInput");i.select();try{document.execCommand("copy");done()}catch(e){}}
+};
+document.getElementById("saveKeyBtn").onclick=function(){
+ var v=document.getElementById("newKeyInput").value.trim();
+ if(!gSession){keyStatus("សូមចូល Google ជា Gmail Admin សិន");return}
+ if(v.length<8||v.length>64){keyStatus("Key ត្រូវមាន 8–64 តួអក្សរ");return}
+ var b=this;b.disabled=true;b.textContent="កំពុងរក្សាទុក Key ថ្មី…";
+ fetch(API+"/api/admin/key/reset",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+gSession},body:JSON.stringify({newKey:v})})
+ .then(function(r){return r.json()})
+ .then(function(d){
+  if(!d||!d.ok)throw new Error((d&&d.error)||"រក្សាទុក Key មិនបានទេ");
+  try{localStorage.setItem("movchat_admin_key",v)}catch(e){}
+  document.getElementById("keyInput").value=v;
+  keyStatus("Key ថ្មីប្រើបានហើយ ✓ កំពុងចូល Admin…",1);
+  enterApp();
+ }).catch(function(e){keyStatus(e.message)})
+ .then(function(){b.disabled=false;b.textContent="រក្សាទុក Key ថ្មី និងចូល Admin"});
+};
+initGis();
 if(k())enterApp();else document.getElementById("loginView").classList.remove("hidden");
 setInterval(function(){if(k()&&!document.getElementById("appView").classList.contains("hidden"))loadVerify()},5000);
 })();
