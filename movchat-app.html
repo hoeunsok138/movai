@@ -1119,7 +1119,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-verify-request-admin-button';
+const APP_VER='2026-12-22-permission-allow-once-lock-forever';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2546,8 +2546,31 @@ if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('messa
    phone Settings. Mic/Camera tracks are stopped immediately after the
    grant: nothing records or previews; they open only for voice/call. */
 const PERM_KEY='movchat-permissions-v1';
-function permSaved(){try{return JSON.parse(localStorage.getItem(PERM_KEY)||'{}')}catch(e){return{}}}
-function permSave(patch){const v=Object.assign(permSaved(),patch,{deviceId});try{localStorage.setItem(PERM_KEY,JSON.stringify(v))}catch(e){}return v}
+/* Allow-once lock saved in THREE stores (Oun 2026-12-22 02:38: card came
+   back, bell already Allowed, Mic/Camera waiting Allow again). Root cause:
+   the lock lived only in localStorage, which iOS can evict / which is a
+   different jar after delete+re-add Home Screen icon, so the card thought
+   he never tapped. Now: localStorage + 10-year cookie + IndexedDB, merged
+   and restored before the card may show — tap Allow all once, saved, locked
+   forever on this phone, across close/reopen and Log out. */
+function permFromCookie(){try{const m=document.cookie.match(/(?:^|;\s*)movchat-permissions=([^;]+)/);if(m)return JSON.parse(decodeURIComponent(m[1]))}catch(e){}return null}
+function permSaved(){let a={},b={};try{a=JSON.parse(localStorage.getItem(PERM_KEY)||'{}')}catch(e){}b=permFromCookie()||{};return Object.assign({},b,a)}
+function permIdb(op,val){return new Promise(res=>{try{const rq=indexedDB.open('movchat-perm-db',1);
+ rq.onupgradeneeded=()=>{try{rq.result.createObjectStore('kv')}catch(e){}};
+ rq.onerror=()=>res(null);
+ rq.onsuccess=()=>{try{const db=rq.result;const tx=db.transaction('kv',op==='get'?'readonly':'readwrite');const st=tx.objectStore('kv');
+  const r=op==='get'?st.get('perm'):st.put(val,'perm');
+  r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null);
+  tx.oncomplete=()=>{try{db.close()}catch(e){}}}catch(e){res(null)}};
+}catch(e){res(null)}})}
+function permSave(patch){const v=Object.assign(permSaved(),patch,{deviceId});
+ try{localStorage.setItem(PERM_KEY,JSON.stringify(v))}catch(e){}
+ try{document.cookie='movchat-permissions='+encodeURIComponent(JSON.stringify(v))+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}
+ permIdb('put',v);
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ return v}
+async function permRestore(){try{const idb=await permIdb('get');if(idb&&(idb.micCamLocked||idb.askedAt||idb.deniedSeenAt||idb.completedAt)){permSave(idb);return permSaved()}}catch(e){}return permSaved()}
+function permLocked(v){return!!(v&&(v.micCamLocked||v.askedAt||v.deniedSeenAt||v.completedAt))}
 async function permQuery(name){
  try{if(navigator.permissions&&navigator.permissions.query){const r=await navigator.permissions.query({name});return r.state}}catch(e){}
  return null;
@@ -2576,10 +2599,15 @@ function permPaint(st){
 let permGateShown=false;
 async function permGateMaybe(){
  if(permGateShown)return;
- const saved0=permSaved();
+ const saved0=await permRestore();
  /* Tapped Allow once -> locked forever: never show this card again.
     Notifications keep their own small bar / Settings route. */
- if(saved0.micCamLocked||saved0.askedAt||saved0.deniedSeenAt||saved0.completedAt)return;
+ if(permLocked(saved0))return;
+ /* Bell already Allowed on this phone (his 02:37 screenshot: bell green,
+    Mic/Camera waiting) proves he already tapped Allow all here and only
+    the saved lock was lost — re-lock at once, never show the card again.
+    Mic/Camera still ask once from the phone itself when he records/calls. */
+ if(pushSupported()&&Notification.permission==='granted'){permSave({micCamLocked:true,askedAt:Date.now()});return}
  const st=await permStates();permPaint(st);
  const need=[st.bell,st.mic,st.cam].filter(v=>v!=='granted');
  if(!need.length){permSave({completedAt:Date.now()});return}
