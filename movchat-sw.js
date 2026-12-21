@@ -33,7 +33,13 @@ self.addEventListener('push', (e) => {
       answerUrl: baseUrl + sep + 'call=answer',
       declineUrl: baseUrl + sep + 'call=decline' }
   };
-  e.waitUntil(self.registration.showNotification(title, opts));
+  e.waitUntil((async () => {
+    await self.registration.showNotification(title, opts);
+    /* Call banner on Home/Lock screen lives 1:35, then closes itself. */
+    if (isCall) setTimeout(async () => {
+      try { (await self.registration.getNotifications({ tag: opts.tag })).forEach((n) => n.close()); } catch (err) {}
+    }, 95000);
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
