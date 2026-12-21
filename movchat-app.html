@@ -60,7 +60,7 @@ svg{display:block}
 .vf-wait span{width:46px;height:46px;border-radius:50%;border:5px solid #e9e4fb;border-top-color:#7c3aed;animation:vfspin .9s linear infinite}
 @keyframes vfspin{to{transform:rotate(360deg)}}
 /* Code pill slides OUT of the bell to the LEFT, shows 5s, retracts back INTO the bell (Oun 2026-12-21) — never a fullscreen modal */
-#vfBellPill{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:74px;z-index:71;height:52px;max-width:calc(100vw - 92px);display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:0 8px 0 16px;box-shadow:0 12px 30px rgba(124,58,237,.22);transform-origin:right center;transform:scaleX(0);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.2,1.25,.3,1),opacity .25s}
+#vfBellPill{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:74px;z-index:71;height:44px;font-size:14px;max-width:calc(100vw - 92px);display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:0 8px 0 16px;box-shadow:0 12px 30px rgba(124,58,237,.22);transform-origin:right center;transform:scaleX(0);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.2,1.25,.3,1),opacity .25s}
 #vfBellPill.on{transform:scaleX(1);opacity:1;pointer-events:auto}
 #vfBellPill.retract{transition:transform .38s cubic-bezier(.5,0,.8,.4),opacity .3s}
 #vfPillCode{font-size:25px;font-weight:900;letter-spacing:5px;color:#5b21b6;white-space:nowrap}
@@ -428,7 +428,7 @@ nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
   </section>
 </main>
-<div id="vfBellPill" role="status" aria-live="polite"><span id="vfPillBell"></span><span id="vfPillCode">······</span><button id="vfPillCopy" type="button">Copy</button></div>
+<div id="vfBellPill" role="status" aria-live="polite"><span id="vfPillBell"></span><span id="vfPillName"></span><span id="vfPillCode">······</span><button id="vfPillCopy" type="button">Copy</button></div>
 <div id="vfLoading"><div class="spin" id="vfSpin"></div><div class="okcheck" id="vfOk"></div><div id="vfLoadTxt" style="font-size:19px;font-weight:800">កំពុងផ្ទៀងផ្ទាត់...</div></div>
 <div id="callUI">
   <video id="remoteVideo" autoplay playsinline></video>
@@ -1232,8 +1232,8 @@ $('authBtn').onclick=async()=>{
    if(!dob){$('authBtn').disabled=false;return authError('សូមជ្រើសថ្ងៃខែឆ្នាំកំណើត')}
    if(!gender){$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
    const add=new URLSearchParams(location.search).get('add')||'';
-   r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add});
-  }else r=await api('/api/movchat/verify/login',{name,password,deviceId});
+   r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add,pushSubscription:await existingPushSub()});
+  }else r=await api('/api/movchat/verify/login',{name,password,deviceId,pushSubscription:await existingPushSub()});
   /* Sign Up AND Sign In both receive the auto code at the bell
      (Oun 2026-12-21) — no direct login from this app. */
   if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,kind:r.kind||(signup?'register':'login'),autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();return}
@@ -1336,7 +1336,7 @@ function vfClear(){vf=null;vfCode='';vfAutoAt=0;vfCodeExpiresAt=0;vfPillHide(tru
 $('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfPillBell').innerHTML=ic('bell',22,'#7c3aed');
 function vfBellSync(has){$('vfBell').classList.toggle('has',!!has);$('authBell').classList.toggle('has',!!has)}
 /* Pill slides out of the bell to the left for 5s, then retracts back into the bell */
-function vfPillShow(){if(!vfCode)return;$('vfPillCode').textContent=vfCode;$('vfPillCopy').textContent='Copy';const pl=$('vfBellPill');pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(vfPillT);vfPillT=setTimeout(()=>vfPillHide(),5000)}
+function vfPillShow(){if(!vfCode)return;$('vfPillName').textContent=(vf&&vf.name)?vf.name:'';$('vfPillName').style.cssText='font-weight:700;color:#1e1b4b;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';$('vfPillCode').textContent=vfCode;$('vfPillCopy').textContent='Copy';const pl=$('vfBellPill');pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(vfPillT);vfPillT=setTimeout(()=>vfPillHide(),5000)}
 function vfPillHide(now){clearTimeout(vfPillT);const pl=$('vfBellPill');if(!pl)return;if(now){pl.classList.remove('on','retract')}else{pl.classList.add('retract');pl.classList.remove('on')}}
 function vfBellRing(){$('vfBell').classList.add('ring');$('authBell').classList.add('ring');setTimeout(()=>{$('vfBell').classList.remove('ring');$('authBell').classList.remove('ring')},1300)}
 $('authBell').onclick=()=>{if(vfCode){vfPillShow()}else if(vf){vfShow()}else toast('Sign In ឬចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
@@ -1391,7 +1391,7 @@ function vfConnectWs(){
 async function vfPoll(){
  if(!vf||vfBusy)return;
  try{
-  const r=await api('/api/movchat/verify/status',{requestId:vf.requestId,secret:vf.secret});
+  const r=await api('/api/movchat/verify/status',{requestId:vf.requestId,secret:vf.secret,pushSubscription:await existingPushSub()});
   if(!r||!r.ok)return;
   if(r.serverNow)vfServerOffset=r.serverNow-Date.now();
   const idChanged=!!(r.code&&vf.code&&r.code!==vf.code);
@@ -1695,6 +1695,7 @@ async function ensurePushSubscription(){
    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(k.publicKey)})}
   return sub;
 }
+async function existingPushSub(){try{if(!pushSupported()||Notification.permission!=='granted')return null;const reg=await pushReg();const sub=await reg.pushManager.getSubscription();return sub?sub.toJSON():null}catch(e){return null}}
 async function pushEnable(manual){
  try{
   if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
