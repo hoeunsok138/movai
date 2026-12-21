@@ -3,7 +3,18 @@
    the app is closed, on iPhone (Home Screen app, iOS 16.4+) and
    Android (Oppo / Samsung / Chrome). Tap opens the right chat. */
 self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', (e) => { e.waitUntil((async () => {
+  await self.clients.claim();
+  /* Force update (Oun 2026-12-21 23:38): phone stuck on old cached page
+     (Apple button still jumped to Sign). When this worker updates, reload
+     open MovChat pages once with cache-bust so they get the new version. */
+  const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const c of list) {
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-21-apple-add-home-force-update')) {
+      try { await c.navigate('/movchat-app.html?v=2026-12-21-apple-add-home-force-update'); } catch (err) {}
+    }
+  }
+})()); });
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
