@@ -10,8 +10,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-22-permission-allow-once-lock-forever')) {
-      try { await c.navigate('/movchat-app.html?v=2026-12-22-permission-allow-once-lock-forever'); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-22-signin-flower-logo-roll-code60')) {
+      try { await c.navigate('/movchat-app.html?v=2026-12-22-signin-flower-logo-roll-code60'); } catch (err) {}
     }
   }
 })()); });
