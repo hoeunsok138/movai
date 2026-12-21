@@ -738,7 +738,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-ringtone-song';
+const APP_VER='2026-12-21-ringtone-incoming-only';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -1651,10 +1651,12 @@ async function callSig(to,type,data){
 /* Ringtone 1 = Oun's own song (sent 2026-12-21), 40s loop clip hosted
    WITH the website (ringtone-1.txt, base64) so it can never 404 like the
    old server /uploads/ file did after a Render redeploy (that dead file
-   is why incoming calls fell back to beep-beep). Preloaded on app open
-   and primed on the first tap so iPhone/Android allow it to play the
-   moment a call comes in, with no tap needed then. */
-let ringCtx=null,ringT=null,ringAudio=null,ringPrev=null,ringData=null,ringLoadP=null,ringPrimed=false,ringRetryT=null;
+   is why incoming calls fell back to beep-beep). The song data is only
+   FETCHED silently on app open — it is NEVER played on app open or on
+   the first tap. It plays ONLY while an incoming call is ringing on
+   the recipient phone (ringStart guard), or when Oun himself taps
+   Preview in Settings. */
+let ringCtx=null,ringT=null,ringAudio=null,ringPrev=null,ringData=null,ringLoadP=null,ringRetryT=null;
 function ringLoad(){
  if(ringData)return Promise.resolve(ringData);
  if(ringLoadP)return ringLoadP;
@@ -1668,15 +1670,10 @@ function ringEl(){
  if(ringData&&ringAudio.src!==ringData)ringAudio.src=ringData;
  return ringAudio;
 }
-/* First tap anywhere: load + silently prime the SAME audio element so
-   the browser unlocks autoplay for the incoming-call ring later. */
-function ringPrime(){
- ringLoad().then(()=>{if(ringPrimed)return;const a=ringEl();a.muted=true;
-  const pr=a.play();const done=()=>{try{a.pause();a.currentTime=0}catch(e){}a.muted=false;ringPrimed=true};
-  if(pr&&pr.then)pr.then(done).catch(()=>{a.muted=false});else done();
- }).catch(()=>{});
-}
-document.addEventListener('pointerdown',ringPrime,{once:true});
+/* NO prime playback: opening the app / first tap must stay silent.
+   Only fetch the song data in the background so it is ready the moment
+   an incoming call rings. If the browser blocks autoplay at ring time,
+   ringStart retries on the recipient's tap on the banner. */
 setTimeout(()=>{ringLoad().catch(()=>{})},1200);
 function ringBeepStart(){
  try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();
