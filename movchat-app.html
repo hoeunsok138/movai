@@ -224,7 +224,7 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
     <div class="auth-hero" id="authHero"></div>
     <div class="auth-card">
       <h1 id="authTitle">Welcome Back</h1>
-      <p id="authSub">Sign in with your name and password.</p>
+      <p id="authSub">Sign in with your name and password — a code will be sent to the bell 🔔</p>
       <div class="err" id="authErr"></div>
       <div class="pill"><span data-ic="user"></span><input id="aName" placeholder="Name" autocomplete="username"></div>
       <div class="pill"><span data-ic="lock"></span><input id="aPass" type="password" placeholder="Password" autocomplete="current-password"><button type="button" id="eye" aria-label="Show password"></button></div>
@@ -739,7 +739,7 @@ $('eye').onclick=()=>{const p=$('aPass');p.type=p.type==='password'?'text':'pass
 document.querySelectorAll('.genders button').forEach(b=>b.onclick=()=>{gender=b.dataset.g;document.querySelectorAll('.genders button').forEach(x=>x.classList.toggle('on',x===b))});
 $('switchBtn').onclick=()=>{signup=!signup;
  $('authTitle').textContent=signup?'Create Account':'Welcome Back';
- $('authSub').textContent=signup?'Create your MovChat account.':'Sign in with your name and password.';
+ $('authSub').textContent=signup?'Create your MovChat account — a code will be sent to the bell 🔔':'Sign in with your name and password — a code will be sent to the bell 🔔';
  $('signupExtra').style.display=signup?'block':'none';
  $('authBtn').textContent=signup?'Sign Up':'Sign In';
  $('switchTxt').textContent=signup?'Already have an account?':'New to MovChat?';
@@ -758,8 +758,10 @@ $('authBtn').onclick=async()=>{
    if(!gender){$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
    const add=new URLSearchParams(location.search).get('add')||'';
    r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add});
-   if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();return}
-  }else r=await api('/api/movchat/login',{name,password,deviceId});
+  }else r=await api('/api/movchat/verify/login',{name,password,deviceId});
+  /* Sign Up AND Sign In both receive the auto code at the bell
+     (Oun 2026-12-21) — no direct login from this app. */
+  if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,kind:r.kind||(signup?'register':'login'),autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();return}
   if(r&&r.ok&&r.id&&r.token){saveAuth({id:r.id,token:r.token});startApp()}
   else authError((r&&r.error)||'ចូលមិនបានទេ សូមសាកម្ដងទៀត');
  }catch(e){authError('ភ្ជាប់ Server មិនបានទេ សូមពិនិត្យ Internet ហើយសាកម្ដងទៀត')}
@@ -838,7 +840,7 @@ function vfSave(v){vf=v;try{localStorage.setItem('movchat-verify',JSON.stringify
 function vfClear(){vf=null;vfCode='';vfAutoAt=0;vfCodeExpiresAt=0;try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);clearInterval(vfCountT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
 $('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfModalBell').innerHTML=ic('bell',44,'#7c3aed');
 function vfBellSync(has){$('vfBell').classList.toggle('has',!!has);$('authBell').classList.toggle('has',!!has)}
-$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('ចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
+$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('Sign In ឬចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
 $('vfOk').innerHTML=ic('check',52,'#fff');
 const vfDigits=[...document.querySelectorAll('.vfDigit')];
 function vfCodeVal(){return vfDigits.map(i=>i.value).join('')}
@@ -875,6 +877,7 @@ function vfShow(){
  if(!vf)return;
  $('auth').style.display='none';$('shell').classList.remove('on');$('verifySec').style.display='flex';
  $('vfId').textContent=(vf.name?vf.name+' · ':'')+(vf.code||'');
+ $('vfCancel').textContent=vf.kind==='login'?'បោះបង់ · ត្រឡប់ទៅ Sign In':'បោះបង់ · ចុះឈ្មោះម្ដងទៀត';
  if(vf.autoSendAt)vfAutoAt=vf.autoSendAt;
  vfErr('');vfTick();clearInterval(vfCountT);vfCountT=setInterval(vfTick,250);
  vfPoll();clearInterval(vfPollT);vfPollT=setInterval(vfPoll,1000);vfConnectWs();
@@ -894,8 +897,10 @@ async function vfPoll(){
   if(!r||!r.ok)return;
   if(r.serverNow)vfServerOffset=r.serverNow-Date.now();
   const idChanged=!!(r.code&&vf.code&&r.code!==vf.code);
+  const genChanged=!!(r.generation&&vf.generation&&r.generation!==vf.generation);
   if(r.code)vf.code=r.code;
   if(r.name)vf.name=r.name;
+  if(r.kind)vf.kind=r.kind;
   if(r.generation)vf.generation=r.generation;
   vf.autoSendAt=r.autoSendAt||0;vfSave(vf);
   $('vfId').textContent=(vf.name?vf.name+' · ':'')+(vf.code||'');
@@ -906,12 +911,16 @@ async function vfPoll(){
    $('vfStatus').innerHTML='កូដមកដល់កណ្តឹងខាងស្ដាំហើយ 🔔 ចុចកណ្តឹងដើម្បីមើលកូដ រួច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6។ កូដមានសុពលភាព <b>60 វិនាទី</b>។';
    if(isNew){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on');try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
   }else if(r.status==='Pending'){
-   if(vfCode||idChanged){vfFill('');$('vfModal').classList.remove('on')}
+   if(vfCode||idChanged||genChanged){vfFill('');$('vfModal').classList.remove('on')}
    vfCode='';vfBellSync(false);$('vfWait').style.display='flex';
-   $('vfStatus').innerHTML=(idChanged?'កូដចាស់ផុតកំណត់ហើយ <b>ID ថ្មី</b> ត្រូវបានបង្កើត។ ':'សំណើរបស់អ្នក <b>Pending</b> ហើយ។ ')+'ប្រព័ន្ធនឹងផ្ញើកូដ 6 ខ្ទង់មកកណ្តឹងខាងស្ដាំដោយស្វ័យប្រវត្តិក្នុង <b>5–10 វិនាទី</b> មិនត្រូវការ Admin ចុច ឬ SMS ទេ។';
+   $('vfStatus').innerHTML=(vf.kind==='login'
+     ?((genChanged?'កូដចាស់ផុតកំណត់ 60 វិនាទីហើយ <b>កូដថ្មី</b> កំពុងផ្ញើ។ ':'Sign In របស់អ្នក <b>Pending</b> ហើយ។ '))
+     :(idChanged?'កូដចាស់ផុតកំណត់ហើយ <b>ID ថ្មី</b> ត្រូវបានបង្កើត។ ':'សំណើរបស់អ្នក <b>Pending</b> ហើយ។ '))
+     +'ប្រព័ន្ធនឹងផ្ញើកូដ 6 ខ្ទង់មកកណ្តឹងខាងស្ដាំដោយស្វ័យប្រវត្តិក្នុង <b>5–10 វិនាទី</b> មិនត្រូវការ Admin ចុច ឬ SMS ទេ។';
   }else if(r.status==='Expired'||r.status==='Rejected'){
+   const wasLogin=vf&&vf.kind==='login';
    vfClear();$('verifySec').style.display='none';$('auth').style.display='flex';
-   authError(r.status==='Rejected'?'Admin បដិសេធសំណើនេះ សូមចុះឈ្មោះម្ដងទៀត':'សំណើផុតកំណត់ហើយ សូមចុះឈ្មោះម្ដងទៀត');
+   authError(r.status==='Rejected'?('Admin បដិសេធសំណើនេះ សូម '+(wasLogin?'Sign In':'ចុះឈ្មោះ')+'ម្ដងទៀត'):('សំណើផុតកំណត់ហើយ សូម '+(wasLogin?'Sign In':'ចុះឈ្មោះ')+'ម្ដងទៀត'));
   }else if(r.status==='Completed'){
    vfClear();$('verifySec').style.display='none';$('auth').style.display='flex';
    toast('គណនីផ្ទៀងផ្ទាត់ហើយ ✓ សូម Sign In');
