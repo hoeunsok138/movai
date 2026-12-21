@@ -269,7 +269,7 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .cact:active{transform:scale(.93)}
 .devrow{display:flex;gap:11px;align-items:center;text-align:left;padding:11px 2px;border-bottom:1px solid rgba(124,58,237,.12)}.devrow:last-child{border-bottom:0}.devic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(124,58,237,.10);flex:0 0 auto}.devmeta{flex:1;min-width:0}.devname{font-weight:800}.devsub{color:var(--mut);font-size:13px;line-height:1.5}.curtag{background:#dcfce7;color:#15803d;font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px}.revbtn{border:0;border-radius:99px;padding:8px 12px;background:#ffe4ec;color:#be123c;font-weight:800;cursor:pointer}.storow{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(124,58,237,.10);text-align:left}.storow:last-child{border-bottom:0}
 .setrow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.95);border-radius:24px;padding:14px 16px;margin:0 4px 10px;width:calc(100% - 8px);box-shadow:0 10px 26px rgba(99,102,241,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.setrow:active{transform:scale(.99)}.setrow>svg{transform:rotate(180deg);flex:0 0 auto}
+.setrow:active{transform:scale(.99)}.setpanel{display:none}.setpanel.open{display:block;animation:setIn .25s ease}@keyframes setIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}.setrow.open{outline:2px solid rgba(124,58,237,.35)}.setrow.open>svg{transform:rotate(-90deg)}.callhist{display:flex;justify-content:center;margin:8px 0}.callhist .chpill{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.95);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:800;color:var(--ink);box-shadow:0 8px 22px rgba(99,102,241,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.callhist .chpill small{color:var(--mut);font-weight:700}.callhist.missed .chpill{color:#be123c}.setrow>svg{transform:rotate(180deg);flex:0 0 auto}
 .setic{flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 #fff,0 8px 18px rgba(99,102,241,.16)}
 .themegrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:6px 2px 2px}
 .themsw{height:52px;border-radius:50%;border:3px solid transparent;box-shadow:0 10px 22px rgba(99,102,241,.25),inset 0 2px 0 rgba(255,255,255,.65)}
@@ -520,8 +520,8 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?'You: ':'';
  if(m.kind==='image')return pre+'📷 Photo';if(m.kind==='voice')return pre+'🎤 Voice message';
  if(m.kind==='video')return pre+'🎬 Video';if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 Location';
- if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');return pre+(m.text||'')}
-const APP_VER='2026-12-21-settings-data-devices';
+ if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
+const APP_VER='2026-12-21-settings-accordion-call-history';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -576,7 +576,7 @@ function rowHTML(r){
  +'<span class="rmeta"><span class="rname">'+esc(r.name)+(r.group?' <small style="color:var(--violet)">GROUP</small>':'')+'</span><div class="rsub">'+(r.m?esc(preview(r.m)):r.sub)+'</div></span>'
  +'<span class="rtime">'+(r.m?esc(fmtTime(r.m.at)):'')+(r.un?'<br><span class="unread">'+r.un+'</span>':'')+'</span></button>';
 }
-let profileDirty=false;let privState={phoneVisibility:'private',locationVisibility:'public'};
+let profileDirty=false,openSetId=null;let privState={phoneVisibility:'private',locationVisibility:'public'};
 function render(force){
  if(!S)return;
  document.body.dataset.tab=tab;
@@ -596,7 +596,7 @@ function render(force){
   const me=S.me;privState={phoneVisibility:me.phoneVisibility==='public'?'public':'private',locationVisibility:me.locationVisibility==='private'?'private':'public'};
   const field=(label,inner)=>'<div class="pfield"><label>'+label+'</label>'+inner+'</div>';
   const priv=(key,val,lab)=>'<div class="privrow"><span class="privlab">'+lab+'</span><span class="privseg" data-priv="'+key+'"><button type="button" data-v="private" class="'+(val==='public'?'':'on')+'">Private</button><button type="button" data-v="public" class="'+(val==='public'?'on':'')+'">Public</button></span></div>';
-  h='<div class="profilebox" id="profileForm">'
+  h='<div class="profilebox setpanel" id="profileForm">'
    +'<div class="pavatar">'+avatarHTML(me,118)+'<button class="pcam" id="photoBtn" type="button" aria-label="Upload profile photo">'+ic('camera',15,'#fff')+'</button></div>'
    +'<input type="file" id="photoIn" accept="image/*" hidden>'
    +'<div class="pstatus" id="photoStatus">ជ្រើស Avatar 3D ឬចុចកាមេរ៉ាតូច Upload រូបខ្លួនឯង</div>'
@@ -606,13 +606,16 @@ function render(force){
    +'<div class="coderow"><button class="sharecircle" id="shareBtn" type="button" aria-label="Share link">'+ic('share',22,'#7c3aed')+'</button><span class="code" id="myCode">'+esc(me.code||'')+'</span><button class="copyid" id="copyIdBtn" aria-label="Copy ID">'+ic('copy',17,'#fff')+'Copy ID</button><button class="qrbtn" id="qrBtn" aria-label="QR Code">'+ic('qr',18,'#7c3aed')+'QR Code</button></div>'
    +'<div style="color:var(--mut);margin-top:9px">'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+(me.level?' · Lv.'+me.level:'')+'</div></div>'
    +'<div class="sect" style="text-align:left">Settings · ការកំណត់</div>'
-   +'<button class="setrow" data-setgo="editCard"><span class="setic">'+ic('user',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Profile</span><div class="rsub">កែឈ្មោះ Bio ទូរស័ព្ទ Gmail ទីតាំង</div></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="profileForm"><span class="setic">'+ic('user',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Profile</span><div class="rsub">រូប Avatar 3D · Share · Copy ID · QR</div></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="editCard"><span class="setic">'+ic('edit',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Edit Profile · កែ Profile</span><div class="rsub">កែឈ្មោះ Bio ទូរស័ព្ទ Gmail ទីតាំង</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="bgCard"><span class="setic">'+ic('img',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Chat Background</span><div class="rsub">ផ្ទៃក្រោយឆាត 8 ស្តាយ · Upload រូប · Blur</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="themeCard"><span class="setic">'+ic('smile',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Appearance · ពណ៌</span><div class="rsub">ដូរពណ៌កម្មវិធី</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="securityCard"><span class="setic">'+ic('shield',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Security · សុវត្ថិភាព</span><div class="rsub">ដូរ Password · Private / Public</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="dataCard"><span class="setic">'+ic('db',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Data &amp; Storage · ទិន្នន័យ</span><div class="rsub">ឯកសារ រូប សំឡេង ដែលបានផ្ញើ/មើល · សម្អាត Cache</div></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="pushCard"><span class="setic">'+ic('bell',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Notifications · ដំណឹង</span><div class="rsub">បើកដំណឹងដល់ទូរស័ព្ទ</div></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="vipCard"><span class="setic">'+ic('crown',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">VIP · $0.25</span><div class="rsub">ទិញ VIP</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="devicesCard"><span class="setic">'+ic('device',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Devices · ឧបករណ៍</span><div class="rsub">ឆែកមើលអ្នកណា Login គណនីយើង</div></span>'+ic('back',20,'#6b7390')+'</button>'
-   +'<div class="pcard" id="editCard"><h3>'+ic('edit',21,'#7c3aed')+'កែ Profile · Edit Profile</h3>'
+   +'<div class="pcard setpanel" id="editCard"><h3>'+ic('edit',21,'#7c3aed')+'កែ Profile · Edit Profile</h3>'
    +field('ឈ្មោះ · Name','<div class="pill">'+ic('user',21,'#7c3aed')+'<input id="nameIn" maxlength="40" autocomplete="name" value="'+esc(me.name||'')+'"></div>')
    +field('Bio','<div class="pill tall">'+ic('edit',20,'#7c3aed')+'<textarea id="bioIn" maxlength="160" rows="2" placeholder="សរសេរអំពីអ្នក...">'+esc(me.bio||'')+'</textarea></div>')
    +field('លេខទូរស័ព្ទ · Phone','<div class="pill">'+ic('phone',20,'#7c3aed')+'<input id="phoneIn" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="012 345 678" value="'+esc(me.phone||'')+'"></div>')
@@ -624,30 +627,30 @@ function render(force){
    +'</div>'
    +priv('locationVisibility',me.locationVisibility,'ទីតាំង · Location៖ Public = គេចុច Profile ឃើញទីតាំង · Private = គេមិនឃើញទេ')
    +'<button class="bigbtn" id="profileSave" type="button">'+ic('check',21,'#fff')+'រក្សាទុក · Save Profile</button></div>'
-   +'<div class="pcard" id="bgCard"><h3>'+ic('img',21,'#7c3aed')+'ផ្ទៃក្រោយឆាត · Chat Background</h3>'
+   +'<div class="pcard setpanel" id="bgCard"><h3>'+ic('img',21,'#7c3aed')+'ផ្ទៃក្រោយឆាត · Chat Background</h3>'
    +'<div style="color:var(--mut);line-height:1.55;text-align:left">ជ្រើស 1 ក្នុង 8 ស្តាយ ឬ Upload រូបខ្លួនឯង។ ក្នុងឆាតនីមួយៗ ចុចសង្កត់លើផ្ទៃក្រោយ ដើម្បីដូរ / Download / លុបផ្ទៃក្រោយឆាតនោះ។</div>'
    +'<div class="bggrid">'+CHAT_BGS.map((b,i)=>'<button type="button" class="bgsw'+(!(me.defaultChatBg&&me.defaultChatBg.image)&&Number((me.defaultChatBg||{}).style||0)===i?' on':'')+'" data-defbg="'+i+'" style="background:'+b.css+'"><span>'+b.n+'</span></button>').join('')+'</div>'
    +'<button class="bigbtn" id="defBgUpload" type="button">'+ic('img',21,'#fff')+'Upload រូបផ្ទៃក្រោយ</button>'
    +'<div class="blurrow"><span>ព្រិល · Blur</span><input type="range" id="defBgBlur" min="0" max="20" step="1" value="'+(Number((me.defaultChatBg||{}).blur)||0)+'"><b id="defBgBlurVal">'+(Number((me.defaultChatBg||{}).blur)||0)+'</b></div>'
    +'<button class="bigbtn" id="defBgDelete" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none">'+ic('trash',20,'#be123c')+'លុបផ្ទៃក្រោយ · Delete Background</button></div>'
-   +'<div class="pcard" id="themeCard"><h3>'+ic('smile',21,'#7c3aed')+'ពណ៌កម្មវិធី · Appearance</h3>'
+   +'<div class="pcard setpanel" id="themeCard"><h3>'+ic('smile',21,'#7c3aed')+'ពណ៌កម្មវិធី · Appearance</h3>'
    +'<div class="themegrid">'+Object.keys(THEMES).map(n=>'<button type="button" class="themsw'+(((me.themeColor||'violet')===n)?' on':'')+'" data-theme="'+n+'" aria-label="'+n+'" style="background:linear-gradient(135deg,'+THEMES[n][0]+','+THEMES[n][3]+','+THEMES[n][4]+')"></button>').join('')+'</div></div>'
-   +'<div class="pcard" id="securityCard"><h3>'+ic('shield',21,'#7c3aed')+'សុវត្ថិភាព · Security</h3>'
+   +'<div class="pcard setpanel" id="securityCard"><h3>'+ic('shield',21,'#7c3aed')+'សុវត្ថិភាព · Security</h3>'
    +field('Password ចាស់ · Current Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="curPass" type="password" autocomplete="current-password" placeholder="Password ចាស់"></div>')
    +field('Password ថ្មី · New Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass" type="password" autocomplete="new-password" placeholder="យ៉ាងតិច 4 តួ"></div>')
    +field('Password ថ្មីម្ដងទៀត · New Password Again','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass2" type="password" autocomplete="new-password" placeholder="ដាក់ម្ដងទៀតឲ្យដូចគ្នា"></div>')
    +'<button class="bigbtn" id="passSave" type="button">'+ic('shield',21,'#fff')+'ដូរ Password · Change Password</button>'
    +'<div style="color:var(--mut);line-height:1.6;margin-top:12px;text-align:left">🔔 កូដផ្ទៀងផ្ទាត់ និងដំណឹងមិត្តថ្មី មកតាមសញ្ញាកណ្ដឹងខាងស្ដាំលើ លានចេញ 5 វិនាទី។<br>🔒 លេខទូរស័ព្ទ / ទីតាំង ដាក់ Private ឬ Public បាននៅ Edit Profile ខាងលើ។</div></div>'
-   +'<div class="pcard" id="pushCard"><h3>'+ic('bell',21,'#7c3aed')+'ដំណឹង · Notifications</h3>'
+   +'<div class="pcard setpanel" id="pushCard"><h3>'+ic('bell',21,'#7c3aed')+'ដំណឹង · Notifications</h3>'
    +'<div style="color:var(--mut);line-height:1.6;text-align:left">បើកដំណឹងហើយ សារថ្មី មិត្ត Add និងការខល នឹងលោតដល់ទូរស័ព្ទ iPhone / Oppo / Samsung / Android ទោះបិទ App ក៏ដោយ។<br>📱 iPhone៖ ត្រូវបើកពី Icon MovChat នៅ Home Screen សិន ទើបចុចបើកដំណឹងបាន។</div>'
    +'<button class="bigbtn" id="pushEnable" type="button">'+ic('bell',21,'#fff')+'បើកដំណឹង · Turn on Notifications</button>'
    +'<button class="bigbtn" id="pushTest" type="button" style="background:#eef2ff;color:#5b21b6;box-shadow:none">សាកផ្ញើដំណឹង · Send test</button>'
    +'<div id="pushState" style="color:var(--mut);margin-top:8px;text-align:left"></div></div>'
-   +'<div class="pcard" id="dataCard"><h3>'+ic('db',21,'#7c3aed')+'ទិន្នន័យ និងទំហំផ្ទុក · Data &amp; Storage</h3>'
+   +'<div class="pcard setpanel" id="dataCard"><h3>'+ic('db',21,'#7c3aed')+'ទិន្នន័យ និងទំហំផ្ទុក · Data &amp; Storage</h3>'
    +'<div id="storageInfo" style="color:var(--mut);text-align:left">កំពុងគណនាទិន្នន័យ…</div>'
    +'<button class="bigbtn" id="clearCache" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none">'+ic('trash',20,'#be123c')+'សម្អាត Cache · Clear Cache</button>'
    +'<div style="color:var(--mut);line-height:1.6;margin-top:8px;text-align:left">សម្អាត Cache លុបតែទិន្នន័យបណ្ដោះអាសន្នលើទូរស័ព្ទនេះទេ — គណនី សារ និងរូបភាពនៅ Server នៅដដែល មិនចេញពីគណនីទេ។</div></div>'
-   +'<div class="pcard" id="devicesCard"><h3>'+ic('device',21,'#7c3aed')+'ឧបករណ៍ដែលបាន Login · Devices</h3>'
+   +'<div class="pcard setpanel" id="devicesCard"><h3>'+ic('device',21,'#7c3aed')+'ឧបករណ៍ដែលបាន Login · Devices</h3>'
    +'<div id="devicesInfo" style="color:var(--mut);text-align:left">កំពុងឆែកមើលឧបករណ៍…</div>'
    +'<button class="bigbtn" id="revokeOthers" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none;display:none">'+ic('shield',20,'#be123c')+'បិទឧបករណ៍ផ្សេងទាំងអស់ · Log out other devices</button>'
    +'<div class="sect" style="text-align:left;margin-top:14px">ប្រវត្តិ Login · Login history</div><div id="loginInfo" style="color:var(--mut);text-align:left">…</div></div>'
@@ -657,15 +660,16 @@ function render(force){
  }
  if(tab==='settings'&&!force&&$('profileForm'))return; /* poll never rebuilds Profile: rebuilding destroyed the focused phone/location input and the keyboard jumped out */
  $('list').innerHTML=h;
+ if(tab==='settings'&&openSetId&&$(openSetId)){$(openSetId).classList.add('open');const rb=document.querySelector('[data-setgo="'+openSetId+'"]');if(rb)rb.classList.add('open')}
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
  const pe=$('pushEnable');if(pe){pe.onclick=()=>pushEnable(true);pushStateUI()} const pt=$('pushTest');if(pt)pt.onclick=pushTest;
- if($('devicesInfo'))loadDevices();
+ /* devices/storage load only when their Settings menu is tapped */
  document.querySelectorAll('[data-friend]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();friendAct(b.dataset.friend,b.dataset.act)});
  document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>showPerson(b.dataset.person));
  const pf=$('profileForm');
  if(pf){pf.querySelectorAll('input,textarea').forEach(el=>el.addEventListener('input',()=>{profileDirty=true}));
   document.querySelectorAll('[data-priv]').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{privState[seg.dataset.priv]=b.dataset.v;profileDirty=true;seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));toast(b.dataset.v==='public'?'Public៖ គេចុច Profile ឃើញ':'Private៖ គេចុច Profile មិនឃើញទេ')}));
-  document.querySelectorAll('[data-setgo]').forEach(b=>b.onclick=()=>{const el=$(b.dataset.setgo);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
+  document.querySelectorAll('[data-setgo]').forEach(b=>b.onclick=()=>{const el=$(b.dataset.setgo);if(!el)return;const was=el.classList.contains('open');document.querySelectorAll('.setpanel').forEach(x=>x.classList.remove('open'));document.querySelectorAll('[data-setgo]').forEach(x=>x.classList.remove('open'));openSetId=was?null:b.dataset.setgo;if(!was){el.classList.add('open');b.classList.add('open');if(b.dataset.setgo==='devicesCard'||b.dataset.setgo==='dataCard')loadDevices();setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)}});
   document.querySelectorAll('[data-defbg]').forEach(b=>b.onclick=async()=>{b.disabled=true;
    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,defaultChatBgStyle:Number(b.dataset.defbg),defaultChatBgImage:''});
    if(r&&r.ok){toast('ដូរផ្ទៃក្រោយឆាតហើយ ✓');await loadState();render(true);if(openId)applyChatBg()}else{b.disabled=false;toast((r&&r.error)||'ដូរមិនបានទេ')}});
@@ -842,7 +846,7 @@ function vipCardHTML(){
   if(vipSess.status==='Pending')inner+='<div class="vacts"><button id="vipComplete">បញ្ចប់ · Complete</button><button class="ghost" id="vipCheck">ផ្ទៀងស្ថានភាព</button><button class="ghost" id="vipFail">បោះបង់</button></div>';
   else inner+='<button class="vbtn" id="vipBuy">ទិញម្ដងទៀត · Buy VIP $0.25</button>';
  }else inner+='<button class="vbtn" id="vipBuy">ទិញ VIP · Buy $0.25</button>';
- return '<div class="sect">VIP</div><div class="vipcard">'+inner+'</div>';
+ return '<div class="vipcard setpanel" id="vipCard" style="margin-top:12px">'+inner+'</div>';
 }
 function vipAttach(){
  const b=$('vipBuy');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='កំពុងបង្កើត Session…';
@@ -925,11 +929,17 @@ async function toggleVoice(id,url,dur,auto){
 function voiceHTML(m){
  const seed=String(m.id||'x');let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;
  let bars='';for(let i=0;i<24;i++){h=(h*1103515245+12345)>>>0;bars+='<i style="height:'+(7+(h%22))+'px"></i>'}
- const unheard=m.kind==='voice'&&m.from!==S.me.id&&!(m.listenedBy||[]).includes(S.me.id);
- return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vdur">'+vFmt(m.dur)+'</span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
+ const lb=(m.listenedBy||[]);const unheard=m.kind==='voice'&&(m.from!==S.me.id?!lb.includes(S.me.id):!lb.some(id=>id!==S.me.id));
+ return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vdur">'+vFmt(m.dur)+'</span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់ · Not listened yet"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
 }
 function msgHTML(m){
- const me=m.from===S.me.id;let body='';
+ const me=m.from===S.me.id;
+ if(m.kind==='call'){const vid=m.callKind==='video';const oc=m.callOutcome||'completed';
+  const lab=oc==='missed'?'ខលមិនបានទទួល · Missed call':oc==='rejected'?'បដិសេធការខល · Declined':oc==='busy'?'រវល់ · Busy':oc==='cancelled'?'បោះបង់ការខល · Cancelled':(vid?'ខលវីដេអូ · Video call':'ខលសំឡេង · Voice call');
+  const dir=me?'ខលចេញ · Outgoing':'ខលចូល · Incoming';
+  const dt=new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  return '<div class="callhist'+((oc==='missed'||oc==='rejected')&&!me?' missed':'')+'" data-mid="'+esc(m.id)+'"><span class="chpill">'+ic(vid?'video':'phone',19,(oc==='missed'||oc==='rejected')&&!me?'#be123c':'#7c3aed')+'<span>'+lab+'<br><small>'+dir+(m.dur?' · '+vFmt(m.dur):'')+' · '+esc(dt)+'</small></span></span></div>'}
+ let body='';
  if(m.kind==='image'&&m.url)body='<img class="thumb" data-photo="'+esc(m.id)+'" src="'+esc(m.url)+'" alt="photo" loading="lazy">'+(m.text?'<div>'+esc(m.text)+'</div>':'');
  else if(m.kind==='video'&&m.url)body='<video src="'+esc(m.url)+'" controls playsinline></video>';
  else if((m.kind==='voice'||m.kind==='music')&&m.url)body=voiceHTML(m);
@@ -1008,7 +1018,7 @@ function renderThread(scroll){
  const peerLast=ms.filter(m=>m.from!==S.me.id).reduce((a,m)=>Math.max(a,m.at||0),0);
  if(peerLast>lastPeerMsgAt){if(lastPeerMsgAt)nameExpand();lastPeerMsgAt=peerLast}
  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
- const sig=openId+'|'+JSON.stringify(curChatBg())+'|'+ms.map(m=>m.id+':'+(m.url||'')+':'+(m.text||'')+':'+(m.read?1:0)+':'+((m.listenedBy||[]).includes(S.me.id)?1:0)+':'+(m._pending?1:0)+':'+(m._failed?1:0)).join('|');
+ const sig=openId+'|'+JSON.stringify(curChatBg())+'|'+ms.map(m=>m.id+':'+(m.url||'')+':'+(m.text||'')+':'+(m.read?1:0)+':'+(m.listenedBy||[]).join(',')+':'+(m.callOutcome||'')+':'+(m.dur||0)+':'+(m._pending?1:0)+':'+(m._failed?1:0)).join('|');
  if(sig!==renderThread._sig){renderThread._sig=sig;
   box.innerHTML=ms.length?ms.map(msgHTML).join(''):'<div class="empty">និយាយសួស្តីទៅ 👋<br>Say hello to start chatting.</div>';
   box.querySelectorAll('[data-vplay]').forEach(b=>b.onclick=()=>{if(suppressClick)return;toggleVoice(b.dataset.vplay,b.dataset.url,Number(b.dataset.dur||0))});
@@ -1143,7 +1153,7 @@ $('authBtn').onclick=async()=>{
  $('authBtn').disabled=false;
 };
 $('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup)$('authBtn').click()});
-document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='settings')profileDirty=false;tab=b.dataset.tab;
+document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='settings')profileDirty=false;openSetId=null;tab=b.dataset.tab;
  document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x===b));render(true)});
 $('q').addEventListener('input',()=>render());
 $('bellBtn').onclick=()=>{if(lastBellNote)bellSlide(lastBellNote);tab='people';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='people'));render()};
@@ -1502,7 +1512,10 @@ function endCall(notify,type){
  if(!call)return;
  ringStop();
  const peer=call.peerId;
- if(notify)callSig(peer,type||'end',null);
+ if(notify){const dur=call.connectedAt?Math.max(0,Math.floor((Date.now()-call.connectedAt)/1000)):0;
+  const outcome=type==='reject'?'rejected':type==='busy'?'busy':dur>0||call.state==='connected'?'completed':call.outgoing?'cancelled':'missed';
+  callSig(peer,type||'end',{outcome,durationSec:dur,connected:dur>0||call.state==='connected'});
+  setTimeout(()=>loadState(),900)}
  clearTimeout(call.ringTimer);clearInterval(call.reinvite);clearInterval(call.timerT);
  if(call.pc){try{call.pc.close()}catch(e){}}
  if(call.localStream)call.localStream.getTracks().forEach(t=>t.stop());
@@ -1514,7 +1527,7 @@ async function onCallSignal(x){
  if(x.type==='invite'){
   if(handledInvites.has(x.callId))return;
   if(call&&x.callId===call.id)return;
-  if(call){const keep=call;call={id:x.callId,kind:x.kind};await callSig(x.from,'busy',null);call=keep;return}
+  if(call){const keep=call;call={id:x.callId,kind:x.kind};await callSig(x.from,'busy',{outcome:'busy',durationSec:0});call=keep;return}
   if(Date.now()-x.at>150000)return;
   const u=userById(x.from);
   call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind==='video'?'video':'voice',
@@ -1534,9 +1547,9 @@ async function onCallSignal(x){
  }else if(x.type==='ice'&&x.data){
   if(call.pc&&call.pc.remoteDescription){try{await call.pc.addIceCandidate(x.data)}catch(e){}}
   else call.iceQueue.push(x.data);
- }else if(x.type==='reject'){toast('គេបដិសេធ Call');handledInvites.add(x.callId);endCall(false)}
+ }else if(x.type==='reject'){toast('គេបដិសេធ Call');handledInvites.add(x.callId);endCall(false);setTimeout(()=>loadState(),900)}
  else if(x.type==='busy'){toast('គេកំពុងខលជាមួយអ្នកផ្សេង');endCall(false)}
- else if(x.type==='end'){handledInvites.add(x.callId);endCall(false)}
+ else if(x.type==='end'){handledInvites.add(x.callId);endCall(false);setTimeout(()=>loadState(),900)}
 }
 $('voiceCallBtn').onclick=()=>startCall('voice');
 $('videoCallBtn').onclick=()=>startCall('video');
