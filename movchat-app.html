@@ -725,6 +725,8 @@ img,video{-webkit-user-drag:none}
 .mvSlide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:#000;overflow:hidden}
 .mvSlide iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .mvTap{position:absolute;inset:0;z-index:3}
+.mvCover{position:absolute;inset:0;z-index:2;background:#000 center/cover no-repeat;transition:opacity .35s;pointer-events:none}
+.mvCover.hide{opacity:0}
 .mvInfo{position:absolute;left:14px;right:84px;bottom:calc(env(safe-area-inset-bottom) + 22px);z-index:4;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);pointer-events:none}
 .mvInfo b{font-size:18px;line-height:1.35;display:block}
 .mvInfo small{opacity:.92;font-size:13px}
@@ -1074,7 +1076,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-coffee-khqr-popup';
+const APP_VER='2026-12-22-movie-autoplay-no-youtube-ui';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2653,7 +2655,7 @@ const MV_OLD=[
 {id:'9CWufgcknrc',t:'Friends 朋友',y:1974,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','drama'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណ៖ មិត្តពីរនាក់ខុសវណ្ណៈ រួមគ្នាតស៊ូ។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'},
 {id:'rmsxtVmCZDk',t:'Come Drink With Me 大醉俠',y:1966,d:'ភាពយន្តពេញ',src:'Shaw Brothers Cinema Official',c:['chinese','action','classic','romance'],desc:'ភាពយន្តហុងកុងក្បាច់គុនបុរាណល្បីបំផុតមួយ៖ វីរនារីដាវ និងអ្នកស្រវឹងអាថ៌កំបាំង ជួយសង្គ្រោះមន្ត្រី។ ភាពយន្តពេញពី Channel ផ្លូវការ Shaw Brothers Cinema។'}
 ];
-let mvList=null,mvIdx=0,mvPlayer=null,mvSocial={},mvEp=0,mvCmtId=null,mvTapT=0,mvObs=null,mvYtReady=false;
+let mvList=null,mvIdx=0,mvPlayer=null,mvSocial={},mvEp=0,mvCmtId=null,mvTapT=0,mvObs=null,mvYtReady=false,mvUserPaused=false,mvUnmuteTried=false,mvPlayToken=0;
 window.onYouTubeIframeAPIReady=()=>{mvYtReady=true;if($('mvFeed').classList.contains('on'))mvPlay(mvIdx)};
 function mvThumb(m){const v=m.thumb||m.vid||(/^[A-Za-z0-9_-]{11}$/.test(m.id)?m.id:'');return v?'https://i.ytimg.com/vi/'+v+'/hqdefault.jpg':''}
 async function mvOpen(){
@@ -2665,7 +2667,7 @@ async function mvOpen(){
   $('mvScroll').innerHTML=mvList.map((m,i)=>{
    const soc=mvSocial[m.id]||{likes:0,liked:false,comments:[]};
    return '<section class="mvSlide" data-i="'+i+'" style="background:#000 url('+mvThumb(m)+') center/cover no-repeat">'
-   +'<div id="mvPlayer'+i+'"></div><div class="mvTap" data-mvtap="'+i+'"></div>'
+   +'<div id="mvPlayer'+i+'"></div><div class="mvCover" id="mvCover'+i+'" style="background-image:url('+mvThumb(m)+')"></div><div class="mvTap" data-mvtap="'+i+'"></div>'
    +'<div class="mvPlayIc" id="mvPlayIc'+i+'">'+ic('video',76,'#fff')+'</div>'
    +'<div class="mvInfo"><b>'+esc(m.t)+'</b><small>'+esc(m.d||'')+(m.eps?' · ភាគ <span id="mvEp'+i+'">1</span>/'+m.eps:'')+' · '+esc(m.src||'')+'</small><div style="font-size:13px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(m.desc||'')+'</div></div>'
    +'<div class="mvRail">'
@@ -2693,18 +2695,34 @@ function mvBind(){
 }
 function mvPlay(i){
  if(!mvYtReady||!mvList||!mvList[i])return;
- mvIdx=i;mvEp=0;const m=mvList[i];
+ mvIdx=i;mvEp=0;mvUserPaused=false;mvUnmuteTried=false;const token=++mvPlayToken;const m=mvList[i];
  if(mvPlayer){try{mvPlayer.destroy()}catch(e){}mvPlayer=null}
  document.querySelectorAll('.mvSlide iframe').forEach(f=>f.remove());
+ document.querySelectorAll('.mvCover').forEach((c,j)=>c.classList.toggle('hide',false));
  const host=$('mvPlayer'+i);if(!host)return;
- const vars={autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0};
+ /* Autoplay with NO tap (Oun 2026-12-22): iPhone only allows autoplay
+    when muted, so start muted+playsinline, then unmute once playing.
+    controls:0 + modestbranding + no annotations keeps the player clean;
+    our own thumbnail cover hides the paused YouTube title/red-play/
+    Watch-on-YouTube chrome until the video is actually playing, then
+    YouTube's own chrome auto-hides during playback. */
+ const vars={autoplay:1,mute:1,playsinline:1,rel:0,modestbranding:1,controls:0,iv_load_policy:3,fs:0,disablekb:1,cc_load_policy:0,origin:location.origin};
  if(m.pl){vars.listType='playlist';vars.list=m.pl}
  mvPlayer=new YT.Player(host,{width:'100%',height:'100%',videoId:m.vid||(/^[A-Za-z0-9_-]{11}$/.test(m.id)?m.id:m.thumb)||undefined,playerVars:vars,events:{
-  onReady:e=>{try{e.target.playVideo()}catch(_){}},
+  onReady:e=>{try{e.target.mute();e.target.playVideo()}catch(_){}
+   [350,900,1800].forEach(ms=>setTimeout(()=>{if(token!==mvPlayToken||!mvPlayer||mvUserPaused)return;
+    try{if(mvPlayer.getPlayerState()!==YT.PlayerState.PLAYING){mvPlayer.mute();mvPlayer.playVideo()}}catch(_){}},ms))},
   onStateChange:e=>{
-   const icEl=$('mvPlayIc'+mvIdx);
-   if(e.data===YT.PlayerState.PLAYING&&icEl)icEl.classList.remove('show');
-   if(e.data===YT.PlayerState.PAUSED&&icEl)icEl.classList.add('show');
+   const icEl=$('mvPlayIc'+mvIdx);const cover=$('mvCover'+mvIdx);
+   if(e.data===YT.PlayerState.PLAYING){if(icEl)icEl.classList.remove('show');if(cover)cover.classList.add('hide');
+    if(!mvUnmuteTried){mvUnmuteTried=true;setTimeout(()=>{if(token!==mvPlayToken||!mvPlayer||mvUserPaused)return;
+     try{mvPlayer.unMute();mvPlayer.setVolume(100)}catch(_){}},450)}}
+   if(e.data===YT.PlayerState.PAUSED){
+    if(mvUserPaused){if(icEl)icEl.classList.add('show')}
+    else setTimeout(()=>{if(token!==mvPlayToken||!mvPlayer||mvUserPaused)return;
+     /* Unmute was blocked by iPhone: go back to muted autoplay so the
+        video keeps playing with no tap instead of stopping. */
+     try{mvPlayer.mute();mvPlayer.playVideo()}catch(_){}},350)}
    if(e.data===YT.PlayerState.ENDED){
     const cur=mvList[mvIdx];
     let epIdx=0;try{epIdx=mvPlayer.getPlaylistIndex()}catch(_){}
@@ -2724,7 +2742,7 @@ function mvNext(){
 }
 function mvToggle(){
  if(!mvPlayer)return;
- try{const st=mvPlayer.getPlayerState();if(st===YT.PlayerState.PLAYING)mvPlayer.pauseVideo();else mvPlayer.playVideo()}catch(e){}
+ try{const st=mvPlayer.getPlayerState();if(st===YT.PlayerState.PLAYING){mvUserPaused=true;mvPlayer.pauseVideo()}else{mvUserPaused=false;try{mvPlayer.unMute();mvPlayer.setVolume(100)}catch(_){}mvPlayer.playVideo()}}catch(e){}
 }
 function mvHeartPop(el,ev){
  const r=el.getBoundingClientRect();const h=document.createElement('div');h.className='mvHeart';
@@ -2765,6 +2783,7 @@ function mvCloseFeed(){
  if(mvPlayer){try{mvPlayer.destroy()}catch(e){}mvPlayer=null}
 }
 document.addEventListener('DOMContentLoaded',()=>{
+ if(!window.YT){const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
  const mb=$('moviesBtn');if(mb)mb.onclick=ev=>{ev.preventDefault();mvOpen()};
  $('mvClose').onclick=mvCloseFeed;
  $('mvCmtX').onclick=()=>$('mvCmt').classList.remove('on');
