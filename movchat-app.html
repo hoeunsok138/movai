@@ -59,10 +59,14 @@ svg{display:block}
 .vf-wait{display:flex;justify-content:center;margin:16px 0 4px}
 .vf-wait span{width:46px;height:46px;border-radius:50%;border:5px solid #e9e4fb;border-top-color:#7c3aed;animation:vfspin .9s linear infinite}
 @keyframes vfspin{to{transform:rotate(360deg)}}
-#vfModal{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:rgba(23,16,48,.55);padding:22px}
-#vfModal.on{display:flex}
-.vf-modalcard{background:#fff;border-radius:28px;padding:26px 22px;width:100%;max-width:400px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.3)}
-.vf-code{font-size:42px;font-weight:900;letter-spacing:8px;color:#5b21b6;background:#eef0fb;border-radius:18px;padding:14px 6px 14px 14px;margin:14px 0}
+/* Code pill slides OUT of the bell to the LEFT, shows 5s, retracts back INTO the bell (Oun 2026-12-21) — never a fullscreen modal */
+#vfBellPill{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:74px;z-index:71;height:52px;max-width:calc(100vw - 92px);display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:0 8px 0 16px;box-shadow:0 12px 30px rgba(124,58,237,.22);transform-origin:right center;transform:scaleX(0);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.2,1.25,.3,1),opacity .25s}
+#vfBellPill.on{transform:scaleX(1);opacity:1;pointer-events:auto}
+#vfBellPill.retract{transition:transform .38s cubic-bezier(.5,0,.8,.4),opacity .3s}
+#vfPillCode{font-size:25px;font-weight:900;letter-spacing:5px;color:#5b21b6;white-space:nowrap}
+#vfPillCopy{flex:0 0 auto;height:38px;padding:0 16px;border-radius:999px;background:var(--grad);color:#fff;font-weight:800;font-size:14px;box-shadow:0 6px 16px rgba(124,58,237,.30)}
+@keyframes vfring{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}}
+.vf-bell.ring{animation:vfring .6s ease-in-out 2}
 #vfLoading{position:fixed;inset:0;z-index:96;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(248,247,255,.96);text-align:center;padding:24px}
 #vfLoading.on{display:flex}
 #vfLoading .spin{width:74px;height:74px;border-radius:50%;border:8px solid #e9e4fb;border-top-color:#7c3aed;animation:vfspin .9s linear infinite}
@@ -303,15 +307,7 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
   </section>
 </main>
-<div id="vfModal"><div class="vf-modalcard">
-  <div id="vfModalBell" style="display:flex;justify-content:center"></div>
-  <h2 style="margin:10px 0 2px">កូដផ្ទៀងផ្ទាត់របស់អ្នក</h2>
-  <p style="color:var(--mut);margin:4px 0;line-height:1.55">ប្រព័ន្ធផ្ញើកូដស្វ័យប្រវត្តិមកហើយ។ ចុច <b>Copy</b> រួច Paste ចូលប្រអប់កូដទាំង 6 — វានឹងផ្ទៀងផ្ទាត់ខ្លួនឯងភ្លាម។</p>
-  <div class="vf-code" id="vfModalCode">······</div>
-  <div class="vf-count" id="vfModalCount">កូដផុតកំណត់ក្នុង 60 វិនាទី</div>
-  <button class="bigbtn" id="vfCopyBtn" type="button">Copy កូដ</button>
-  <button class="vflink" id="vfModalClose" type="button">បិទ</button>
-</div></div>
+<div id="vfBellPill" role="status" aria-live="polite"><span id="vfPillBell"></span><span id="vfPillCode">······</span><button id="vfPillCopy" type="button">Copy</button></div>
 <div id="vfLoading"><div class="spin" id="vfSpin"></div><div class="okcheck" id="vfOk"></div><div id="vfLoadTxt" style="font-size:19px;font-weight:800">កំពុងផ្ទៀងផ្ទាត់...</div></div>
 <div id="callUI">
   <video id="remoteVideo" autoplay playsinline></video>
@@ -835,12 +831,16 @@ $('micBtn').onclick=async()=>{
    6 boxes (auto-split) -> 6th box = auto-verify -> loading 5-10s
    -> green check -> dashboard. WS push + REST poll fallback. */
 let vf=null; try{vf=JSON.parse(localStorage.getItem('movchat-verify')||'null')}catch(e){}
-let vfCode='',vfPollT=null,vfWs=null,vfBusy=false,vfCountT=null,vfAutoAt=0,vfCodeExpiresAt=0,vfServerOffset=0,vfState='Pending';
+let vfCode='',vfPollT=null,vfWs=null,vfBusy=false,vfCountT=null,vfAutoAt=0,vfCodeExpiresAt=0,vfServerOffset=0,vfState='Pending',vfPillT=null;
 function vfSave(v){vf=v;try{localStorage.setItem('movchat-verify',JSON.stringify(v))}catch(e){}}
-function vfClear(){vf=null;vfCode='';vfAutoAt=0;vfCodeExpiresAt=0;try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);clearInterval(vfCountT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
-$('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfModalBell').innerHTML=ic('bell',44,'#7c3aed');
+function vfClear(){vf=null;vfCode='';vfAutoAt=0;vfCodeExpiresAt=0;vfPillHide(true);try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);clearInterval(vfCountT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
+$('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfPillBell').innerHTML=ic('bell',22,'#7c3aed');
 function vfBellSync(has){$('vfBell').classList.toggle('has',!!has);$('authBell').classList.toggle('has',!!has)}
-$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('Sign In ឬចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
+/* Pill slides out of the bell to the left for 5s, then retracts back into the bell */
+function vfPillShow(){if(!vfCode)return;$('vfPillCode').textContent=vfCode;$('vfPillCopy').textContent='Copy';const pl=$('vfBellPill');pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(vfPillT);vfPillT=setTimeout(()=>vfPillHide(),5000)}
+function vfPillHide(now){clearTimeout(vfPillT);const pl=$('vfBellPill');if(!pl)return;if(now){pl.classList.remove('on','retract')}else{pl.classList.add('retract');pl.classList.remove('on')}}
+function vfBellRing(){$('vfBell').classList.add('ring');$('authBell').classList.add('ring');setTimeout(()=>{$('vfBell').classList.remove('ring');$('authBell').classList.remove('ring')},1300)}
+$('authBell').onclick=()=>{if(vfCode){vfPillShow()}else if(vf){vfShow()}else toast('Sign In ឬចុះឈ្មោះសិន ប្រព័ន្ធនឹងផ្ញើកូដស្វ័យប្រវត្តិមកកណ្តឹងនេះ 🔔')};
 $('vfOk').innerHTML=ic('check',52,'#fff');
 const vfDigits=[...document.querySelectorAll('.vfDigit')];
 function vfCodeVal(){return vfDigits.map(i=>i.value).join('')}
@@ -865,8 +865,7 @@ function vfTick(){
  if(vfState==='CodeSent'&&vfCodeExpiresAt){
   const left=Math.max(0,Math.ceil((vfCodeExpiresAt-vfNow())/1000));
   el.textContent='កូដផុតកំណត់ក្នុង '+left+' វិនាទី';
-  const m=$('vfModalCount');if(m)m.textContent=el.textContent;
-  if(left<=0&&vfCode){vfCode='';vfBellSync(false);$('vfModal').classList.remove('on');vfFill('');vfPoll()}
+  if(left<=0&&vfCode){vfCode='';vfBellSync(false);vfPillHide();vfFill('');vfPoll()}
  }else if(vfAutoAt){
   const left=Math.max(0,Math.ceil((vfAutoAt-vfNow())/1000));
   el.textContent=left>0?('កូដថ្មីមកក្នុង '+left+' វិនាទី'):'កំពុងផ្ញើកូដ…';
@@ -908,10 +907,10 @@ async function vfPoll(){
   if(r.status==='CodeSent'&&r.verifyCode){
    const isNew=vfCode!==r.verifyCode;vfCode=r.verifyCode;
    vfBellSync(true);$('vfWait').style.display='none';
-   $('vfStatus').innerHTML='កូដមកដល់កណ្តឹងខាងស្ដាំហើយ 🔔 ចុចកណ្តឹងដើម្បីមើលកូដ រួច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6។ កូដមានសុពលភាព <b>60 វិនាទី</b>។';
-   if(isNew){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on');try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
+   $('vfStatus').innerHTML='កូដមកដល់កណ្តឹងខាងស្ដាំហើយ 🔔 វាលោតចេញពីកណ្តឹងមកឆ្វេង 5 វិនាទី រួចលិបចូលវិញ។ ចុច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6 — បើមិនទាន់ឃើញ ចុចកណ្តឹងម្ដងទៀត។ កូដមានសុពលភាព <b>60 វិនាទី</b>។';
+   if(isNew){vfBellRing();vfPillShow();try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
   }else if(r.status==='Pending'){
-   if(vfCode||idChanged||genChanged){vfFill('');$('vfModal').classList.remove('on')}
+   if(vfCode||idChanged||genChanged){vfFill('');vfPillHide()}
    vfCode='';vfBellSync(false);$('vfWait').style.display='flex';
    $('vfStatus').innerHTML=(vf.kind==='login'
      ?((genChanged?'កូដចាស់ផុតកំណត់ 60 វិនាទីហើយ <b>កូដថ្មី</b> កំពុងផ្ញើ។ ':'Sign In របស់អ្នក <b>Pending</b> ហើយ។ '))
@@ -929,17 +928,16 @@ async function vfPoll(){
  }catch(e){/* offline: poll again */}
 }
 $('vfBell').onclick=()=>{
- if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}
+ if(vfCode){vfPillShow()}
  else{toast('កូដកំពុងផ្ញើស្វ័យប្រវត្តិ សូមរង់ចាំ 🔔');vfPoll()}
 };
-$('vfModalClose').onclick=()=>$('vfModal').classList.remove('on');
-$('vfCopyBtn').onclick=async()=>{
+$('vfPillCopy').onclick=async()=>{
  if(!vfCode)return;
  try{await navigator.clipboard.writeText(vfCode)}catch(e){
   const ta=document.createElement('textarea');ta.value=vfCode;document.body.appendChild(ta);ta.select();
   try{document.execCommand('copy')}catch(e2){}ta.remove();}
- $('vfCopyBtn').textContent='Copied ✓';
- setTimeout(()=>{$('vfCopyBtn').textContent='Copy កូដ';$('vfModal').classList.remove('on');vfDigits[0].focus()},650);
+ $('vfPillCopy').textContent='Copied ✓';
+ setTimeout(()=>{vfPillHide();if($('verifySec').style.display!=='none')vfDigits[0].focus()},650);
  toast('Copy កូដហើយ ✓ Paste ចូលប្រអប់កូដ');
 };
 $('vfCancel').onclick=()=>{vfClear();$('verifySec').style.display='none';$('auth').style.display='flex'};
@@ -948,7 +946,7 @@ async function vfDoVerify(){
  if(!vf||vfBusy)return;
  const code=vfCodeVal();
  if(code.length!==6)return vfErr('សូមដាក់កូដ 6 ខ្ទង់ឲ្យពេញសិន');
- vfBusy=true;vfErr('');$('vfModal').classList.remove('on');
+ vfBusy=true;vfErr('');vfPillHide();
  /* Loading 5-10s while the server processes (Oun spec step 6) */
  $('vfSpin').style.display='block';$('vfOk').style.display='none';
  $('vfLoadTxt').textContent='កំពុងផ្ទៀងផ្ទាត់...';$('vfLoading').classList.add('on');
