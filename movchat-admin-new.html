@@ -43,6 +43,7 @@ nav.tabs button svg{width:17px;height:17px}nav.tabs button.on{background:linear-
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}
 .keybox{word-break:break-all;background:#00000055;border:1px solid #4ade8066;border-radius:16px;padding:14px;font-family:ui-monospace,monospace;font-size:14px;line-height:1.6}
 code{background:#00000044;border-radius:8px;padding:2px 7px;word-break:break-all}
+.adgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.adnum{font-size:24px;font-weight:900}.adrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}.admetrics{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.admetrics span{background:#ffffff12;border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:13px;font-weight:800}@media(max-width:640px){.adrow{grid-template-columns:1fr}.admetrics{justify-content:flex-start}}
 </style></head><body>
 <div class="wrap">
 <div id="loginView" class="login hidden">
@@ -103,6 +104,24 @@ Header: <code>X-MovChet-API-Key: mck_live_…</code> ឬ <code>Authorization: Be
 សាក: <code>GET /ping</code> · <code>GET /stats</code> · <code>GET /users?q=MC-&amp;limit=20</code> · <code>GET /movies?limit=50</code></p>
 <h2 style="margin-top:18px">Key ដែលបានបង្កើត</h2><div id="akList"></div></div></section>
 
+<section class="sec" id="sec-ads"><div class="card"><h2>តាមដាន Ad ពាណិជ្ជកម្ម · Ad Tracking</h2>
+<p class="desc">មើលថា <b>គណនីនីមួយៗមើល Ad ប៉ុន្មានដង និងចុច Ad ប៉ុន្មានដង</b>។ លុយពី Google AdSense ជាលុយសរុបសម្រាប់គណនីម្ចាស់តែមួយ Google មិនផ្ដល់លុយតាមគណនី MovChet ទេ ដូច្នេះលុយតាមគណនីខាងក្រោមជា <b>ការប៉ាន់ស្មានតាមចំណែក Click/View</b> មិនមែនលុយពិតតាមគណនីទេ។ Owner មិនត្រូវចុច Ad របស់ខ្លួនឯងទេ ហើយ Click របស់ Owner មិនរាប់ចូលការប៉ាន់ស្មានលុយឡើយ។</p>
+<div class="stats" id="adStats"></div>
+<div class="alert alert-ok" id="adHonest"></div>
+<h2 style="margin-top:18px">លុយសរុបពី AdSense</h2>
+<p class="desc">ពេល AdSense បង្ហាញលុយសរុប សូមបញ្ចូលចំនួននោះ និងថ្ងៃរបស់វានៅទីនេះ។ ប្រព័ន្ធនឹងចែកប៉ាន់ស្មានតាមគណនីដែលមើល/ចុចក្នុងថ្ងៃទាំងនោះ។</p>
+<div class="grid2"><div><label class="meta">លុយសរុប AdSense (USD $)</label><input class="input" id="adEarnTotal" type="number" min="0" step="0.0001" placeholder="ឧ. 12.3456"/></div>
+<div><label class="meta">កំណត់ចំណាំ</label><input class="input" id="adEarnNote" placeholder="ឧ. លុយ AdSense ខែនេះ"/></div></div>
+<div class="grid2"><div><label class="meta">ចាប់ពីថ្ងៃ</label><input class="input" id="adEarnStart" type="date"/></div>
+<div><label class="meta">ដល់ថ្ងៃ</label><input class="input" id="adEarnEnd" type="date"/></div></div>
+<div class="actions"><button class="btn btn-primary" id="adEarnSaveBtn" type="button">រក្សាទុកលុយ AdSense</button>
+<button class="btn" id="adRefreshBtn" type="button">ផ្ទុក Ad ឡើងវិញ</button></div>
+<h2 style="margin-top:20px">គណនីនីមួយៗ</h2>
+<input class="input" id="adSearch" placeholder="ស្វែងរកឈ្មោះ ឬ Code…"/>
+<div id="adAccountList"></div>
+<h2 style="margin-top:20px">Ad ចុងក្រោយ</h2><div id="adRecentList"></div>
+</div></section>
+
 <section class="sec" id="sec-security"><div class="card"><h2>ការពារ · Security</h2>
 <div id="shieldBox" class="meta"></div>
 <label class="chk"><input type="checkbox" id="setMaintenance"/> Maintenance Mode (បិទ App បណ្ដោះអាសន្ន)</label>
@@ -125,8 +144,9 @@ var ICONS={
  orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
  money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="3"/></svg>',
  apikeys:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>',
+ ads:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M8 15h4M16 15h2"/></svg>',
  security:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4" stroke-linecap="round"/></svg>'};
-var TABS=[["overview","ទិដ្ឋភាព"],["verify","Verify"],["users","Users"],["orders","Orders"],["money","ដកលុយ"],["apikeys","API Keys"],["security","ការពារ"]];
+var TABS=[["overview","ទិដ្ឋភាព"],["verify","Verify"],["users","Users"],["orders","Orders"],["money","ដកលុយ"],["apikeys","API Keys"],["ads","Ad"],["security","ការពារ"]];
 var tabsEl=document.getElementById("tabs");
 tabsEl.innerHTML=TABS.map(function(t){return '<button type="button" data-tab="'+t[0]+'">'+ICONS[t[0]]+t[1]+(t[0]==="verify"?' <span id="verifyTabCnt"></span>':"")+"</button>"}).join("");
 function showTab(id){
@@ -134,6 +154,7 @@ function showTab(id){
  tabsEl.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-tab")===id)});
  if(id==="security")loadSecurity();
  if(id==="apikeys")loadApiKeys();
+ if(id==="ads")loadAdTracking();
 }
 tabsEl.querySelectorAll("button").forEach(function(b){b.onclick=function(){showTab(b.getAttribute("data-tab"))}});
 try{localStorage.removeItem("movchat_admin_key");localStorage.removeItem("movchat_admin_session");localStorage.removeItem("movchat_admin_email")}catch(e){}
@@ -308,6 +329,57 @@ document.getElementById("akCreateBtn").onclick=function(){
   setOk("បង្កើត API Key ហើយ");return loadApiKeys()})
  .catch(function(e){setErr(e.message)})
  .then(function(){btn.disabled=false;btn.textContent="បង្កើត API Key"})};
+var AD_DATA=null;
+function money(v){return v==null?"—":"$"+Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:4})}
+function renderAdTracking(j){
+ AD_DATA=j;var t=j.totals||{},e=j.earnings||{};
+ document.getElementById("adStats").innerHTML=
+  stat(t.views||0,"មើល Ad សរុប")+stat(t.clicks||0,"ចុច Ad សរុប")+
+  stat((t.ctr||0)+"%","CTR សរុប")+stat(t.accountsWithActivity||0,"គណនីមាន Ad")+
+  stat(e.totalUsd==null?"— មិនទាន់បញ្ចូល":money(e.totalUsd),"លុយ AdSense សរុប")+
+  stat(j.publisherId||"","Ad ID");
+ document.getElementById("adHonest").textContent=(e.honestNote||"")+
+  (e.updatedAt?" · បញ្ចូលចុងក្រោយ "+fmt(e.updatedAt)+(e.periodStart||e.periodEnd?" · "+(e.periodStart||"…")+" ដល់ "+(e.periodEnd||"…"):""):" · មិនទាន់មានលុយ AdSense បញ្ចូលនៅឡើយទេ ដូច្នេះលុយតាមគណនីបង្ហាញ — សិន។");
+ if(e.totalUsd!=null)document.getElementById("adEarnTotal").value=e.totalUsd;
+ document.getElementById("adEarnStart").value=e.periodStart||"";
+ document.getElementById("adEarnEnd").value=e.periodEnd||"";
+ document.getElementById("adEarnNote").value=e.note||"";
+ renderAdAccounts();
+ var ev=j.recentEvents||[];
+ document.getElementById("adRecentList").innerHTML=ev.length?ev.slice(0,30).map(function(x){
+  return '<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(x.name||"")+' <span style="color:#f0abfc">('+esc(x.code||"")+')</span></b>'+
+  '<span class="badge '+(x.type==="click"?"ok":"")+'">'+(x.type==="click"?"ចុច Ad":"មើល Ad")+'</span></div>'+
+  '<div class="meta">'+esc(x.placement||"movie")+(x.movieTitle?" · "+esc(x.movieTitle):"")+"<br>"+esc(fmt(x.at))+(x.owner?" · Owner (មិនរាប់លុយប៉ាន់ស្មាន)":"")+"</div></div>"}).join("")
+  :'<div class="empty">មិនទាន់មាន Ad View/Click នៅឡើយទេ — Ad នឹងចាប់ផ្ដើមរាប់ពេល Google អនុម័ត ហើយដាក់ Ad ពិតក្នុង Movie។</div>';
+}
+function renderAdAccounts(){
+ var q=(document.getElementById("adSearch").value||"").toLowerCase();
+ var rows=((AD_DATA&&AD_DATA.accounts)||[]).filter(function(r){return !q||(r.name+" "+r.code).toLowerCase().indexOf(q)>=0});
+ document.getElementById("adAccountList").innerHTML=rows.length?rows.map(function(r,i){
+  var ini=esc(String(r.name||"?").trim().charAt(0).toUpperCase()||"?");
+  return '<div class="item adrow"><div class="row"><div class="ava" style="background:'+GRADS[i%4]+'">'+ini+'</div>'+
+  '<div><b>'+esc(r.name)+'</b> <span style="color:#f0abfc">('+esc(r.code)+')</span> '+(r.owner?'<span class="badge ok">Owner</span>':"")+
+  '<div class="meta">ចុងក្រោយ '+esc(fmt(r.lastAt))+' · ក្នុងថ្ងៃលុយ AdSense: មើល '+esc(r.periodViews||0)+' · ចុច '+esc(r.periodClicks||0)+"</div></div></div>"+
+  '<div class="admetrics"><span>👁 មើល '+esc(r.views||0)+' ដង</span><span>👆 ចុច '+esc(r.clicks||0)+' ដង</span>'+
+  '<span>CTR '+esc(r.ctr||0)+'%</span><span>💵 ប៉ាន់ស្មាន '+(r.estimatedUsd==null?"—":money(r.estimatedUsd))+
+  (r.sharePercent==null?"":" ("+esc(r.sharePercent)+"%)")+"</span></div></div>"}).join("")
+  :'<div class="empty">មិនទាន់មានគណនីណាមើល ឬចុច Ad នៅឡើយទេ</div>';
+}
+document.getElementById("adSearch").addEventListener("input",renderAdAccounts);
+function loadAdTracking(){if(!k())return Promise.resolve();
+ return api("/api/movchat/admin/ad-tracking").then(renderAdTracking).catch(function(e){setErr(e.message)})}
+document.getElementById("adRefreshBtn").onclick=function(){loadAdTracking()};
+document.getElementById("adEarnSaveBtn").onclick=function(){
+ var total=document.getElementById("adEarnTotal").value;
+ if(total===""||Number(total)<0){setErr("សូមដាក់លុយ AdSense សរុបជាលេខត្រឹមត្រូវ");return}
+ var btn=this;btn.disabled=true;btn.textContent="កំពុងរក្សាទុក…";
+ api("/api/movchat/admin/ad-earnings",{method:"POST",body:{totalUsd:Number(total),
+  periodStart:document.getElementById("adEarnStart").value,
+  periodEnd:document.getElementById("adEarnEnd").value,
+  note:document.getElementById("adEarnNote").value.trim()}})
+ .then(function(j){renderAdTracking(j);setOk("រក្សាទុកលុយ AdSense សរុបហើយ — លុយតាមគណនីជាការប៉ាន់ស្មានតាមចំណែក")})
+ .catch(function(e){setErr(e.message)})
+ .then(function(){btn.disabled=false;btn.textContent="រក្សាទុកលុយ AdSense"})};
 function loadAll(){
  return api("/api/movchat/admin/overview").then(function(j){
   DATA=j;renderStats(j.stats);renderUsers();renderOrders();renderMoney();renderSettings(j.settings);

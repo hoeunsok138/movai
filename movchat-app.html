@@ -1102,6 +1102,65 @@ async function api(path,body){
  const r=await fetch(API+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
  return r.json();
 }
+/* Ad tracking per account (Oun 2026-12-22 03:18): when a real ad unit
+   is placed after AdSense approval, wrap it in an element with
+   data-movchet-ad (optional data-placement / data-movie-id /
+   data-movie-title / data-slot). Views count only when at least half
+   the ad is visible; clicks count on tap, or when focus enters the ad
+   iframe (AdSense click). No ad element = no fake counts. The server
+   dedupes repeats and excludes Owner from earnings estimates. */
+const _adTrackSent=new Map();
+function adTrack(type,meta){
+ try{
+  if(!auth||!auth.id||!auth.token)return;
+  meta=meta||{};
+  const key=type+'|'+(meta.placement||'movie')+'|'+(meta.movieId||'')+'|'+(meta.slot||'');
+  const now=Date.now(),last=_adTrackSent.get(key)||0;
+  if(now-last<(type==='click'?30000:5000))return;
+  _adTrackSent.set(key,now);
+  const body={id:auth.id,token:auth.token,type:type,placement:meta.placement||'movie',
+   movieId:meta.movieId||'',movieTitle:meta.movieTitle||'',slot:meta.slot||'',
+   eventId:'ad_'+now.toString(36)+Math.random().toString(36).slice(2,10)};
+  fetch(API+'/api/movchat/ad-event',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(body),keepalive:true}).catch(()=>{});
+ }catch(e){}
+}
+function adMetaOf(el){return{placement:el.getAttribute('data-placement')||'movie',
+ movieId:el.getAttribute('data-movie-id')||'',movieTitle:el.getAttribute('data-movie-title')||'',
+ slot:el.getAttribute('data-slot')||''}}
+let _adObserver=null,_adIframeHover=null;
+function adTrackScan(root){
+ try{
+  const els=(root||document).querySelectorAll?Array.from((root||document).querySelectorAll('[data-movchet-ad]')):[];
+  if(root&&root.nodeType===1&&root.hasAttribute&&root.hasAttribute('data-movchet-ad'))els.unshift(root);
+  if(!els.length)return;
+  if(!_adObserver&&'IntersectionObserver' in window){
+   _adObserver=new IntersectionObserver(entries=>{
+    entries.forEach(en=>{if(en.isIntersecting&&en.intersectionRatio>=0.5)adTrack('view',adMetaOf(en.target))});
+   },{threshold:[0.5]});
+  }
+  els.forEach(el=>{
+   if(el._adTracked)return;el._adTracked=true;
+   if(_adObserver)_adObserver.observe(el);else adTrack('view',adMetaOf(el));
+   el.addEventListener('click',()=>adTrack('click',adMetaOf(el)),true);
+   el.addEventListener('pointerover',e=>{
+    const f=e.target&&e.target.closest?e.target.closest('iframe'):null;
+    _adIframeHover=f?el:null;
+   },true);
+   el.addEventListener('pointerleave',()=>{if(_adIframeHover===el)_adIframeHover=null},true);
+  });
+ }catch(e){}
+}
+window.addEventListener('blur',()=>{
+ try{if(_adIframeHover&&document.activeElement&&document.activeElement.tagName==='IFRAME')
+  adTrack('click',adMetaOf(_adIframeHover))}catch(e){}
+});
+window.MovChetAdTrack={view:meta=>adTrack('view',meta),click:meta=>adTrack('click',meta),scan:adTrackScan};
+document.addEventListener('DOMContentLoaded',()=>{
+ adTrackScan(document);
+ try{new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)adTrackScan(n)})))
+  .observe(document.body,{childList:true,subtree:true})}catch(e){}
+});
 let toastT=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400)}
 function saveAuth(a){auth=a;try{localStorage.setItem('movchat-auth',JSON.stringify(a));document.cookie='movchat-auth='+encodeURIComponent(JSON.stringify(a))+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}authIdb('put',a);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
@@ -1119,7 +1178,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-admin-owner-session';
+const APP_VER='2026-12-22-ad-tracking';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
