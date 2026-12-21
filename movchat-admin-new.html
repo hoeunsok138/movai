@@ -240,7 +240,7 @@ function renderVerify(list,count){
   '<span class="badge '+(sent?"ok":"")+'">'+(r.kind==="login"?"Sign In · ":"ចុះឈ្មោះ · ")+(sent?"ផ្ញើកូដស្វ័យប្រវត្តិហើយ":"Pending · រង់ចាំ Auto")+"</span></div>"+
   '<div class="meta">User ID: '+esc(r.user_id)+"<br>"+esc(r.gender||"")+" · អាយុ "+esc(r.age||"—")+" · "+esc(r.country||"")+
   "<br>សុំនៅ "+esc(fmt(r.created_at))+timing+"</div>"+
-  '<div class="actions"><span class="badge ok">Auto API · 5–10s · កូដ 60s</span>'+
+  '<div class="actions"><span class="badge ok">Auto API · 10–17s · កូដ 60s</span>'+
   '<button class="btn btn-reject" data-reject="'+esc(r.request_id)+'" type="button">Reject</button></div></div>'}).join("");
  el.querySelectorAll("[data-reject]").forEach(function(b){b.onclick=function(){if(!confirm("បដិសេធសំណើនេះមែនទេ?"))return;
   api("/api/movchat/admin/verify-reject",{method:"POST",body:{requestId:b.getAttribute("data-reject")}})
@@ -270,12 +270,23 @@ function renderUsers(){
 document.getElementById("userSearch").addEventListener("input",renderUsers);
 function badgeFor(st){return st==="approved"||st==="paid"?"ok":st==="rejected"?"bad":""}
 function renderOrders(){
- var orders=(DATA&&DATA.orders)||[];
+ var orders=((DATA&&DATA.orders)||[]).slice().sort(function(x,y){var px=x.status==="pending"?0:1,py=y.status==="pending"?0:1;return px-py||String(y.createdAt||"").localeCompare(String(x.createdAt||""))});
  document.getElementById("orderList").innerHTML=orders.length?orders.slice(0,100).map(function(o){
-  return '<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(o.movchatName||o.email||"")+' <span style="color:#f0abfc">('+esc(o.movchatCode||"")+')</span></b><span class="badge '+badgeFor(o.status)+'">'+esc(o.status)+"</span></div>"+
-  '<div class="meta">'+esc(o.kind)+" · $"+esc(o.amount)+" · "+esc(o.plan||"")+"<br>"+esc(fmt(o.createdAt))+"</div>"+
-  (o.receiptUrl?'<div class="actions"><a class="btn" href="'+esc(o.receiptUrl)+'" target="_blank" rel="noopener">មើលវិក្កយបត្រ</a></div>':"")+"</div>"}).join("")
+  var isVerify=o.kind==="movchat-verify",pend=o.status==="pending";
+  var title=isVerify?"✅ Verify · សញ្ញាគ្រីសបៃតង 3 ខែ":esc(o.kind);
+  var status=isVerify&&pend?"⏳ រង់ចាំ Admin Approve ដោយដៃ":esc(o.status);
+  return '<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(o.movchatName||o.email||"")+' <span style="color:#f0abfc">('+esc(o.movchatCode||"")+')</span></b><span class="badge '+badgeFor(o.status)+'">'+status+"</span></div>"+
+  '<div class="meta">'+title+" · $"+esc(o.amount)+" · "+esc(o.plan||"")+"<br>"+esc(fmt(o.createdAt))+(isVerify&&pend?"<br>មិនទាន់អនុម័តទេ — សញ្ញាគ្រីសលេចតែពេល Admin ចុច Approve ដោយដៃប៉ុណ្ណោះ":"")+"</div>"+
+  '<div class="actions">'+(o.receiptUrl?'<a class="btn" href="'+esc(o.receiptUrl)+'" target="_blank" rel="noopener">មើលវិក្កយបត្រ</a>':"")+
+  (isVerify&&pend?'<button class="btn btn-primary" data-vbadge="'+esc(o.id)+':approve" type="button">✓ Approve ដោយដៃ</button><button class="btn btn-reject" data-vbadge="'+esc(o.id)+':reject" type="button">បដិសេធ</button>':"")+"</div></div>"}).join("")
   :'<div class="empty">មិនមាន Order ទេ</div>';
+ document.querySelectorAll("[data-vbadge]").forEach(function(b){b.onclick=function(){
+  var parts=b.getAttribute("data-vbadge").split(":"),id=parts[0],act=parts[1];
+  if(!confirm(act==="approve"?"Approve Verify នេះដោយដៃមែនទេ? សញ្ញាគ្រីសបៃតងនឹងលេច 3 ខែ។":"បដិសេធ Verify នេះមែនទេ?"))return;
+  b.disabled=true;
+  api("/api/movchat/admin/verify-badge-action",{method:"POST",body:{id:id,action:act}})
+  .then(function(){setOk(act==="approve"?"Approve Verify ហើយ ✓":"បដិសេធ Verify ហើយ");return loadAll()})
+  .catch(function(e){b.disabled=false;setErr(e.message)})}});
 }
 function wdItem(w,kind){
  var pending=w.status==="pending";
