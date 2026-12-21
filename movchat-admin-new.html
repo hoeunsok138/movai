@@ -49,16 +49,16 @@ code{background:#00000044;border-radius:8px;padding:2px 7px;word-break:break-all
 <div id="loginView" class="login hidden">
 <svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="26" fill="url(#lg)"/><path d="M28 30h44v30H46l-13 13v-13h-5z" fill="#fff"/><circle cx="40" cy="45" r="4" fill="#7c3aed"/><circle cx="50" cy="45" r="4" fill="#db2777"/><circle cx="60" cy="45" r="4" fill="#0891b2"/><path d="M66 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fde68a"/></svg>
 <h1>MovChat Admin ថ្មី</h1><p>ចូលដោយ <b>គណនី Owner ក្នុង MovChet</b> តែប៉ុណ្ណោះ។<br>គ្មាន Gmail ទេ · គ្មាន Key ទេ — គ្មានកន្លែងដាក់អ្វីទាំងអស់។<br>🛡️ ការពារខ្លាំង៖ Owner តែម្នាក់ · ទុកចោល 30 នាទីចាក់សោខ្លួនឯង។</p>
-<p><button class="btn btn-primary" id="retryBtn" type="button">ពិនិត្យគណនី Owner ម្ដងទៀត</button></p>
+<p><button class="btn btn-primary" id="retryBtn" type="button">ចូល Admin</button></p>
 <div class="alert alert-error" id="loginError"></div>
 <div class="alert alert-ok" id="keyOk"></div>
 <p><a class="btn" href="movchat-app.html">បើក MovChat App</a></p>
 </div>
 
-<div id="appView" class="hidden">
+<div id="appView">
 <header class="top">
 <svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="26" fill="url(#lg2)"/><path d="M28 30h44v30H46l-13 13v-13h-5z" fill="#fff"/><circle cx="40" cy="45" r="4" fill="#7c3aed"/><circle cx="50" cy="45" r="4" fill="#db2777"/><circle cx="60" cy="45" r="4" fill="#0891b2"/><path d="M66 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fde68a"/></svg>
-<div><h1>MovChat Admin ថ្មី</h1><div class="sub" id="connState">កំពុងភ្ជាប់…</div></div>
+<div><h1>MovChat Admin ថ្មី</h1><div class="sub" id="connState">កំពុងបើក Admin…</div></div>
 <span class="sp"></span>
 <button class="bellbtn" id="verifyBell" type="button" aria-label="Verify bell"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="cnt" id="verifyBellCnt">0</span></button>
 <button class="btn" id="logoutBtn" type="button">🔒 ចាក់សោ</button>
@@ -415,25 +415,47 @@ function showLogin(msg){
  document.getElementById("loginError").textContent=msg||"";
  document.getElementById("keyOk").textContent="";
 }
+/* Direct entry (Oun 2026-12-22 03:30 ICT): opening the Admin link
+   goes straight into Admin with the Owner session already signed in
+   on this device — no check-card, no extra tap, no Gmail, no Key.
+   Only if this browser has no MovChet session at all (e.g. the link
+   was opened in Safari while the Owner is signed in inside the Home
+   Screen app, whose storage iOS keeps separate) does it go to the
+   MovChet sign-in once, and the app returns here automatically
+   after sign-in (?admin=1). A signed-in non-Owner is still refused
+   by the server and sent back to the app, which explains plainly. */
+var _bootTries=0;
+function goSignInOwner(){location.replace("/movchat-app.html?admin=1")}
 function bootstrap(){
  document.getElementById("loginError").textContent="";
- document.getElementById("keyOk").textContent="កំពុងពិនិត្យគណនី Owner ក្នុង MovChet…";
+ document.getElementById("keyOk").textContent="";
+ document.getElementById("loginView").classList.add("hidden");
+ document.getElementById("appView").classList.remove("hidden");
+ document.getElementById("connState").textContent="កំពុងបើក Admin…";
+ showTab("overview");
  readAuth().then(function(a){
-  if(!a){showLogin("សូមចូលគណនី Owner ក្នុង MovChet App សិន រួចត្រឡប់មកចុច Admin ថ្មីម្ដងទៀត។");return}
+  if(!a){goSignInOwner();return}
   AUTH=a;
-  loadAll().then(function(){enterApp()}).catch(function(e){showLogin(e.message)});
+  loadAll().then(function(){_bootTries=0;enterApp()}).catch(function(e){
+   var msg=(e&&e.message)||"";
+   if(/Owner|MovChet App/i.test(msg)){goSignInOwner();return}
+   /* Temporary server/network failure: stay in Admin and retry by
+      itself instead of dropping to a login card. */
+   setErr(msg||"ភ្ជាប់ Server មិនបានទេ កំពុងសាកម្ដងទៀត…");
+   if(++_bootTries<=6)setTimeout(bootstrap,3000);
+   else showLogin("ភ្ជាប់ Server មិនបានទេ — ចុច «ចូល Admin» ដើម្បីសាកម្ដងទៀត។");
+  });
  });
 }
 document.getElementById("retryBtn").onclick=bootstrap;
 /* Lock button locks Admin only — it never logs the MovChet app out. */
-document.getElementById("logoutBtn").onclick=function(){showLogin("ចាក់សោ Admin ហើយ — ចុច «ពិនិត្យគណនី Owner ម្ដងទៀត» ដើម្បីចូលវិញ។")};
+document.getElementById("logoutBtn").onclick=function(){showLogin("ចាក់សោ Admin ហើយ — ចុច «ចូល Admin» ដើម្បីចូលវិញ។")};
 function sessionExpired(msg){
  if(document.getElementById("appView").classList.contains("hidden"))return;
- showLogin(msg||"សូមចូលគណនី Owner ក្នុង MovChet App សិន។");
+ goSignInOwner();
 }
-var _idleTimer=null;function armIdle(){clearTimeout(_idleTimer);_idleTimer=setTimeout(function(){if(AUTH)showLogin("ចាក់សោសុវត្ថិភាព៖ ទុក Admin ចោល 30 នាទី — ចុច «ពិនិត្យគណនី Owner ម្ដងទៀត» ដើម្បីចូលវិញ។")},30*60*1000)}
+var _idleTimer=null;function armIdle(){clearTimeout(_idleTimer);_idleTimer=setTimeout(function(){if(AUTH)showLogin("ចាក់សោសុវត្ថិភាព៖ ទុក Admin ចោល 30 នាទី — ចុច «ចូល Admin» ដើម្បីចូលវិញ។")},30*60*1000)}
 ["pointerdown","keydown","touchstart"].forEach(function(ev){document.addEventListener(ev,armIdle,{passive:true})});armIdle();
-document.getElementById("loginView").classList.remove("hidden");
 bootstrap();
 setInterval(function(){if(k()&&!document.getElementById("appView").classList.contains("hidden"))loadVerify()},5000);
 })();
