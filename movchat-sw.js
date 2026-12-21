@@ -13,7 +13,8 @@ self.addEventListener('push', (e) => {
   const sep = baseUrl.includes('?') ? '&' : '?';
   const opts = {
     body: d.body || 'មានដំណឹងថ្មី 🔔',
-    icon: 'https://res.cloudinary.com/kdcvjh9z/image/upload/v1797685947/movai/chat-edits/mxufsp68-995742.png',
+    icon: (isCall && d.icon) ? d.icon : 'https://res.cloudinary.com/kdcvjh9z/image/upload/v1797685947/movai/chat-edits/mxufsp68-995742.png',
+    image: (isCall && d.icon) ? d.icon : undefined,
     badge: 'https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png',
     tag: d.tag || 'movchat',
     renotify: true,

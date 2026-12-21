@@ -330,11 +330,11 @@ nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
 #callUI.banner #remoteVideo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #callUI.banner #localVideo{display:none!important}
 #callUI.banner .callmeta{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:0}
-#callUI.banner .callav .avimg,#callUI.banner .callav svg{width:44px;height:44px;border-width:2px;box-shadow:0 8px 20px rgba(124,58,237,.30)}
+#callUI.banner .callav{flex:0 0 52px}#callUI.banner .callav .avimg,#callUI.banner .callav svg{width:52px!important;height:52px!important;border-width:2px;border-radius:50%;object-fit:cover;box-shadow:0 8px 20px rgba(124,58,237,.30)}#callUI.banner .calltxt{flex:1;min-width:0}#callUI.banner{touch-action:pan-y;transition:transform .25s ease,opacity .25s ease}#callUI.banner.dismissed{transform:translateY(-130%);opacity:0;pointer-events:none}#callMini{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:91;display:none;align-items:center;gap:8px;background:rgba(255,255,255,.9);border:1px solid #fff;border-radius:999px;padding:6px;box-shadow:0 16px 38px rgba(23,32,58,.32);backdrop-filter:blur(18px)}#callMini.on{display:flex}#callMini .avimg,#callMini svg{width:38px!important;height:38px!important;border-radius:50%;object-fit:cover}#callMini button{width:44px;height:44px;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}#callMiniAccept{background:#22c55e}#callMiniEnd{background:#e11d48}
 #callUI.banner .cname{font-size:15.5px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #callUI.banner .cstat{font-size:12.5px;margin:2px 0 0;padding:3px 10px}
 #callUI.banner .callbar{margin:0;padding:0;gap:9px}
-#callUI.banner .cact{width:46px;height:46px}
+#callUI.banner .cact{width:52px;height:52px;flex:0 0 52px}
 #callUI.banner.ringing #callMute,#callUI.banner.ringing #callCam{display:none!important}
 .recdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e11d48;margin-right:6px;animation:pulse 1s infinite;vertical-align:1px}
 @media(max-width:380px){.composer .cbtn{flex-basis:36px;width:36px;height:36px}#send{flex-basis:40px;width:40px;height:40px}.thead .back{flex-basis:40px;width:40px;height:40px}.callbtn{flex-basis:40px;width:40px;height:40px}nav button,nav .plus{width:48px;height:48px;flex-basis:48px}}
@@ -436,8 +436,7 @@ nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
   <video id="localVideo" autoplay playsinline muted></video>
   <div class="callmeta">
     <div class="callav" id="callAv"></div>
-    <div class="cname" id="callName"></div>
-    <div class="cstat" id="callStat"></div>
+    <div class="calltxt"><div class="cname" id="callName"></div><div class="cstat" id="callStat"></div></div>
   </div>
   <div class="callbar">
     <button class="cact" id="callMute" aria-label="Mute"></button>
@@ -446,6 +445,7 @@ nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
     <button class="cact end" id="callEnd" aria-label="End call"></button>
   </div>
 </div>
+<div id="callMini"><span id="callMiniAv"></span><button id="callMiniAccept" aria-label="Accept"></button><button id="callMiniEnd" aria-label="Decline"></button></div>
 <div id="sheet"><div class="sheetcard" id="sheetCard"></div></div>
 <div id="lightbox"><div class="lbtop"><button class="lbBtn" id="lbClose" aria-label="Close"></button><span id="lbName" style="font-weight:800"></span><button class="lbSave" id="lbSave"></button></div><div class="lbimg"><img id="lbImg" alt="photo"></div></div>
 <div id="ctxMenu"><div class="ctxcard" id="ctxCard"></div></div>
@@ -1660,6 +1660,9 @@ function ringBeepStart(){
  }catch(e){}
 }
 function ringStart(){
+ /* Ringtone 1 rings ONLY on the recipient phone (voice + video, every phone);
+    the caller never hears the song. */
+ if(!call||call.outgoing||call.state!=='ringing')return;
  ringStop();
  try{ringAudio=new Audio(RINGTONE_1_URL);ringAudio.loop=true;ringAudio.volume=1;
   const pr=ringAudio.play();if(pr&&pr.catch)pr.catch(()=>{ringAudio=null;ringBeepStart()});
@@ -1667,6 +1670,7 @@ function ringStart(){
  }catch(e){ringBeepStart()}
  if(navigator.vibrate)navigator.vibrate([400,150,400,150,600]);
 }
+function ringSilence(){if(ringAudio){try{ringAudio.pause()}catch(e){}}if(ringT)clearInterval(ringT);ringT=null;if(navigator.vibrate)navigator.vibrate(0)}
 function ringStop(){if(ringT)clearInterval(ringT);ringT=null;
  if(ringAudio){try{ringAudio.pause();ringAudio.removeAttribute('src');ringAudio.load()}catch(e){}ringAudio=null}
  if(navigator.vibrate)navigator.vibrate(0)}
@@ -1679,7 +1683,7 @@ function ringPreview(btn){
 }
 function callUI(){
  const ui=$('callUI');
- if(!call){ui.classList.remove('on','banner','ringing');return}
+ if(!call){ui.classList.remove('on','banner','ringing','dismissed');$('callMini').classList.remove('on');return}
  ui.classList.add('on');
  /* Small top banner for incoming + voice (timer stays on top);
     video becomes full-screen only after it connects. */
@@ -1687,7 +1691,9 @@ function callUI(){
  ui.classList.toggle('banner',banner);
  ui.classList.toggle('ringing',call.state==='ringing');
  if(call.state==='connected'&&!call.timerT)call.timerT=setInterval(callUI,1000);
- $('callAv').innerHTML=avatarHTML(userById(call.peerId)||{name:call.peerName},118);
+ $('callAv').innerHTML=avatarHTML(userById(call.peerId)||{name:call.peerName},banner?52:118);
+ if(!(call.state==='ringing'&&!call.outgoing)){ui.classList.remove('dismissed');$('callMini').classList.remove('on')}
+ $('callMiniAv').innerHTML=avatarHTML(userById(call.peerId)||{name:call.peerName},38);
  $('callName').textContent=call.peerName;
  const st=call.state==='ringing'?(call.outgoing?'🔴 កំពុងខលទៅ...':'🔴 ខលចូល · '+(call.kind==='video'?'Video':'Voice'))
    :call.state==='connecting'?'🟢 កំពុងភ្ជាប់...'
@@ -1743,7 +1749,7 @@ async function startCall(kind){
  catch(e){return toast(kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
  call={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),peerId:openId,peerName:u.name,
    kind,state:'ringing',outgoing:true,localStream:stream,muted:false,camOff:false,iceQueue:[],connectedAt:0};
- $('localVideo').srcObject=stream;callUI();ringStart();
+ $('localVideo').srcObject=stream;callUI();
  try{
   call.pc=makePC();
   stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));tuneCallSenders(call.pc);
@@ -1834,6 +1840,20 @@ $('callMute').onclick=()=>{if(!call||!call.localStream)return;call.muted=!call.m
  call.localStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI()};
 $('callCam').onclick=()=>{if(!call||!call.localStream)return;call.camOff=!call.camOff;
  call.localStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);callUI()};
+/* Swipe the incoming banner up: banner hides, ringtone keeps ringing,
+   small green/red pill stays so the call can still be answered/declined. */
+(function(){const ui=$('callUI');let y0=null;
+ ui.addEventListener('touchstart',e=>{if(call&&!call.outgoing&&call.state==='ringing')y0=e.touches[0].clientY},{passive:true});
+ ui.addEventListener('touchmove',e=>{if(y0===null)return;const dy=e.touches[0].clientY-y0;
+  if(dy<-45){y0=null;ui.classList.add('dismissed');$('callMini').classList.add('on')}},{passive:true});
+ ui.addEventListener('touchend',()=>{y0=null},{passive:true});})();
+$('callMiniAccept').innerHTML=ic('phone',24,'#fff');
+$('callMiniEnd').innerHTML='<span style="transform:rotate(135deg);display:flex">'+ic('phone',24,'#fff')+'</span>';
+$('callMiniAccept').onclick=()=>acceptCall(false);
+$('callMiniEnd').onclick=()=>{if(call&&!call.outgoing&&call.state==='ringing'){handledInvites.add(call.id);endCall(true,'reject')}};
+/* Volume/mute key silences the ring where the browser exposes it
+   (Android); on iPhone the hardware volume/silent switch lowers it. */
+document.addEventListener('keydown',e=>{if(/Volume|Mute/i.test(e.key||'')&&call&&!call.outgoing&&call.state==='ringing')ringSilence()});
 
 
 /* ===== Web Push Notifications (Oun 2026-12-21) =====
