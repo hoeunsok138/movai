@@ -10,8 +10,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-21-apple-add-home-force-update')) {
-      try { await c.navigate('/movchat-app.html?v=2026-12-21-apple-add-home-force-update'); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-21-logo-generated-4-home-icon')) {
+      try { await c.navigate('/movchat-app.html?v=2026-12-21-logo-generated-4-home-icon'); } catch (err) {}
     }
   }
 })()); });
@@ -24,9 +24,9 @@ self.addEventListener('push', (e) => {
   const sep = baseUrl.includes('?') ? '&' : '?';
   const opts = {
     body: d.body || 'មានដំណឹងថ្មី 🔔',
-    icon: (isCall && d.icon) ? d.icon : 'https://res.cloudinary.com/kdcvjh9z/image/upload/v1797685947/movai/chat-edits/mxufsp68-995742.png',
+    icon: (isCall && d.icon) ? d.icon : 'https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_192,h_192,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png',
     image: (isCall && d.icon) ? d.icon : undefined,
-    badge: 'https://res.cloudinary.com/oiksmuan/image/upload/v1797685936/movai/chat-edits/mxufsggu-364655.png',
+    badge: 'https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_96,h_96,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png',
     tag: d.tag || 'movchat',
     renotify: true,
     silent: false,
