@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MovChat</title>
+<meta name="theme-color" content="#7c3aed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MovChat">
+<link rel="manifest" href="manifest-movchat-app.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='26' fill='url(%23g)'/%3E%3Cpath d='M28 24h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H48L30 82V32a8 8 0 0 1-2-8z' fill='white'/%3E%3Cpath d='M44 38l18 11-18 11z' fill='%237c3aed'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--cyan:#22d3ee;--blue:#3b82f6;--indigo:#6366f1;--violet:#7c3aed;--magenta:#c026d3;--pink:#ec4899;--ink:#17203a;--mut:#6b7390;--line:#e6e8f5;--bg:#eef0fb;--card:#fff;--grad:linear-gradient(120deg,var(--cyan),var(--blue) 35%,var(--violet) 70%,var(--magenta));--shadow:0 10px 28px rgba(99,102,241,.20),inset 0 1px 0 rgba(255,255,255,.75)}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Khmer",sans-serif;color:var(--ink);background:var(--bg)}
+main{min-height:100dvh;height:100%;background-size:cover;background-repeat:no-repeat}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,textarea,select{font-family:inherit;font-size:16px;color:var(--ink)}
+svg{display:block}
+#app{height:100dvh;width:100%;display:flex;flex-direction:column;background:linear-gradient(180deg,#dfe9ff 0,#eef0fb 34%,#f7eefc 100%)}
+/* ---------- Auth ---------- */
+#auth{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:center}
+.auth-hero{width:100%;max-width:460px;text-align:center}
+.auth-card{width:100%;max-width:460px;background:rgba(255,255,255,.88);border:1px solid #fff;border-radius:30px;box-shadow:var(--shadow);padding:24px 22px;margin-top:14px;backdrop-filter:blur(8px)}
+.auth-card h1{margin:0 0 4px;font-size:27px}
+.auth-card p{margin:0 0 18px;color:var(--mut);font-size:14px}
+.pill{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:0 18px;height:58px;margin-bottom:12px}
+.pill:focus-within{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+.pill svg{flex:0 0 auto}
+.pill input,.pill select{flex:1;min-width:0;border:0;outline:0;background:none;height:100%}
+.pill select{appearance:none}
+.bigbtn{width:100%;height:60px;border-radius:999px;background:var(--grad);color:#fff;font-size:18px;font-weight:800;box-shadow:0 12px 26px rgba(124,58,237,.35),inset 0 2px 0 rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;gap:10px}
+.bigbtn:active{transform:scale(.985)}
+.bigbtn[disabled]{opacity:.55}
+.switchline{text-align:center;margin-top:16px;color:var(--mut);font-size:15px}
+.switchline button{color:var(--violet);font-weight:800;font-size:15px}
+.err{display:none;background:#ffe4ec;color:#b3123f;border-radius:16px;padding:11px 14px;font-size:14px;margin-bottom:12px;line-height:1.45}
+.err.show{display:block}
+.genders{display:flex;gap:10px;margin-bottom:12px}
+.genders button{flex:1;height:52px;border-radius:999px;border:2px solid var(--line);background:#fff;font-weight:700;font-size:15px}
+.genders button.on{background:var(--grad);color:#fff;border-color:transparent}
+/* ---------- Shell ---------- */
+#shell{flex:1;display:none;min-height:0;width:100%}
+#shell.on{display:flex}
+#side{width:100%;display:flex;flex-direction:column;min-height:0;background:transparent}
+header{padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:9px;font-size:23px;font-weight:900;letter-spacing:-.4px}
+.logo b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{display:block;font-size:9px;letter-spacing:2.2px;color:var(--mut);font-weight:700}
+.hbtn{margin-left:auto;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;position:relative}
+.hbtn+.hbtn{margin-left:0}
+.badge{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;border-radius:999px;background:var(--pink);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
+.search{margin:4px 16px 10px;display:flex;align-items:center;gap:9px;background:#fff;border-radius:999px;height:50px;padding:0 17px;box-shadow:var(--shadow)}
+.search input{flex:1;min-width:0;border:0;outline:0;background:none}
+#list{flex:1;overflow-y:auto;padding:2px 12px 16px;-webkit-overflow-scrolling:touch}
+.sect{font-size:13px;font-weight:800;color:var(--mut);letter-spacing:.6px;text-transform:uppercase;margin:14px 8px 8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.92);border:1px solid #fff;border-radius:22px;padding:11px 13px;margin-bottom:9px;box-shadow:0 6px 18px rgba(99,102,241,.10)}
+.row:active{transform:scale(.99)}
+.avwrap{position:relative;flex:0 0 auto}
+.dot{position:absolute;right:1px;bottom:1px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:2.5px solid #fff}
+.rmeta{flex:1;min-width:0}
+.rname{font-weight:800;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsub{color:var(--mut);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rtime{font-size:12px;color:var(--mut);flex:0 0 auto;text-align:right}
+.unread{min-width:23px;height:23px;border-radius:999px;background:var(--grad);color:#fff;font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 7px;margin-top:5px}
+.addbtn{flex:0 0 auto;height:40px;padding:0 17px;border-radius:999px;background:var(--grad);color:#fff;font-weight:800;font-size:14px;box-shadow:0 8px 18px rgba(124,58,237,.30)}
+.addbtn.ghost{background:#fff;color:var(--violet);border:2px solid var(--line);box-shadow:none}
+.addbtn.wait{background:#eef0fb;color:var(--mut);box-shadow:none}
+.empty{text-align:center;color:var(--mut);padding:44px 26px;line-height:1.65;font-size:15px}
+nav{display:flex;align-items:flex-end;gap:4px;padding:8px 14px calc(env(safe-area-inset-bottom) + 8px);background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(10px)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--mut);padding:6px 0 2px;border-radius:16px;position:relative}
+nav button.on{color:var(--violet)}
+nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(--grad);color:#fff;align-items:center;justify-content:center;box-shadow:0 12px 24px rgba(124,58,237,.40),inset 0 2px 0 rgba(255,255,255,.55);margin-bottom:2px;padding:0}
+/* ---------- Thread ---------- */
+#thread{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;background:linear-gradient(180deg,#dfe9ff,#f3eefc)}
+#thread.on{display:flex}
+.thead{padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.thead .rname{font-size:17px}
+#msgs{flex:1;overflow-y:auto;padding:16px 14px 10px;-webkit-overflow-scrolling:touch}
+.mrow{display:flex;margin-bottom:9px}
+.mrow.me{justify-content:flex-end}
+.bub{max-width:78%;padding:10px 14px;border-radius:22px;background:#fff;box-shadow:0 5px 14px rgba(99,102,241,.12);font-size:16px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.mrow.me .bub{background:var(--grad);color:#fff;border-bottom-right-radius:7px}
+.mrow:not(.me) .bub{border-bottom-left-radius:7px}
+.bub img,.bub video{max-width:100%;border-radius:15px;display:block}
+.bub audio{width:220px;max-width:100%}
+.mwho{font-size:12px;font-weight:800;color:var(--violet);margin-bottom:3px}
+.mtime{font-size:11px;opacity:.65;margin-top:4px;text-align:right}
+.composer{display:flex;align-items:flex-end;gap:8px;padding:9px 10px calc(env(safe-area-inset-bottom) + 9px);background:rgba(255,255,255,.95);border-top:1px solid var(--line)}
+.cbtn{flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:#eef0fb;display:flex;align-items:center;justify-content:center}
+.cbtn.rec{background:#ffe4ec;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+#cin{flex:1;min-width:0;border:2px solid var(--line);border-radius:24px;padding:11px 16px;max-height:120px;resize:none;outline:0;background:#fff}
+#cin:focus{border-color:var(--indigo)}
+#send{flex:0 0 50px;width:50px;height:50px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(124,58,237,.35)}
+#emojis{display:none;gap:2px;flex-wrap:wrap;padding:8px 12px;background:#fff;border-top:1px solid var(--line)}
+#emojis.on{display:flex}
+#emojis button{font-size:25px;padding:5px}
+/* ---------- Sheet / toast ---------- */
+#sheet{position:fixed;inset:0;z-index:40;display:none;background:rgba(23,32,58,.45)}
+#sheet.on{display:flex;align-items:flex-end}
+.sheetcard{width:100%;max-height:86dvh;overflow-y:auto;background:#fff;border-radius:28px 28px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px)}
+.sheetcard h2{margin:0 0 14px;font-size:21px}
+.pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 6px;border-radius:16px}
+.pick .chk{margin-left:auto;width:27px;height:27px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+.pick.on .chk{background:var(--grad);border-color:transparent}
+#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:60;background:#17203a;color:#fff;border-radius:999px;padding:12px 20px;font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;line-height:1.45}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.profilebox{text-align:center;padding:18px 10px 6px}
+.profilebox .code{display:inline-block;background:#eef0fb;color:var(--violet);font-weight:800;border-radius:999px;padding:6px 16px;margin-top:8px;font-size:14px}
+@media(min-width:900px){
+ #side{width:400px;flex:0 0 400px;border-right:1px solid var(--line)}
+ #thread{position:relative;inset:auto;flex:1;display:flex}
+ #thread .thead .back{display:none}
+ #threadEmpty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:17px}
+ #thread.on+#threadEmpty{display:none}
+}
+@media(max-width:899px){#threadEmpty{display:none}}
+</style>
+</head>
+<body>
+<main id="app">
+  <!-- AUTH -->
+  <section id="auth">
+    <div class="auth-hero" id="authHero"></div>
+    <div class="auth-card">
+      <h1 id="authTitle">Welcome Back</h1>
+      <p id="authSub">Sign in with your name and password.</p>
+      <div class="err" id="authErr"></div>
+      <div class="pill"><span data-ic="user"></span><input id="aName" placeholder="Name" autocomplete="username"></div>
+      <div class="pill"><span data-ic="lock"></span><input id="aPass" type="password" placeholder="Password" autocomplete="current-password"><button type="button" id="eye" aria-label="Show password"></button></div>
+      <div id="signupExtra" style="display:none">
+        <div class="pill"><span data-ic="lock"></span><input id="aPass2" type="password" placeholder="Password again" autocomplete="new-password"></div>
+        <div class="pill"><span data-ic="cake"></span><input id="aDob" type="date" aria-label="Date of birth"></div>
+        <div class="genders"><button type="button" data-g="male">Male</button><button type="button" data-g="female">Female</button></div>
+      </div>
+      <button class="bigbtn" id="authBtn">Sign In</button>
+      <div class="switchline"><span id="switchTxt">New to MovChat?</span> <button id="switchBtn">Sign Up</button></div>
+    </div>
+  </section>
+
+  <!-- SHELL -->
+  <section id="shell">
+    <div id="side">
+      <header>
+        <div class="logo"><span id="logoIc"></span><span><b>MovChat</b><small>CONNECT · CHAT · CAMBODIA</small></span></div>
+        <button class="hbtn" id="bellBtn" aria-label="Friend requests"></button>
+      </header>
+      <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
+      <div id="list"></div>
+      <nav>
+        <button data-tab="chats" class="on"><span data-ic="chat"></span>Chats</button>
+        <button data-tab="people"><span data-ic="users"></span>People</button>
+        <button class="plus" id="plusBtn" aria-label="New group"><span data-ic="plus"></span></button>
+        <button data-tab="profile"><span data-ic="user"></span>Profile</button>
+      </nav>
+    </div>
+    <div id="thread">
+      <div class="thead">
+        <button class="cbtn back" id="backBtn" aria-label="Back"></button>
+        <div id="tAv"></div>
+        <div class="rmeta"><div class="rname" id="tName"></div><div class="rsub" id="tSub"></div></div>
+      </div>
+      <div id="msgs"></div>
+      <div id="emojis"></div>
+      <div class="composer">
+        <button class="cbtn" id="emoBtn" aria-label="Emoji"></button>
+        <button class="cbtn" id="imgBtn" aria-label="Send photo or file"></button>
+        <textarea id="cin" rows="1" placeholder="Message..."></textarea>
+        <button class="cbtn" id="micBtn" aria-label="Voice message"></button>
+        <button id="send" aria-label="Send"></button>
+      </div>
+      <input type="file" id="fileIn" hidden>
+    </div>
+    <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
+  </section>
+</main>
+<div id="sheet"><div class="sheetcard" id="sheetCard"></div></div>
+<div id="toast"></div>
+<script>
+"use strict";
+const API="https://movai-proxy-wasr.onrender.com";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* ===== SVG ALL: every icon / logo / avatar / background is hand-written SVG ===== */
+const P={
+chat:'<path d="M4 5a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor"/><circle cx="12.5" cy="10" r="1.4" fill="currentColor"/><circle cx="16.5" cy="10" r="1.4" fill="currentColor"/>',
+users:'<circle cx="9" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M2.5 20c.8-3.6 3.4-5.4 6.5-5.4s5.7 1.8 6.5 5.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M16 5.2a3.6 3.6 0 0 1 0 6M18.6 15c1.6.8 2.6 2.4 3 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+user:'<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+plus:'<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>',
+search:'<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 3H4.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="21" r="1.7" fill="currentColor"/>',
+lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="15.2" r="1.8" fill="currentColor"/>',
+eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>',
+cake:'<path d="M4 21h16M5 21v-6.5A2.5 2.5 0 0 1 7.5 12h9A2.5 2.5 0 0 1 19 14.5V21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M12 12V8.5M12 5.2a1.6 1.6 0 1 0 .01 0" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+send:'<path d="M3.5 11.5 20.5 3.8 13 20.8l-2.6-6.4z" fill="white" stroke="white" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.4 14.4 20.5 3.8" stroke="#7c3aed" stroke-width="1.7"/>',
+mic:'<rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+img:'<rect x="3" y="5" width="18" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="9" cy="10" r="1.9" fill="currentColor"/><path d="m5 18 5-5 3.5 3.5L17 13l3 3.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>',
+smile:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="8.7" cy="10" r="1.3" fill="currentColor"/><circle cx="15.3" cy="10" r="1.3" fill="currentColor"/><path d="M7.5 14.5c1.2 1.8 2.8 2.7 4.5 2.7s3.3-.9 4.5-2.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+back:'<path d="M15 4.5 7.5 12 15 19.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+check:'<path d="m4.5 12.5 5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+group:'<circle cx="8.5" cy="9" r="3.4" fill="white" opacity=".95"/><circle cx="16" cy="9.5" r="2.8" fill="white" opacity=".75"/><path d="M2.8 19.5c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8M15.4 15c2.3.2 4 1.7 4.6 4.5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/>'
+};
+const ic=(n,s=24,c)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" '+(c?'style="color:'+c+'"':'')+'>'+P[n]+'</svg>';
+const logoSVG=(s=46)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 100 100"><defs><linearGradient id="lg'+s+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#c026d3"/></linearGradient></defs><rect width="100" height="100" rx="27" fill="url(#lg'+s+')"/><rect width="100" height="46" rx="27" fill="white" opacity=".18"/><path d="M27 23h46a9 9 0 0 1 9 9v27a9 9 0 0 1-9 9H47L29 84V32a9 9 0 0 1-2-9z" fill="white"/><path d="M43 37.5 62 49 43 60.5z" fill="#7c3aed"/></svg>';
+const HUES=[[34,211,238,99,102,241],[236,72,153,124,58,237],[59,130,246,192,38,211],[34,197,94,34,211,238],[249,115,22,236,72,153],[124,58,237,59,130,246]];
+function avatarSVG(name,size=54,group){
+ const n=String(name||"?").trim(),ch=(Array.from(n)[0]||"?").toUpperCase();
+ let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;
+ const g=HUES[h%HUES.length],id="a"+h+"_"+size;
+ const inner=group?'<g transform="translate(15,15) scale(2.9)">'+P.group+'</g>'
+  :'<circle cx="50" cy="40" r="17" fill="white" opacity=".92"/><path d="M16 88c4-19 18-28 34-28s30 9 34 28z" fill="white" opacity=".92"/><text x="50" y="47" text-anchor="middle" font-size="19" font-weight="800" fill="#5b21b6" font-family="inherit">'+esc(ch)+'</text>';
+ return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgb('+g[0]+','+g[1]+','+g[2]+')"/><stop offset="1" stop-color="rgb('+g[3]+','+g[4]+','+g[5]+')"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#'+id+')"/><ellipse cx="34" cy="24" rx="30" ry="15" fill="white" opacity=".28"/>'+inner+'</svg>';
+}
+function heroSVG(){
+ const person=(x,skin,hair,shirt,krama,girl)=>'<g transform="translate('+x+',118)"><path d="M-34 92c2-34 16-50 34-50s32 16 34 50z" fill="'+shirt+'"/>'+(krama?'<path d="M-13 44h26l-5 48h-16z" fill="#e11d48"/><path d="M-13 56h25M-12 68h24M-11 80h23M-6 44v48M3 44v48" stroke="white" stroke-width="3" opacity=".75"/>':'<path d="M-34 78 34 52v16L-34 94z" fill="#e11d48" opacity=".9"/>')+'<circle cx="0" cy="14" r="27" fill="'+skin+'"/><path d="M-27 10a27 27 0 0 1 54 0c-8-13-18-17-27-17s-19 4-27 17z" fill="'+hair+'"/>'+(girl?'<circle cx="21" cy="-9" r="6" fill="white"/><circle cx="21" cy="-9" r="2.4" fill="#f59e0b"/><path d="M-27 8c-5 26-3 44 4 58l11-4c-6-16-7-34-4-52z" fill="'+hair+'"/>':'')+'<circle cx="-9" cy="15" r="2.6" fill="#17203a"/><circle cx="9" cy="15" r="2.6" fill="#17203a"/><path d="M-7 25c4 4 10 4 14 0" fill="none" stroke="#17203a" stroke-width="2.6" stroke-linecap="round"/><circle cx="-16" cy="23" r="4.5" fill="#f9a8d4" opacity=".8"/><circle cx="16" cy="23" r="4.5" fill="#f9a8d4" opacity=".8"/></g>';
+ return '<svg viewBox="0 0 460 300" width="100%" role="img" aria-label="MovChat Cambodia"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bae6fd"/><stop offset=".65" stop-color="#e0e7ff"/><stop offset="1" stop-color="#fce7f3"/></linearGradient><linearGradient id="lgh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#c026d3"/></linearGradient></defs>'
+ +'<rect width="460" height="300" rx="34" fill="url(#sky)"/><circle cx="392" cy="52" r="27" fill="#fef3c7"/><ellipse cx="86" cy="54" rx="52" ry="17" fill="white" opacity=".85"/><ellipse cx="330" cy="40" rx="44" ry="14" fill="white" opacity=".7"/>'
+ +'<g fill="#8b7bb8" opacity=".75"><path d="M150 210l16-88 16 88z"/><path d="M196 210l24-128 24 128z"/><path d="M252 210l16-88 16 88z"/><rect x="132" y="196" width="168" height="22" rx="5"/></g>'
+ +'<path d="M0 252c70-26 130 8 230-4s160-22 230 2v50H0z" fill="#86efac"/><path d="M0 272c90-18 170 10 260-2s140-14 200 0v30H0z" fill="#4ade80"/>'
+ +person(92,"#f2c49b","#3b2314","#fff7ed",false,true)+person(182,"#eebd8f","#171717","#ffffff",true,false)+person(272,"#f2c49b","#4a2c17","#fff7ed",false,true)+person(362,"#eebd8f","#171717","#ffffff",true,false)
+ +'<g transform="translate(28,22)"><rect width="62" height="62" rx="17" fill="url(#lgh)"/><path d="M17 15h29a6 6 0 0 1 6 6v17a6 6 0 0 1-6 6H30L19 55V21a6 6 0 0 1-2-6z" fill="white"/><path d="M27 24l12 7-12 7z" fill="#7c3aed"/></g>'
+ +'<text x="102" y="52" font-size="35" font-weight="900" fill="#17203a">Mov<tspan fill="#7c3aed">Chat</tspan></text><text x="103" y="74" font-size="11" letter-spacing="3" fill="#6b7390" font-weight="700">CONNECT · CHAT · CAMBODIA</text></svg>';
+}
+/* ===== State / API (real MovChat backend) ===== */
+let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat-auth')||'null')}catch(e){}
+if(!auth||!auth.id||!auth.token)auth=null;
+let S=null,tab='chats',openId=null,openGroup=false,gender='',signup=false,pollT=null,lastMsgCount=0;
+const deviceId=(()=>{let d=localStorage.getItem('movchat-device-id');if(!d){d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);try{localStorage.setItem('movchat-device-id',d)}catch(e){}}return d})();
+async function api(path,body){
+ const r=await fetch(API+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+ return r.json();
+}
+let toastT=null;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400)}
+function saveAuth(a){auth=a;try{localStorage.setItem('movchat-auth',JSON.stringify(a));document.cookie='movchat_auth='+encodeURIComponent(JSON.stringify(a))+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}}
+const userById=id=>(S&&S.users||[]).find(u=>u.id===id)||(S&&S.me&&S.me.id===id?S.me:null);
+const isFriend=id=>!!(S&&S.friends||[]).includes(id);
+function fmtTime(at){const d=new Date(at),now=new Date();const hm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ if(d.toDateString()===now.toDateString())return hm;
+ const y=new Date(now-864e5);if(d.toDateString()===y.toDateString())return 'Yesterday';
+ return d.toLocaleDateString([],{day:'numeric',month:'short'})}
+function lastMsgFor(id,group){let m=null;for(const x of (S.messages||[])){const hit=group?x.groupId===id:(!x.groupId&&((x.from===id&&x.to===S.me.id)||(x.from===S.me.id&&x.to===id)));if(hit&&(!m||x.at>m.at))m=x}return m}
+function unreadFor(id,group){return (S.messages||[]).filter(x=>group?(x.groupId===id&&x.from!==S.me.id&&!(x.readBy||[]).includes(S.me.id)):(!x.groupId&&x.from===id&&x.to===S.me.id&&!x.read)).length}
+function preview(m){if(!m)return '';const pre=m.from===S.me.id?'You: ':'';
+ if(m.kind==='image')return pre+'📷 Photo';if(m.kind==='voice')return pre+'🎤 Voice message';
+ if(m.kind==='video')return pre+'🎬 Video';if(m.kind==='file')return pre+'📎 '+(m.name||'File');
+ if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 Location';
+ if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');return pre+(m.text||'')}
+async function loadState(){
+ if(!auth)return;
+ try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
+  if(r&&r.ok){S=r;render();if(openId)renderThread(false)}
+  else if(r&&r.authInvalid){/* keep session; only user tap logs out */ toast(r.error||'សូម Sign In ម្តងទៀត')}
+ }catch(e){/* offline: keep last state */}
+}
+function startApp(){
+ $('auth').style.display='none';$('shell').classList.add('on');
+ loadState();clearInterval(pollT);pollT=setInterval(loadState,2500);
+ setInterval(()=>{if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},20000);
+}
+function convRows(){
+ const q=$('q').value.trim().toLowerCase();const rows=[];
+ for(const g of (S.groups||[])){const m=lastMsgFor(g.id,true);rows.push({id:g.id,group:true,name:g.name,sub:(g.members||[]).length+' members',m,un:unreadFor(g.id,true),online:false})}
+ const ids=new Set([...(S.friends||[])]);
+ for(const m of (S.messages||[])){if(!m.groupId)ids.add(m.from===S.me.id?m.to:m.from)}
+ for(const id of ids){const u=userById(id);if(!u)continue;const m=lastMsgFor(id,false);
+  rows.push({id,group:false,name:u.name,sub:u.online?'Online':(u.city||u.country||''),m,un:unreadFor(id,false),online:u.online})}
+ return rows.filter(r=>!q||r.name.toLowerCase().includes(q)).sort((a,b)=>((b.m?b.m.at:0)-(a.m?a.m.at:0)));
+}
+function rowHTML(r){
+ return '<button class="row" data-open="'+esc(r.id)+'" data-group="'+(r.group?1:0)+'"><span class="avwrap">'+avatarSVG(r.name,56,r.group)+(r.online?'<span class="dot"></span>':'')+'</span>'
+ +'<span class="rmeta"><span class="rname">'+esc(r.name)+(r.group?' <small style="color:var(--violet)">GROUP</small>':'')+'</span><div class="rsub">'+esc(r.m?preview(r.m):r.sub)+'</div></span>'
+ +'<span class="rtime">'+(r.m?esc(fmtTime(r.m.at)):'')+(r.un?'<br><span class="unread">'+r.un+'</span>':'')+'</span></button>';
+}
+function render(){
+ if(!S)return;
+ const req=(S.requestsIn||[]).length;
+ $('bellBtn').innerHTML=ic('bell',24,'#5b21b6')+(req?'<span class="badge">'+req+'</span>':'');
+ const q=$('q').value.trim().toLowerCase();let h='';
+ if(tab==='chats'){
+  const rows=convRows();
+  h=rows.length?rows.map(rowHTML).join(''):'<div class="empty">មិនទាន់មានការជជែកទេ<br>No chats yet — go to <b>People</b> and add a friend.</div>';
+ }else if(tab==='people'){
+  const reqIn=S.requestsIn||[];
+  if(reqIn.length){h+='<div class="sect">Friend requests</div>'+reqIn.map(u=>personRow(u,'accept')).join('')}
+  const people=(S.users||[]).filter(u=>!q||u.name.toLowerCase().includes(q)||String(u.code||'').toLowerCase().includes(q))
+    .sort((a,b)=>(b.online-a.online)||a.name.localeCompare(b.name));
+  h+='<div class="sect">People · '+people.length+'</div>'+(people.length?people.map(u=>personRow(u)).join(''):'<div class="empty">រកមិនឃើញទេ · Nobody found</div>');
+ }else{
+  const me=S.me;
+  h='<div class="profilebox"><div style="display:flex;justify-content:center">'+avatarSVG(me.name,104)+'</div>'
+   +'<div style="font-size:24px;font-weight:900;margin-top:10px">'+esc(me.name)+(me.owner?' 👑':'')+'</div>'
+   +'<div class="code">'+esc(me.code||'')+'</div>'
+   +'<div style="color:var(--mut);margin-top:8px">'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+'</div></div>'
+   +'<div class="sect">Bio</div><div class="pill" style="margin:0 6px 12px"><input id="bioIn" maxlength="160" placeholder="Write something about you..." value="'+esc(me.bio||'')+'"></div>'
+   +'<button class="bigbtn" id="bioSave" style="margin:0 6px;width:calc(100% - 12px)">Save Profile</button>'
+   +'<div class="sect">Invite friends</div><button class="row" id="inviteBtn"><span class="rmeta"><span class="rname">Copy invite link</span><div class="rsub">មិត្តចូលតាម Link នេះនឹង Add អ្នកភ្លាម</div></span>'+ic('users',24,'#7c3aed')+'</button>'
+   +'<button class="row" id="logoutBtn"><span class="rmeta"><span class="rname" style="color:#e11d48">Log out</span><div class="rsub">ចេញពីគណនីនេះ</div></span></button>';
+ }
+ $('list').innerHTML=h;
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
+ document.querySelectorAll('[data-friend]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();friendAct(b.dataset.friend,b.dataset.act)});
+ const bs=$('bioSave');if(bs)bs.onclick=async()=>{const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,bio:$('bioIn').value});toast(r.ok?'រក្សាទុកហើយ ✓':'រក្សាទុកមិនបានទេ');loadState()};
+ const ib=$('inviteBtn');if(ib)ib.onclick=async()=>{const link=location.origin+location.pathname+'?add='+encodeURIComponent(S.me.code);
+   try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
+ const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
+   auth=null;S=null;openId=null;try{localStorage.removeItem('movchat-auth');document.cookie='movchat_auth=; Max-Age=0; Path=/'}catch(e){}
+   clearInterval(pollT);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex'};
+}
+function personRow(u,force){
+ const fr=isFriend(u.id),out=(S.requestsOut||[]).includes(u.id);
+ let btn;
+ if(force==='accept')btn='<button class="addbtn" data-friend="'+u.id+'" data-act="accept">Accept</button>';
+ else if(fr)btn='<button class="addbtn ghost" data-open="'+u.id+'" data-group="0">Chat</button>';
+ else if(out)btn='<button class="addbtn wait" disabled>Requested</button>';
+ else btn='<button class="addbtn" data-friend="'+u.id+'" data-act="request">Add</button>';
+ return '<div class="row"><span class="avwrap">'+avatarSVG(u.name,54)+(u.online?'<span class="dot"></span>':'')+'</span>'
+  +'<span class="rmeta"><span class="rname">'+esc(u.name)+(u.owner?' 👑':'')+'</span><div class="rsub">'+esc(u.online?'Online':([u.city,u.country].filter(Boolean).join(', ')||u.code||''))+'</div></span>'+btn+'</div>';
+}
+async function friendAct(to,action){
+ const r=await api('/api/movchat/friend',{id:auth.id,token:auth.token,to,action});
+ if(r&&r.ok)toast(action==='accept'?'ជាមិត្តហើយ ✓':'ផ្ញើសំណើហើយ ✓');else toast((r&&r.error)||'មិនបានទេ សូមសាកម្ដងទៀត');
+ loadState();
+}
+function openThread(id,group){
+ openId=id;openGroup=!!group;$('thread').classList.add('on');
+ api('/api/movchat/read',{id:auth.id,token:auth.token,with:id}).catch(()=>{});
+ renderThread(true);setTimeout(()=>loadState(),600);
+}
+function threadMsgs(){return (S.messages||[]).filter(m=>openGroup?m.groupId===openId:(!m.groupId&&((m.from===openId&&m.to===S.me.id)||(m.from===S.me.id&&m.to===openId))))}
+function msgHTML(m){
+ const me=m.from===S.me.id;let body='';
+ if(m.kind==='image'&&m.url)body='<img src="'+esc(m.url)+'" alt="photo">'+(m.text?'<div>'+esc(m.text)+'</div>':'');
+ else if(m.kind==='video'&&m.url)body='<video src="'+esc(m.url)+'" controls playsinline></video>';
+ else if((m.kind==='voice'||m.kind==='music')&&m.url)body='<audio src="'+esc(m.url)+'" controls preload="none"></audio>'+(m.name?'<div>'+esc(m.name)+'</div>':'');
+ else if(m.kind==='file'&&m.url)body='<a href="'+esc(m.url)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📎 '+esc(m.name||'File')+'</a>';
+ else if(m.kind==='location')body='<a href="https://maps.google.com/?q='+Number(m.lat)+','+Number(m.lng)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📍 Location</a>';
+ else body=esc(m.text||'');
+ const who=openGroup&&!me?'<div class="mwho">'+esc((userById(m.from)||{}).name||'')+'</div>':'';
+ const tick=me?(' '+(m.read||(openGroup&&(m.readBy||[]).length>1)?'✓✓':'✓')):'';
+ return '<div class="mrow'+(me?' me':'')+'"><div class="bub">'+who+body+'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div></div></div>';
+}
+function renderThread(scroll){
+ if(!S||!openId)return;
+ const g=openGroup?(S.groups||[]).find(x=>x.id===openId):null;
+ const u=openGroup?null:userById(openId);
+ const name=g?g.name:(u?u.name:'Chat');
+ $('tName').textContent=name;
+ $('tSub').textContent=g?((g.members||[]).length+' members'):(u?(u.online?'Online':([u.city,u.country].filter(Boolean).join(', ')||u.code||'')):'');
+ $('tAv').innerHTML=avatarSVG(name,46,openGroup);
+ const ms=threadMsgs();const box=$('msgs');
+ const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+ box.innerHTML=ms.length?ms.map(msgHTML).join(''):'<div class="empty">និយាយសួស្តីទៅ 👋<br>Say hello to start chatting.</div>';
+ if(scroll||nearBottom||ms.length!==lastMsgCount)box.scrollTop=box.scrollHeight;
+ lastMsgCount=ms.length;
+}
+async function sendMsg(payload){
+ const body=Object.assign({id:auth.id,token:auth.token},openGroup?{groupId:openId}:{to:openId},payload);
+ const r=await api('/api/movchat/message',body);
+ if(r&&r.ok){await loadState();renderThread(true)}
+ else toast((r&&r.error)||'ផ្ញើមិនបានទេ សូមសាកម្ដងទៀត');
+ return r;
+}
+function fileToB64(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=rej;fr.readAsDataURL(file)})}
+/* ===== Wire UI ===== */
+document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=ic(el.dataset.ic,el.closest('nav')?25:22,el.closest('nav')?'currentColor':'#7c3aed')});
+$('logoIc').innerHTML=logoSVG(46);$('authHero').innerHTML=heroSVG();
+$('eye').innerHTML=ic('eye',23,'#6b7390');$('backBtn').innerHTML=ic('back',24,'#5b21b6');
+$('emoBtn').innerHTML=ic('smile',25,'#7c3aed');$('imgBtn').innerHTML=ic('img',25,'#7c3aed');
+$('micBtn').innerHTML=ic('mic',25,'#7c3aed');$('send').innerHTML=ic('send',24);
+$('eye').onclick=()=>{const p=$('aPass');p.type=p.type==='password'?'text':'password'};
+document.querySelectorAll('.genders button').forEach(b=>b.onclick=()=>{gender=b.dataset.g;document.querySelectorAll('.genders button').forEach(x=>x.classList.toggle('on',x===b))});
+$('switchBtn').onclick=()=>{signup=!signup;
+ $('authTitle').textContent=signup?'Create Account':'Welcome Back';
+ $('authSub').textContent=signup?'Create your MovChat account.':'Sign in with your name and password.';
+ $('signupExtra').style.display=signup?'block':'none';
+ $('authBtn').textContent=signup?'Sign Up':'Sign In';
+ $('switchTxt').textContent=signup?'Already have an account?':'New to MovChat?';
+ $('switchBtn').textContent=signup?'Sign In':'Sign Up';$('authErr').classList.remove('show')};
+function authError(m){const e=$('authErr');e.textContent=m;e.classList.add('show')}
+$('authBtn').onclick=async()=>{
+ const name=$('aName').value.trim(),password=$('aPass').value;
+ if(!name||password.length<4)return authError('សូមដាក់ឈ្មោះ និង Password យ៉ាងតិច 4 តួ');
+ $('authBtn').disabled=true;
+ try{
+  let r;
+  if(signup){
+   const dob=$('aDob').value;
+   if(password!==$('aPass2').value){$('authBtn').disabled=false;return authError('Password ទាំងពីរមិនដូចគ្នាទេ')}
+   if(!dob){$('authBtn').disabled=false;return authError('សូមជ្រើសថ្ងៃខែឆ្នាំកំណើត')}
+   if(!gender){$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
+   const add=new URLSearchParams(location.search).get('add')||'';
+   r=await api('/api/movchat/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add});
+  }else r=await api('/api/movchat/login',{name,password,deviceId});
+  if(r&&r.ok&&r.id&&r.token){saveAuth({id:r.id,token:r.token});startApp()}
+  else authError((r&&r.error)||'ចូលមិនបានទេ សូមសាកម្ដងទៀត');
+ }catch(e){authError('ភ្ជាប់ Server មិនបានទេ សូមពិនិត្យ Internet ហើយសាកម្ដងទៀត')}
+ $('authBtn').disabled=false;
+};
+$('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup)$('authBtn').click()});
+document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;
+ document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('q').addEventListener('input',render);
+$('bellBtn').onclick=()=>{tab='people';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='people'));render()};
+$('backBtn').onclick=()=>{$('thread').classList.remove('on');openId=null;loadState()};
+function closeSheet(){$('sheet').classList.remove('on')}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+$('plusBtn').onclick=()=>{
+ if(!S)return;const friends=(S.users||[]).filter(u=>isFriend(u.id));const picked=new Set();
+ $('sheetCard').innerHTML='<h2>New Group · បង្កើតក្រុម</h2>'
+  +'<div class="pill"><input id="gName" maxlength="60" placeholder="Group name"></div>'
+  +(friends.length?friends.map(u=>'<button class="pick" data-pick="'+u.id+'">'+avatarSVG(u.name,46)+'<span class="rmeta"><span class="rname">'+esc(u.name)+'</span></span><span class="chk">'+ic('check',16)+'</span></button>').join('')
+    :'<div class="empty">មិនទាន់មានមិត្តទេ — Add friend នៅ People សិន</div>')
+  +'<button class="bigbtn" id="gCreate" style="margin-top:14px">Create Group</button>';
+ $('sheet').classList.add('on');
+ document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick;
+   picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on')});
+ $('gCreate').onclick=async()=>{
+  if(!picked.size)return toast('ជ្រើសមិត្តយ៉ាងតិច 1 នាក់ចូលក្រុមសិន');
+  const r=await api('/api/movchat/group',{id:auth.id,token:auth.token,action:'create',name:$('gName').value.trim()||'ក្រុម MovChat',memberIds:[...picked]});
+  if(r&&r.ok){closeSheet();await loadState();if(r.group)openThread(r.group.id,true)}
+  else toast((r&&r.error)||'បង្កើតក្រុមមិនបានទេ')};
+};
+const EMO=['😀','😂','🥰','😍','😘','😎','🤣','😭','🙏','👍','❤️','🔥','🎉','👏','💪','🌸','🇰🇭','✨','😴','🤔','😅','🥳','💖','👋'];
+$('emojis').innerHTML=EMO.map(e=>'<button type="button">'+e+'</button>').join('');
+document.querySelectorAll('#emojis button').forEach(b=>b.onclick=()=>{$('cin').value+=b.textContent;$('cin').focus()});
+$('emoBtn').onclick=()=>$('emojis').classList.toggle('on');
+async function doSend(){const t=$('cin').value.trim();if(!t||!openId)return;$('cin').value='';$('cin').style.height='auto';await sendMsg({kind:'text',text:t})}
+$('send').onclick=doSend;
+$('cin').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSend()}});
+$('cin').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});
+$('imgBtn').onclick=()=>$('fileIn').click();
+$('fileIn').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f||!openId)return;
+ if(f.size>25*1024*1024)return toast('ឯកសារធំពេក (អតិបរមា 25 MB)');
+ toast('កំពុងផ្ញើ...');const data=await fileToB64(f);
+ const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'music':'file';
+ await sendMsg({kind,data,mime:f.type,name:f.name,size:f.size});
+});
+let rec=null,chunks=[],recStart=0;
+$('micBtn').onclick=async()=>{
+ if(!openId)return;
+ if(rec&&rec.state==='recording'){rec.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  chunks=[];rec=new MediaRecorder(stream);recStart=Date.now();
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());$('micBtn').classList.remove('rec');
+   const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+   if(blob.size<800)return toast('សំឡេងខ្លីពេក');
+   toast('កំពុងផ្ញើសំឡេង...');const data=await fileToB64(blob);
+   await sendMsg({kind:'voice',data,mime:blob.type,name:'voice.webm',size:blob.size,dur:Math.round((Date.now()-recStart)/1000)})};
+  rec.start();$('micBtn').classList.add('rec');toast('កំពុងថតសំឡេង... ចុច Mic ម្ដងទៀតដើម្បីផ្ញើ');
+ }catch(e){toast('បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
+};
+if(auth)startApp();
+</script>
+</body>
+</html>
