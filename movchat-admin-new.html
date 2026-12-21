@@ -1,6 +1,6 @@
 <!doctype html><html lang="km"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta name="theme-color" content="#12071f"/><title>MovChat Admin ថ្មី</title>
+<meta name="theme-color" content="#12071f"/><meta name="referrer" content="no-referrer"/><meta name="robots" content="noindex,nofollow"/><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://movai-proxy-wasr.onrender.com wss://movai-proxy-wasr.onrender.com https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'"/><title>MovChat Admin ថ្មី</title>
 <link rel="manifest" href="manifest-movchat-admin-new.json"/><script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--line:#ffffff22;--card:#ffffff10;--dim:#cfc4e8;--red:#fb7185;--green:#4ade80}
@@ -44,7 +44,7 @@ nav.tabs button svg{width:17px;height:17px}nav.tabs button.on{background:linear-
 <div class="wrap">
 <div id="loginView" class="login hidden">
 <svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="26" fill="url(#lg)"/><path d="M28 30h44v30H46l-13 13v-13h-5z" fill="#fff"/><circle cx="40" cy="45" r="4" fill="#7c3aed"/><circle cx="50" cy="45" r="4" fill="#db2777"/><circle cx="60" cy="45" r="4" fill="#0891b2"/><path d="M66 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fde68a"/></svg>
-<h1>MovChat Admin ថ្មី</h1><p>ចូលដោយ <b>Google</b> ជា Gmail Admin របស់ Oun តែប៉ុណ្ណោះ។<br>មិនត្រូវការ Admin Key ទេ — គ្មានកន្លែងដាក់ Key ទៀតទេ។</p>
+<h1>MovChat Admin ថ្មី</h1><p>ចូលដោយ <b>Google</b> ជា Gmail Admin របស់ Oun តែប៉ុណ្ណោះ។<br>មិនត្រូវការ Admin Key ទេ — គ្មានកន្លែងដាក់ Key ទៀតទេ។<br>🛡️ ការពារខ្លាំង៖ Google តែប៉ុណ្ណោះ · Session 7 ថ្ងៃចងនឹងឧបករណ៍នេះ · ទុកចោល 30 នាទីចាក់សោខ្លួនឯង។</p>
 <div id="gisBtn" style="display:flex;justify-content:center;min-height:44px;margin-top:14px"></div>
 <div class="alert alert-error" id="loginError"></div>
 <div class="alert alert-ok" id="keyOk"></div>
@@ -241,13 +241,14 @@ document.getElementById("refreshBtn").onclick=function(){loadAll().then(loadVeri
 document.getElementById("verifyBell").onclick=function(){showTab("verify");loadVerify()};
 var ws=null;
 function connectWs(){if(!k())return;try{if(ws)ws.close()}catch(e){}
- try{ws=new WebSocket(API.replace(/^http/,"ws")+"/api/movchat/verify-ws?role=admin&key="+encodeURIComponent(k()));
+ api("/api/movchat/admin/ws-ticket",{method:"POST",body:{}}).then(function(d){
+ try{ws=new WebSocket(API.replace(/^http/,"ws")+"/api/movchat/verify-ws?role=admin&ticket="+encodeURIComponent(d.ticket));
   ws.onmessage=function(ev){try{var m=JSON.parse(ev.data);
    if(m.type==="verify-new"){try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}
     setOk("សំណើចុះឈ្មោះថ្មី: "+((m.request&&m.request.name)||"")+" ("+((m.request&&m.request.code)||"")+") Pending");}
    loadVerify();}catch(e){}};
-  ws.onclose=function(){ws=null;setTimeout(connectWs,8000)};
- }catch(e){ws=null}}
+  ws.onclose=function(){ws=null;if(k())setTimeout(connectWs,8000)};
+ }catch(e){ws=null}}).catch(function(){if(k())setTimeout(connectWs,8000)})}
 function enterApp(){
  document.getElementById("loginView").classList.add("hidden");
  document.getElementById("appView").classList.remove("hidden");
@@ -273,9 +274,8 @@ function sessionExpired(msg){
 }
 // ---- Google-only Admin login (owner order 2026-12-21) ----
 // No Admin Key input anywhere: Oun signs in with Google as his admin
-// Gmail, the server verifies it and issues a 30-day session token,
-// stored on this phone. That session is the Bearer token for every
-// admin API call and the verify bell WebSocket.
+// Gmail, the server verifies it and issues a 7-day device-bound session.
+// Verify bell uses a one-time 30-second ticket, never session in URL.
 var GIS_CLIENT_ID="280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com";
 function keyStatus(m,ok){var e=document.getElementById(ok?"keyOk":"loginError");e.textContent=m||"";if(m&&ok)document.getElementById("loginError").textContent=""}
 function onGis(resp){
@@ -301,6 +301,8 @@ function initGis(){
  box.setAttribute("data-ready","1");}
  catch(e){keyStatus("បើក Google sign-in មិនបាន៖ "+e.message)}
 }
+var _idleTimer=null;function armIdle(){clearTimeout(_idleTimer);_idleTimer=setTimeout(function(){if(k()){try{localStorage.removeItem("movchat_admin_email")}catch(e){}showLogin("ចាក់សោសុវត្ថិភាព៖ ទុក Admin ចោល 30 នាទី សូមចូល Google ម្តងទៀត")}},30*60*1000)}
+["pointerdown","keydown","touchstart"].forEach(function(ev){document.addEventListener(ev,armIdle,{passive:true})});armIdle();
 initGis();
 if(k())enterApp();else document.getElementById("loginView").classList.remove("hidden");
 setInterval(function(){if(k()&&!document.getElementById("appView").classList.contains("hidden"))loadVerify()},5000);
