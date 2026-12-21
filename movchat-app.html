@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
 <link rel="manifest" href="manifest-movchat-app.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='26' fill='url(%23g)'/%3E%3Cpath d='M28 24h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H48L30 82V32a8 8 0 0 1-2-8z' fill='white'/%3E%3Cpath d='M44 38l18 11-18 11z' fill='%237c3aed'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -121,6 +122,35 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
 .profilebox .code{display:inline-block;background:#eef0fb;color:var(--violet);font-weight:800;border-radius:999px;padding:9px 16px;font-size:15px;letter-spacing:.4px;user-select:text;-webkit-user-select:text}
 .copyid{display:inline-flex;align-items:center;gap:6px;background:var(--grad);color:#fff;font-weight:800;border-radius:999px;padding:9px 17px;font-size:14.5px;box-shadow:0 8px 20px rgba(124,58,237,.32),inset 0 2px 0 rgba(255,255,255,.55)}
 .copyid:active{transform:scale(.95)}
+
+/* Telegram-style: optimistic, media, lightbox, context menu, QR */
+@keyframes msgIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+.mrow{animation:msgIn .28s cubic-bezier(.2,.9,.3,1.2)}
+.mrow.pending .bub{opacity:.72}
+.mrow.failed .bub{outline:2px solid #f43f5e}
+.tick{font-weight:800;letter-spacing:-2px;margin-left:3px}
+.tick.read{color:#38bdf8}.mrow.me .tick.read{color:#a5f3fc}
+.bub img.thumb{width:232px;max-width:62vw;height:auto;max-height:300px;object-fit:cover;cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.bub video{width:252px;max-width:66vw;max-height:320px;object-fit:cover;background:#000}
+.vplay{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#lightbox{position:fixed;inset:0;z-index:80;background:rgba(8,10,24,.96);display:none;flex-direction:column}
+#lightbox.on{display:flex}
+#lightbox .lbtop{padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px;color:#fff}
+#lightbox .lbimg{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px}
+#lightbox .lbimg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.lbBtn{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.lbSave{margin-left:auto;height:46px;padding:0 20px;border-radius:999px;background:var(--grad);color:#fff;font-weight:800;display:flex;align-items:center;gap:8px}
+#ctxMenu{position:fixed;inset:0;z-index:85;background:rgba(23,32,58,.45);display:none;align-items:flex-end}
+#ctxMenu.on{display:flex}
+.ctxcard{width:100%;background:#fff;border-radius:26px 26px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);animation:msgIn .22s ease}
+.ctxcard button{width:100%;display:flex;align-items:center;gap:13px;padding:16px 12px;font-size:16.5px;font-weight:700;text-align:left;border-radius:16px}
+.ctxcard button:active{background:#eef0fb}
+.ctxcard .danger{color:#e11d48}
+.qrwrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}
+.qrbox{background:#fff;border:2px solid var(--line);border-radius:26px;padding:16px;box-shadow:var(--shadow);line-height:0}
+.profilebio{color:var(--mut);font-size:15px;margin-top:6px;max-width:340px;margin-left:auto;margin-right:auto;line-height:1.5}
+.qrbtn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:var(--violet);border:2px solid var(--line);font-weight:800;border-radius:999px;padding:9px 17px;font-size:14.5px}
+.qrbtn:active{transform:scale(.95)}
 @media(min-width:900px){
  #side{width:400px;flex:0 0 400px;border-right:1px solid var(--line)}
  #thread{position:relative;inset:auto;flex:1;display:flex}
@@ -189,6 +219,8 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
   </section>
 </main>
 <div id="sheet"><div class="sheetcard" id="sheetCard"></div></div>
+<div id="lightbox"><div class="lbtop"><button class="lbBtn" id="lbClose" aria-label="Close"></button><span id="lbName" style="font-weight:800"></span><button class="lbSave" id="lbSave"></button></div><div class="lbimg"><img id="lbImg" alt="photo"></div></div>
+<div id="ctxMenu"><div class="ctxcard" id="ctxCard"></div></div>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -213,6 +245,10 @@ smile:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-wi
 back:'<path d="M15 4.5 7.5 12 15 19.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
 check:'<path d="m4.5 12.5 5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
 copy:'<rect x="9" y="9" width="11" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+qr:'<rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="6" y="6" width="1.8" height="1.8" fill="currentColor"/><rect x="16.5" y="6" width="1.8" height="1.8" fill="currentColor"/><rect x="6" y="16.5" width="1.8" height="1.8" fill="currentColor"/><path d="M13.5 13.5h3.4v3.4h-3.4zM20.8 13.5v.1M13.5 20.8v.1M17.4 17.4h3.5v3.5h-3.5z" fill="currentColor"/>',
+trash:'<path d="M4 7h16M9.5 7V4.5A1.5 1.5 0 0 1 11 3h2a1.5 1.5 0 0 1 1.5 1.5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+save:'<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+x:'<path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
 group:'<circle cx="8.5" cy="9" r="3.4" fill="white" opacity=".95"/><circle cx="16" cy="9.5" r="2.8" fill="white" opacity=".75"/><path d="M2.8 19.5c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8M15.4 15c2.3.2 4 1.7 4.6 4.5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/>'
 };
 const ic=(n,s=24,c)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" '+(c?'style="color:'+c+'"':'')+'>'+P[n]+'</svg>';
@@ -240,6 +276,8 @@ function heroSVG(){
 let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat-auth')||'null')}catch(e){}
 if(!auth||!auth.id||!auth.token)auth=null;
 let S=null,tab='chats',openId=null,openGroup=false,gender='',signup=false,pollT=null,lastMsgCount=0;
+let pending=[]; /* optimistic messages not yet confirmed by server */
+let addHandled=false;
 const deviceId=(()=>{let d=localStorage.getItem('movchat-device-id');if(!d){d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);try{localStorage.setItem('movchat-device-id',d)}catch(e){}}return d})();
 async function api(path,body){
  const r=await fetch(API+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
@@ -264,9 +302,20 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?'You: ':'';
 async function loadState(){
  if(!auth)return;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
-  if(r&&r.ok){S=r;render();if(openId)renderThread(false)}
+  if(r&&r.ok){S=r;render();if(openId)renderThread(false);handleAddParam()}
   else if(r&&r.authInvalid){/* keep session; only user tap logs out */ toast(r.error||'សូម Sign In ម្តងទៀត')}
  }catch(e){/* offline: keep last state */}
+}
+async function handleAddParam(){
+ if(addHandled||!S)return;const code=new URLSearchParams(location.search).get('add');
+ if(!code)return;addHandled=true;
+ try{history.replaceState(null,'',location.pathname)}catch(e){}
+ if(S.me&&code===S.me.code)return;
+ const u=(S.users||[]).find(x=>x.code===code);
+ if(!u){toast('រក ID '+code+' មិនឃើញទេ');return}
+ if(isFriend(u.id)){toast('ជាមិត្តនឹង '+u.name+' ហើយ ✓');openThread(u.id,false);return}
+ toast('កំពុង Add '+u.name+' ...');
+ await friendAct(u.id,'request');
 }
 function startApp(){
  $('auth').style.display='none';$('shell').classList.add('on');
@@ -305,7 +354,8 @@ function render(){
   const me=S.me;
   h='<div class="profilebox"><div style="display:flex;justify-content:center">'+avatarSVG(me.name,104)+'</div>'
    +'<div style="font-size:24px;font-weight:900;margin-top:10px">'+esc(me.name)+(me.owner?' 👑':'')+'</div>'
-   +'<div class="coderow"><span class="code" id="myCode">'+esc(me.code||'')+'</span><button class="copyid" id="copyIdBtn" aria-label="Copy ID">'+ic('copy',17,'#fff')+'Copy ID</button></div>'
+   +(me.bio?'<div class="profilebio">'+esc(me.bio)+'</div>':'')
+   +'<div class="coderow"><span class="code" id="myCode">'+esc(me.code||'')+'</span><button class="copyid" id="copyIdBtn" aria-label="Copy ID">'+ic('copy',17,'#fff')+'Copy ID</button><button class="qrbtn" id="qrBtn" aria-label="QR Code">'+ic('qr',18,'#7c3aed')+'QR Code</button></div>'
    +'<div style="color:var(--mut);margin-top:8px">'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+'</div></div>'
    +'<div class="sect">Bio</div><div class="pill" style="margin:0 6px 12px"><input id="bioIn" maxlength="160" placeholder="Write something about you..." value="'+esc(me.bio||'')+'"></div>'
    +'<button class="bigbtn" id="bioSave" style="margin:0 6px;width:calc(100% - 12px)">Save Profile</button>'
@@ -322,11 +372,34 @@ function render(){
      try{const ta=document.createElement('textarea');ta.value=code;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,code.length);ok=document.execCommand('copy');ta.remove()}catch(e2){}}
    if(ok){toast('Copy ID ហើយ ✓ '+code);const old=cb.innerHTML;cb.innerHTML=ic('check',17,'#fff')+'Copied ✓';setTimeout(()=>{if(document.body.contains(cb))cb.innerHTML=old},1800)}
    else prompt('Copy ID',code)};
+ const qb=$('qrBtn');if(qb)qb.onclick=()=>showMyQR();
  const ib=$('inviteBtn');if(ib)ib.onclick=async()=>{const link=location.origin+location.pathname+'?add='+encodeURIComponent(S.me.code);
    try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
  const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
    auth=null;S=null;openId=null;try{localStorage.removeItem('movchat-auth');document.cookie='movchat_auth=; Max-Age=0; Path=/'}catch(e){}
    clearInterval(pollT);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex'};
+}
+function qrSVG(text,size){
+ if(typeof qrcode!=='function')return '';
+ try{const qr=qrcode(0,'M');qr.addData(text);qr.make();const n=qr.getModuleCount(),cell=size/n;let r='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))r+='<rect x="'+(x*cell).toFixed(2)+'" y="'+(y*cell).toFixed(2)+'" width="'+(cell+.4).toFixed(2)+'" height="'+(cell+.4).toFixed(2)+'"/>';
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" fill="#17203a" role="img" aria-label="QR Code">'+r+'</svg>'}catch(e){return ''}
+}
+function showMyQR(){
+ const me=S.me,link=location.origin+location.pathname+'?add='+encodeURIComponent(me.code||'');
+ const svg=qrSVG(link,232);
+ $('sheetCard').innerHTML='<div class="qrwrap">'+avatarSVG(me.name,72)
+  +'<div style="font-size:22px;font-weight:900;margin-top:8px">'+esc(me.name)+(me.owner?' 👑':'')+'</div>'
+  +(me.bio?'<div class="profilebio">'+esc(me.bio)+'</div>':'')
+  +'<div class="code" style="display:inline-block;background:#eef0fb;color:var(--violet);font-weight:800;border-radius:999px;padding:8px 16px;margin:10px 0 14px">'+esc(me.code||'')+'</div>'
+  +(svg?'<div class="qrbox">'+svg+'</div><div style="color:var(--mut);margin-top:13px;line-height:1.55">ឲ្យមិត្ត Scan QR នេះ<br>ដើម្បី Add អ្នកភ្លាម</div>'
+       :'<div class="empty">QR ផ្ទុកមិនបានទេ<br>'+esc(link)+'</div>')
+  +'<button class="bigbtn" id="qrShare" style="margin-top:16px">Share / Copy Link</button>'
+  +'<button class="bigbtn" id="qrClose" style="margin-top:10px;background:#eef0fb;color:var(--violet);box-shadow:none">Close</button></div>';
+ $('sheet').classList.add('on');
+ $('qrClose').onclick=closeSheet;
+ $('qrShare').onclick=async()=>{try{if(navigator.share){await navigator.share({title:'MovChat',text:'Add me on MovChat',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
 }
 function personRow(u,force){
  const fr=isFriend(u.id),out=(S.requestsOut||[]).includes(u.id);
@@ -348,7 +421,9 @@ function openThread(id,group){
  api('/api/movchat/read',{id:auth.id,token:auth.token,with:id}).catch(()=>{});
  renderThread(true);setTimeout(()=>loadState(),600);
 }
-function threadMsgs(){return (S.messages||[]).filter(m=>openGroup?m.groupId===openId:(!m.groupId&&((m.from===openId&&m.to===S.me.id)||(m.from===S.me.id&&m.to===openId))))}
+function threadMsgs(){const real=(S.messages||[]).filter(m=>openGroup?m.groupId===openId:(!m.groupId&&((m.from===openId&&m.to===S.me.id)||(m.from===S.me.id&&m.to===openId))));
+ const mine=pending.filter(m=>openGroup?m.groupId===openId:(!m.groupId&&m.to===openId));
+ return real.concat(mine).sort((a,b)=>a.at-b.at)}
 function playableUrl(url){let u=String(url||'');if(/res\.cloudinary\.com\//.test(u)&&/\.(webm|ogg|opus|amr|3gp)(\?|$)/i.test(u)&&u.includes('/video/upload/')){u=u.replace('/video/upload/','/video/upload/f_mp3/').replace(/\.(webm|ogg|opus|amr|3gp)(\?|$)/i,'.mp3$2')}return u}
 function voiceCandidates(url){const u=String(url||''),out=[];const add=x=>{if(x&&!out.includes(x))out.push(x)};
  add(playableUrl(u));add(u);
@@ -386,15 +461,17 @@ function voiceHTML(m){
 }
 function msgHTML(m){
  const me=m.from===S.me.id;let body='';
- if(m.kind==='image'&&m.url)body='<img src="'+esc(m.url)+'" alt="photo">'+(m.text?'<div>'+esc(m.text)+'</div>':'');
+ if(m.kind==='image'&&m.url)body='<img class="thumb" data-photo="'+esc(m.id)+'" src="'+esc(m.url)+'" alt="photo" loading="lazy">'+(m.text?'<div>'+esc(m.text)+'</div>':'');
  else if(m.kind==='video'&&m.url)body='<video src="'+esc(m.url)+'" controls playsinline></video>';
  else if((m.kind==='voice'||m.kind==='music')&&m.url)body=voiceHTML(m);
  else if(m.kind==='file'&&m.url)body='<a href="'+esc(m.url)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📎 '+esc(m.name||'File')+'</a>';
  else if(m.kind==='location')body='<a href="https://maps.google.com/?q='+Number(m.lat)+','+Number(m.lng)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📍 Location</a>';
  else body=esc(m.text||'');
  const who=openGroup&&!me?'<div class="mwho">'+esc((userById(m.from)||{}).name||'')+'</div>':'';
- const tick=me?(' '+(m.read||(openGroup&&(m.readBy||[]).length>1)?'✓✓':'✓')):'';
- return '<div class="mrow'+(me?' me':'')+'"><div class="bub">'+who+body+'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div></div></div>';
+ const isRead=m.read||(openGroup&&(m.readBy||[]).length>1);
+ const tick=!me?'':(m._pending?' <span class="tick">◷</span>':m._failed?' <span class="tick" style="color:#fda4af">!</span>':' <span class="tick'+(isRead?' read':'')+'">'+(isRead?'✓✓':'✓')+'</span>');
+ const failNote=m._failed?'<div style="font-size:12px;font-weight:800;margin-top:3px">ផ្ញើមិនបាន · ចុចដើម្បីសាកម្ដងទៀត</div>':'';
+ return '<div class="mrow'+(me?' me':'')+(m._pending?' pending':'')+(m._failed?' failed':'')+'" data-mid="'+esc(m.id)+'"><div class="bub">'+who+body+failNote+'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div></div></div>';
 }
 function renderThread(scroll){
  if(!S||!openId)return;
@@ -406,21 +483,89 @@ function renderThread(scroll){
  $('tAv').innerHTML=avatarSVG(name,46,openGroup);
  const ms=threadMsgs();const box=$('msgs');
  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
- const sig=openId+'|'+ms.map(m=>m.id+':'+(m.url||'')+':'+(m.text||'')).join('|');
+ const sig=openId+'|'+ms.map(m=>m.id+':'+(m.url||'')+':'+(m.text||'')+':'+(m.read?1:0)+':'+(m._pending?1:0)+':'+(m._failed?1:0)).join('|');
  if(sig!==renderThread._sig){renderThread._sig=sig;
   box.innerHTML=ms.length?ms.map(msgHTML).join(''):'<div class="empty">និយាយសួស្តីទៅ 👋<br>Say hello to start chatting.</div>';
-  box.querySelectorAll('[data-vplay]').forEach(b=>b.onclick=()=>toggleVoice(b.dataset.vplay,b.dataset.url,Number(b.dataset.dur||0)));
+  box.querySelectorAll('[data-vplay]').forEach(b=>b.onclick=()=>{if(suppressClick)return;toggleVoice(b.dataset.vplay,b.dataset.url,Number(b.dataset.dur||0))});
+  box.querySelectorAll('[data-photo]').forEach(img=>{const m=ms.find(x=>x.id===img.dataset.photo);
+    img.onclick=()=>{if(suppressClick||!m)return;openLightbox(m)};
+    bindLongPress(img,()=>m&&showCtxMenu(m))});
+  box.querySelectorAll('.vplay').forEach(b=>{const m=ms.find(x=>x.id===b.dataset.vplay);bindLongPress(b,()=>m&&showCtxMenu(m))});
+  box.querySelectorAll('.mrow.failed').forEach(r=>r.onclick=()=>retryPending(r.dataset.mid));
   vPaint();
   if(scroll||nearBottom||ms.length!==lastMsgCount)box.scrollTop=box.scrollHeight;
  } else if(scroll)box.scrollTop=box.scrollHeight;
  lastMsgCount=ms.length;
 }
-async function sendMsg(payload){
+let suppressClick=false;
+function bindLongPress(el,fn){
+ let t=null,sx=0,sy=0;
+ const start=e=>{const p=e.touches?e.touches[0]:e;sx=p.clientX;sy=p.clientY;
+   t=setTimeout(()=>{suppressClick=true;setTimeout(()=>suppressClick=false,450);
+     if(navigator.vibrate)navigator.vibrate(25);fn()},480)};
+ const move=e=>{const p=e.touches?e.touches[0]:e;if(Math.abs(p.clientX-sx)>12||Math.abs(p.clientY-sy)>12)cancel()};
+ const cancel=()=>{if(t){clearTimeout(t);t=null}};
+ el.addEventListener('touchstart',start,{passive:true});
+ el.addEventListener('touchmove',move,{passive:true});
+ el.addEventListener('touchend',cancel);el.addEventListener('touchcancel',cancel);
+ el.addEventListener('mousedown',start);el.addEventListener('mousemove',move);
+ el.addEventListener('mouseup',cancel);el.addEventListener('mouseleave',cancel);
+ el.addEventListener('contextmenu',e=>{e.preventDefault();suppressClick=true;setTimeout(()=>suppressClick=false,450);fn()});
+}
+function closeCtx(){$('ctxMenu').classList.remove('on')}
+async function saveToDevice(url,name){
+ toast('កំពុងរក្សាទុក...');
+ try{const r=await fetch(url);if(!r.ok)throw 0;const blob=await r.blob();
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=name||('movchat-'+Date.now()+'.jpg');document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('រក្សាទុកហើយ ✓')}
+ catch(e){window.open(url,'_blank');toast('ចុចឱ្យជាប់លើរូប ហើយជ្រើស Save Image')}
+}
+async function deleteMsg(m){
+ if(!confirm('លុបសារនេះចេញទាំងអស់គ្នា?'))return;
+ const r=await api('/api/movchat/delete-message',{id:auth.id,token:auth.token,messageId:m.id});
+ if(r&&r.ok){toast('លុបសារហើយ 🗑');S.messages=(S.messages||[]).filter(x=>x.id!==m.id);
+   renderThread._sig='';renderThread(false);render();loadState()}
+ else toast((r&&r.error)||'លុបមិនបានទេ');
+}
+function showCtxMenu(m){
+ if(!m||m._pending)return;
+ const mine=m.from===S.me.id;let h='';
+ if(m.kind==='image'&&m.url)h+='<button id="ctxSave">'+ic('save',24,'#7c3aed')+'រក្សាទុក · Save to Device</button>';
+ if(mine)h+='<button id="ctxDel" class="danger">'+ic('trash',24,'#e11d48')+'លុប · Delete</button>';
+ if(!h){toast('លុបបានតែសាររបស់ខ្លួនឯងទេ');return}
+ h+='<button id="ctxCancel">'+ic('x',24,'#6b7390')+'បោះបង់ · Cancel</button>';
+ $('ctxCard').innerHTML=h;$('ctxMenu').classList.add('on');
+ const sv=$('ctxSave');if(sv)sv.onclick=()=>{closeCtx();saveToDevice(m.url,m.name)};
+ const dl=$('ctxDel');if(dl)dl.onclick=()=>{closeCtx();deleteMsg(m)};
+ $('ctxCancel').onclick=closeCtx;
+}
+let lbMsg=null;
+function openLightbox(m){lbMsg=m;$('lbImg').src=m.url;
+ $('lbName').textContent=(userById(m.from)||{}).name||'Photo';
+ $('lightbox').classList.add('on')}
+function closeLightbox(){$('lightbox').classList.remove('on');$('lbImg').src='';lbMsg=null}
+async function sendMsg(payload,localUrl){
+ const tmp={id:'tmp'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+   from:S.me.id,to:openGroup?null:openId,groupId:openGroup?openId:null,at:Date.now(),
+   kind:payload.kind||'text',text:payload.text||'',url:localUrl||payload.url||'',
+   name:payload.name||'',dur:payload.dur||0,_pending:true,_payload:payload,_localUrl:localUrl||''};
+ pending.push(tmp);renderThread._sig='';renderThread(true);render();
  const body=Object.assign({id:auth.id,token:auth.token},openGroup?{groupId:openId}:{to:openId},payload);
- const r=await api('/api/movchat/message',body);
- if(r&&r.ok){await loadState();renderThread(true)}
- else toast((r&&r.error)||'ផ្ញើមិនបានទេ សូមសាកម្ដងទៀត');
+ let r=null;try{r=await api('/api/movchat/message',body)}catch(e){}
+ if(r&&r.ok){pending=pending.filter(x=>x.id!==tmp.id);await loadState();renderThread(true)}
+ else{tmp._pending=false;tmp._failed=true;renderThread._sig='';renderThread(false);
+   toast((r&&r.error)||'ផ្ញើមិនបានទេ ចុចសារដើម្បីសាកម្ដងទៀត')}
  return r;
+}
+async function retryPending(id){
+ const tmp=pending.find(x=>x.id===id);if(!tmp||tmp._pending)return;
+ tmp._failed=false;tmp._pending=true;tmp.at=Date.now();
+ renderThread._sig='';renderThread(true);
+ const body=Object.assign({id:auth.id,token:auth.token},tmp.groupId?{groupId:tmp.groupId}:{to:tmp.to},tmp._payload);
+ let r=null;try{r=await api('/api/movchat/message',body)}catch(e){}
+ if(r&&r.ok){pending=pending.filter(x=>x.id!==tmp.id);await loadState();renderThread(true)}
+ else{tmp._pending=false;tmp._failed=true;renderThread._sig='';renderThread(false);toast('ផ្ញើមិនបានទេ សូមពិនិត្យ Internet')}
 }
 function fileToB64(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=rej;fr.readAsDataURL(file)})}
 /* ===== Wire UI ===== */
@@ -429,6 +574,13 @@ $('logoIc').innerHTML=logoSVG(46);$('authHero').innerHTML=heroSVG();
 $('eye').innerHTML=ic('eye',23,'#6b7390');$('backBtn').innerHTML=ic('back',24,'#5b21b6');
 $('emoBtn').innerHTML=ic('smile',25,'#7c3aed');$('imgBtn').innerHTML=ic('img',25,'#7c3aed');
 $('micBtn').innerHTML=ic('mic',25,'#7c3aed');$('send').innerHTML=ic('send',24);
+$('lbClose').innerHTML=ic('x',24,'#fff');
+$('lbSave').innerHTML=ic('save',20,'#fff')+'Save';
+$('lbClose').onclick=closeLightbox;
+$('lightbox').addEventListener('click',e=>{if(e.target.id==='lightbox'||e.target.classList.contains('lbimg'))closeLightbox()});
+$('lbSave').onclick=()=>{if(lbMsg)saveToDevice(lbMsg.url,lbMsg.name)};
+$('ctxMenu').addEventListener('click',e=>{if(e.target.id==='ctxMenu')closeCtx()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeLightbox();closeCtx();closeSheet()}});
 $('eye').onclick=()=>{const p=$('aPass');p.type=p.type==='password'?'text':'password'};
 document.querySelectorAll('.genders button').forEach(b=>b.onclick=()=>{gender=b.dataset.g;document.querySelectorAll('.genders button').forEach(x=>x.classList.toggle('on',x===b))});
 $('switchBtn').onclick=()=>{signup=!signup;
@@ -494,9 +646,10 @@ $('imgBtn').onclick=()=>$('fileIn').click();
 $('fileIn').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f||!openId)return;
  if(f.size>25*1024*1024)return toast('ឯកសារធំពេក (អតិបរមា 25 MB)');
- toast('កំពុងផ្ញើ...');const data=await fileToB64(f);
  const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'music':'file';
- await sendMsg({kind,data,mime:f.type,name:f.name,size:f.size});
+ const localUrl=(kind==='image'||kind==='video')?URL.createObjectURL(f):'';
+ const data=await fileToB64(f);
+ await sendMsg({kind,data,mime:f.type,name:f.name,size:f.size},localUrl);
 });
 let rec=null,chunks=[],recStart=0;
 $('micBtn').onclick=async()=>{
@@ -510,9 +663,9 @@ $('micBtn').onclick=async()=>{
   rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());$('micBtn').classList.remove('rec');
    const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
    if(blob.size<800)return toast('សំឡេងខ្លីពេក');
-   toast('កំពុងផ្ញើសំឡេង...');const data=await fileToB64(blob);
+   const data=await fileToB64(blob);
    const ext=blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm';
-   await sendMsg({kind:'voice',data,mime:blob.type,name:'voice.'+ext,size:blob.size,dur:Math.round((Date.now()-recStart)/1000)})};
+   await sendMsg({kind:'voice',data,mime:blob.type,name:'voice.'+ext,size:blob.size,dur:Math.round((Date.now()-recStart)/1000)},URL.createObjectURL(blob))};
   rec.start();$('micBtn').classList.add('rec');toast('កំពុងថតសំឡេង... ចុច Mic ម្ដងទៀតដើម្បីផ្ញើ');
  }catch(e){toast('បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
 };
