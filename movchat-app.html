@@ -470,6 +470,12 @@ main,#app{position:fixed;top:0;left:0;right:0;bottom:auto;width:100%;height:var(
 #thread .thead>*{pointer-events:auto}
 #msgs{padding:calc(env(safe-area-inset-top) + 66px) 10px 12px;scroll-padding-top:calc(env(safe-area-inset-top) + 66px)}
 @media(max-width:380px){#msgs{padding-top:calc(env(safe-area-inset-top) + 60px);scroll-padding-top:calc(env(safe-area-inset-top) + 60px)}}
+/* Voice bubble width by duration (Oun 2026-12-21 22:58): a 5-8s voice is
+   short, a voice over a minute is long — width grows with duration instead
+   of every voice bubble stretching the same near-full width. */
+.bub.voicebub{max-width:86%}
+.vplay.vsized{min-width:0;width:var(--vw,210px);max-width:calc(86vw - 24px)}
+@media(max-width:380px){.vplay.vsized{max-width:calc(88vw - 24px)}}
 </style>
 <script>try{if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){var fh=Math.max(screen.height,innerHeight);document.documentElement.style.setProperty('--full-h',fh+'px')}}catch(e){}</script>
 </head>
@@ -870,7 +876,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-msgs-scroll-top-status';
+const APP_VER='2026-12-21-voice-width-duration';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -1289,11 +1295,13 @@ async function toggleVoice(id,url,dur,auto){
  if(mm&&mm.from!==S.me.id){mm.listened=true;if(!(mm.listenedBy||[]).includes(S.me.id))mm.listenedBy=[...(mm.listenedBy||[]),S.me.id];const d=document.querySelector('[data-vdot="'+CSS.escape(id)+'"]');if(d)d.remove();
   if(auth&&id)api('/api/movchat/voice-listened',{id:auth.id,token:auth.token,messageId:id,msgId:id}).catch(()=>{})}
 }
+function voiceWidth(dur){const d=Number(dur||0);if(!(d>0))return 210;return Math.round(Math.min(300,150+34*Math.log2(1+d/3)))}
 function voiceHTML(m,tick){
  const seed=String(m.id||'x');let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;
- let bars='';for(let i=0;i<24;i++){h=(h*1103515245+12345)>>>0;bars+='<i style="height:'+(7+(h%22))+'px"></i>'}
+ const vw=m.kind==='voice'?voiceWidth(m.dur):250;const nb=Math.max(16,Math.min(34,Math.round(vw/9)));
+ let bars='';for(let i=0;i<nb;i++){h=(h*1103515245+12345)>>>0;bars+='<i style="height:'+(7+(h%22))+'px"></i>'}
  const lb=(m.listenedBy||[]);const unheard=m.kind==='voice'&&(m.from!==S.me.id?!lb.includes(S.me.id):!lb.some(id=>id!==S.me.id));
- return '<button type="button" class="vplay" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vmeta"><span class="vdur">'+vFmt(m.dur)+'</span><span class="vtime">'+esc(fmtTime(m.at))+(tick||'')+'</span></span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់ · Not listened yet"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
+ return '<button type="button" class="vplay vsized" style="--vw:'+vw+'px" data-vplay="'+esc(m.id)+'" data-url="'+esc(m.url)+'" data-dur="'+Number(m.dur||0)+'" aria-label="Play voice"><span class="vbtn"></span><span class="vbars">'+bars+'</span><span class="vmeta"><span class="vdur">'+vFmt(m.dur)+'</span><span class="vtime">'+esc(fmtTime(m.at))+(tick||'')+'</span></span>'+(unheard?'<span class="vdot" data-vdot="'+esc(m.id)+'" title="មិនទាន់ស្ដាប់ · Not listened yet"></span>':'')+'</button>'+(m.kind==='music'&&m.name?'<div>'+esc(m.name)+'</div>':'');
 }
 function msgHTML(m){
  const me=m.from===S.me.id;
@@ -1316,7 +1324,7 @@ function msgHTML(m){
  const tick=tick0;
  const failNote=m._failed?'<div style="font-size:12px;font-weight:800;margin-top:3px">ផ្ញើមិនបាន · ចុចដើម្បីសាកម្ដងទៀត</div>':'';
  const timeRow=(m.kind==='voice'||m.kind==='music')&&m.url?'':'<div class="mtime">'+esc(fmtTime(m.at))+tick+'</div>';
- return '<div class="mrow'+(me?' me':'')+(m._pending?' pending':'')+(m._failed?' failed':'')+'" data-mid="'+esc(m.id)+'"><div class="bub">'+who+body+failNote+timeRow+'</div></div>';
+ return '<div class="mrow'+(me?' me':'')+(m._pending?' pending':'')+(m._failed?' failed':'')+'" data-mid="'+esc(m.id)+'"><div class="bub'+(m.kind==='voice'?' voicebub':'')+'">'+who+body+failNote+timeRow+'</div></div>';
 }
 function chatBgKey(){return openGroup?('g:'+openId):('u:'+[S.me.id,openId].sort().join(':'))}
 function curChatBg(){return (S.chatBgs||{})[chatBgKey()]||(S.me&&S.me.defaultChatBg)||{style:0,blur:0,image:''}}
