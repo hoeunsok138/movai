@@ -271,6 +271,21 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .vipcard .vacts button.ghost{background:rgba(255,255,255,.24);color:#fff}
 @keyframes coffeeSteam{0%{transform:translateY(2px);opacity:.35}50%{transform:translateY(-3px);opacity:1}100%{transform:translateY(2px);opacity:.35}}
 .vipcard .vsteam{animation:coffeeSteam 2.2s ease-in-out infinite;transform-origin:center}
+/* Coffee KHQR popup (Oun 2026-12-22): tap either coffee choice -> KHQR
+   pops up, auto-disappears after 1 minute, X closes it faster. */
+#coffeeKhqr{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(23,32,58,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#coffeeKhqr.on{display:flex}
+.ckcard{position:relative;width:min(340px,100%);background:#fff;border-radius:28px;padding:22px 20px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:ckPop .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes ckPop{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+.ckx{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:#f1f2f8;color:#17203a;font-size:19px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 #fff}
+.ckx:active{transform:scale(.92)}
+.ckhead{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;font-weight:900;font-size:17px;letter-spacing:.5px;border-radius:999px;padding:7px 18px;box-shadow:0 8px 20px rgba(225,29,72,.35)}
+.ckamt{font-size:34px;font-weight:900;color:#9a3412;margin-top:12px;line-height:1.1}
+.ckname{font-weight:800;color:#17203a;margin-top:2px}
+.ckqr{margin:14px auto 6px;width:236px;height:236px;background:#fff;border:2px solid #f1f2f8;border-radius:18px;display:flex;align-items:center;justify-content:center}
+.cknote{color:#66708c;font-size:13.5px;line-height:1.6;font-weight:700}
+.ckcount{margin-top:8px;font-size:13px;font-weight:900;color:#be123c}
+.cklink{display:block;margin-top:12px;border-radius:999px;padding:13px;font-weight:900;font-size:15.5px;color:#fff;text-decoration:none;background:linear-gradient(135deg,#e11d48,#7c3aed);box-shadow:0 10px 24px rgba(225,29,72,.35)}
 .profilebio{color:var(--mut);font-size:15px;margin-top:6px;max-width:340px;margin-left:auto;margin-right:auto;line-height:1.5}
 .qrbtn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:var(--violet);border:2px solid var(--line);font-weight:800;border-radius:999px;padding:9px 17px;font-size:14.5px}
 .qrbtn:active{transform:scale(.95)}
@@ -1059,7 +1074,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-movies-tiktok-feed';
+const APP_VER='2026-12-22-coffee-khqr-popup';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1435,9 +1450,44 @@ function vipCardHTML(){
  inner+='<div class="vthanks">សូមអរគុណទុកមុន '+ic('heart',15,'#fff')+' Thank you in advance</div>';
  return '<div class="vipcard" id="vipCard">'+inner+'</div>';
 }
+/* Coffee KHQR (Oun 2026-12-22): tapping either coffee choice pops the
+   KHQR up right away; it auto-disappears after 1 minute, and the X
+   closes it faster. Same verified static KHQR as MovAi (Canadia Bank,
+   YEM SOKHOEUN) — static QR carries no amount, so the chosen amount is
+   shown big on the card for the payer to type in their bank app. */
+const COFFEE_KHQR_BASE='00020101021129530016cadikhppxxx@cadi011300100045531070212Canadia Bank5204000053038405802KH5912YEM SOKHOEUN6010Phnom Penh';
+const COFFEE_KHQR_LINK='https://pay.canadiabank.com.kh/K6EkJR30W0BM3VVK';
+let coffeeKhqrTimer=null,coffeeKhqrTick=null;
+function coffeeKhqrPayload(){let crc=65535;const p=COFFEE_KHQR_BASE+'6304';
+ for(let i=0;i<p.length;i++){crc^=p.charCodeAt(i)<<8;for(let b=0;b<8;b++)crc=(crc&32768)?((crc<<1)^4129)&65535:(crc<<1)&65535}
+ return p+('0000'+crc.toString(16).toUpperCase()).slice(-4)}
+function closeCoffeeKhqr(){const el=$('coffeeKhqr');if(el)el.classList.remove('on');
+ clearTimeout(coffeeKhqrTimer);clearInterval(coffeeKhqrTick);coffeeKhqrTimer=coffeeKhqrTick=null}
+function showCoffeeKhqr(amount){
+ let el=$('coffeeKhqr');
+ if(!el){el=document.createElement('div');el.id='coffeeKhqr';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+  el.addEventListener('click',e=>{if(e.target===el)closeCoffeeKhqr()});document.body.appendChild(el)}
+ const svg=qrSVG(coffeeKhqrPayload(),220);
+ el.innerHTML='<div class="ckcard"><button class="ckx" id="ckX" type="button" aria-label="Close">✕</button>'
+  +'<div class="ckhead">'+ic('coffee',19,'#fff')+' KHQR · ថ្លៃកាហ្វេ</div>'
+  +'<div class="ckamt">$'+amount.toFixed(2)+'</div><div class="ckname">YEM SOKHOEUN · Canadia Bank</div>'
+  +'<div class="ckqr">'+(svg||'<div class="cknote">QR ផ្ទុកមិនបានទេ<br>សូមចុចលីង់ KHQR ខាងក្រោម</div>')+'</div>'
+  +'<div class="cknote">Scan KHQR ហើយវាយចំនួន <b>$'+amount.toFixed(2)+'</b><br>សូមអរគុណទុកមុន ♥</div>'
+  +'<div class="ckcount" id="ckCount"></div>'
+  +'<a class="cklink" href="'+COFFEE_KHQR_LINK+'" target="_blank" rel="noopener">បើកលីង់បង់ប្រាក់ KHQR</a></div>';
+ el.classList.add('on');
+ $('ckX').onclick=closeCoffeeKhqr;
+ clearTimeout(coffeeKhqrTimer);clearInterval(coffeeKhqrTick);
+ let left=60;const cnt=$('ckCount');
+ const draw=()=>{if(cnt)cnt.textContent='បាត់ទៅវិញក្នុង '+left+' វិនាទី · ចង់លឿនចុច ✕'};
+ draw();
+ coffeeKhqrTick=setInterval(()=>{left--;if(left<=0){closeCoffeeKhqr()}else draw()},1000);
+ coffeeKhqrTimer=setTimeout(closeCoffeeKhqr,60000);
+}
 function vipAttach(){
  document.querySelectorAll('[data-coffee-amount]').forEach(b=>{b.onclick=async()=>{
   const amount=Number(b.dataset.coffeeAmount);
+  showCoffeeKhqr(amount);
   document.querySelectorAll('[data-coffee-amount]').forEach(x=>{x.disabled=true});
   b.querySelector('.vlab').textContent='កំពុងបង្កើត Session…';
   const r=await api('/api/vip/session',{id:auth.id,token:auth.token,amount});
