@@ -248,7 +248,7 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .ctxcard .danger{color:#e11d48}
 .qrwrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}
 .qrbox{background:#fff;border:2px solid var(--line);border-radius:26px;padding:16px;box-shadow:var(--shadow);line-height:0}
-/* Coffee thank-you card (Oun 2026-12-22): $0.25 = coffee money, top of Settings */
+/* Coffee thank-you card (Oun 2026-12-22): two coffee choices $0.50 / $1.25, top of Settings */
 .vipcard{position:relative;overflow:hidden;margin:2px 6px 14px;border-radius:26px;padding:18px 16px 16px;color:#fff;background:radial-gradient(circle at 88% 8%,rgba(255,214,165,.55) 0 52px,transparent 53px),radial-gradient(circle at 6% 96%,rgba(236,72,153,.35) 0 64px,transparent 65px),linear-gradient(135deg,#92400e,#b45309 34%,#ec4899 78%,#7c3aed);box-shadow:0 14px 34px rgba(180,83,9,.42),inset 0 1px 0 rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.55)}
 .vipcard:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 46%);pointer-events:none}
 .vipcard .vrow{position:relative;display:flex;align-items:center;gap:13px}
@@ -258,6 +258,13 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .vipcard .vprice{position:relative;margin-left:auto;flex:0 0 auto;background:rgba(255,255,255,.94);color:#92400e;font-weight:900;font-size:17px;border-radius:999px;padding:8px 14px;box-shadow:0 6px 16px rgba(0,0,0,.20)}
 .vipcard .vbtn{position:relative;margin-top:14px;width:100%;border:0;border-radius:999px;padding:14px;font-size:16.5px;font-weight:900;background:linear-gradient(180deg,#ffffff,#fff7ed);color:#9a3412;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.24),inset 0 1px 0 #fff;display:flex;align-items:center;justify-content:center;gap:9px}
 .vipcard .vbtn:active{transform:scale(.98)}
+.vipcard .vopts{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.vipcard .vopt{border:0;border-radius:20px;padding:13px 8px 12px;background:linear-gradient(180deg,#ffffff,#fff7ed);color:#9a3412;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.24),inset 0 1px 0 #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:900}
+.vipcard .vopt:active{transform:scale(.97)}
+.vipcard .vopt:disabled{opacity:.65}
+.vipcard .vopt .vamt{font-size:21px;line-height:1.1}
+.vipcard .vopt .vlab{font-size:13px;line-height:1.35}
+.vipcard .vopt.second{background:linear-gradient(180deg,#fff7ed,#ffe4e6)}
 .vipcard .vthanks{position:relative;text-align:center;margin-top:10px;font-size:13.5px;font-weight:800;opacity:.97}
 .vipcard .vsess{position:relative;margin-top:11px;background:rgba(255,255,255,.20);border:1px solid rgba(255,255,255,.45);border-radius:16px;padding:11px 13px;font-size:13.5px;line-height:1.65;word-break:break-all}
 .vipcard .vacts{position:relative;display:flex;gap:8px;margin-top:10px}.vipcard .vacts button{flex:1;border:0;border-radius:999px;padding:10px 4px;font-weight:800;font-size:13.5px;cursor:pointer;background:rgba(255,255,255,.94);color:#7c2d12}
@@ -1019,7 +1026,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-coffee-thankyou-settings-top';
+const APP_VER='2026-12-22-coffee-options-050-125';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1375,30 +1382,35 @@ function showMyQR(){
 }
 
 /* ===== VIP purchase session (Oun 2026-12-21 doc part 1) =====
-   POST /api/vip/session creates a NEW session_id on every buy click,
-   amount fixed $0.25 server-side, status Pending/Completed/Expired.
+   POST /api/vip/session creates a NEW session_id on every buy click.
+   Coffee choices are $0.50 or $1.25; server validates the amount.
    Failed/cancelled -> session deleted on the server; buying again
    creates a brand-new ID. */
 let vipSess=null;try{vipSess=JSON.parse(localStorage.getItem('movchat-vip-session')||'null')}catch(e){}
 function vipSave(){try{if(vipSess)localStorage.setItem('movchat-vip-session',JSON.stringify(vipSess));else localStorage.removeItem('movchat-vip-session')}catch(e){}}
 function vipCardHTML(){
- /* Oun 2026-12-22: $0.25 is coffee money now — thank you in advance,
-    card pops out at the very top of Settings, beautiful design. */
- let inner='<div class="vrow"><span class="vicon">'+ic('coffee',34,'#b45309')+'</span><span><div class="vtitle">ថ្លៃកាហ្វេមួយកែវ</div><div class="vsub">ទុកផឹកកាហ្វេ · Buy me a coffee</div></span><span class="vprice">$0.25</span></div>';
+ /* Oun 2026-12-22: coffee money with two choices — tap the first
+    $0.50 or the second $1.25. Thank you in advance; card pops out
+    at the very top of Settings, beautiful design. */
+ const coffeeOpts='<div class="vopts"><button class="vopt" type="button" data-coffee-amount="0.50">'+ic('coffee',24,'#9a3412')+'<span class="vamt">$0.50</span><span class="vlab">កាហ្វេមួយកែវ</span></button><button class="vopt second" type="button" data-coffee-amount="1.25">'+ic('coffee',24,'#9a3412')+'<span class="vamt">$1.25</span><span class="vlab">កាហ្វេពិសេស</span></button></div>';
+ let inner='<div class="vrow"><span class="vicon">'+ic('coffee',34,'#b45309')+'</span><span><div class="vtitle">ថ្លៃកាហ្វេ</div><div class="vsub">ទុកផឹកកាហ្វេ · ជ្រើសទីមួយ ឬទីពីរ</div></span></div>';
  if(vipSess&&vipSess.session_id){
-  inner+='<div class="vsess">Session: <b>'+esc(vipSess.session_id)+'</b><br>ថ្លៃកាហ្វេ: <b>$'+Number(vipSess.amount||0.25).toFixed(2)+'</b> · Status: <b>'+esc(vipSess.status||'Pending')+'</b></div>';
+  inner+='<div class="vsess">Session: <b>'+esc(vipSess.session_id)+'</b><br>ថ្លៃកាហ្វេ: <b>$'+Number(vipSess.amount||0).toFixed(2)+'</b> · Status: <b>'+esc(vipSess.status||'Pending')+'</b></div>';
   if(vipSess.status==='Pending')inner+='<div class="vacts"><button id="vipComplete">បញ្ចប់ · Complete</button><button class="ghost" id="vipCheck">ផ្ទៀងស្ថានភាព</button><button class="ghost" id="vipFail">បោះបង់</button></div>';
-  else inner+='<button class="vbtn" id="vipBuy">'+ic('coffee',22,'#9a3412')+'ផ្ដល់ថ្លៃកាហ្វេម្ដងទៀត $0.25</button>';
- }else inner+='<button class="vbtn" id="vipBuy">'+ic('coffee',22,'#9a3412')+'ផ្ដល់ថ្លៃកាហ្វេ $0.25</button>';
+  else inner+=coffeeOpts;
+ }else inner+=coffeeOpts;
  inner+='<div class="vthanks">សូមអរគុណទុកមុន '+ic('heart',15,'#fff')+' Thank you in advance</div>';
  return '<div class="vipcard" id="vipCard">'+inner+'</div>';
 }
 function vipAttach(){
- const b=$('vipBuy');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='កំពុងបង្កើត Session…';
-  const r=await api('/api/vip/session',{id:auth.id,token:auth.token});
-  if(r&&r.ok&&r.session){vipSess=r.session;vipSave();toast('សូមអរគុណទុកមុន ☕ Session '+r.session.session_id)}
+ document.querySelectorAll('[data-coffee-amount]').forEach(b=>{b.onclick=async()=>{
+  const amount=Number(b.dataset.coffeeAmount);
+  document.querySelectorAll('[data-coffee-amount]').forEach(x=>{x.disabled=true});
+  b.querySelector('.vlab').textContent='កំពុងបង្កើត Session…';
+  const r=await api('/api/vip/session',{id:auth.id,token:auth.token,amount});
+  if(r&&r.ok&&r.session){vipSess=r.session;vipSave();toast('សូមអរគុណទុកមុន ☕ $'+Number(r.session.amount).toFixed(2)+' · Session '+r.session.session_id)}
   else toast((r&&r.error)||'បង្កើត Session មិនបានទេ សូមសាកម្ដងទៀត');
-  render(true)};
+  render(true)}});
  const c=$('vipComplete');if(c)c.onclick=async()=>{const r=await api('/api/vip/session/complete',{id:auth.id,token:auth.token,session_id:vipSess.session_id});
   if(r&&r.session){vipSess=r.session;vipSave()}toast(r&&r.ok?'Completed ✓':((r&&r.error)||'មិនបានទេ'));render(true)};
  const k=$('vipCheck');if(k)k.onclick=async()=>{try{const r=await(await fetch(API+'/api/vip/session?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&session_id='+encodeURIComponent(vipSess.session_id))).json();
