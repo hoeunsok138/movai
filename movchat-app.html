@@ -23,10 +23,12 @@ input,textarea,select{font-family:inherit;font-size:16px;color:var(--ink)}
 svg{display:block}
 #app{height:100dvh;width:100%;display:flex;flex-direction:column;background:linear-gradient(180deg,#dfe9ff 0,#eef0fb 34%,#f7eefc 100%)}
 /* ---------- Auth ---------- */
-#auth{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:center}
-.auth-hero{width:100%;max-width:460px;text-align:center}
-.auth-card{width:100%;max-width:460px;background:rgba(255,255,255,.88);border:1px solid #fff;border-radius:30px;box-shadow:var(--shadow);padding:24px 22px;margin-top:14px;backdrop-filter:blur(8px)}
-.auth-card h1{margin:0 0 4px;font-size:27px}
+#auth{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:center;position:relative}
+.auth-bell{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:16px;z-index:70;margin:0}
+#auth.signup-mode .auth-hero{transform:scale(.82);margin:-18px 0 -26px}
+.auth-hero{width:100%;max-width:460px;text-align:center;margin-top:auto;flex:0 0 auto}
+.auth-card{width:100%;max-width:460px;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 150px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-padding-top:76px;background:rgba(255,255,255,.94);border:1px solid #fff;border-radius:30px;box-shadow:var(--shadow);padding:24px 22px calc(env(safe-area-inset-bottom) + 24px);margin-top:14px;margin-bottom:auto;backdrop-filter:blur(8px)}
+.auth-card h1{position:sticky;top:-24px;z-index:3;margin:-24px -22px 4px;padding:24px 22px 6px;background:rgba(255,255,255,.96);font-size:27px;border-radius:30px 30px 0 0}
 .auth-card p{margin:0 0 18px;color:var(--mut);font-size:14px}
 .pill{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:0 18px;height:58px;margin-bottom:12px}
 .pill:focus-within{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(99,102,241,.15)}
@@ -45,9 +47,9 @@ svg{display:block}
 .genders button.on{background:var(--grad);color:#fff;border-color:transparent}
 /* ---------- Shell ---------- */
 #verifySec{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px);display:none;flex-direction:column;align-items:center;width:100%}
-.vf-top{width:100%;max-width:520px;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.vf-top{position:sticky;top:0;z-index:6;width:100%;max-width:520px;display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:6px 64px 6px 0}
 .vf-top b{font-size:19px}
-.vf-bell{position:relative;margin-left:auto;width:52px;height:52px;border-radius:50%;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(124,58,237,.14)}
+.vf-bell{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:16px;z-index:70;width:52px;height:52px;border-radius:50%;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(124,58,237,.14)}
 .vf-bell .reddot{position:absolute;top:7px;right:8px;width:14px;height:14px;border-radius:50%;background:#e11d48;border:2.5px solid #fff;display:none;animation:pulse 1.1s infinite}
 .vf-bell.has .reddot{display:block}
 .vf-card{width:100%;max-width:520px;background:#fff;border:2px solid var(--line);border-radius:28px;padding:24px 20px;box-shadow:0 18px 44px rgba(76,29,149,.12);text-align:center}
@@ -217,6 +219,7 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
 <main id="app">
   <!-- AUTH -->
   <section id="auth">
+    <button class="vf-bell auth-bell" id="authBell" type="button" aria-label="Verification code bell"><span id="authBellIc"></span><span class="reddot"></span></button>
     <div class="auth-hero" id="authHero"></div>
     <div class="auth-card">
       <h1 id="authTitle">Welcome Back</h1>
@@ -737,7 +740,7 @@ $('switchBtn').onclick=()=>{signup=!signup;
  $('signupExtra').style.display=signup?'block':'none';
  $('authBtn').textContent=signup?'Sign Up':'Sign In';
  $('switchTxt').textContent=signup?'Already have an account?':'New to MovChat?';
- $('switchBtn').textContent=signup?'Sign In':'Sign Up';$('authErr').classList.remove('show')};
+ $('switchBtn').textContent=signup?'Sign In':'Sign Up';$('authErr').classList.remove('show');$('auth').classList.toggle('signup-mode',signup);requestAnimationFrame(()=>{const c=document.querySelector('.auth-card');if(c)c.scrollTop=0;$('auth').scrollTop=0;if(c)c.scrollIntoView({block:'center',behavior:'smooth'})})};
 function authError(m){const e=$('authErr');e.textContent=m;e.classList.add('show')}
 $('authBtn').onclick=async()=>{
  const name=$('aName').value.trim(),password=$('aPass').value;
@@ -830,7 +833,9 @@ let vf=null; try{vf=JSON.parse(localStorage.getItem('movchat-verify')||'null')}c
 let vfCode='',vfPollT=null,vfWs=null,vfBusy=false;
 function vfSave(v){vf=v;try{localStorage.setItem('movchat-verify',JSON.stringify(v))}catch(e){}}
 function vfClear(){vf=null;vfCode='';try{localStorage.removeItem('movchat-verify')}catch(e){}clearInterval(vfPollT);try{if(vfWs)vfWs.close()}catch(e){}vfWs=null}
-$('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfModalBell').innerHTML=ic('bell',44,'#7c3aed');
+$('vfLogo').innerHTML=logoSVG(42);$('vfBellIc').innerHTML=ic('bell',27,'#5b21b6');$('authBellIc').innerHTML=ic('bell',27,'#5b21b6');$('vfModalBell').innerHTML=ic('bell',44,'#7c3aed');
+function vfBellSync(has){$('vfBell').classList.toggle('has',!!has);$('authBell').classList.toggle('has',!!has)}
+$('authBell').onclick=()=>{if(vfCode){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on')}else if(vf){vfShow()}else toast('ចុះឈ្មោះសិន Admin នឹងផ្ញើកូដមកកណ្តឹងនេះ 🔔')};
 $('vfOk').innerHTML=ic('check',52,'#fff');
 const vfDigits=[...document.querySelectorAll('.vfDigit')];
 function vfCodeVal(){return vfDigits.map(i=>i.value).join('')}
@@ -870,11 +875,11 @@ async function vfPoll(){
   if(!r||!r.ok)return;
   if(r.status==='CodeSent'&&r.verifyCode){
    const isNew=vfCode!==r.verifyCode;vfCode=r.verifyCode;
-   $('vfBell').classList.add('has');$('vfWait').style.display='none';
+   vfBellSync(true);$('vfWait').style.display='none';
    $('vfStatus').innerHTML='Admin ផ្ញើកូដមកហើយ 🔔 ចុចកណ្តឹងខាងលើដើម្បីមើលកូដ រួច <b>Copy</b> ហើយ Paste ចូលប្រអប់ទាំង 6។';
    if(isNew){$('vfModalCode').textContent=vfCode;$('vfModal').classList.add('on');try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}}
   }else if(r.status==='Pending'){
-   vfCode='';$('vfBell').classList.remove('has');$('vfWait').style.display='flex';
+   vfCode='';vfBellSync(false);$('vfWait').style.display='flex';
   }else if(r.status==='Expired'||r.status==='Rejected'){
    vfClear();$('verifySec').style.display='none';$('auth').style.display='flex';
    authError(r.status==='Rejected'?'Admin បដិសេធសំណើនេះ សូមចុះឈ្មោះម្ដងទៀត':'សំណើផុតកំណត់ហើយ សូមចុះឈ្មោះម្ដងទៀត');
