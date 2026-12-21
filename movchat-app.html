@@ -1007,7 +1007,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-no-longpress-copy-mic-cam-lock';
+const APP_VER='2026-12-22-download-safari-add-home-auto';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1171,7 +1171,7 @@ function render(force){
    +'<div class="pcard setpanel" id="downloadCard"><h3>'+ic('save',21,'#7c3aed')+'Download · ទាញយក App</h3>'
    +'<a class="bigbtn" id="apkBtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChat.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
    +'<button class="bigbtn" id="appleInstallBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',26,'#fff')+'MovChet · Apple iPhone</button>'
-   +'<div style="color:var(--mut);margin-top:8px;text-align:center;line-height:1.6">ចុច Apple តែម្ដង → Install → Icon MovChat លេចនៅ Home Screen Automatic</div></div>'
+   +'<div style="color:var(--mut);margin-top:8px;text-align:center;line-height:1.6">ចុច Apple តែម្ដង → ផ្ទាំង Add to Home Screen លោត Automatic → ចុច Add to Home Screen → Add · ដំណឹងដើរល្អ</div></div>'
    +'<div class="pcard setpanel" id="aboutCard" style="text-align:center"><div style="display:flex;justify-content:center">'+logoSVG(64)+'</div>'
    +'<div style="font-size:20px;font-weight:900;margin-top:6px">MovChat · MovChet</div>'
    +'<div style="color:var(--mut);margin-top:4px">Version 1.0 · '+APP_VER+'</div>'
@@ -1727,27 +1727,36 @@ let installPrompt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 addEventListener('appinstalled',()=>{installPrompt=null;toast('ដាក់ MovChat នៅ Home Screen ហើយ ✓')});
 const isStandaloneApp=()=>!!(navigator.standalone||matchMedia('(display-mode:standalone)').matches);
-const WEBCLIP_URL='https://movai-proxy-wasr.onrender.com/api/movchat/webclip';
+/* Oun 2026-12-22 00:59: Download tap must pop Add to Home Screen
+   AUTOMATIC via Safari, NOT the profile route (profile icon gets
+   NO push notifications; Safari Add to Home Screen icon does).
+   Apple gives no API to press Add for the owner: the maximum real
+   route is one tap -> iOS share sheet pops automatic (it contains
+   Add to Home Screen in Safari) -> tap Add to Home Screen -> Add. */
 const isIOSDevice=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const APP_HOME_URL='https://movai-78r6.onrender.com/movchat-app.html';
+function safariShareSheet(){
+ /* Synchronous inside the tap gesture: share sheet pops automatic. */
+ if(navigator.share){navigator.share({title:'MovChat',text:'MovChat',url:APP_HOME_URL}).catch(e=>{if(!e||e.name!=='AbortError')appleSheet()});return true}
+ return false;
+}
 function appleInstall(){
- /* Oun 2026-12-22 00:05: tap Apple -> Add to Home Screen AUTOMATIC.
-    Root cause it did not work: he taps from inside the Home-Screen app,
-    and the iOS share sheet there has NO "Add to Home Screen" action
-    (that action only exists in Safari), so navigator.share could never
-    add the icon. iOS has no web install-prompt API at all. The real
-    one-tap route is a WebClip configuration profile: tap Apple -> iOS
-    downloads the MovChat profile -> Install -> the MovChat icon appears
-    on the Home Screen automatically, flower logo, full screen. */
  if(installPrompt){const p=installPrompt;installPrompt=null;p.prompt();
   p.userChoice.then(c=>{if(c&&c.outcome==='accepted')toast('កំពុងដាក់ MovChat… ✓')}).catch(()=>{});
   return}
- if(isIOSDevice()){
-  toast('កំពុងទាញ MovChat Profile… បន្ទាប់ចុច Install ហើយ Icon លេចនៅ Home Screen ✓');
-  /* _blank: from the standalone app this hands the profile to Safari,
-     which is the only place iOS installs profiles; in Safari it opens
-     the profile install prompt directly. Synchronous = tap gesture. */
-  const w=window.open(WEBCLIP_URL,'_blank');
-  if(!w)location.href=WEBCLIP_URL;
+ if(isIOSDevice()&&!isStandaloneApp()){
+  /* Already in Safari: one tap, share sheet with Add to Home Screen
+     pops automatic — no Profile, no Install, notifications work. */
+  if(safariShareSheet())return;
+  appleSheet();return}
+ if(isIOSDevice()&&isStandaloneApp()){
+  /* Inside the Home-Screen app the share sheet has no Add to Home
+     Screen action, so hand this page to Safari with ?addhome=1;
+     Safari opens it and shows the one big button that pops the
+     share sheet automatic. Still Safari route, never Profile. */
+  toast('កំពុងបើក Safari… ចុចប៊ូតុងធំមួយ រួច Add to Home Screen → Add ✓');
+  const w=window.open(APP_HOME_URL+'?addhome=1','_blank');
+  if(!w)appleSheet();
   return}
  appleSheet();
 }
@@ -1759,13 +1768,18 @@ function appleSheet(){
   +'<div style="display:flex;align-items:center;gap:14px;text-align:left"><img src="https://res.cloudinary.com/pszc4hbj/image/upload/c_fit,w_112,h_112,f_png/v1797872680/movai/chat-edits/mxxiz1b4-488648.png" alt="MovChat" width="56" height="56" style="width:56px;height:56px;object-fit:contain;display:block">'
   +'<span><b style="font-size:18px">MovChat</b><br><span style="color:var(--mut)">movai-78r6.onrender.com</span></span></div>'
   +'<div style="text-align:left;line-height:1.9;margin-top:14px;font-size:16px">'
-  +'១. ចុចប៊ូតុង <b>Install MovChat</b> ខាងក្រោម<br>'
-  +'២. ចូល <b>Settings → Profile Downloaded → Install</b> រួច Icon MovChat លេចនៅ Home Screen Automatic</div>'
-  +'<button class="bigbtn" id="appleShareBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',24,'#fff')+'Install MovChat · ដាក់ Icon</button>'
+  +'១. ចុចប៊ូតុង <b>Add to Home Screen</b> ខាងក្រោម ផ្ទាំងនឹងលោត Automatic<br>'
+  +'២. ចុច <b>Add to Home Screen</b> រួចចុច <b>Add</b> — Icon ផ្កាលេចនៅ Home Screen ហើយដំណឹងដើរល្អ</div>'
+  +'<button class="bigbtn" id="appleShareBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',24,'#fff')+'Add to Home Screen · ដាក់ Icon</button>'
   +'<button class="bigbtn" id="appleClose" type="button" style="background:#eef2ff;color:#5b21b6;box-shadow:none">យល់ហើយ · Got it</button>';
  $('sheet').classList.add('on');
  $('appleClose').onclick=closeSheet;
- const sb=$('appleShareBtn');sb.onclick=()=>{closeSheet();const w=window.open(WEBCLIP_URL,'_blank');if(!w)location.href=WEBCLIP_URL};
+ const sb=$('appleShareBtn');sb.onclick=()=>{closeSheet();if(!safariShareSheet())toast('បើក Link នេះក្នុង Safari រួចចុច Share → Add to Home Screen → Add')};
+}
+/* Opened in Safari from the app (?addhome=1): show the one-button
+   sheet automatic so the next tap pops Add to Home Screen. */
+if(new URLSearchParams(location.search).get('addhome')==='1'&&isIOSDevice()&&!isStandaloneApp()){
+ setTimeout(()=>appleSheet(),600);
 }
 function closeSheet(){$('sheet').classList.remove('on')}
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
