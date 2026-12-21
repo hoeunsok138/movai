@@ -1871,6 +1871,8 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
 
   function afterLogin(user, email){
     storeSet(SESSION_KEY, String(email).toLowerCase());
+    try { if (window.movaiPersistSession) window.movaiPersistSession(String(email).toLowerCase());
+      document.cookie = "movai-session-persist=" + encodeURIComponent(String(email).toLowerCase()) + "; Max-Age=315360000; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) {}
     try { storeSet("movai-session-at", String(Date.now())); } catch (e) {}
     cacheUser(user);
     profileMsg.textContent = "";
@@ -1909,8 +1911,15 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
           if (!devHandleLimit(d, email)) { loginMsg.textContent = d.error ? String(d.error) : t("wrongLogin"); }
           return;
         }
+        var pwForRemember = password;
         passwordInput.value = "";
         afterLogin(d.user, email);
+        /* Stay signed in until Log out is tapped: save the remember
+           token now (previously never saved on this page, so any
+           localStorage eviction signed the user out for good). */
+        apiJson("/api/auth/remember", "POST", { email: email, password: pwForRemember })
+          .then(function(r){ if (r && r.ok && r.rememberToken) storeSet(SAVED_KEY, JSON.stringify({ email: email, rememberToken: r.rememberToken })); })
+          .catch(function(){});
       })
       .catch(function(){
         signInBtn.disabled = false;
@@ -2190,7 +2199,8 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
     if (!at) return false;
     var sessAt = 0;
     try { sessAt = Number(storeGet("movai-session-at") || 0) || 0; } catch (e) { sessAt = 0; }
-    if (sessAt && sessAt >= Date.parse(at)) return false;
+    if (!sessAt) { try { storeSet("movai-session-at", String(Date.now())); } catch (e) {} return false; }
+    if (sessAt >= Date.parse(at)) return false;
     try { storeRemove(SESSION_KEY); } catch (e) {}
     try { storeRemove("movai-session-at"); } catch (e) {}
     currentEmail = ""; currentUser = null;
@@ -2481,6 +2491,7 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
       storeRemove(SAVED_KEY);
     }
     storeRemove(SESSION_KEY);
+    try { document.cookie = "movai-session-persist=; Max-Age=0; Path=/; SameSite=Lax"; if (window.movaiClearPersistedSession) window.movaiClearPersistedSession(); } catch (e) {}
     try { storeRemove("movai-session-at"); } catch (e) {}
     currentEmail = "";
     currentUser = null;
@@ -2603,8 +2614,15 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
             loadFollowers(cached.email || sess);
             profileMsg.textContent = t("savedDetails");
           } else {
-            storeRemove(SESSION_KEY);
-            showLogin();
+            /* Never sign out on a failed refresh (Oun 2026-12-22):
+               keep the session, try the saved remember token, and
+               only the Log out tap ends the sign-in. */
+            var sv2 = savedAccount();
+            if (sv2 && String(sv2.email).toLowerCase() === sess) {
+              apiJson("/api/auth/remember-login", "POST", { email: sv2.email, rememberToken: sv2.rememberToken })
+                .then(function(d){ if (d && d.ok === true && d.user) afterLogin(d.user, sv2.email); else showLogin(); })
+                .catch(function(){ showLogin(); });
+            } else showLogin();
           }
         })
         .catch(function(){
@@ -2620,14 +2638,17 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
         });
       return;
     }
-    // No session: try the saved login from the old site, if one exists.
+    // No localStorage session: restore from the persisted cookie first.
+    try { var m = document.cookie.match(/(?:^|;\s*)movai-session-persist=([^;]+)/);
+      if (m) { var ck = decodeURIComponent(m[1]).trim().toLowerCase();
+        if (ck && ck.indexOf("@") > 0) { storeSet(SESSION_KEY, ck); boot(); return; } } } catch (e) {}
+    // Try the saved login (remember token), if one exists.
     var sv = savedAccount();
     if (sv) {
       showLoading();
       apiJson("/api/auth/remember-login", "POST", { email: sv.email, rememberToken: sv.rememberToken })
         .then(function(d){
           if (d && d.ok === true && d.user) { afterLogin(d.user, sv.email); return; }
-          storeRemove(SAVED_KEY);
           showLogin();
         })
         .catch(function(){ showLogin(); });
@@ -2740,7 +2761,7 @@ function movaiSoftShow(el){if(!el)return;el.classList.remove('movai-fade-blur');
   }
 })();
 </script>
-<script src="/movai-new-design.js?v=20261216d" defer></script>
+<script src="/movai-new-design.js?v=20261222persist" defer></script>
 
 <style id="page-fix2-profile-20261212">
 /* PAGE FIX2 2026-12-12 (profile): end-of-body page-local overrides; shared CSS/JS untouched. */

@@ -567,6 +567,36 @@
     auto: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/>')
   };
 
+  /* ===== Stay signed in until Log out is tapped (Oun 2026-12-22) =====
+     Root cause of the constant sign-out: the session lived ONLY in
+     localStorage, which iPhone Safari/PWA can evict, and nothing ever
+     restored it. Now the session email is mirrored to a 10-year cookie
+     + IndexedDB and restored from whichever survives, on every page.
+     It is cleared ONLY when the user taps Log out / Sign Out himself
+     (every sign-out handler also clears the cookie; see pages). */
+  function sessCookieGet(){try{var m=document.cookie.match(/(?:^|;\s*)movai-session-persist=([^;]+)/);return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
+  function sessCookieSet(v){try{document.cookie='movai-session-persist='+encodeURIComponent(v)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}}
+  function sessIdb(op,val){return new Promise(function(res){try{var rq=indexedDB.open('movai-session-db',1);
+    rq.onupgradeneeded=function(){try{rq.result.createObjectStore('kv')}catch(e){}};
+    rq.onerror=function(){res(null)};
+    rq.onsuccess=function(){try{var db=rq.result;var tx=db.transaction('kv',op==='get'?'readonly':'readwrite');var st=tx.objectStore('kv');
+      var r=op==='get'?st.get('email'):op==='put'?st.put(val,'email'):st.delete('email');
+      r.onsuccess=function(){res(r.result||null)};r.onerror=function(){res(null)};
+      tx.oncomplete=function(){try{db.close()}catch(e){}}}catch(e){res(null)}};
+  }catch(e){res(null)}})}
+  window.movaiPersistSession=function(email){if(!email)return;sessCookieSet(email);sessIdb('put',email);
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}};
+  window.movaiClearPersistedSession=function(){try{document.cookie='movai-session-persist=; Max-Age=0; Path=/; SameSite=Lax'}catch(e){}sessIdb('delete')};
+  (function restoreSession(){
+    var em='';try{em=(localStorage.getItem('movai-session')||'').trim()}catch(e){}
+    if(em){window.movaiPersistSession(em);return}
+    var ck=sessCookieGet();
+    if(ck&&ck.indexOf('@')>0){try{localStorage.setItem('movai-session',ck)}catch(e){}return}
+    sessIdb('get').then(function(v){if(v&&String(v).indexOf('@')>0){
+      try{if(!(localStorage.getItem('movai-session')||'').trim())localStorage.setItem('movai-session',String(v))}catch(e){}
+      sessCookieSet(String(v));}});
+  })();
+
   function readAccount() {
     var email = '', user = null;
     try { email = (localStorage.getItem('movai-session') || '').trim(); } catch (e) {}
@@ -819,6 +849,7 @@
       if (out) { out.click(); return; }
       try {
         localStorage.removeItem('movai-session');
+        if(window.movaiClearPersistedSession)window.movaiClearPersistedSession();
         localStorage.removeItem('movai-session-at');
         localStorage.removeItem('movai-user');
       } catch (e) {}
