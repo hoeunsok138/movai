@@ -156,6 +156,19 @@ nav .plus{flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:rgba
 .pick.on .chk{background:var(--grad);border-color:transparent}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(env(safe-area-inset-bottom) + 104px);z-index:60;background:#17203a;color:#fff;border-radius:999px;padding:12px 20px;font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;line-height:1.45}
 #toast.on{opacity:1;transform:translateX(-50%)}
+/* First-open permissions (Oun 2026-12-21): ask once on this device; logout never clears it */
+#permGate{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(23,32,58,.42);padding:14px 14px calc(env(safe-area-inset-bottom) + 14px)}
+#permGate.on{display:flex}
+.permcard{width:100%;max-width:460px;background:rgba(255,255,255,.96);border:1px solid #fff;border-radius:28px;box-shadow:0 22px 54px rgba(23,32,58,.28);padding:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:msgIn .25s ease}
+.permcard h2{margin:0 0 6px;font-size:20px;line-height:1.35}
+.permcard p{margin:0 0 12px;color:var(--mut);font-size:13.5px;line-height:1.55}
+.permrow{display:flex;align-items:center;gap:11px;padding:9px 2px;border-top:1px solid var(--line)}
+.permic{width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#eef2ff;display:flex;align-items:center;justify-content:center}
+.permrow b{display:block;font-size:14.5px}.permrow small{display:block;color:var(--mut);font-size:12px;line-height:1.4;margin-top:1px}
+.permstate{margin-left:auto;flex:0 0 auto;font-size:12px;font-weight:900;color:var(--mut);background:#eef0fb;border-radius:999px;padding:5px 10px}
+.permstate.ok{color:#15803d;background:#dcfce7}.permstate.no{color:#be123c;background:#ffe4ec}
+#permAllow{margin-top:14px;height:54px;font-size:16.5px}
+#permLater{width:100%;height:42px;color:var(--mut);font-weight:800;font-size:14px}
 .profilebox{text-align:center;padding:18px 10px 6px}
 .profilebox .coderow{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 .profilebox .code{display:inline-block;background:#eef0fb;color:var(--violet);font-weight:800;border-radius:999px;padding:9px 16px;font-size:15px;letter-spacing:.4px;user-select:text;-webkit-user-select:text}
@@ -438,6 +451,15 @@ nav button,nav .plus{width:50px;height:50px;flex-basis:50px;font-size:9.5px}
 <div id="bellPill" role="status" aria-live="polite"></div>
 <button id="vStop" type="button">⏹ ឈប់ Auto · Stop</button>
 <input type="file" id="bgIn" accept="image/*" hidden>
+<div id="permGate" role="dialog" aria-modal="true" aria-labelledby="permTitle"><div class="permcard">
+  <h2 id="permTitle">អនុញ្ញាត MovChat ម្ដង · Allow MovChat</h2>
+  <p>ចុច Allow ទាំង 3 ម្ដងនៅលើទូរស័ព្ទនេះ — ដំណឹងលោតដល់ Home / Lock Screen, ខលសំឡេង និងខលវីដេអូបើកបានភ្លាម។ អនុញ្ញាតម្ដងហើយ ទូរស័ព្ទនេះចាំជាប់ ទោះ Log out ក៏មិនដាច់ទេ។ Mic/Camera បិទភ្លាមបន្ទាប់ពីអនុញ្ញាត បើកតែពេលថតសំឡេង ឬខលប៉ុណ្ណោះ។</p>
+  <div class="permrow"><span class="permic" data-permic="bell"></span><span><b>ដំណឹង · Notifications</b><small>សារ មិត្ត Add និងការខល លោតលើ Home / Lock Screen</small></span><span class="permstate" id="permStateBell">រង់ចាំ</span></div>
+  <div class="permrow"><span class="permic" data-permic="mic"></span><span><b>សំឡេង · Microphone</b><small>ថតសំឡេង និងខលសំឡេង</small></span><span class="permstate" id="permStateMic">រង់ចាំ</span></div>
+  <div class="permrow"><span class="permic" data-permic="video"></span><span><b>វីដេអូ · Camera</b><small>ខលវីដេអូមើលមុខគ្នា</small></span><span class="permstate" id="permStateCam">រង់ចាំ</span></div>
+  <button class="bigbtn" id="permAllow" type="button">អនុញ្ញាតទាំងអស់ · Allow all</button>
+  <button id="permLater" type="button">ក្រោយ · Later</button>
+</div></div>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -564,7 +586,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?'You: ':'';
  if(m.kind==='video')return pre+'🎬 Video';if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 Location';
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-21-settings-accordion-call-history';
+const APP_VER='2026-12-21-first-open-permissions';
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(text)+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const THEMES={violet:['#22d3ee','#3b82f6','#6366f1','#7c3aed','#c026d3'],cyan:['#22d3ee','#0ea5e9','#2563eb','#0891b2','#22c55e'],pink:['#f9a8d4','#ec4899','#db2777','#9333ea','#f472b6'],green:['#86efac','#22c55e','#059669','#0d9488','#84cc16'],sunset:['#fbbf24','#f97316','#ef4444','#db2777','#7c3aed']};
@@ -770,7 +792,9 @@ function render(force){
  const sb=$('shareBtn');if(sb)sb.onclick=()=>shareInvite();
  const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
    auth=null;S=null;openId=null;try{localStorage.removeItem('movchat-auth');document.cookie='movchat_auth=; Max-Age=0; Path=/'}catch(e){}
-   clearInterval(pollT);stopCallPoll();if(call)endCall(true);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex'};
+   clearInterval(pollT);stopCallPoll();if(call)endCall(true);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex';
+   /* Device permission + Push subscription stay saved on this phone across logout (Oun 2026-12-21): never unsubscribe or clear them here. */
+   if(window.permGateMaybe)permGateMaybe()};
 }
 
 function myDeviceName(){const ua=navigator.userAgent||'';
@@ -824,7 +848,7 @@ async function localCacheBytes(){let total=0;
  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);total+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}
  return total*2}
 async function clearLocalCache(){if(!confirm('សម្អាត Cache លើទូរស័ព្ទនេះ? គណនី និងសារនៅ Server នៅដដែល។'))return;
- const keep=['movchat-auth','movchat-device-id','movchat-theme','movchat-app-ver','movchat-verify'];
+ const keep=['movchat-auth','movchat-device-id','movchat-theme','movchat-app-ver','movchat-verify','movchat-permissions-v1'];
  try{const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)))}catch(e){}
  try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));
   ks.forEach(k=>{if(!keep.includes(k))localStorage.removeItem(k)});sessionStorage.clear()}catch(e){}
@@ -1646,18 +1670,24 @@ async function pushStateUI(){const el=$('pushState');if(!el)return;
  if(Notification.permission==='granted'){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();el.textContent=sub?'✅ ដំណឹងបើកហើយ — សារ/ខលនឹងលោតលើ Home និង Lock Screen ទោះបិទ App':'ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}catch(e){el.textContent='ចុច «បើកដំណឹង» ដើម្បីភ្ជាប់ទូរស័ព្ទនេះ'}}
  else if(Notification.permission==='denied')el.textContent='❌ ដំណឹងត្រូវបានបិទ — បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications';
  else el.textContent='នៅមិនទាន់បើកទេ — ចុចប៊ូតុងខាងលើ ហើយចុច Allow';}
-async function pushEnable(manual){
- try{
-  if(!auth)return false;
-  if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
-  let perm=Notification.permission;
-  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission()}
-  if(perm!=='granted'){if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
+async function ensurePushSubscription(){
   const reg=await pushReg();await navigator.serviceWorker.ready;
   let sub=await reg.pushManager.getSubscription();
   if(!sub){const k=await api('/api/movchat/push/key');if(!k||!k.publicKey)throw new Error('key');
    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(k.publicKey)})}
-  const r=await api('/api/movchat/push/subscribe',{id:auth.id,token:auth.token,subscription:sub.toJSON(),ua:navigator.userAgent});
+  return sub;
+}
+async function pushEnable(manual){
+ try{
+  if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
+  let perm=Notification.permission;
+  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission()}
+  if(perm!=='granted'){if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
+  const sub=await ensurePushSubscription();
+  /* Granted on this device before sign-in: subscription is saved by the
+     browser now and bound to the account automatically after sign-in. */
+  if(!auth){pushStateUI();return true}
+  const r=await api('/api/movchat/push/subscribe',{id:auth.id,token:auth.token,subscription:sub.toJSON(),ua:navigator.userAgent,deviceId});
   if(r&&r.ok){if(manual)toast('បើកដំណឹងហើយ ✓ សារថ្មីនឹងលោតដល់ទូរស័ព្ទ 🔔');pushStateUI();return true}
   if(manual)toast((r&&r.error)||'បើកដំណឹងមិនបានទេ');return false;
  }catch(e){if(manual)toast('បើកដំណឹងមិនបានទេ — សាកម្ដងទៀត');pushStateUI();return false}}
@@ -1676,11 +1706,90 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
  if(d.type==='movchat-push-resubscribe')pushEnable(false)});}
+/* ===== First-open permissions: Notifications + Mic + Camera (Oun 2026-12-21) =====
+   Asked from the first open on every phone/model. Browsers only show the
+   system Allow prompts after a tap, so the first screen carries one
+   «Allow all» button; tapping it asks all three in sequence. Once granted,
+   the phone/browser itself remembers per device — across logout and app
+   close — until the app/site data is deleted or permission is revoked in
+   phone Settings. Mic/Camera tracks are stopped immediately after the
+   grant: nothing records or previews; they open only for voice/call. */
+const PERM_KEY='movchat-permissions-v1';
+function permSaved(){try{return JSON.parse(localStorage.getItem(PERM_KEY)||'{}')}catch(e){return{}}}
+function permSave(patch){const v=Object.assign(permSaved(),patch,{deviceId});try{localStorage.setItem(PERM_KEY,JSON.stringify(v))}catch(e){}return v}
+async function permQuery(name){
+ try{if(navigator.permissions&&navigator.permissions.query){const r=await navigator.permissions.query({name});return r.state}}catch(e){}
+ return null;
+}
+async function permStates(){
+ const saved=permSaved();
+ const bell=!pushSupported()?'unsupported':Notification.permission;
+ let mic=await permQuery('microphone'); if(!mic)mic=saved.mic==='granted'?'granted':'prompt';
+ let cam=await permQuery('camera'); if(!cam)cam=saved.camera==='granted'?'granted':'prompt';
+ if(mic==='granted'||cam==='granted')permSave({mic:mic==='granted'?'granted':saved.mic,camera:cam==='granted'?'granted':saved.camera});
+ return {bell,mic,cam};
+}
+function permPaint(st){
+ const paint=(id,v)=>{const el=$(id);if(!el)return;
+  el.textContent=v==='granted'?'អនុញ្ញាតហើយ ✓':v==='denied'?'បិទនៅ Settings':v==='unsupported'?'បើកពី Home Screen':'រង់ចាំ Allow';
+  el.className='permstate'+(v==='granted'?' ok':(v==='denied'||v==='unsupported')?' no':'')};
+ paint('permStateBell',st.bell);paint('permStateMic',st.mic);paint('permStateCam',st.cam);
+}
+let permGateShown=false;
+async function permGateMaybe(){
+ if(permGateShown)return;
+ const st=await permStates();permPaint(st);
+ const need=[st.bell,st.mic,st.cam].filter(v=>v!=='granted');
+ if(!need.length){permSave({completedAt:Date.now()});return}
+ /* Only denied/unsupported left and already explained once: do not nag on
+    every open — Settings → Notifications / phone Settings is the route. */
+ const saved=permSaved();
+ if(need.every(v=>v==='denied'||v==='unsupported')&&saved.deniedSeenAt)return;
+ permGateShown=true;$('permGate').classList.add('on');
+}
+async function permAskMedia(){
+ const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+ const video={facingMode:'user',width:{ideal:1280},height:{ideal:720}};
+ let mic='denied',cam='denied';
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio,video});
+  mic=stream.getAudioTracks().length?'granted':'denied';
+  cam=stream.getVideoTracks().length?'granted':'denied';
+  stream.getTracks().forEach(t=>t.stop()); /* grant only — stop at once */
+ }catch(e){
+  try{const a=await navigator.mediaDevices.getUserMedia({audio});mic='granted';a.getTracks().forEach(t=>t.stop())}catch(e2){}
+  try{const v=await navigator.mediaDevices.getUserMedia({video});cam='granted';v.getTracks().forEach(t=>t.stop())}catch(e3){}
+ }
+ permSave({mic,camera:cam});
+ return {mic,cam};
+}
+document.querySelectorAll('[data-permic]').forEach(el=>{el.innerHTML=ic(el.dataset.permic,22,'#7c3aed')});
+$('permLater').onclick=()=>{permSave({laterAt:Date.now()});$('permGate').classList.remove('on')};
+$('permAllow').onclick=async()=>{
+ const btn=$('permAllow');btn.disabled=true;btn.textContent='កំពុងសុំអនុញ្ញាត…';
+ try{
+  /* 1) Notifications first, subscription saved on this device even
+        before sign-in; bound to the account right after sign-in. */
+  if(pushSupported()&&Notification.permission==='default')await Notification.requestPermission();
+  if(pushSupported()&&Notification.permission==='granted'){try{await ensurePushSubscription()}catch(e){}}
+  if(auth&&pushSupported()&&Notification.permission==='granted')await pushEnable(false);
+  /* 2) Mic + Camera together, tracks stopped immediately after grant. */
+  await permAskMedia();
+  const st=await permStates();permPaint(st);
+  const need=[st.bell,st.mic,st.cam].filter(v=>v!=='granted');
+  if(!need.length){permSave({completedAt:Date.now()});$('permGate').classList.remove('on');
+   toast('អនុញ្ញាតទាំងអស់ហើយ ✓ ទូរស័ព្ទនេះចាំជាប់ ទោះ Log out ក៏មិនដាច់ទេ 🔔');pushStateUI();return}
+  permSave({deniedSeenAt:Date.now()});
+  btn.textContent='បន្ត · Continue';btn.disabled=false;
+  btn.onclick=()=>$('permGate').classList.remove('on');
+  toast(st.bell==='unsupported'?'iPhone៖ បើក MovChat ពី Icon នៅ Home Screen ទើបដំណឹងលោតបាន 📱':'បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications / Microphone / Camera');
+ }catch(e){btn.disabled=false;btn.textContent='អនុញ្ញាតទាំងអស់ · Allow all'}
+};
+window.permGateMaybe=permGateMaybe;
 const _startApp=startApp;
-startApp=function(){_startApp();pushEnable(false);
+startApp=function(){_startApp();pushEnable(false);permGateMaybe();
  const q=new URLSearchParams(location.search);
  if(q.get('chat'))setTimeout(()=>pushOpenUrl(location.href),900);};
-if(auth)startApp();else if(vf&&vf.requestId&&vf.secret)vfShow();
+if(auth)startApp();else{if(vf&&vf.requestId&&vf.secret)vfShow();permGateMaybe()}
 </script>
 </body>
 </html>
