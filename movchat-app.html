@@ -151,6 +151,30 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
 .profilebio{color:var(--mut);font-size:15px;margin-top:6px;max-width:340px;margin-left:auto;margin-right:auto;line-height:1.5}
 .qrbtn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:var(--violet);border:2px solid var(--line);font-weight:800;border-radius:999px;padding:9px 17px;font-size:14.5px}
 .qrbtn:active{transform:scale(.95)}
+
+/* SMS OTP + WebRTC call (2026-12-21) */
+.otpbox{margin-top:18px;border-top:2px dashed var(--line);padding-top:16px}
+.otpbox .sect{margin:0 4px 10px}
+.otprow{display:flex;gap:9px}.otprow .pill{flex:1;margin-bottom:0}
+.otprow .addbtn{height:58px;padding:0 20px;font-size:15px}
+#otpStep2{display:none;margin-top:12px}
+.thead .callbtns{display:flex;gap:8px;margin-left:auto}
+.callbtn{flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(124,58,237,.32)}
+.callbtn:active{transform:scale(.93)}
+#callUI{position:fixed;inset:0;z-index:90;display:none;background:linear-gradient(180deg,#1e1b4b,#3b0764 60%,#17203a);color:#fff;flex-direction:column}
+#callUI.on{display:flex}
+#remoteVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#17203a}
+#localVideo{position:absolute;top:calc(env(safe-area-inset-top) + 16px);right:16px;width:104px;height:148px;object-fit:cover;border-radius:20px;border:2px solid rgba(255,255,255,.7);background:#000;transform:scaleX(-1);z-index:3}
+.callmeta{position:relative;z-index:2;text-align:center;padding:calc(env(safe-area-inset-top) + 54px) 20px 0}
+.callmeta .cname{font-size:29px;font-weight:900;margin-top:14px;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.callmeta .cstat{font-size:16px;opacity:.92;margin-top:6px;font-weight:700}
+.callav{display:flex;justify-content:center}
+.callbar{position:relative;z-index:2;margin-top:auto;display:flex;justify-content:center;gap:18px;padding:22px 16px calc(env(safe-area-inset-bottom) + 30px)}
+.cact{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.cact.off{background:#fff;color:#7c3aed}
+.cact.end{background:#e11d48;border-color:transparent;box-shadow:0 12px 26px rgba(225,29,72,.5)}
+.cact.accept{background:#22c55e;border-color:transparent;box-shadow:0 12px 26px rgba(34,197,94,.5);animation:pulse 1.1s infinite}
+.cact:active{transform:scale(.93)}
 @media(min-width:900px){
  #side{width:400px;flex:0 0 400px;border-right:1px solid var(--line)}
  #thread{position:relative;inset:auto;flex:1;display:flex}
@@ -179,6 +203,18 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
       </div>
       <button class="bigbtn" id="authBtn">Sign In</button>
       <div class="switchline"><span id="switchTxt">New to MovChat?</span> <button id="switchBtn">Sign Up</button></div>
+      <div class="otpbox">
+        <div class="sect">ចូលតាមលេខទូរស័ព្ទ · Phone OTP</div>
+        <div class="otprow">
+          <div class="pill"><span data-ic="phone"></span><input id="otpPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="012 345 678"></div>
+          <button class="addbtn" id="otpSend" type="button">ផ្ញើកូដ</button>
+        </div>
+        <div id="otpStep2">
+          <div class="pill"><span data-ic="lock"></span><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="កូដ 6 ខ្ទង់ពី SMS"></div>
+          <div class="pill" id="otpNameRow" style="display:none"><span data-ic="user"></span><input id="otpName" placeholder="ឈ្មោះរបស់អ្នក (គណនីថ្មី)"></div>
+          <button class="bigbtn" id="otpVerify" type="button">ផ្ទៀងកូដ · ចូល</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -203,6 +239,10 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
         <button class="cbtn back" id="backBtn" aria-label="Back"></button>
         <div id="tAv"></div>
         <div class="rmeta"><div class="rname" id="tName"></div><div class="rsub" id="tSub"></div></div>
+        <div class="callbtns" id="callBtns">
+          <button class="callbtn" id="voiceCallBtn" aria-label="Voice call"></button>
+          <button class="callbtn" id="videoCallBtn" aria-label="Video call"></button>
+        </div>
       </div>
       <div id="msgs"></div>
       <div id="emojis"></div>
@@ -218,6 +258,21 @@ nav .plus{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
   </section>
 </main>
+<div id="callUI">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay playsinline muted></video>
+  <div class="callmeta">
+    <div class="callav" id="callAv"></div>
+    <div class="cname" id="callName"></div>
+    <div class="cstat" id="callStat"></div>
+  </div>
+  <div class="callbar">
+    <button class="cact" id="callMute" aria-label="Mute"></button>
+    <button class="cact" id="callCam" aria-label="Camera"></button>
+    <button class="cact accept" id="callAccept" aria-label="Accept" style="display:none"></button>
+    <button class="cact end" id="callEnd" aria-label="End call"></button>
+  </div>
+</div>
 <div id="sheet"><div class="sheetcard" id="sheetCard"></div></div>
 <div id="lightbox"><div class="lbtop"><button class="lbBtn" id="lbClose" aria-label="Close"></button><span id="lbName" style="font-weight:800"></span><button class="lbSave" id="lbSave"></button></div><div class="lbimg"><img id="lbImg" alt="photo"></div></div>
 <div id="ctxMenu"><div class="ctxcard" id="ctxCard"></div></div>
@@ -249,6 +304,8 @@ qr:'<rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="curren
 trash:'<path d="M4 7h16M9.5 7V4.5A1.5 1.5 0 0 1 11 3h2a1.5 1.5 0 0 1 1.5 1.5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
 save:'<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
 x:'<path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+phone:'<path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" fill="currentColor"/>',
+video:'<rect x="2.5" y="6.5" width="13" height="11" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 10.5 21.5 7v10l-6-3.5z" fill="currentColor"/>',
 group:'<circle cx="8.5" cy="9" r="3.4" fill="white" opacity=".95"/><circle cx="16" cy="9.5" r="2.8" fill="white" opacity=".75"/><path d="M2.8 19.5c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8M15.4 15c2.3.2 4 1.7 4.6 4.5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/>'
 };
 const ic=(n,s=24,c)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" '+(c?'style="color:'+c+'"':'')+'>'+P[n]+'</svg>';
@@ -321,6 +378,7 @@ function startApp(){
  $('auth').style.display='none';$('shell').classList.add('on');
  loadState();clearInterval(pollT);pollT=setInterval(loadState,2500);
  setInterval(()=>{if(auth)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},20000);
+ startCallPoll();fetchCallConfig();
 }
 function convRows(){
  const q=$('q').value.trim().toLowerCase();const rows=[];
@@ -377,7 +435,7 @@ function render(){
    try{await navigator.clipboard.writeText(link);toast('Copy invite link ហើយ ✓')}catch(e){prompt('Invite link',link)}};
  const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
    auth=null;S=null;openId=null;try{localStorage.removeItem('movchat-auth');document.cookie='movchat_auth=; Max-Age=0; Path=/'}catch(e){}
-   clearInterval(pollT);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex'};
+   clearInterval(pollT);stopCallPoll();if(call)endCall(true);$('shell').classList.remove('on');$('thread').classList.remove('on');$('auth').style.display='flex'};
 }
 function qrSVG(text,size){
  if(typeof qrcode!=='function')return '';
@@ -481,6 +539,7 @@ function renderThread(scroll){
  $('tName').textContent=name;
  $('tSub').textContent=g?((g.members||[]).length+' members'):(u?(u.online?'Online':([u.city,u.country].filter(Boolean).join(', ')||u.code||'')):'');
  $('tAv').innerHTML=avatarSVG(name,46,openGroup);
+ $('callBtns').style.display=openGroup?'none':'flex';
  const ms=threadMsgs();const box=$('msgs');
  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
  const sig=openId+'|'+ms.map(m=>m.id+':'+(m.url||'')+':'+(m.text||'')+':'+(m.read?1:0)+':'+(m._pending?1:0)+':'+(m._failed?1:0)).join('|');
@@ -574,6 +633,10 @@ $('logoIc').innerHTML=logoSVG(46);$('authHero').innerHTML=heroSVG();
 $('eye').innerHTML=ic('eye',23,'#6b7390');$('backBtn').innerHTML=ic('back',24,'#5b21b6');
 $('emoBtn').innerHTML=ic('smile',25,'#7c3aed');$('imgBtn').innerHTML=ic('img',25,'#7c3aed');
 $('micBtn').innerHTML=ic('mic',25,'#7c3aed');$('send').innerHTML=ic('send',24);
+$('voiceCallBtn').innerHTML=ic('phone',23,'#fff');$('videoCallBtn').innerHTML=ic('video',24,'#fff');
+$('callMute').innerHTML=ic('mic',27,'currentColor');$('callCam').innerHTML=ic('video',27,'currentColor');
+$('callAccept').innerHTML=ic('phone',28,'#fff');
+$('callEnd').innerHTML='<span style="transform:rotate(135deg);display:flex">'+ic('phone',28,'#fff')+'</span>';
 $('lbClose').innerHTML=ic('x',24,'#fff');
 $('lbSave').innerHTML=ic('save',20,'#fff')+'Save';
 $('lbClose').onclick=closeLightbox;
@@ -669,6 +732,208 @@ $('micBtn').onclick=async()=>{
   rec.start();$('micBtn').classList.add('rec');toast('កំពុងថតសំឡេង... ចុច Mic ម្ដងទៀតដើម្បីផ្ញើ');
  }catch(e){toast('បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
 };
+
+/* ===== SMS OTP phone login (Twilio/Vonage/Infobip on server) ===== */
+$('otpSend').onclick=async()=>{
+ const phone=$('otpPhone').value.trim();
+ if(!phone)return authError('សូមដាក់លេខទូរស័ព្ទសិន ឧ. 012 345 678');
+ $('otpSend').disabled=true;$('otpSend').textContent='កំពុងផ្ញើ...';
+ try{
+  const r=await api('/api/movchat/otp/send',{phone});
+  if(r&&r.ok){$('otpStep2').style.display='block';authError('');$('authErr').classList.remove('show');
+   toast('ផ្ញើកូដទៅ '+r.phone+' ហើយ 📩 កូដមានសុពលភាព 5 នាទី');$('otpCode').focus()}
+  else authError((r&&r.error)||'ផ្ញើកូដមិនបានទេ សូមសាកម្ដងទៀត');
+ }catch(e){authError('ភ្ជាប់ Server មិនបានទេ សូមពិនិត្យ Internet')}
+ $('otpSend').disabled=false;$('otpSend').textContent='ផ្ញើកូដ';
+};
+$('otpVerify').onclick=async()=>{
+ const phone=$('otpPhone').value.trim(),code=$('otpCode').value.trim(),name=$('otpName').value.trim();
+ if(code.length!==6)return authError('សូមដាក់កូដ 6 ខ្ទង់ពី SMS');
+ $('otpVerify').disabled=true;
+ try{
+  const r=await api('/api/movchat/otp/verify',{phone,code,name,deviceId});
+  if(r&&r.ok&&r.id&&r.token){saveAuth({id:r.id,token:r.token});startApp()}
+  else if(r&&r.needName){$('otpNameRow').style.display='flex';authError(r.error);$('otpName').focus()}
+  else authError((r&&r.error)||'ផ្ទៀងកូដមិនបានទេ');
+ }catch(e){authError('ភ្ជាប់ Server មិនបានទេ សូមពិនិត្យ Internet')}
+ $('otpVerify').disabled=false;
+};
+
+/* ===== Voice & Video calls: own WebRTC peer-to-peer =====
+   Signaling reuses the real server endpoints (same protocol as old
+   chat.html, so calls work between both apps): invite/answer carry
+   {sdp}, ice carries the candidate. STUN/TURN come from
+   /api/movchat/ice. Agora/Twilio Video are provider-ready slots on
+   the server (/api/movchat/call-config); WebRTC is the live default
+   and needs no paid key. Mic/Camera open ONLY during a call and
+   tracks truly stop on end (no prewarm). */
+let call=null,callSeq=0,callPollT=null,callPollBusy=false,handledInvites=new Set();
+let ICECFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],iceCandidatePoolSize:4,bundlePolicy:'max-bundle'};
+async function fetchCallConfig(){
+ try{const r=await api('/api/movchat/call-config',{id:auth.id,token:auth.token});
+  if(r&&r.ok)window.__callProvider=r.provider;
+  const ice=await api('/api/movchat/ice',{id:auth.id,token:auth.token});
+  if(ice&&ice.ok&&Array.isArray(ice.iceServers)&&ice.iceServers.length)ICECFG.iceServers=ice.iceServers;
+ }catch(e){}
+}
+function startCallPoll(){stopCallPoll();callPoll();callPollT=setInterval(callPoll,1500)}
+function stopCallPoll(){if(callPollT)clearInterval(callPollT);callPollT=null}
+async function callPoll(){
+ if(!auth||callPollBusy)return;callPollBusy=true;
+ try{
+  const r=await api('/api/movchat/call-poll?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token)+'&since='+callSeq);
+  if(r&&r.ok){
+   for(const x of (r.signals||[])){callSeq=Math.max(callSeq,x.seq||0);await onCallSignal(x)}
+   if(r.nextSeq)callSeq=Math.max(callSeq,r.nextSeq);
+   if(r.pendingInvite)await onCallSignal(r.pendingInvite);
+  }
+ }catch(e){}
+ callPollBusy=false;
+}
+async function callSig(to,type,data){
+ try{return await api('/api/movchat/call-signal',{id:auth.id,token:auth.token,to,callId:call?call.id:'',type,kind:call?call.kind:'voice',data:data||null})}
+ catch(e){return null}
+}
+let ringCtx=null,ringT=null;
+function ringStart(){
+ ringStop();
+ try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const beep=()=>{if(!ringCtx)return;const o=ringCtx.createOscillator(),g=ringCtx.createGain();
+   o.frequency.value=880;g.gain.value=.06;o.connect(g);g.connect(ringCtx.destination);
+   o.start();setTimeout(()=>{try{o.stop()}catch(e){}},420)};
+  beep();ringT=setInterval(beep,1600);
+ }catch(e){}
+ if(navigator.vibrate)navigator.vibrate([400,150,400,150,600]);
+}
+function ringStop(){if(ringT)clearInterval(ringT);ringT=null;if(navigator.vibrate)navigator.vibrate(0)}
+function callUI(){
+ const ui=$('callUI');
+ if(!call){ui.classList.remove('on');return}
+ ui.classList.add('on');
+ $('callAv').innerHTML=avatarSVG(call.peerName,104);
+ $('callName').textContent=call.peerName;
+ const st=call.state==='ringing'?(call.outgoing?'🔴 កំពុងខលទៅ...':'🔴 ខលចូល · '+(call.kind==='video'?'Video':'Voice'))
+   :call.state==='connecting'?'🟢 កំពុងភ្ជាប់...'
+   :'🟢 '+vFmt(Math.floor((Date.now()-(call.connectedAt||Date.now()))/1000));
+ $('callStat').textContent=st;
+ $('callAccept').style.display=(!call.outgoing&&call.state==='ringing')?'flex':'none';
+ $('callCam').style.display=call.kind==='video'?'flex':'none';
+ $('callMute').classList.toggle('off',!!call.muted);
+ $('callCam').classList.toggle('off',!!call.camOff);
+ $('localVideo').style.display=(call.kind==='video'&&call.localStream&&!call.camOff)?'block':'none';
+}
+function makePC(){
+ const pc=new RTCPeerConnection(ICECFG);
+ pc.onicecandidate=e=>{if(e.candidate&&call)callSig(call.peerId,'ice',e.candidate.toJSON())};
+ pc.ontrack=e=>{
+  const stream=e.streams[0]||new MediaStream([e.track]);
+  const rv=$('remoteVideo');if(rv.srcObject!==stream)rv.srcObject=stream;
+  rv.play().catch(()=>{});
+  if(call&&call.state!=='connected'){call.state='connected';call.connectedAt=Date.now();ringStop();callUI()}
+ };
+ pc.onconnectionstatechange=()=>{
+  if(!call||call.pc!==pc)return;
+  if(pc.connectionState==='connected'&&call.state!=='connected'){call.state='connected';call.connectedAt=Date.now();ringStop();callUI()}
+  if(pc.connectionState==='failed')toast('ការភ្ជាប់ Call ដាច់ សូមសាកខលម្ដងទៀត');
+ };
+ return pc;
+}
+async function getCallStream(kind){
+ return navigator.mediaDevices.getUserMedia({audio:true,video:kind==='video'?{facingMode:'user',width:{ideal:1280},height:{ideal:720}}:false});
+}
+async function startCall(kind){
+ if(!openId||openGroup)return;
+ if(call)return toast('កំពុងខលរួចហើយ');
+ const u=userById(openId);if(!u)return;
+ if(!isFriend(openId))return toast('ត្រូវ Add Friend សិន ទើបខលបាន');
+ let stream;
+ try{stream=await getCallStream(kind)}
+ catch(e){return toast(kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
+ call={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),peerId:openId,peerName:u.name,
+   kind,state:'ringing',outgoing:true,localStream:stream,muted:false,camOff:false,iceQueue:[],connectedAt:0};
+ $('localVideo').srcObject=stream;callUI();ringStart();
+ try{
+  call.pc=makePC();
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));
+  const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
+  await call.pc.setLocalDescription(offer);
+  const inv=await callSig(openId,'invite',{sdp:call.pc.localDescription});
+  if(inv&&inv.ok===false){toast(inv.error||'ខលមិនបានទេ');endCall(false);return}
+  if(inv&&inv.calleeOnline===false)toast('🔴 គេ Offline — Call នឹងលោតពេលគេបើក MovChat');
+  const mine=call;
+  call.reinvite=setInterval(()=>{if(call===mine&&call.state==='ringing'&&call.pc)
+    callSig(call.peerId,'invite',{sdp:call.pc.localDescription})},12000);
+  call.ringTimer=setTimeout(()=>{if(call===mine&&call.state==='ringing'){toast('គេមិនទទួលទេ');endCall(true)}},75000);
+ }catch(e){toast('ខលមិនបានទេ សូមសាកម្ដងទៀត');endCall(false)}
+}
+async function acceptCall(){
+ if(!call||call.outgoing||call.state!=='ringing')return;
+ ringStop();call.state='connecting';callUI();
+ let stream;
+ try{stream=await getCallStream(call.kind)}
+ catch(e){toast(call.kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ');endCall(true,'reject');return}
+ call.localStream=stream;$('localVideo').srcObject=stream;
+ try{
+  call.pc=makePC();
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));
+  await call.pc.setRemoteDescription(call.offer);
+  for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}
+  call.iceQueue=[];
+  const ans=await call.pc.createAnswer();
+  await call.pc.setLocalDescription(ans);
+  await callSig(call.peerId,'answer',{sdp:call.pc.localDescription});
+  callUI();
+ }catch(e){toast('ទទួល Call មិនបានទេ');endCall(true,'reject')}
+}
+function endCall(notify,type){
+ if(!call)return;
+ ringStop();
+ const peer=call.peerId;
+ if(notify)callSig(peer,type||'end',null);
+ clearTimeout(call.ringTimer);clearInterval(call.reinvite);clearInterval(call.timerT);
+ if(call.pc){try{call.pc.close()}catch(e){}}
+ if(call.localStream)call.localStream.getTracks().forEach(t=>t.stop());
+ $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;
+ call=null;callUI();
+}
+async function onCallSignal(x){
+ if(!x||!auth)return;
+ if(x.type==='invite'){
+  if(handledInvites.has(x.callId))return;
+  if(call&&x.callId===call.id)return;
+  if(call){const keep=call;call={id:x.callId,kind:x.kind};await callSig(x.from,'busy',null);call=keep;return}
+  if(Date.now()-x.at>150000)return;
+  const u=userById(x.from);
+  call={id:x.callId,peerId:x.from,peerName:u?u.name:'MovChat',kind:x.kind==='video'?'video':'voice',
+    state:'ringing',outgoing:false,offer:x.data&&x.data.sdp,muted:false,camOff:false,iceQueue:[],connectedAt:0};
+  callUI();ringStart();
+  const mine=call;
+  call.ringTimer=setTimeout(()=>{if(call===mine&&call.state==='ringing'){handledInvites.add(mine.id);endCall(false)}},75000);
+  return;
+ }
+ if(!call||x.callId!==call.id)return;
+ if(x.type==='answer'&&call.pc&&x.data&&x.data.sdp){
+  try{await call.pc.setRemoteDescription(x.data.sdp);
+   for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}
+   call.iceQueue=[];call.state='connecting';ringStop();callUI();
+   call.timerT=setInterval(callUI,1000);
+  }catch(e){}
+ }else if(x.type==='ice'&&x.data){
+  if(call.pc&&call.pc.remoteDescription){try{await call.pc.addIceCandidate(x.data)}catch(e){}}
+  else call.iceQueue.push(x.data);
+ }else if(x.type==='reject'){toast('គេបដិសេធ Call');handledInvites.add(x.callId);endCall(false)}
+ else if(x.type==='busy'){toast('គេកំពុងខលជាមួយអ្នកផ្សេង');endCall(false)}
+ else if(x.type==='end'){handledInvites.add(x.callId);endCall(false)}
+}
+$('voiceCallBtn').onclick=()=>startCall('voice');
+$('videoCallBtn').onclick=()=>startCall('video');
+$('callAccept').onclick=acceptCall;
+$('callEnd').onclick=()=>{if(call&&!call.outgoing&&call.state==='ringing'){handledInvites.add(call.id);endCall(true,'reject')}else endCall(true)};
+$('callMute').onclick=()=>{if(!call||!call.localStream)return;call.muted=!call.muted;
+ call.localStream.getAudioTracks().forEach(t=>t.enabled=!call.muted);callUI()};
+$('callCam').onclick=()=>{if(!call||!call.localStream)return;call.camOff=!call.camOff;
+ call.localStream.getVideoTracks().forEach(t=>t.enabled=!call.camOff);callUI()};
+
 if(auth)startApp();
 </script>
 </body>
