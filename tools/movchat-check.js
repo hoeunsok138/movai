@@ -10,8 +10,9 @@ const scripts = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>
 scripts.forEach((s, i) => { try { new Function(s); ok('inline script ' + i + ' syntax', true); } catch (e) { ok('inline script ' + i + ' syntax: ' + e.message, false); } });
 const bgs = html.match(/const CHAT_BGS=\[([\s\S]*?)\];/);
 ok('16 chat background themes', !!bgs && (bgs[1].match(/\{n:'/g) || []).length === 16);
-ok('websocket primary sync', html.includes('/api/movchat/sync-ws') && html.includes('syncWsOpen()?60000'));
-ok('polling fallback kept', html.includes('openId?5000'));
+ok('websocket primary sync', html.includes('/api/movchat/sync-ws') && html.includes('syncWsOpen()?180000'));
+ok('polling fallback kept', html.includes('openId?8000'));
+ok('cool heat: no perpetual rAF, throttled update fetch', html.includes('measureFps') && !html.includes('setInterval(checkForceUpdate') && html.includes('❄ COOL'));
 ok('header hide on scroll', html.includes('hdr-hide') && html.includes('appname'));
 ok('popup window close X', html.includes('winX') && html.includes('addX'));
 ok('qr one frame + flags all countries', html.includes('qrframe') && html.includes('flagEmoji'));

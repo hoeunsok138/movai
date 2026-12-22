@@ -730,6 +730,7 @@ nav{position:fixed!important;left:0;right:0;bottom:0;z-index:80;visibility:visib
 <script>try{(function(){var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.standalone;function fh(){var h;if(ios&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches))h=Math.max(screen.height,innerHeight);else h=(window.visualViewport?visualViewport.height:innerHeight)||innerHeight;document.documentElement.style.setProperty('--full-h',Math.round(h)+'px')}fh();addEventListener('resize',fh);addEventListener('orientationchange',function(){setTimeout(fh,120)});if(window.visualViewport)visualViewport.addEventListener('resize',fh)})()}catch(e){}</script>
 <script>/* No pinch zoom (Oun 2026-12-22): disable enlarge/shrink completely. */
 (function(){var p=function(e){e.preventDefault()};document.addEventListener('gesturestart',p,{passive:false});document.addEventListener('gesturechange',p,{passive:false});document.addEventListener('gestureend',p,{passive:false});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',p,{passive:false})})();</script>
+<style id="coolheat">.vipcard .vsteam,.vf-bell .reddot,.dot{animation:none!important}#mcSplash .sp-glow{filter:none!important}#mcSplash .sp-flower{filter:none!important;will-change:auto!important}*{text-shadow:none!important}</style>
 <style id="lite20">*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.row,.pcard,.setrow,.auth-card,.auth-hero-card,nav,.search,.composer,.thead .back,.thead .rmeta,.callbtn,.cact{box-shadow:0 2px 8px rgba(76,29,149,.10)!important}</style>
 <style id="smooth60">
 /* Smooth 60Hz (Oun 2026-12-22): lighter scroll iOS + Android.
@@ -880,7 +881,7 @@ body.thread-open nav{display:none!important}
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">NEW</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">❄ COOL</span></div>
         <button class="hbtn" id="bellBtn" aria-label="Friend requests"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -1819,7 +1820,8 @@ window.confirm=m=>_confirm(trText(String(m||'')));
 const _prompt=window.prompt.bind(window);
 window.prompt=(m,d)=>_prompt(trText(String(m||'')),d);
 document.addEventListener('DOMContentLoaded',()=>{document.documentElement.lang=LANG;document.title=T('MovChet — ឆាតជាមួយមិត្ត','MovChet — Chat with friends');try{if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage({type:'movchat-lang',lang:LANG})})}catch(e){}translateTree(document.body);
- let trT=null;new MutationObserver(()=>{clearTimeout(trT);trT=setTimeout(()=>translateTree(document.body),30)}).observe(document.body,{childList:true,subtree:true,characterData:true});});
+ let trT=null;const trQ=new Set();new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)trQ.add(n);
+  clearTimeout(trT);trT=setTimeout(()=>{trQ.forEach(n=>{if(n.isConnected)translateTree(n)});trQ.clear()},250)}).observe(document.body,{childList:true,subtree:true});});
 
 /* ===== State / API (real MovChat backend) ===== */
 /* Login persistence (Oun 2026-12-21: បិទ App បើកវិញត្រូវនៅជាប់
@@ -1928,13 +1930,13 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-worker-profile';
+const APP_VER='2026-12-22-cool-heat';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
-let updBusy=false;
+let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
- if(updBusy||document.hidden)return;
+ if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
  if(typeof call!=='undefined'&&call)return; /* never reload mid-call */
  if(window._authBusy||(window._authDirty&&window._authDirty()))return; /* never reload while signing in / fields filled (video 2026-12-22) */
  updBusy=true;
@@ -1946,9 +1948,9 @@ async function checkForceUpdate(){
   }
  }catch(e){}finally{updBusy=false}
 }
-setTimeout(checkForceUpdate,600);setTimeout(checkForceUpdate,4000);setInterval(checkForceUpdate,60000);
+setTimeout(checkForceUpdate,600);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkForceUpdate();if(typeof loadState==='function'&&auth)loadState();if(typeof callPoll==='function'&&auth)callPoll()}});
-addEventListener('focus',checkForceUpdate);addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
+addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(trText(String(text||'')))+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const APPEAR_COLORS=['#17203a','#7c3aed','#ec4899','#f59e0b','#22c55e','#06b6d4','#2563eb','#e11d48'];
@@ -1992,13 +1994,13 @@ function connectSyncWs(){
  if(!auth||syncWsOpen()||(syncWs&&syncWs.readyState===0))return;
  try{syncWs=new WebSocket(API.replace(/^http/,'ws')+'/api/movchat/sync-ws?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token))}catch(e){return}
  syncWs.onopen=()=>{syncWsRetry=0;clearInterval(syncWsPing);syncWsPing=setInterval(()=>{try{if(syncWsOpen())syncWs.send('{"type":"ping"}')}catch(e){}},45000);scheduleState()};
- syncWs.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d&&d.type==='sync'){clearTimeout(_syncLoadT);_syncLoadT=setTimeout(()=>loadState(),120)}}catch(e){}};
+ syncWs.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d&&d.type==='sync'){clearTimeout(_syncLoadT);_syncLoadT=setTimeout(()=>{loadState();if(typeof callPoll==='function')callPoll()},120)}}catch(e){}};
  const drop=()=>{clearInterval(syncWsPing);syncWs=null;scheduleState();if(auth&&!document.hidden){syncWsRetry=Math.min(30000,1000*Math.pow(2,Math.min(5,syncWsRetry/1000||0))+1000);setTimeout(connectSyncWs,syncWsRetry)}};
  syncWs.onclose=drop;syncWs.onerror=()=>{try{syncWs.close()}catch(e){}};
 }
 function closeSyncWs(){clearInterval(syncWsPing);if(syncWs){try{syncWs.onclose=null;syncWs.close()}catch(e){}syncWs=null}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth){connectSyncWs();loadState()}});
-function scheduleState(){clearTimeout(pollT);const d=syncWsOpen()?60000:document.hidden?20000:(typeof call!=='undefined'&&call&&call.state==='connected')?20000:openId?5000:(_stateSame>4?20000:12000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
+function scheduleState(){clearTimeout(pollT);const d=syncWsOpen()?180000:document.hidden?60000:(typeof call!=='undefined'&&call&&call.state==='connected')?30000:openId?8000:(_stateSame>4?45000:20000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
 async function loadState(){
  if(!auth||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
@@ -3177,7 +3179,7 @@ async function fetchCallConfig(){
  }catch(e){}
 }
 function startCallPoll(){stopCallPoll();(async()=>{await callPoll();scheduleCallPoll()})()}
-function scheduleCallPoll(){clearTimeout(callPollT);const d=document.hidden?10000:!call?6000:(call.state==='ringing'||call.state==='connecting')?1000:4000;callPollT=setTimeout(async()=>{await callPoll();scheduleCallPoll()},d)}
+function scheduleCallPoll(){clearTimeout(callPollT);const d=document.hidden?30000:!call?20000:(call.state==='ringing'||call.state==='connecting')?1000:4000;callPollT=setTimeout(async()=>{await callPoll();scheduleCallPoll()},d)}
 function stopCallPoll(){if(callPollT)clearTimeout(callPollT);callPollT=null}
 async function callPoll(){
  if(!auth||callPollBusy)return;callPollBusy=true;
@@ -4228,9 +4230,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const i=e.target;if(i.dataset&&i.dataset.src&&!i.src)i.src=i.dataset.src;io.unobserve(i)}})},{rootMargin:'200px'}):null;
  function lazy(root){(root||document).querySelectorAll&&root.querySelectorAll('img:not([loading])').forEach(i=>{i.loading='lazy';i.decoding='async'});if(io)(root||document).querySelectorAll&&root.querySelectorAll('img[data-src]').forEach(i=>io.observe(i))}
  lazy(document);
- if('MutationObserver' in window){let q=false;new MutationObserver(()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;lazy(document)})}).observe(document.documentElement,{childList:true,subtree:true})}
+ if('MutationObserver' in window){new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.tagName==='IMG')lazy(n.parentNode||n);else if(n.querySelector&&n.querySelector('img'))lazy(n)}}).observe(document.documentElement,{childList:true,subtree:true})}
  function trim(){try{if(window.FRAME_CACHE)Object.keys(FRAME_CACHE).forEach(k=>delete FRAME_CACHE[k])}catch(e){}try{document.querySelectorAll('video:not([src])').forEach(v=>{v.removeAttribute('poster')})}catch(e){}}
- setInterval(()=>{try{const m=performance&&performance.memory;if(m&&m.usedJSHeapSize>300*1024*1024)trim()}catch(e){}},60000);
+ setInterval(()=>{try{const m=performance&&performance.memory;if(m&&m.usedJSHeapSize>300*1024*1024)trim()}catch(e){}},180000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)trim()});
  addEventListener('pagehide',trim);
  window._memBudgetMB=300;
@@ -4261,10 +4263,11 @@ document.addEventListener('DOMContentLoaded',()=>{
  mo.observe($('ctxMenu'),{attributes:true,attributeFilter:['class']});
  mo.observe($('ctxCard'),{childList:true});
  const prof={frames:0,fps:0,longTasks:0,longMs:0,started:Date.now()};
- let lastT=performance.now();
- (function loop(t){prof.frames++;if(t-lastT>=1000){prof.fps=Math.round(prof.frames*1000/(t-lastT));prof.frames=0;lastT=t}requestAnimationFrame(loop)})(lastT);
+ /* COOL: no perpetual rAF loop (was forcing 60fps wakeups forever = heat).
+    FPS measured only for 2s when movchetProfile() is called. */
+ function measureFps(){let f=0;const t0=performance.now();(function lp(t){f++;if(t-t0<2000)requestAnimationFrame(lp);else prof.fps=Math.round(f*1000/(t-t0))})(t0)}
  try{new PerformanceObserver(l=>{for(const e of l.getEntries()){prof.longTasks++;prof.longMs+=Math.round(e.duration)}}).observe({entryTypes:['longtask']})}catch(e){}
- window.movchetProfile=function(){const m=performance&&performance.memory;
+ window.movchetProfile=function(){measureFps();const m=performance&&performance.memory;
   const out={fps:prof.fps,longTasks:prof.longTasks,longMs:prof.longMs,
    heapMB:m?Math.round(m.usedJSHeapSize/1048576):null,heapBudgetMB:300,
    domNodes:document.getElementsByTagName('*').length,
@@ -4331,7 +4334,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(mb>300){ram.overBudget++;try{if(window.FRAME_CACHE)Object.keys(FRAME_CACHE).forEach(k=>delete FRAME_CACHE[k])}catch(e){}}
   }catch(e){}
  }
- sampleRam();setInterval(sampleRam,30000);
+ sampleRam();setInterval(sampleRam,120000);
  document.addEventListener('visibilitychange',()=>{ram.cycles++;sampleRam()});
  addEventListener('pagehide',sampleRam);
  window._ramMonitor=ram;
