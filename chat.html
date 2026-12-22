@@ -3460,7 +3460,7 @@ async function joinGroupCall(gid,kind,isHost){
     gcCall.stream=await mcAcquire(true,kind!=='voice',window.heatVideo?heatVideo():{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}});
     if(kind==='voice')mcReleaseTrack('video'); /* voice group call: camera fully off */
     const LK=window.LivekitClient;
-    const room=new LK.Room({adaptiveStream:false,dynacast:false,audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:false,videoEncoding:{maxBitrate:1200000,maxFramerate:30}}});
+    const room=new LK.Room({adaptiveStream:true,dynacast:true,audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:true,videoSimulcastLayers:(window.LivekitClient&&LivekitClient.VideoPresets)?[LivekitClient.VideoPresets.h360,LivekitClient.VideoPresets.h180].filter(Boolean):undefined,videoEncoding:{maxBitrate:1200000,maxFramerate:30}}});
     gcCall.room=room;
     room.on(LK.RoomEvent.TrackSubscribed,(track,pub,participant)=>{
       const uid=participant.identity;const u=userById(uid);
@@ -3478,7 +3478,7 @@ async function joinGroupCall(gid,kind,isHost){
       if(track.kind==='video'&&kind==='voice')continue;
       track.enabled=true;
       const opts={name:track.kind,source:track.kind==='audio'?LK.Track.Source.Microphone:LK.Track.Source.Camera};
-      if(track.kind==='video'){opts.simulcast=false;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:700000,maxFramerate:24}}
+      if(track.kind==='video'){opts.simulcast=true;opts.videoSimulcastLayers=(LK.VideoPresets)?[LK.VideoPresets.h180].filter(Boolean):undefined;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:900000,maxFramerate:24}}
       try{await room.localParticipant.publishTrack(track,opts)}catch(e1){try{delete opts.videoCodec;await room.localParticipant.publishTrack(track,opts)}catch(e2){}}
     }
     if(kind!=='voice'){
@@ -3522,7 +3522,7 @@ async function gcReacquire(){
         if([...c.room.localParticipant.trackPublications.values()].some(x=>x.track&&x.track.mediaStreamTrack===track))continue;
         track.enabled=true;
         const opts={name:track.kind,source:track.kind==='audio'?LK.Track.Source.Microphone:LK.Track.Source.Camera};
-        if(track.kind==='video'){opts.simulcast=false;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:700000,maxFramerate:24}}
+        if(track.kind==='video'){opts.simulcast=true;opts.videoSimulcastLayers=(LK.VideoPresets)?[LK.VideoPresets.h180].filter(Boolean):undefined;opts.videoCodec='h264';opts.videoEncoding={maxBitrate:900000,maxFramerate:24}}
         try{await c.room.localParticipant.publishTrack(track,opts)}catch(e1){try{delete opts.videoCodec;await c.room.localParticipant.publishTrack(track,opts)}catch(e2){}}
       }
     }
@@ -5728,7 +5728,7 @@ async function lvSfuStart(){
     if(!await lvSfuLoadSdk()){lvSfu.starting=false;return}
     const LK=window.LivekitClient;
     const _ac=lvAdaptCfg(lvAdaptTier());
-    const room=new LK.Room({adaptiveStream:false,dynacast:true,
+    const room=new LK.Room({adaptiveStream:true,dynacast:true,
       audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
       publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:lvAdapt.tier!=='low',videoEncoding:{maxBitrate:_ac.bitrate,maxFramerate:_ac.fps}}});
     lvSfu.room=room;LV.sfuStreams=LV.sfuStreams||{};
