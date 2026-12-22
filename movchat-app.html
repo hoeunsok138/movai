@@ -2171,7 +2171,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-speakerphone';
+const APP_VER='2026-12-22-video-module';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3639,8 +3639,7 @@ function makePC(){
  pc.ontrack=e=>{
   try{const rc=pc.getReceivers().find(r=>r.track===e.track);if(rc&&'jitterBufferTarget' in rc)rc.jitterBufferTarget=50}catch(err){}
   const stream=e.streams[0]||new MediaStream([e.track]);
-  const rv=$('remoteVideo');if(rv.srcObject!==stream)rv.srcObject=stream;
-  rv.play().catch(()=>{});applySpeaker(false);
+  VideoCallModule.renderRemote(stream);
   if(call&&call.state!=='connected'){call.state='connected';call.connectedAt=Date.now();ringStop();callUI()}
  };
  pc.onconnectionstatechange=()=>{
@@ -3650,6 +3649,43 @@ function makePC(){
  };
  return pc;
 }
+/* ===== Video Call module (Oun 2026-12-22) =====
+   One module owns the whole call media path: getUserMedia capture
+   (audio+video tracks together), ONE RTCPeerConnection carrying
+   both tracks, self/remote rendering, codec preference and
+   bandwidth caps. Signaling stays outside (callSig invite/answer/
+   ICE through Render; media itself is peer-to-peer).
+   Codec order: audio Opus first; video H.264 first (hardware
+   encode/decode on iPhone/Android = less heat), then VP8, VP9,
+   AV1, then the rest. Bandwidth: dynamic tier ladder + Video
+   Graphics profile ceiling via tuneCallSenders/adaptCallQuality,
+   voice protected before video. */
+const VideoCallModule={
+ async capture(kind){return getCallStream(kind)},
+ renderSelf(stream){const lv=$('localVideo');if(lv.srcObject!==stream)lv.srcObject=stream;lv.play().catch(()=>{})},
+ renderRemote(stream){const rv=$('remoteVideo');if(rv.srcObject!==stream)rv.srcObject=stream;rv.play().catch(()=>{});applySpeaker(false)},
+ attach(pc,stream){
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  this.codecPreferences(pc);
+  attachVideoGraphics(pc);tuneCallSenders(pc);adaptCallQuality(pc);
+ },
+ codecPreferences(pc){
+  try{
+   if(!window.RTCRtpSender||typeof RTCRtpSender.getCapabilities!=='function')return;
+   const order={audio:['audio/opus'],video:['video/h264','video/vp8','video/vp9','video/av1']};
+   pc.getTransceivers().forEach(tr=>{
+    if(typeof tr.setCodecPreferences!=='function')return;
+    const kind=tr.sender&&tr.sender.track?tr.sender.track.kind:(tr.receiver&&tr.receiver.track?tr.receiver.track.kind:null);
+    if(!kind||!order[kind])return;
+    const codecs=(RTCRtpSender.getCapabilities(kind)||{}).codecs;
+    if(!codecs||!codecs.length)return;
+    const rank=c=>{const i=order[kind].indexOf((c.mimeType||'').toLowerCase());return i<0?order[kind].length:i};
+    tr.setCodecPreferences([...codecs].sort((a,b)=>rank(a)-rank(b)));
+   });
+  }catch(e){}
+ },
+ bandwidth(pc){tuneCallSenders(pc)}
+};
 /* Dynamic bitrate scaling (2026-12-22): media flows peer-to-peer
    directly between the two phones (WebRTC/ICE host+srflx first);
    Render is signaling only (invite/answer/ICE via call-signal) and
@@ -3943,14 +3979,14 @@ async function startCall(kind){
  const u=userById(openId);if(!u)return;
  if(!isFriend(openId))return toast('ត្រូវ Add Friend សិន ទើបខលបាន');
  let stream;
- try{stream=await getCallStream(kind)}
+ try{stream=await VideoCallModule.capture(kind)}
  catch(e){return toast(kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
  call={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),peerId:openId,peerName:u.name,
    kind,state:'ringing',outgoing:true,localStream:stream,muted:false,camOff:false,iceQueue:[],connectedAt:0,ringEndsAt:Date.now()+CALL_RING_MS};
- $('localVideo').srcObject=stream;callUI();
+ VideoCallModule.renderSelf(stream);callUI();
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));attachVideoGraphics(call.pc);tuneCallSenders(call.pc);adaptCallQuality(call.pc);
+  VideoCallModule.attach(call.pc,stream);
   const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
   await call.pc.setLocalDescription(offer);
   const inv=await callSig(openId,'invite',{sdp:call.pc.localDescription});
@@ -3966,13 +4002,13 @@ async function acceptCall(auto){
  if(!call||call.outgoing||call.state!=='ringing')return;
  ringStop();call.state='connecting';callUI();
  let stream;
- try{stream=await getCallStream(call.kind)}
+ try{stream=await VideoCallModule.capture(call.kind)}
  catch(e){toast(call.kind==='video'?'បើក Mic/Camera មិនបានទេ សូមអនុញ្ញាត':'បើក Mic មិនបានទេ');
   if(auto){call.state='ringing';callUI();ringStart()}else endCall(true,'reject');return}
- call.localStream=stream;$('localVideo').srcObject=stream;
+ call.localStream=stream;VideoCallModule.renderSelf(stream);
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));attachVideoGraphics(call.pc);tuneCallSenders(call.pc);adaptCallQuality(call.pc);
+  VideoCallModule.attach(call.pc,stream);
   await call.pc.setRemoteDescription(call.offer);
   for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}
   call.iceQueue=[];
