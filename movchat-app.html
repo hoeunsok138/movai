@@ -2238,7 +2238,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-plus-fix';
+const APP_VER='2026-12-22-bandwidth-cache';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2249,14 +2249,22 @@ async function checkForceUpdate(){
  if(window._authBusy||(window._authDirty&&window._authDirty()))return; /* never reload while signing in / fields filled (video 2026-12-22) */
  updBusy=true;
  try{
-  const r=await fetch(location.pathname+'?upd='+Date.now(),{cache:'no-store'});
-  const t=await r.text();const m=t.match(/APP_VER='([^']+)'/);
-  if(m&&m[1]!==APP_VER){
-   location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+'&t='+Date.now());return
+  /* Bandwidth (Oun 2026-12-22, Render 70% of 5GB used, no card): check a
+     TINY version file (~28 bytes) instead of downloading the whole
+     509KB app page no-store on every open. The app page itself is
+     served from the service-worker cache; only a real new version
+     deletes that one entry and reloads once. */
+  const r=await fetch('/movchat-version.txt?upd='+Date.now(),{cache:'no-store'});
+  const v=(await r.text()).trim();
+  if(v&&v!==APP_VER){
+   try{if(sessionStorage.getItem('movchat-upd-'+v))return;sessionStorage.setItem('movchat-upd-'+v,'1')}catch(e){}
+   try{const c=await caches.open('movchat-static-v1');await c.delete('/movchat-app.html')}catch(e){}
+   const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('t');
+   location.replace(u.pathname+u.search);return
   }
  }catch(e){}finally{updBusy=false}
 }
-setTimeout(checkForceUpdate,600);
+setTimeout(checkForceUpdate,2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkForceUpdate();if(typeof loadState==='function'&&auth)loadState();if(typeof callPoll==='function'&&auth)callPoll()}});
 addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
 let bellPillT=null,lastBellNote='';
@@ -2700,7 +2708,7 @@ async function localCacheBytes(){let total=0;
  return total*2}
 async function clearLocalCache(){if(!confirm('សម្អាត Cache លើទូរស័ព្ទនេះ? គណនី និងសារនៅ Server នៅដដែល។'))return;
  const keep=['movchat-auth','movchat-auth-backup','movchat-username','movchat-device-id','movchat-theme','movchat-app-ver','movchat-verify','movchat-permissions-v1','movchat-lang'];
- try{const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)))}catch(e){}
+ try{const keys=await caches.keys();await Promise.all(keys.filter(k=>k!=='movchat-static-v1'&&k!=='movchat-lang').map(k=>caches.delete(k)))}catch(e){}
  try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));
   ks.forEach(k=>{if(!keep.includes(k))localStorage.removeItem(k)});sessionStorage.clear()}catch(e){}
  toast('សម្អាត Cache ហើយ ✓');
@@ -4286,7 +4294,7 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
   let n=0;const t=setInterval(()=>{n++;callPoll();
    if(!pushCallAction||n>10)clearInterval(t)},700)}
  if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER).catch(()=>{});
  navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
  if(d.type==='movchat-push-resubscribe')pushEnable(false);

@@ -3,18 +3,61 @@
    the app is closed, on iPhone (Home Screen app, iOS 16.4+) and
    Android (Oppo / Samsung / Chrome). Tap opens the right chat. */
 self.addEventListener('install', (e) => { self.skipWaiting(); });
+const STATIC_CACHE = 'movchat-static-v1';
+const APP_PAGE = '/movchat-app.html';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
+  /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
+     (background / ringtone / frames) across updates; drop only the
+     app-page entry so the force-update reload fetches the new page
+     once, then it is cached again. Unknown old caches are removed. */
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== STATIC_CACHE && k !== 'movchat-lang').map(k => caches.delete(k)));
+    const c = await caches.open(STATIC_CACHE);
+    await c.delete(APP_PAGE);
+  } catch (err) {}
   await self.clients.claim();
   /* Force update (Oun 2026-12-21 23:38): phone stuck on old cached page
      (Apple button still jumped to Sign). When this worker updates, reload
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-22-plus-fix')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-22-plus-fix'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-22-bandwidth-cache')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-22-bandwidth-cache'}); } catch (err) {}
     }
   }
 })()); });
+/* Long cache (Oun 2026-12-22, Render bandwidth 70% of 5GB, no card):
+   the app page, rice background, ringtone and profile frames are
+   downloaded ONCE and then served from this cache on every open —
+   zero Render bandwidth. They only re-download when a real new
+   version ships (activate / version check deletes the app entry).
+   movchat-version.txt is ~28 bytes and always fetched fresh so
+   updates are still detected within minutes. */
+function isStaticAsset(p) {
+  return /^\/(movchat-bg-(portrait|landscape)|ringtone-1|movchat-frame-\d+)\.txt$/.test(p)
+    || p === '/manifest-movchat-app.json' || p === '/manifest-movchat-admin-new.json';
+}
+async function cacheFirst(req, key) {
+  const c = await caches.open(STATIC_CACHE);
+  const hit = await c.match(key);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res && res.ok) { try { await c.put(key, res.clone()); } catch (err) {} }
+  return res;
+}
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try { url = new URL(req.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;
+  const p = url.pathname;
+  if (p === '/movchat-version.txt') return; /* tiny, always fresh */
+  if (p === APP_PAGE) { e.respondWith(cacheFirst(req, APP_PAGE)); return; }
+  if (isStaticAsset(p)) { e.respondWith(cacheFirst(req, p)); return; }
+  /* Everything else (MovAi pages, API, media) goes to network as before. */
+});
 /* Pure language (Oun 2026-12-22): page tells us Khmer or English;
    notification buttons/fallback use only that language. */
 async function swLang(){try{const c=await caches.open('movchat-lang');const r=await c.match('/__movchat-lang');if(r)return (await r.text())==='en'?'en':'km'}catch(err){}return 'km'}
