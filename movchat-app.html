@@ -38,7 +38,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-appearance-frames-exact">
+<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-android-notify">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_180,h_180,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_465,h_465/c_pad,w_750,h_1334,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_770,h_770/c_pad,w_1242,h_2208,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
@@ -1322,7 +1322,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-appearance-frames-exact';
+const APP_VER='2026-12-22-android-notify';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1540,7 +1540,7 @@ function render(force){
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
  const apkb=$('apkBtn');if(apkb)apkb.onclick=()=>toast('កំពុងទាញ MovChat.apk · Downloading APK…');
  const r1p=$('ring1Play');if(r1p)r1p.onclick=()=>ringPreview(r1p); const r1r=$('ring1Row');if(r1r)r1r.onclick=()=>ringPreview($('ring1Play'));
- const pe=$('pushEnable');if(pe){pe.onclick=()=>pushEnable(true);pushStateUI()} const pt=$('pushTest');if(pt)pt.onclick=pushTest;
+ const pe=$('pushEnable');if(pe){pe.onclick=()=>{const pp=androidAskNotify();pushEnable(true,pp)};pushStateUI()} const pt=$('pushTest');if(pt)pt.onclick=()=>{const pp=androidAskNotify();pushTest(pp)};
  /* devices/storage load only when their Settings menu is tapped */
  document.querySelectorAll('[data-friend]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();friendAct(b.dataset.friend,b.dataset.act)});
  document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>showPerson(b.dataset.person));
@@ -2754,6 +2754,27 @@ document.addEventListener('keydown',e=>{if(/Volume|Mute/i.test(e.key||'')&&call&
    Android even when MovChat is closed: new message, friend request,
    incoming call. User taps «បើកដំណឹង» once and allows. */
 const pushSupported=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+/* Android ONLY (Oun 2026-12-22): iPhone path untouched. On Android the
+   system Allow/Block sheet only appears when Notification.requestPermission()
+   is called directly inside the tap (user gesture) BEFORE any await.
+   Old flow: tap -> async pushEnable -> checks -> requestPermission, and if
+   Chrome had it Blocked, requestPermission silently returned 'denied' with
+   no sheet, so the bar kept coming back and he never saw Allow. Now the tap
+   handler itself calls requestPermission() synchronously first (see
+   androidAskNotify), then subscribes. If Android/Chrome has it Blocked,
+   no website can re-pop the sheet: show the exact Android steps instead
+   of looping. */
+const isAndroid=/Android/i.test(navigator.userAgent);
+function androidAskNotify(){
+ /* MUST be called synchronously in the click handler, no await before it. */
+ if(!isAndroid||!('Notification' in window))return null;
+ if(Notification.permission!=='default')return null;
+ try{return Notification.requestPermission()}catch(e){return null}
+}
+function androidNotifyBlocked(){
+ toast('Android បាន Block ដំណឹង៖ Chrome ⋮ → Settings → Site settings → Notifications → movai-78r6.onrender.com → Allow រួចត្រឡប់មកចុច «បើកដំណឹង» ម្តងទៀត 🔔');
+ const el=$('pushState');if(el)el.textContent='❌ Android Block៖ Chrome ⋮ → Settings → Site settings → Notifications → movai-78r6.onrender.com → Allow';
+}
 const b64uToBytes=t=>{const pad='='.repeat((4-t.length%4)%4);const raw=atob((t+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
 async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js')}
 async function pushStateUI(){const el=$('pushState');if(!el)return;
@@ -2777,14 +2798,14 @@ async function ensurePushSubscription(){
   return sub;
 }
 async function existingPushSub(){try{if(!pushSupported()||Notification.permission!=='granted')return null;const reg=await pushReg();const sub=await reg.pushManager.getSubscription();return sub?sub.toJSON():null}catch(e){return null}}
-async function pushEnable(manual){
+async function pushEnable(manual,permPromise){
  try{
-  if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
+  if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':isAndroid?'Android៖ បើក MovChat ក្នុង Chrome → ⋮ → Add to Home screen → បើក Icon នោះ រួចចុច «បើកដំណឹង» 🔔':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
   let perm=Notification.permission;
-  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission();
+  if(perm==='default'){if(!manual)return false;perm=await (permPromise||Notification.requestPermission());
    if(perm==='granted'){try{permSave({bell:'granted',micCamLocked:true,askedAt:Date.now()})}catch(e){}const b=$('pushFixBar');if(b)b.style.display='none';document.body.classList.remove('pushbar-on');pushStateUI();bellSlide('✅ ដំណឹងបើកហើយ 🔔')}}
-  if(perm!=='granted'){if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
-  let sub;try{sub=await ensurePushSubscription()}catch(e){setTimeout(()=>pushEnable(false),2500);pushStateUI();return true}
+  if(perm!=='granted'){if(manual&&isAndroid&&perm==='denied')androidNotifyBlocked();else if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
+  let sub;try{sub=await ensurePushSubscription()}catch(e){if(isAndroid){if(manual)toast('ភ្ជាប់ដំណឹង Android មិនបានទេ — ពិនិត្យអ៊ីនធឺណិត រួចចុច «បើកដំណឹង» ម្តងទៀត 🔔');pushStateUI();return false}setTimeout(()=>pushEnable(false),2500);pushStateUI();return true}
   /* Granted on this device before sign-in: subscription is saved by the
      browser now and bound to the account automatically after sign-in. */
   if(!auth){pushStateUI();return true}
@@ -2792,7 +2813,7 @@ async function pushEnable(manual){
   if(r&&r.ok){if(manual)toast('បើកដំណឹងហើយ ✓ សារថ្មីនឹងលោតដល់ទូរស័ព្ទ 🔔');pushStateUI();return true}
   if(manual)toast((r&&r.error)||'បើកដំណឹងមិនបានទេ');return false;
  }catch(e){if(manual)toast('បើកដំណឹងមិនបានទេ — សាកម្ដងទៀត');pushStateUI();return false}}
-async function pushTest(){if(!auth)return;const ok=await pushEnable(true);if(!ok)return;
+async function pushTest(permPromise){if(!auth)return;const ok=await pushEnable(true,permPromise);if(!ok)return;
  const r=await api('/api/movchat/push/test',{id:auth.id,token:auth.token});
  toast(r&&r.ok?('ផ្ញើដំណឹងសាកហើយ 🔔 មើលលើទូរស័ព្ទ ('+(r.results||[]).join(',')+')'):((r&&r.error)||'ផ្ញើមិនបានទេ'))}
 let pushCallAction=null;
@@ -2906,12 +2927,13 @@ async function permAskMedia(){
 document.querySelectorAll('[data-permic]').forEach(el=>{el.innerHTML=ic(el.dataset.permic,22,'#7c3aed')});
 $('permLater').onclick=()=>{permSave({laterAt:Date.now(),micCamLocked:true,askedAt:Date.now()});$('permGate').classList.remove('on')}; /* Later also locks the card away (Oun: do not ask again); Mic/Camera still ask once from the phone itself when he records/calls */
 $('permAllow').onclick=async()=>{
+ const _pp=androidAskNotify(); /* Android: system sheet in the tap itself */
  const btn=$('permAllow');if(btn.disabled)return;btn.disabled=true;btn.textContent='កំពុងសុំអនុញ្ញាត…';
  permSave({askedAt:Date.now(),micCamLocked:true}); /* one tap, locked at once */
  try{
   /* 1) Notifications first, subscription saved on this device even
         before sign-in; bound to the account right after sign-in. */
-  if(pushSupported()&&Notification.permission==='default')await Notification.requestPermission();
+  if(_pp)await _pp;else if(pushSupported()&&Notification.permission==='default')await Notification.requestPermission();
   if(pushSupported()&&Notification.permission==='granted'){try{await ensurePushSubscription()}catch(e){}}
   if(auth&&pushSupported()&&Notification.permission==='granted')await pushEnable(false);
   /* 2) Mic + Camera together, tracks stopped immediately after grant. */
@@ -2941,13 +2963,14 @@ async function pushFixMaybe(){
   let bad=false;
   if(!pushSupported())bad=true;
   else if(Notification.permission!=='granted')bad=true;
-  else{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();if(!sub)bad=true}
+  else{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();if(!sub){if(isAndroid&&auth){const ok2=await pushEnable(false);if(!ok2)bad=true}else bad=true}}
   if(!bad)return;
   pushFixShown=true;const bar=$('pushFixBar');bar.style.display='flex';document.body.classList.add('pushbar-on');
   $('pushFixX').onclick=()=>{try{sessionStorage.setItem('movchat-pushfix-x','1')}catch(e){}bar.style.display='none';document.body.classList.remove('pushbar-on')};
   $('pushFixBtn').onclick=async()=>{
-   if(!pushSupported()){toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ លុប Icon ចាស់ រួចបើក Link ក្នុង Safari → Share → Add to Home Screen → បើក Icon ថ្មី 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');return}
-   const ok=await pushEnable(true);
+   const pp=androidAskNotify(); /* Android ONLY: call Notification.requestPermission() in this tap, before any await, so Android shows Allow/Block */
+   if(!pushSupported()){toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ លុប Icon ចាស់ រួចបើក Link ក្នុង Safari → Share → Add to Home Screen → បើក Icon ថ្មី 📱':isAndroid?'Android៖ បើក MovChat ក្នុង Chrome → ⋮ → Add to Home screen → បើក Icon នោះ រួចចុច «បើកដំណឹង» 🔔':'Browser នេះមិនគាំទ្រដំណឹងទេ');return}
+   const ok=await pushEnable(true,pp);
    if(ok){bar.style.display='none';document.body.classList.remove('pushbar-on');pushTest()}
   };
  }catch(e){}
