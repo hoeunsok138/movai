@@ -37,7 +37,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-staylogged">
+<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-smooth60">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_180,h_180,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_465,h_465/c_pad,w_750,h_1334,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_770,h_770/c_pad,w_1242,h_2208,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
@@ -690,6 +690,39 @@ nav{position:fixed!important;left:0;right:0;bottom:0;z-index:80;visibility:visib
 <script>/* No pinch zoom (Oun 2026-12-22): disable enlarge/shrink completely. */
 (function(){var p=function(e){e.preventDefault()};document.addEventListener('gesturestart',p,{passive:false});document.addEventListener('gesturechange',p,{passive:false});document.addEventListener('gestureend',p,{passive:false});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',p,{passive:false})})();</script>
 <style id="lite20">*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.row,.pcard,.setrow,.auth-card,.auth-hero-card,nav,.search,.composer,.thead .back,.thead .rmeta,.callbtn,.cact{box-shadow:0 2px 8px rgba(76,29,149,.10)!important}img{content-visibility:auto}.row,.msgrow{content-visibility:auto;contain-intrinsic-size:auto 72px}@media (prefers-reduced-motion:no-preference){body *:not(.sp-flower):not(.spin):not(.recdot){animation:none!important;transition:none!important}}</style>
+<style id="smooth60">
+/* Smooth 60Hz (Oun 2026-12-22): lighter scroll iOS + Android.
+   Transform/opacity only, composited fixed bars, containment +
+   content-visibility so off-screen rows cost nothing, no repaint-heavy
+   blur/shadow while scrolling. Settings -> Smooth 60Hz: Auto / On. */
+html[data-smooth-on="1"] #list,html[data-smooth-on="1"] #msgs,html[data-smooth-on="1"] .auth-card,html[data-smooth-on="1"] .sheetcard,html[data-smooth-on="1"] .ctxcard{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scroll-behavior:auto;scrollbar-width:none}
+html[data-smooth-on="1"] #list::-webkit-scrollbar,html[data-smooth-on="1"] #msgs::-webkit-scrollbar{display:none}
+html[data-smooth-on="1"] nav,html[data-smooth-on="1"] header,html[data-smooth-on="1"] .search,html[data-smooth-on="1"] .composer,html[data-smooth-on="1"] .thead{transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+html[data-smooth-on="1"] .row,html[data-smooth-on="1"] .mrow,html[data-smooth-on="1"] .setrow{content-visibility:auto;contain-intrinsic-size:auto 72px;contain:layout style}
+html[data-smooth-on="1"] .pcard{content-visibility:auto;contain-intrinsic-size:auto 180px}
+html[data-smooth-on="1"] img{content-visibility:auto}
+html[data-smooth-on="1"] .row:active,html[data-smooth-on="1"] .setrow:active{transform:scale(.995)}
+html[data-smooth-on="1"] .setpanel.open{animation:smoothIn .18s ease-out!important}
+@keyframes smoothIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* Weak phone / forced On: drop the last repaint costs */
+html[data-smooth-weak="1"] .row,html[data-smooth-weak="1"] .pcard,html[data-smooth-weak="1"] .setrow,html[data-smooth-weak="1"] nav,html[data-smooth-weak="1"] .search,html[data-smooth-weak="1"] .composer,html[data-smooth-weak="1"] .auth-card,html[data-smooth-weak="1"] .auth-hero-card{box-shadow:0 1px 4px rgba(76,29,149,.08)!important}
+html[data-smooth-weak="1"] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+@media (prefers-reduced-motion:reduce){html[data-smooth-on="1"] .setpanel.open{animation:none!important}}
+</style>
+<script>/* Smooth 60Hz mode before first paint: Auto (default) adapts to the
+   phone, On forces maximum smoothness. Saved on the phone. */
+(function(){function get(){try{var m=localStorage.getItem('movchat-smooth60');if(m==='auto'||m==='on')return m}catch(e){}
+  try{var c=document.cookie.match(/(?:^|; )movchat-smooth60=(auto|on)/);if(c)return c[1]}catch(e){}return 'auto'}
+ function apply(mode){var weak=false;try{weak=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.connection&&navigator.connection.saveData)||Math.min(screen.width,screen.height)<=430}catch(e){}
+  var on=mode==='on'||('ontouchstart' in window)||Math.min(screen.width,screen.height)<=900;
+  var d=document.documentElement;d.dataset.smooth=mode;d.dataset.smoothOn=on?'1':'0';d.dataset.smoothWeak=(mode==='on'||weak)?'1':'0';
+  window.__smoothMode=mode;window.__smoothOn=on;return mode}
+ window.__setSmoothMode=function(mode){if(mode!=='on')mode='auto';
+  try{localStorage.setItem('movchat-smooth60',mode)}catch(e){}
+  try{document.cookie='movchat-smooth60='+mode+';max-age=315360000;path=/;SameSite=Lax'}catch(e){}
+  return apply(mode)};
+ apply(get())})();</script>
+
 </head>
 <body>
 <div id="mcSplash" role="img" aria-label="MovChet">
@@ -1215,7 +1248,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-staylogged';
+const APP_VER='2026-12-22-smooth60';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1343,6 +1376,7 @@ function render(force){
    +'<button class="setrow" data-setgo="editCard"><span class="setic">'+ic('edit',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Edit Profile · កែ Profile</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="bgCard"><span class="setic">'+ic('img',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Chat Background</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="themeCard"><span class="setic">'+ic('smile',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Appearance · ពណ៌</span></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="smoothCard"><span class="setic">'+ic('smile',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Smooth 60Hz · អូសរលូន</span><span class="rsub">'+((window.__smoothMode==='on')?'On · បើកខ្លាំង':'Auto · ស្វ័យប្រវត្តិ')+'</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="securityCard"><span class="setic">'+ic('shield',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Security · សុវត្ថិភាព</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="dataCard"><span class="setic">'+ic('db',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Data &amp; Storage · ទិន្នន័យ</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="pushCard"><span class="setic">'+ic('bell',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Notifications · ដំណឹង</span></span>'+ic('back',20,'#6b7390')+'</button>'
@@ -1371,6 +1405,9 @@ function render(force){
    +'<button class="bigbtn" id="defBgDelete" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none">'+ic('trash',20,'#be123c')+'លុបផ្ទៃក្រោយ · Delete Background</button></div>'
    +'<div class="pcard setpanel" id="themeCard"><h3>'+ic('smile',21,'#7c3aed')+'ពណ៌កម្មវិធី · Appearance</h3>'
    +'<div class="themegrid">'+Object.keys(THEMES).map(n=>'<button type="button" class="themsw'+(((me.themeColor||'violet')===n)?' on':'')+'" data-theme="'+n+'" aria-label="'+n+'" style="background:linear-gradient(135deg,'+THEMES[n][0]+','+THEMES[n][3]+','+THEMES[n][4]+')"></button>').join('')+'</div></div>'
+   +'<div class="pcard setpanel" id="smoothCard"><h3>'+ic('smile',21,'#7c3aed')+'Smooth 60Hz · អូសរលូន</h3>'
+   +'<div class="langrow"><button type="button" class="langbtn'+((window.__smoothMode!=='on')?' on':'')+'" data-smoothmode="auto">Auto'+((window.__smoothMode!=='on')?' ✓':'')+'</button><button type="button" class="langbtn'+((window.__smoothMode==='on')?' on':'')+'" data-smoothmode="on">On'+((window.__smoothMode==='on')?' ✓':'')+'</button></div>'
+   +'<div id="smoothState" style="color:var(--mut);margin-top:10px;line-height:1.6">'+((window.__smoothMode==='on')?'On៖ ស្រាលខ្លាំងបំផុត អូសរលូន 60Hz ទាំង iPhone និង Android':'Auto៖ App កែតាមទូរស័ព្ទខ្លួនឯង ឲ្យអូសរលូន 60Hz ស្រាល មិនក្ដៅ')+'</div></div>'
    +'<div class="pcard setpanel" id="securityCard"><h3>'+ic('shield',21,'#7c3aed')+'សុវត្ថិភាព · Security</h3>'
    +field('Password ចាស់ · Current Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="curPass" type="password" autocomplete="current-password" placeholder="Password ចាស់"></div>')
    +field('Password ថ្មី · New Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass" type="password" autocomplete="new-password" placeholder="យ៉ាងតិច 4 តួ"></div>')
@@ -1432,6 +1469,10 @@ function render(force){
    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,themeColor:b.dataset.theme});
    toast(r&&r.ok?'ដូរពណ៌ហើយ ✓':((r&&r.error)||'ដូរពណ៌មិនបានទេ'));if(r&&r.ok)loadState()});
   document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+  document.querySelectorAll('[data-smoothmode]').forEach(b=>b.onclick=()=>{const m=window.__setSmoothMode(b.dataset.smoothmode);
+   document.querySelectorAll('[data-smoothmode]').forEach(x=>{const on=x.dataset.smoothmode===m;x.classList.toggle('on',on);x.textContent=(x.dataset.smoothmode==='on'?'On':'Auto')+(on?' ✓':'')});
+   const st=$('smoothState');if(st)st.textContent=m==='on'?'On៖ ស្រាលខ្លាំងបំផុត អូសរលូន 60Hz ទាំង iPhone និង Android':'Auto៖ App កែតាមទូរស័ព្ទខ្លួនឯង ឲ្យអូសរលូន 60Hz ស្រាល មិនក្ដៅ';
+   toast(m==='on'?'Smooth 60Hz · On ✓':'Smooth 60Hz · Auto ✓')});
   const dbu=$('defBgUpload');if(dbu)dbu.onclick=()=>{bgTarget='default';$('bgIn').click()};
   const dbd=$('defBgDelete');if(dbd)dbd.onclick=async()=>{if(!confirm('លុបផ្ទៃក្រោយឆាតចោល?'))return;
    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,clearDefaultChatBg:true});
