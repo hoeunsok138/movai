@@ -236,14 +236,17 @@ function renderVerify(list,count){
  var tab=document.getElementById("verifyTabCnt");if(tab)tab.textContent=count?"("+count+")":"";
  document.getElementById("verifyEmpty").classList.toggle("hidden",list.length>0);
  var el=document.getElementById("verifyList");
- el.innerHTML=list.map(function(r){var sent=r.status==="CodeSent";
-  var timing=sent?("<br>ផ្ញើកូដស្វ័យប្រវត្តិនៅ "+esc(fmt(r.codeSentAt))+" · ផុតកំណត់ "+esc(fmt(r.codeExpiresAt))):("<br>កូដនឹងផ្ញើស្វ័យប្រវត្តិនៅ "+esc(fmt(r.autoSendAt)));
+ el.innerHTML=list.map(function(r){var sent=r.status==="CodeSent";var expired=r.status==="CodeExpired";
+  var timing=expired?("<br><span style=\"color:#f87171;font-weight:900\">កូដផុតកំណត់ហើយ · រង់ចាំចុចផ្ញើម្ដងទៀត</span>"):sent?("<br>ផ្ញើកូដស្វ័យប្រវត្តិនៅ "+esc(fmt(r.codeSentAt))+" · ផុតកំណត់ "+esc(fmt(r.codeExpiresAt))):("<br>កូដនឹងផ្ញើស្វ័យប្រវត្តិនៅ "+esc(fmt(r.autoSendAt)));
   return '<div class="item"><div class="row" style="justify-content:space-between"><b>'+esc(r.name)+' <span style="color:#f0abfc">('+esc(r.code)+')</span></b>'+
-  '<span class="badge '+(sent?"ok":"")+'">'+(r.kind==="login"?"Sign In · ":"ចុះឈ្មោះ · ")+(sent?"ផ្ញើកូដស្វ័យប្រវត្តិហើយ":"Pending · រង់ចាំ Auto")+"</span></div>"+
+  '<span class="badge '+(sent?"ok":"")+'">'+(r.kind==="login"?"Sign In · ":"ចុះឈ្មោះ · ")+(expired?"កូដផុតកំណត់ហើយ":sent?"ផ្ញើកូដស្វ័យប្រវត្តិហើយ":"Pending · រង់ចាំ Auto")+"</span></div>"+
   '<div class="meta">User ID: '+esc(r.user_id)+"<br>"+esc(r.gender||"")+" · អាយុ "+esc(r.age||"—")+" · "+esc(r.country||"")+
   "<br>សុំនៅ "+esc(fmt(r.created_at))+timing+"</div>"+
-  '<div class="actions"><span class="badge ok">Auto API · 10–17s · កូដ 60s</span>'+
+  '<div class="actions"><span class="badge ok">Auto API · 10–17s · កូដ 60s</span>'+(expired?'<button class="btn" data-resend="'+esc(r.request_id)+'" type="button">ផ្ញើកូដម្ដងទៀត</button>':"")+
   '<button class="btn btn-reject" data-reject="'+esc(r.request_id)+'" type="button">Reject</button></div></div>'}).join("");
+ el.querySelectorAll("[data-resend]").forEach(function(b){b.onclick=function(){b.disabled=true;
+  api("/api/movchat/admin/verify-send",{method:"POST",body:{requestId:b.getAttribute("data-resend")}})
+  .then(function(){setOk("ផ្ញើកូដម្ដងទៀតហើយ");return loadVerify()}).catch(function(e){setErr(e.message);b.disabled=false})}});
  el.querySelectorAll("[data-reject]").forEach(function(b){b.onclick=function(){if(!confirm("បដិសេធសំណើនេះមែនទេ?"))return;
   api("/api/movchat/admin/verify-reject",{method:"POST",body:{requestId:b.getAttribute("data-reject")}})
   .then(function(){setOk("Reject ហើយ");return loadVerify()}).catch(function(e){setErr(e.message)})}});
