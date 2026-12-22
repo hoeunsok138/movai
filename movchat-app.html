@@ -132,6 +132,14 @@ header>*{pointer-events:auto}
 .badge{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;border-radius:999px;background:var(--pink);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
 .search{position:absolute;top:calc(env(safe-area-inset-top) + 74px);left:16px;right:16px;z-index:24;display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85);border-radius:999px;height:50px;padding:0 17px;box-shadow:0 10px 28px rgba(99,102,241,.16),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
 body[data-tab='settings'] .search{display:none}
+.appname{display:flex;align-items:center;height:54px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85);box-shadow:0 10px 28px rgba(99,102,241,.18),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);font-size:19px;font-weight:900;color:#17203a}
+header,.search{transition:transform .32s cubic-bezier(.2,.8,.25,1),opacity .25s}
+body.hdr-hide header{transform:translateY(calc(-100% - 18px));opacity:0;pointer-events:none}
+body.hdr-hide .search{transform:translateY(calc(-100% - 92px));opacity:0;pointer-events:none}
+.winX{position:sticky;top:0;float:right;z-index:5;width:42px;height:42px;margin:0 0 6px 8px;border:0;border-radius:50%;background:#f3efff;color:#5b21b6;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(124,58,237,.18)}
+.qrframe{border:2px solid var(--line);border-radius:30px;padding:18px 14px 14px;background:linear-gradient(180deg,#fff,#f7f2ff);box-shadow:var(--shadow)}
+.qrframe .qrbox{border:0;box-shadow:none;padding:8px}
+.flagtag{display:inline-flex;align-items:center;gap:6px;background:#eef0fb;color:#5b21b6;font-weight:800;border-radius:999px;padding:6px 12px;font-size:14px}
 .search input{flex:1;min-width:0;border:0;outline:0;background:none}
 #list{flex:1;min-height:0;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 136px) 12px calc(env(safe-area-inset-bottom) + 112px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}
 body[data-tab='settings'] #list{padding-top:calc(env(safe-area-inset-top) + 76px)}
@@ -872,7 +880,7 @@ body.thread-open nav{display:none!important}
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet</div>
         <button class="hbtn" id="bellBtn" aria-label="Friend requests"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -1920,7 +1928,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-optimization';
+const APP_VER='2026-12-22-full-refactor';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1980,7 +1988,19 @@ function adminReturnMaybe(){
 window.openAdminDirect=function(){try{if(auth)saveAuth(auth)}catch(e){}
  location.assign('/movchat-admin-new.html?v=2026-12-22-staylogged')};
 let _stateBusy=false,_stateSame=0,_stateSig='';
-function scheduleState(){clearTimeout(pollT);const d=document.hidden?20000:(typeof call!=='undefined'&&call&&call.state==='connected')?20000:openId?5000:(_stateSame>4?20000:12000);pollT=setTimeout(async()=>{await loadState();scheduleState()},d)}
+let syncWs=null,syncWsRetry=0,syncWsPing=null,_syncLoadT=null;
+function syncWsOpen(){return !!(syncWs&&syncWs.readyState===1)}
+function connectSyncWs(){
+ if(!auth||syncWsOpen()||(syncWs&&syncWs.readyState===0))return;
+ try{syncWs=new WebSocket(API.replace(/^http/,'ws')+'/api/movchat/sync-ws?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token))}catch(e){return}
+ syncWs.onopen=()=>{syncWsRetry=0;clearInterval(syncWsPing);syncWsPing=setInterval(()=>{try{if(syncWsOpen())syncWs.send('{"type":"ping"}')}catch(e){}},45000);scheduleState()};
+ syncWs.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d&&d.type==='sync'){clearTimeout(_syncLoadT);_syncLoadT=setTimeout(()=>loadState(),120)}}catch(e){}};
+ const drop=()=>{clearInterval(syncWsPing);syncWs=null;scheduleState();if(auth&&!document.hidden){syncWsRetry=Math.min(30000,1000*Math.pow(2,Math.min(5,syncWsRetry/1000||0))+1000);setTimeout(connectSyncWs,syncWsRetry)}};
+ syncWs.onclose=drop;syncWs.onerror=()=>{try{syncWs.close()}catch(e){}};
+}
+function closeSyncWs(){clearInterval(syncWsPing);if(syncWs){try{syncWs.onclose=null;syncWs.close()}catch(e){}syncWs=null}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth){connectSyncWs();loadState()}});
+function scheduleState(){clearTimeout(pollT);const d=syncWsOpen()?60000:document.hidden?20000:(typeof call!=='undefined'&&call&&call.state==='connected')?20000:openId?5000:(_stateSame>4?20000:12000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
 async function loadState(){
  if(!auth||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
@@ -2002,8 +2022,8 @@ async function handleAddParam(){
 function startApp(){
  $('auth').style.display='none';$('verifySec').style.display='none';$('shell').classList.add('on');
  try{const pv=localStorage.getItem('movchat-app-ver');if(pv&&pv!==APP_VER)setTimeout(()=>bellSlide('✨ MovChat Update ថ្មីហើយ'),700);localStorage.setItem('movchat-app-ver',APP_VER)}catch(e){}
- loadState().then(scheduleState);
- setInterval(()=>{if(auth&&!document.hidden)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},60000);
+ loadState().then(scheduleState);connectSyncWs();
+ setInterval(()=>{if(auth&&!document.hidden&&!syncWsOpen())api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},60000);
  startCallPoll();fetchCallConfig();
 }
 function convRows(){
@@ -2049,7 +2069,7 @@ function render(force){
    +'<div style="font-size:19px;font-weight:900;margin-top:2px"><span data-notr>'+nameHTML(me,me.name)+'</span>'+vbadge(me,15)+(me.owner?' 👑':'')+'</div>'
    +(me.bio?'<div class="profilebio">'+esc(me.bio)+'</div>':'')
    +'<div class="coderow"><button class="sharecircle" id="shareBtn" type="button" aria-label="Share link">'+ic('share',22,'#7c3aed')+'</button><span class="code" id="myCode">'+esc(me.code||'')+'</span><button class="copyid" id="copyIdBtn" aria-label="Copy ID">'+ic('copy',17,'#fff')+'Copy ID</button><button class="qrbtn" id="qrBtn" aria-label="QR Code">'+ic('qr',18,'#7c3aed')+'QR Code</button></div>'
-   +'<div style="color:var(--mut);margin-top:9px"><span data-notr>'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+'</span>'+(me.level?' · Lv.'+me.level:'')+'</div></div>'
+   +'<div style="color:var(--mut);margin-top:9px"><span class="flagtag">'+flagEmoji(me.countryCode)+'</span> <span data-notr>'+esc([me.city,me.country].filter(Boolean).join(', ')||'Cambodia')+'</span>'+(me.level?' · Lv.'+me.level:'')+'</div></div>'
    +'<div class="sect" style="text-align:left">Settings · ការកំណត់</div>'
    +'<button class="setrow" data-setgo="profileForm"><span class="setic">'+ic('user',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Profile</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="editCard"><span class="setic">'+ic('edit',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Edit Profile · កែ Profile</span></span>'+ic('back',20,'#6b7390')+'</button>'
@@ -2227,7 +2247,7 @@ function render(force){
  const sb=$('shareBtn');if(sb)sb.onclick=()=>shareInvite();
  const lo=$('logoutBtn');if(lo)lo.onclick=()=>{if(!confirm('Log out ពី MovChat?'))return;
    clearAuthStorage();S=null;openId=null;
-   clearTimeout(pollT);stopCallPoll();if(call)endCall(true);$('shell').classList.remove('on');$('thread').classList.remove('on');document.body.classList.remove('thread-open');$('auth').style.display='flex';try{$('aName').value=localStorage.getItem('movchat-username')||$('aName').value;$('aPass').value=''}catch(e){}
+   clearTimeout(pollT);closeSyncWs();stopCallPoll();if(call)endCall(true);$('shell').classList.remove('on');$('thread').classList.remove('on');document.body.classList.remove('thread-open');$('auth').style.display='flex';try{$('aName').value=localStorage.getItem('movchat-username')||$('aName').value;$('aPass').value=''}catch(e){}
    /* Device permission + Push subscription stay saved on this phone across logout (Oun 2026-12-21): never unsubscribe or clear them here. */
    if(window.permGateMaybe)permGateMaybe()};
 }
@@ -2331,15 +2351,17 @@ function qrSVG(text,size){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))r+='<rect x="'+(x*cell).toFixed(2)+'" y="'+(y*cell).toFixed(2)+'" width="'+(cell+.4).toFixed(2)+'" height="'+(cell+.4).toFixed(2)+'"/>';
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" fill="#17203a" role="img" aria-label="QR Code">'+r+'</svg>'}catch(e){return ''}
 }
+function flagEmoji(cc){cc=String(cc||'').toUpperCase();if(!/^[A-Z]{2}$/.test(cc))return '🌐';return String.fromCodePoint(...[...cc].map(ch=>127397+ch.charCodeAt(0)))}
 function showMyQR(){
  const me=S.me,link=location.origin+location.pathname+'?add='+encodeURIComponent(me.code||'');
  const svg=qrSVG(link,232);
- $('sheetCard').innerHTML='<div class="qrwrap">'+avatarHTML(me,72)
+ $('sheetCard').innerHTML='<div class="qrwrap"><div class="qrframe">'+avatarHTML(me,72)
   +'<div style="font-size:22px;font-weight:900;margin-top:8px"><span data-notr>'+esc(me.name)+'</span>'+vbadge(me,22)+(me.owner?' 👑':'')+'</div>'
   +(me.bio?'<div class="profilebio">'+esc(me.bio)+'</div>':'')
+  +'<div style="margin-top:8px"><span class="flagtag">'+flagEmoji(me.countryCode)+' <span data-notr>'+esc(me.country||'Cambodia')+'</span></span></div>'
   +'<div class="code" style="display:inline-block;background:#eef0fb;color:var(--violet);font-weight:800;border-radius:999px;padding:8px 16px;margin:10px 0 14px">'+esc(me.code||'')+'</div>'
   +(svg?'<div class="qrbox">'+svg+'</div><div style="color:var(--mut);margin-top:13px">Scan QR</div>'
-       :'<div class="empty">QR ផ្ទុកមិនបានទេ<br>'+esc(link)+'</div>')
+       :'<div class="empty">QR ផ្ទុកមិនបានទេ<br>'+esc(link)+'</div>')+'</div>'
   +'<div class="qrrow"><button class="sharecircle" id="qrShare" type="button" aria-label="Share link">'+ic('share',22,'#7c3aed')+'</button><button class="bigbtn" id="qrClose" style="background:#eef0fb;color:var(--violet);box-shadow:none">Close</button></div></div>';
  $('sheet').classList.add('on');
  $('qrClose').onclick=closeSheet;
@@ -4214,6 +4236,44 @@ document.addEventListener('DOMContentLoaded',()=>{
  addEventListener('pagehide',trim);
  window._memBudgetMB=300;
 }catch(e){}})();
+
+/* ===== Full refactor runtime (Oun 2026-12-22) =====
+   Header/search/app-name hide scrolling up, return scrolling down.
+   Every popup window gets a proper close X. Profiling metrics for
+   old phones: FPS, long tasks, JS heap, DOM nodes, sync mode. */
+(function(){
+ let lastY=0,ticking=false;
+ function onScroll(e){const el=e.target;if(!el||el.id!=='list')return;const y=el.scrollTop;
+  if(!ticking){ticking=true;requestAnimationFrame(()=>{ticking=false;
+   if(y>90&&y>lastY+6)document.body.classList.add('hdr-hide');
+   else if(y<lastY-6||y<40)document.body.classList.remove('hdr-hide');
+   lastY=y})}}
+ document.addEventListener('scroll',onScroll,true);
+ function addX(card,closeFn){if(!card||card.querySelector(':scope > .winX'))return;
+  const b=document.createElement('button');b.type='button';b.className='winX';b.textContent='✕';
+  b.setAttribute('aria-label',typeof T==='function'?T('បិទ','Close'):'Close');
+  b.onclick=e=>{e.stopPropagation();closeFn()};card.prepend(b)}
+ const mo=new MutationObserver(()=>{
+  if($('sheet').classList.contains('on'))addX($('sheetCard'),closeSheet);
+  if($('ctxMenu').classList.contains('on'))addX($('ctxCard'),closeCtx);
+ });
+ mo.observe($('sheet'),{attributes:true,attributeFilter:['class']});
+ mo.observe($('sheetCard'),{childList:true});
+ mo.observe($('ctxMenu'),{attributes:true,attributeFilter:['class']});
+ mo.observe($('ctxCard'),{childList:true});
+ const prof={frames:0,fps:0,longTasks:0,longMs:0,started:Date.now()};
+ let lastT=performance.now();
+ (function loop(t){prof.frames++;if(t-lastT>=1000){prof.fps=Math.round(prof.frames*1000/(t-lastT));prof.frames=0;lastT=t}requestAnimationFrame(loop)})(lastT);
+ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){prof.longTasks++;prof.longMs+=Math.round(e.duration)}}).observe({entryTypes:['longtask']})}catch(e){}
+ window.movchetProfile=function(){const m=performance&&performance.memory;
+  const out={fps:prof.fps,longTasks:prof.longTasks,longMs:prof.longMs,
+   heapMB:m?Math.round(m.usedJSHeapSize/1048576):null,heapBudgetMB:300,
+   domNodes:document.getElementsByTagName('*').length,
+   sync:(typeof syncWsOpen==='function'&&syncWsOpen())?'websocket':'polling-fallback',
+   themes16:(typeof CHAT_BGS!=='undefined'?CHAT_BGS.length:0),version:APP_VER};
+  try{localStorage.setItem('movchat-profile-metrics',JSON.stringify(out))}catch(e){}
+  return out};
+})();
 </script>
 </body>
 </html>
