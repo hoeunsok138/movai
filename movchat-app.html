@@ -1360,7 +1360,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-dynamic-bitrate';
+const APP_VER='2026-12-22-video-graphics';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1496,6 +1496,7 @@ function render(force){
    +'<button class="setrow" data-setgo="bgCard"><span class="setic">'+ic('img',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Chat Background</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="themeCard"><span class="setic">'+ic('smile',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Appearance · ពណ៌</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="smoothCard"><span class="setic">'+ic('smile',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Smooth 60Hz · អូសរលូន</span><span class="rsub">'+((window.__smoothMode==='on')?'On · បើកខ្លាំង':'Auto · ស្វ័យប្រវត្តិ')+'</span></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="setrow" data-setgo="videoGraphicsCard"><span class="setic">'+ic('video',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Video Graphics · គុណភាពវីដេអូខល</span><span class="rsub" id="vgRowSub">Auto · Low / Medium / High / Ultra / Midge</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="securityCard"><span class="setic">'+ic('shield',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Security · សុវត្ថិភាព</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="dataCard"><span class="setic">'+ic('db',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Data &amp; Storage · ទិន្នន័យ</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="pushCard"><span class="setic">'+ic('bell',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Notifications · ដំណឹង</span></span>'+ic('back',20,'#6b7390')+'</button>'
@@ -1533,6 +1534,11 @@ function render(force){
    +'<div class="pcard setpanel" id="smoothCard"><h3>'+ic('smile',21,'#7c3aed')+'Smooth 60Hz · អូសរលូន</h3>'
    +'<div class="langrow"><button type="button" class="langbtn'+((window.__smoothMode!=='on')?' on':'')+'" data-smoothmode="auto">Auto'+((window.__smoothMode!=='on')?' ✓':'')+'</button><button type="button" class="langbtn'+((window.__smoothMode==='on')?' on':'')+'" data-smoothmode="on">On'+((window.__smoothMode==='on')?' ✓':'')+'</button></div>'
    +'<div id="smoothState" style="color:var(--mut);margin-top:10px;line-height:1.6">'+((window.__smoothMode==='on')?'On៖ ស្រាលខ្លាំងបំផុត អូសរលូន 60Hz ទាំង iPhone និង Android':'Auto៖ App កែតាមទូរស័ព្ទខ្លួនឯង ឲ្យអូសរលូន 60Hz ស្រាល មិនក្ដៅ')+'</div></div>'
+   +'<div class="pcard setpanel" id="videoGraphicsCard"><h3>'+ic('video',21,'#7c3aed')+'Video Graphics · គុណភាពវីដេអូខល</h3>'
+   +'<div id="vgBadge" style="display:inline-block;background:#eef2ff;color:#5b21b6;font-weight:900;border-radius:999px;padding:6px 12px;margin-bottom:10px">Recommended: …</div>'
+   +'<div class="pill"><select id="vgProfileSel" aria-label="Video Graphics profile" style="width:100%;border:0;outline:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:4px 2px"></select></div>'
+   +'<label style="display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:800;text-align:left"><input type="checkbox" id="vgAutoFallback" style="width:20px;height:20px">Auto fallback · បណ្ដាញខ្សោយបន្ថយខ្លួនឯង (RTT / Packet Loss)</label>'
+   +'<div style="color:var(--mut);margin-top:10px;line-height:1.6;text-align:left">Auto ជ្រើសតាមទូរស័ព្ទ (iPhone / Oppo / Android) និងបណ្ដាញ។ ជ្រើសខ្លួនឯង = Manual Override នៅជាប់រហូតដល់ដូរវិញ។ ពេលខល Dynamic Bitrate នៅតែបន្ថយ/ឡើងតាមបណ្ដាញពិត មិនលើសកម្រិតដែលជ្រើសទេ ហើយសំឡេង Opus មានអាទិភាពមុនវីដេអូ។</div></div>'
    +'<div class="pcard setpanel" id="securityCard"><h3>'+ic('shield',21,'#7c3aed')+'សុវត្ថិភាព · Security</h3>'
    +field('Password ចាស់ · Current Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="curPass" type="password" autocomplete="current-password" placeholder="Password ចាស់"></div>')
    +field('Password ថ្មី · New Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass" type="password" autocomplete="new-password" placeholder="យ៉ាងតិច 4 តួ"></div>')
@@ -1610,6 +1616,7 @@ function render(force){
    document.querySelectorAll('[data-smoothmode]').forEach(x=>{const on=x.dataset.smoothmode===m;x.classList.toggle('on',on);x.textContent=(x.dataset.smoothmode==='on'?'On':'Auto')+(on?' ✓':'')});
    const st=$('smoothState');if(st)st.textContent=m==='on'?'On៖ ស្រាលខ្លាំងបំផុត អូសរលូន 60Hz ទាំង iPhone និង Android':'Auto៖ App កែតាមទូរស័ព្ទខ្លួនឯង ឲ្យអូសរលូន 60Hz ស្រាល មិនក្ដៅ';
    toast(m==='on'?'Smooth 60Hz · On ✓':'Smooth 60Hz · Auto ✓')});
+  mountVideoGraphicsSettings();
   const dbu=$('defBgUpload');if(dbu)dbu.onclick=()=>{bgTarget='default';$('bgIn').click()};
   const dbd=$('defBgDelete');if(dbd)dbd.onclick=async()=>{if(!confirm('លុបផ្ទៃក្រោយឆាតចោល?'))return;
    const r=await api('/api/movchat/profile',{id:auth.id,token:auth.token,clearDefaultChatBg:true});
@@ -2769,6 +2776,155 @@ function callTier(){const c=navigator.connection||{};
  if(c.effectiveType==='3g'||(c.downlink&&c.downlink<2.5)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))return CALL_TIERS[3];
  const prof=getRecommendedProfile();window._callProfile=prof;
  return CALL_TIERS[prof==='ultra'?4:prof==='medium'?3:2]}
+
+/* VideoGraphicsManager (Oun 2026-12-22): profiles Low/Medium/High/
+   Ultra/Midge, device+network recommendation (iOS/Oppo/Android),
+   Opus audio priority, Settings dropdown+badge with manual override,
+   adaptive guard on RTT/packet-loss. Merged with dynamic bitrate:
+   the graphics profile is the CEILING (max bitrate/fps/scale) and
+   the 2s dynamic ladder still throttles below it / scales back up
+   to it by real bandwidth, so the two never fight. */
+class VideoGraphicsManager{
+ static PROFILES={
+  low:{label:'Low',maxBitrate:500000,scaleResolutionDownBy:2.0,maxFramerate:15},
+  medium:{label:'Medium',maxBitrate:1500000,scaleResolutionDownBy:1.5,maxFramerate:24},
+  high:{label:'High',maxBitrate:3000000,scaleResolutionDownBy:1.0,maxFramerate:30},
+  ultra:{label:'Ultra',maxBitrate:6000000,scaleResolutionDownBy:1.0,maxFramerate:60},
+  midge:{label:'Midge',maxBitrate:10000000,scaleResolutionDownBy:1.0,maxFramerate:60}};
+ constructor(pc,{autoFallback=false,onRecommend=null}={}){
+  this.pc=pc||null;this.autoFallback=autoFallback;this.onRecommend=onRecommend;
+  this.manualOverride=false;this.currentProfile=null;this._guardTimer=null;this.guardCap=null;}
+ getRecommendation(){
+  const ua=navigator.userAgent||'';
+  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const isIOS=/iPhone|iPad|iPod/i.test(ua);
+  const isOppo=/OPPO|CPH\d+/i.test(ua);
+  const isAndroid=/Android/i.test(ua);
+  const memory=navigator.deviceMemory||4;
+  const cores=navigator.hardwareConcurrency||4;
+  const effectiveType=(conn&&conn.effectiveType)||'4g';
+  const downlink=(conn&&conn.downlink)||5;
+  const isStrongNet=!((conn&&conn.saveData))&&((effectiveType==='4g'&&downlink>=10)||(conn&&conn.type==='wifi')||/5g/i.test(ua));
+  let allowedProfiles=['low','medium','high'];let recommended='medium';
+  if(isIOS){
+   const iosMajor=parseInt((ua.match(/OS (\d+)_/i)||[])[1]||'14',10);
+   if(iosMajor>=15){allowedProfiles=['low','medium','high','ultra','midge'];recommended=isStrongNet?'midge':'high'}
+  }else if(isOppo){
+   if(memory<=4||cores<=4){allowedProfiles=['low','medium'];recommended='low'}
+   else if(memory>=8&&cores>=8){allowedProfiles=['low','medium','high','ultra','midge'];recommended=isStrongNet?'ultra':'high'}
+  }else if(isAndroid){
+   if(memory>=8&&cores>=8&&isStrongNet){allowedProfiles=['low','medium','high','ultra','midge'];recommended='ultra'}
+  }
+  if(conn&&(conn.saveData||effectiveType==='2g'||effectiveType==='slow-2g')){allowedProfiles=['low','medium'];recommended='low'}
+  return{allowedProfiles,recommended};}
+ configureAudio(){
+  try{
+   if(!this.pc)return;
+   const transceiver=this.pc.getTransceivers().find(t=>(t.sender&&t.sender.track&&t.sender.track.kind==='audio')||(t.receiver&&t.receiver.track&&t.receiver.track.kind==='audio'));
+   if(!transceiver||typeof transceiver.setCodecPreferences!=='function')return;
+   if(!window.RTCRtpSender||typeof RTCRtpSender.getCapabilities!=='function')return;
+   const codecs=(RTCRtpSender.getCapabilities('audio')||{}).codecs;
+   if(!codecs||!codecs.length)return;
+   const ordered=[...codecs.filter(c=>c.mimeType.toLowerCase()==='audio/opus'),
+                  ...codecs.filter(c=>c.mimeType.toLowerCase()!=='audio/opus')];
+   transceiver.setCodecPreferences(ordered);
+  }catch(e){}}
+ async applyProfile(profileName,{isManual=false}={}){
+  const profile=VideoGraphicsManager.PROFILES[profileName];
+  if(!profile)return;
+  this.currentProfile=profileName;
+  if(isManual)this.manualOverride=true;
+  window._vgProfile=profileName;
+  if(!this.pc)return;
+  const sender=this.pc.getSenders().find(s=>s.track&&s.track.kind==='video');
+  if(!sender)return;
+  try{
+   const params=sender.getParameters();
+   params.encodings=(params.encodings&&params.encodings.length)?params.encodings:[{}];
+   /* Ceiling only: dynamic ladder may send lower, never higher. */
+   const tier=window._callQ||CALL_TIERS[3];
+   params.encodings[0].maxBitrate=Math.max(100000,Math.min(profile.maxBitrate,tier.bitrate));
+   const st=sender.track.getSettings?sender.track.getSettings():{};
+   const tierScale=(st.width&&st.width>tier.w)?st.width/tier.w:1;
+   params.encodings[0].scaleResolutionDownBy=Math.max(profile.scaleResolutionDownBy,tierScale);
+   params.encodings[0].maxFramerate=Math.min(profile.maxFramerate,tier.fps);
+   params.degradationPreference='maintain-framerate';
+   await sender.setParameters(params);
+  }catch(e){}}
+ mountSettingsUI(selectEl,badgeEl){
+  if(!selectEl)return;
+  const{allowedProfiles,recommended}=this.getRecommendation();
+  const saved=vgSavedChoice();
+  selectEl.innerHTML='';
+  const autoOpt=document.createElement('option');
+  autoOpt.value='auto';autoOpt.textContent='Auto · '+VideoGraphicsManager.PROFILES[recommended].label+' (Recommended)';
+  selectEl.appendChild(autoOpt);
+  for(const key of allowedProfiles){
+   const opt=document.createElement('option');
+   opt.value=key;opt.textContent=VideoGraphicsManager.PROFILES[key].label+(key===recommended?' · Recommended':'');
+   selectEl.appendChild(opt);}
+  selectEl.value=(saved!=='auto'&&allowedProfiles.includes(saved))?saved:'auto';
+  if(badgeEl)badgeEl.textContent='Recommended: '+VideoGraphicsManager.PROFILES[recommended].label;
+  const rowSub=document.getElementById('vgRowSub');
+  if(rowSub)rowSub.textContent=(selectEl.value==='auto'?'Auto · ':'Manual · ')+VideoGraphicsManager.PROFILES[selectEl.value==='auto'?recommended:selectEl.value].label;
+  selectEl.onchange=()=>{
+   vgSaveChoice(selectEl.value);
+   const eff=selectEl.value==='auto'?recommended:selectEl.value;
+   if(badgeEl)badgeEl.textContent='Recommended: '+VideoGraphicsManager.PROFILES[recommended].label;
+   if(rowSub)rowSub.textContent=(selectEl.value==='auto'?'Auto · ':'Manual · ')+VideoGraphicsManager.PROFILES[eff].label;
+   if(window._vgManager&&window._vgManager.pc)window._vgManager.applyProfile(eff,{isManual:selectEl.value!=='auto'});
+   else{window._vgProfile=eff;window._vgManual=selectEl.value!=='auto'}
+   toast('Video Graphics · '+(selectEl.value==='auto'?'Auto ':'')+VideoGraphicsManager.PROFILES[eff].label+' ✓');};}
+ startGuard(callback){
+  this.stopGuard();let lastSuggested=null;
+  this._guardTimer=setInterval(async()=>{
+   if(!this.pc||this.pc.connectionState==='closed')return this.stopGuard();
+   try{
+    const stats=await this.pc.getStats();let rttMs=0,packetLoss=0;
+    stats.forEach(report=>{
+     if(report.type==='candidate-pair'&&(report.nominated||report.state==='succeeded')&&report.currentRoundTripTime)
+      rttMs=report.currentRoundTripTime*1000;
+     if(report.type==='remote-inbound-rtp'&&report.kind==='video')
+      packetLoss=report.fractionLost||0;});
+    const suggested=(packetLoss>0.08||rttMs>350)?'low':(packetLoss>0.03||rttMs>200)?'medium':null;
+    if(suggested!==lastSuggested){lastSuggested=suggested;
+     this.guardCap=(this.autoFallback&&!this.manualOverride)?suggested:null;
+     window._vgGuardCap=this.guardCap;
+     if(suggested)callback&&callback(suggested,{rttMs,packetLoss});}
+   }catch(e){}
+  },3000);}
+ stopGuard(){if(this._guardTimer){clearInterval(this._guardTimer);this._guardTimer=null}this.guardCap=null;window._vgGuardCap=null;}
+}
+function vgSavedChoice(){try{return localStorage.getItem('movchat-vg-profile')||'auto'}catch(e){return 'auto'}}
+function vgSaveChoice(v){try{localStorage.setItem('movchat-vg-profile',v)}catch(e){}
+ try{document.cookie='movchat-vg-profile='+encodeURIComponent(v)+';max-age='+(10*365*86400)+';path=/;SameSite=Lax'}catch(e){}}
+function vgAutoFallback(){try{return localStorage.getItem('movchat-vg-autofallback')!=='0'}catch(e){return true}}
+function vgEffectiveProfile(){
+ const rec=new VideoGraphicsManager(null).getRecommendation();
+ const saved=vgSavedChoice();
+ const manual=saved!=='auto'&&rec.allowedProfiles.includes(saved);
+ return{profile:manual?saved:rec.recommended,recommended:rec.recommended,allowedProfiles:rec.allowedProfiles,manual};}
+function mountVideoGraphicsSettings(){
+ const sel=document.getElementById('vgProfileSel'),badge=document.getElementById('vgBadge'),chk=document.getElementById('vgAutoFallback');
+ if(sel)new VideoGraphicsManager(null).mountSettingsUI(sel,badge);
+ if(chk){chk.checked=vgAutoFallback();
+  chk.onchange=()=>{try{localStorage.setItem('movchat-vg-autofallback',chk.checked?'1':'0')}catch(e){}
+   if(window._vgManager)window._vgManager.autoFallback=chk.checked;
+   toast(chk.checked?'Auto fallback · On ✓':'Auto fallback · Off');};}
+}
+function attachVideoGraphics(pc){
+ const eff=vgEffectiveProfile();
+ const mgr=new VideoGraphicsManager(pc,{autoFallback:vgAutoFallback(),onRecommend:(suggested,info)=>{
+  const badge=document.getElementById('vgBadge');
+  if(badge)badge.textContent='Recommended: '+VideoGraphicsManager.PROFILES[suggested].label+' (RTT '+Math.round(info.rttMs)+'ms)';
+  window._vgRecommend={profile:suggested,rttMs:Math.round(info.rttMs),packetLoss:info.packetLoss,at:Date.now()};}});
+ mgr.manualOverride=eff.manual;
+ window._vgManager=mgr;window._vgProfile=eff.profile;window._vgManual=eff.manual;
+ mgr.configureAudio();
+ mgr.applyProfile(eff.profile,{isManual:eff.manual});
+ mgr.startGuard(mgr.onRecommend);
+ return mgr;
+}
 async function getCallStream(kind){const q=callTier();window._callQ=q;window._callTierIdx=CALL_TIERS.indexOf(q);
  const stream=await navigator.mediaDevices.getUserMedia({
   audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000},
@@ -2786,11 +2942,14 @@ function tuneCallSenders(pc,capBps){
   const prm=sn.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
   if(sn.track.kind==='audio'){prm.encodings[0].maxBitrate=window._callAudioBps||48000;prm.encodings[0].priority='high';prm.encodings[0].networkPriority='high'}
   else{const q=window._callQ||callTier();
-   prm.encodings[0].maxBitrate=Math.max(100000,Math.min(q.bitrate,capBps||q.bitrate));
-   prm.encodings[0].maxFramerate=q.fps;prm.encodings[0].networkPriority='high';
+   const vg=VideoGraphicsManager.PROFILES[window._vgProfile||'high']||VideoGraphicsManager.PROFILES.high;
+   const guard=window._vgGuardCap?VideoGraphicsManager.PROFILES[window._vgGuardCap]:null;
+   const capProfile=(guard&&guard.maxBitrate<vg.maxBitrate)?guard:vg;
+   prm.encodings[0].maxBitrate=Math.max(100000,Math.min(q.bitrate,capBps||q.bitrate,capProfile.maxBitrate));
+   prm.encodings[0].maxFramerate=Math.min(q.fps,capProfile.maxFramerate);prm.encodings[0].networkPriority='high';
    const st=sn.track.getSettings?sn.track.getSettings():{};
-   if(st.width&&st.width>q.w)prm.encodings[0].scaleResolutionDownBy=Math.max(1,st.width/q.w);
-   else prm.encodings[0].scaleResolutionDownBy=1;
+   const tierScale=(st.width&&st.width>q.w)?st.width/q.w:1;
+   prm.encodings[0].scaleResolutionDownBy=Math.max(capProfile.scaleResolutionDownBy,tierScale);
    prm.degradationPreference='maintain-framerate'}
   sn.setParameters(prm).catch(()=>{});
  })}catch(e){}
@@ -2872,7 +3031,7 @@ async function startCall(kind){
  $('localVideo').srcObject=stream;callUI();
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));tuneCallSenders(call.pc);adaptCallQuality(call.pc);
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));attachVideoGraphics(call.pc);tuneCallSenders(call.pc);adaptCallQuality(call.pc);
   const offer=await call.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:kind==='video'});
   await call.pc.setLocalDescription(offer);
   const inv=await callSig(openId,'invite',{sdp:call.pc.localDescription});
@@ -2894,7 +3053,7 @@ async function acceptCall(auto){
  call.localStream=stream;$('localVideo').srcObject=stream;
  try{
   call.pc=makePC();
-  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));tuneCallSenders(call.pc);adaptCallQuality(call.pc);
+  stream.getTracks().forEach(t=>call.pc.addTrack(t,stream));attachVideoGraphics(call.pc);tuneCallSenders(call.pc);adaptCallQuality(call.pc);
   await call.pc.setRemoteDescription(call.offer);
   for(const c of call.iceQueue){try{await call.pc.addIceCandidate(c)}catch(e){}}
   call.iceQueue=[];
@@ -2912,7 +3071,7 @@ function endCall(notify,type){
   const outcome=type==='reject'?'rejected':type==='busy'?'busy':dur>0||call.state==='connected'?'completed':call.outgoing?'cancelled':'missed';
   callSig(peer,type||'end',{outcome,durationSec:dur,connected:dur>0||call.state==='connected'});
   setTimeout(()=>loadState(),900)}
- clearTimeout(call.ringTimer);clearInterval(call.reinvite);clearInterval(call.timerT);if(call.pc&&call.pc._adaptT)clearInterval(call.pc._adaptT);
+ clearTimeout(call.ringTimer);clearInterval(call.reinvite);clearInterval(call.timerT);if(call.pc&&call.pc._adaptT)clearInterval(call.pc._adaptT);if(window._vgManager&&window._vgManager.pc===call.pc){window._vgManager.stopGuard();window._vgManager=null}
  if(call.pc){try{call.pc.close()}catch(e){}}
  if(call.localStream)call.localStream.getTracks().forEach(t=>t.stop());
  $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;
