@@ -1109,8 +1109,8 @@ input,textarea,select,.composer .cbtn,#send,#cin,#mvCmtIn,#mvCmtX{
  padding:8px;border-radius:24px;background:var(--milk-fill)!important;border:1px solid var(--milk-line)!important;box-shadow:var(--milk-shadow)!important;
  backdrop-filter:blur(14px) saturate(1.5)!important;-webkit-backdrop-filter:blur(14px) saturate(1.5)!important;color:var(--app-ink)}
 #plusMenu.on{display:flex}
-#plusMenu button{display:flex;align-items:center;gap:12px;padding:11px 16px 11px 12px;border-radius:16px;font:inherit;font-weight:700;color:var(--app-ink);text-align:left}
-#plusMenu button:active{background:var(--milk-ambient),var(--milk-soft)}
+#plusMenu button,#plusMenu label{cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 16px 11px 12px;border-radius:16px;font:inherit;font-weight:700;color:var(--app-ink);text-align:left}
+#plusMenu button:active,#plusMenu label:active{background:var(--milk-ambient),var(--milk-soft)}
 @media(max-width:380px){#plusMenu{left:calc(var(--sal) + 12px)}}
 </style>
 <script>/* Standalone floor for --sat (iOS Home Screen app, safe-area 0). */
@@ -1355,9 +1355,9 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
       <div id="pinBar"></div><div id="replyBar"></div><div id="selBar"></div>
       <div id="emojis"></div>
       <div id="plusMenu" role="menu">
-        <button type="button" data-plus="image"><span data-plus-ic="img"></span>រូបភាព</button>
+        <label for="imgIn" data-plus="image"><span data-plus-ic="img"></span>រូបភាព</label>
         <button type="button" data-plus="camera"><span data-plus-ic="camera"></span>កាមេរ៉ា</button>
-        <button type="button" data-plus="file"><span data-plus-ic="file"></span>ឯកសារ</button>
+        <label for="fileIn" data-plus="file"><span data-plus-ic="file"></span>ឯកសារ</label>
       </div>
       <div class="composer" id="composer">
         <button class="cbtn" id="attachBtn" aria-label="Add photo, camera or file" aria-expanded="false"></button>
@@ -1369,6 +1369,14 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
       <input type="file" id="imgIn" accept="image/*" hidden>
       <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
       <input type="file" id="fileIn" hidden>
+      <style>#camSheet[hidden]{display:none!important}</style><div id="camSheet" hidden style="position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column">
+        <video id="camVid" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover"></video>
+        <div style="display:flex;justify-content:space-around;align-items:center;padding:calc(14px + var(--sab)) 20px 18px;background:rgba(0,0,0,.85)">
+          <button type="button" id="camClose" style="color:#fff;font:inherit;font-weight:700;background:none;border:0">✕</button>
+          <button type="button" id="camShot" aria-label="Take photo" style="width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)"></button>
+          <span style="width:24px"></span>
+        </div>
+      </div>
     </div>
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
   </section>
@@ -2383,7 +2391,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-composer-plusdirect';
+const APP_VER='2026-12-23-plus-camera-direct';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3570,10 +3578,25 @@ $('attachBtn').onclick=e=>{e.stopPropagation();$('emojis').classList.remove('on'
 /* Separate inputs: each tap goes straight there, no second iOS chooser.
    Image = photo library (accept image, NO capture), Camera = capture
    directly, File = file picker directly. */
-document.querySelectorAll('#plusMenu button').forEach(b=>b.onclick=()=>{
+/* Image/File are native <label for> taps (no JS click/delay): iOS opens
+   Files directly for fileIn (no accept); for imgIn accept=image/* Apple
+   itself shows its Photo Library/Take Photo/Choose File sheet — a web
+   page cannot bypass that. Camera bypasses the sheet entirely with an
+   in-app viewfinder (getUserMedia), falling back to capture input. */
+document.querySelectorAll('#plusMenu label').forEach(l=>l.addEventListener('click',closePlusMenu));
+let camStream=null;
+function stopCam(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}$('camSheet').hidden=true;$('camVid').srcObject=null}
+document.querySelector('#plusMenu button[data-plus="camera"]').onclick=async()=>{
  closePlusMenu();
- const f=b.dataset.plus==='image'?$('imgIn'):b.dataset.plus==='camera'?$('camIn'):$('fileIn');
- f.click()});
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+  $('camVid').srcObject=camStream;$('camSheet').hidden=false;
+ }catch(e){$('camIn').click()}};
+$('camClose').onclick=stopCam;
+$('camShot').onclick=()=>{const v=$('camVid');if(!v.videoWidth)return;
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext('2d').drawImage(v,0,0);stopCam();
+ c.toBlob(async b=>{if(!b||!openId)return;const data=await fileToB64(b);
+  await sendMsg({kind:'image',data,mime:'image/jpeg',name:'camera.jpg',size:b.size},URL.createObjectURL(b))},'image/jpeg',.9)};
 document.addEventListener('click',e=>{if($('plusMenu').classList.contains('on')&&!e.target.closest('#plusMenu,#attachBtn'))closePlusMenu()});
 syncComposer();
 async function onPickFile(e){
