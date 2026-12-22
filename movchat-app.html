@@ -1928,7 +1928,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-refactor-visible';
+const APP_VER='2026-12-22-worker-profile';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -4272,6 +4272,93 @@ document.addEventListener('DOMContentLoaded',()=>{
    themes16:(typeof CHAT_BGS!=='undefined'?CHAT_BGS.length:0),version:APP_VER};
   try{localStorage.setItem('movchat-profile-metrics',JSON.stringify(out))}catch(e){}
   return out};
+})();
+
+/* ===== Remaining refactor: Web Worker + RAM leak + device profiling =====
+   Heavy search/filter/sort and image-average calc run off the main
+   thread in a Blob Web Worker, with an identical main-thread fallback
+   (old Safari / worker blocked). RAM sampled in cycles vs 300MB
+   budget; leak growth tracked across open/close (visibility) cycles. */
+(function(){
+ const fallbackSearch=(items,q,sort)=>{q=String(q||'').toLowerCase();
+  let out=(items||[]).filter(x=>!q||String(x.name||'').toLowerCase().includes(q)||String(x.code||'').toLowerCase().includes(q));
+  out.sort(sort==='at'?(a,b)=>(b.at||0)-(a.at||0):(a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  return out};
+ let worker=null,workerOk=false,seq=0;const pending={};
+ try{
+  const src="onmessage=function(e){var d=e.data;try{"+
+   "if(d.type==='search'){var q=String(d.q||'').toLowerCase();var out=(d.items||[]).filter(function(x){return !q||String(x.name||'').toLowerCase().indexOf(q)>=0||String(x.code||'').toLowerCase().indexOf(q)>=0});"+
+   "out.sort(d.sort==='at'?function(a,b){return (b.at||0)-(a.at||0)}:function(a,b){return String(a.name||'').localeCompare(String(b.name||''))});"+
+   "postMessage({id:d.id,ok:true,result:out})}"+
+   "else if(d.type==='imageAvg'){var px=d.pixels||[],r=0,g=0,b=0,n=0;for(var i=0;i+2<px.length;i+=16){r+=px[i];g+=px[i+1];b+=px[i+2];n++}"+
+   "postMessage({id:d.id,ok:true,result:n?[Math.round(r/n),Math.round(g/n),Math.round(b/n)]:[0,0,0]})}"+
+   "else postMessage({id:d.id,ok:false})}catch(err){postMessage({id:d.id,ok:false})}}";
+  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  worker.onmessage=e=>{const d=e.data||{};const cb=pending[d.id];if(cb){delete pending[d.id];cb(d)}};
+  worker.onerror=()=>{workerOk=false};
+  workerOk=true;
+ }catch(e){worker=null;workerOk=false}
+ function callWorker(type,payload,fallback){
+  return new Promise(resolve=>{
+   if(!worker||!workerOk)return resolve(fallback());
+   const id=++seq;let done=false;
+   pending[id]=d=>{if(done)return;done=true;resolve(d&&d.ok?d.result:fallback())};
+   try{worker.postMessage(Object.assign({id,type},payload))}catch(e){delete pending[id];return resolve(fallback())}
+   setTimeout(()=>{if(!done){done=true;delete pending[id];resolve(fallback())}},800);
+  });
+ }
+ window.movchetWorkerSearch=(items,q,sort)=>callWorker('search',{items:items||[],q:q||'',sort:sort||'name'},()=>fallbackSearch(items,q,sort));
+ window.movchetWorkerImageAvg=pixels=>callWorker('imageAvg',{pixels:Array.from(pixels||[])},()=>{let r=0,g=0,b=0,n=0;const px=pixels||[];for(let i=0;i+2<px.length;i+=16){r+=px[i];g+=px[i+1];b+=px[i+2];n++}return n?[Math.round(r/n),Math.round(g/n),Math.round(b/n)]:[0,0,0]});
+ window._workerOk=()=>workerOk;
+ /* Background search index off main thread (people+groups), refreshed
+    on search typing; render path unchanged/safe if worker unavailable. */
+ let idxTimer=null;
+ document.addEventListener('input',e=>{
+  if(!e.target||e.target.id!=='q')return;
+  clearTimeout(idxTimer);idxTimer=setTimeout(()=>{
+   try{const items=[...((window.S&&S.users)||[]),...((window.S&&S.groups)||[])].map(x=>({id:x.id,name:x.name,code:x.code||''}));
+    window.movchetWorkerSearch(items,e.target.value,'name').then(r=>{window._workerSearchIds=(r||[]).map(x=>x.id)});
+   }catch(err){}
+  },120);
+ },true);
+ /* RAM leak monitoring cycles vs strict 300MB budget */
+ const ram={samples:[],cycles:0,peakMB:0,firstMB:null,lastMB:null,overBudget:0};
+ function sampleRam(){
+  try{const m=performance&&performance.memory;if(!m)return;
+   const mb=Math.round(m.usedJSHeapSize/1048576);
+   if(ram.firstMB===null)ram.firstMB=mb;ram.lastMB=mb;ram.peakMB=Math.max(ram.peakMB,mb);
+   ram.samples.push({at:Date.now(),mb});if(ram.samples.length>120)ram.samples.shift();
+   if(mb>300){ram.overBudget++;try{if(window.FRAME_CACHE)Object.keys(FRAME_CACHE).forEach(k=>delete FRAME_CACHE[k])}catch(e){}}
+  }catch(e){}
+ }
+ sampleRam();setInterval(sampleRam,30000);
+ document.addEventListener('visibilitychange',()=>{ram.cycles++;sampleRam()});
+ addEventListener('pagehide',sampleRam);
+ window._ramMonitor=ram;
+ /* Device profiling: CPU/GPU/network + worker + RAM leak, merged into
+    existing movchetProfile (FPS/long tasks/heap/DOM/sync/themes). */
+ let gpuName=null;
+ try{const cv=document.createElement('canvas');const gl=cv.getContext('webgl')||cv.getContext('experimental-webgl');
+  if(gl){const ext=gl.getExtension('WEBGL_debug_renderer_info');
+   gpuName=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));
+   const lose=gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext()}
+ }catch(e){}
+ const baseProfile=window.movchetProfile;
+ window.movchetProfile=function(){
+  const out=(typeof baseProfile==='function')?baseProfile():{};
+  const conn=navigator.connection||{};
+  out.cpuCores=navigator.hardwareConcurrency||null;
+  out.deviceMemoryGB=navigator.deviceMemory||null;
+  out.gpu=gpuName;
+  out.network={effectiveType:conn.effectiveType||null,downlinkMbps:conn.downlink||null,saveData:!!conn.saveData};
+  out.worker=workerOk?'web-worker':'main-thread-fallback';
+  out.ram={budgetMB:300,firstMB:ram.firstMB,lastMB:ram.lastMB,peakMB:ram.peakMB,
+   growthMB:(ram.firstMB!==null&&ram.lastMB!==null)?ram.lastMB-ram.firstMB:null,
+   cycles:ram.cycles,samples:ram.samples.length,overBudget:ram.overBudget,
+   leakSuspect:!!(ram.firstMB!==null&&ram.lastMB!==null&&(ram.lastMB-ram.firstMB)>80&&ram.cycles>=4)};
+  try{localStorage.setItem('movchat-profile-metrics',JSON.stringify(out))}catch(e){}
+  return out;
+ };
 })();
 </script>
 </body>

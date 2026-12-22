@@ -17,5 +17,22 @@ ok('popup window close X', html.includes('winX') && html.includes('addX'));
 ok('qr one frame + flags all countries', html.includes('qrframe') && html.includes('flagEmoji'));
 ok('profiling metrics', html.includes('movchetProfile'));
 ok('pure language selector', html.includes('🇰🇭 ខ្មែរ') && html.includes('English'));
+
+/* Expanded lint/CI (remaining refactor): worker, RAM, profiling, video,
+   duplicate-function lint, size budget, no leftover debug. */
+ok('web worker search + fallback', html.includes('movchetWorkerSearch') && html.includes('main-thread-fallback') && html.includes('new Worker'));
+ok('worker image calc', html.includes('movchetWorkerImageAvg'));
+ok('ram leak monitoring <300MB', html.includes('_ramMonitor') && html.includes('leakSuspect') && html.includes('budgetMB:300'));
+ok('device profiling cpu/gpu/fps/longtask', html.includes('cpuCores') && html.includes('WEBGL_debug_renderer_info') && html.includes('longTasks') && html.includes('fps'));
+ok('video graphics profiles', ['low','medium','high','ultra','midge'].every(k=>html.toLowerCase().includes(k)) && html.includes('VideoGraphics'));
+const fnNames=[...html.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m=>m[1]);
+const dupFn=fnNames.filter((n,i)=>fnNames.indexOf(n)!==i);
+ok('lint no duplicate function names ('+[...new Set(dupFn)].join(',')+')', dupFn.length===0);
+ok('lint no debugger/console.log', !html.includes('debugger;') && !/console\.log\(/.test(html));
+const bytes=Buffer.byteLength(html);
+ok('size budget <520KB ('+Math.round(bytes/1024)+'KB)', bytes<520*1024);
+const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
+ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
+
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
