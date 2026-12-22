@@ -2580,7 +2580,7 @@ const b64uToBytes=t=>{const pad='='.repeat((4-t.length%4)%4);const raw=atob((t+p
 async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js')}
 async function pushStateUI(){const el=$('pushState');if(!el)return;
  if(!pushSupported()){el.textContent=/iphone|ipad/i.test(navigator.userAgent)?'📱 iPhone៖ បើក MovChat ពី Icon នៅ Home Screen សិន (Safari → Share → Add to Home Screen) ទើបបើកដំណឹងបាន':'ទូរស័ព្ទ/Browser នេះមិនទាន់គាំទ្រដំណឹងទេ';return}
- if(Notification.permission==='granted'){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();el.textContent=sub?'✅ ដំណឹងបើកហើយ · Notifications on':'ចុច «បើកដំណឹង» · Turn on Notifications'}catch(e){el.textContent='ចុច «បើកដំណឹង» · Turn on Notifications'}}
+ if(Notification.permission==='granted'){el.textContent='✅ ដំណឹងបើកហើយ · Notifications on';try{permSave({bell:'granted',micCamLocked:true})}catch(e){}}
  else if(Notification.permission==='denied')el.textContent='❌ ដំណឹងត្រូវបានបិទ — បើកវិញក្នុង Settings ទូរស័ព្ទ → MovChat → Notifications';
  else el.textContent='នៅមិនទាន់បើកទេ — ចុចប៊ូតុងខាងលើ ហើយចុច Allow';}
 async function ensurePushSubscription(){
@@ -2603,9 +2603,10 @@ async function pushEnable(manual){
  try{
   if(!pushSupported()){if(manual)toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ បើកពី Icon MovChat នៅ Home Screen សិន 📱':'Browser នេះមិនគាំទ្រដំណឹងទេ');pushStateUI();return false}
   let perm=Notification.permission;
-  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission()}
+  if(perm==='default'){if(!manual)return false;perm=await Notification.requestPermission();
+   if(perm==='granted'){try{permSave({bell:'granted',micCamLocked:true,askedAt:Date.now()})}catch(e){}const b=$('pushFixBar');if(b)b.style.display='none';pushStateUI();bellSlide('✅ ដំណឹងបើកហើយ 🔔')}}
   if(perm!=='granted'){if(manual)toast('សូមចុច Allow ដើម្បីទទួលដំណឹង 🔔');pushStateUI();return false}
-  const sub=await ensurePushSubscription();
+  let sub;try{sub=await ensurePushSubscription()}catch(e){setTimeout(()=>pushEnable(false),2500);pushStateUI();return true}
   /* Granted on this device before sign-in: subscription is saved by the
      browser now and bound to the account automatically after sign-in. */
   if(!auth){pushStateUI();return true}
@@ -2776,7 +2777,9 @@ async function pushFixMaybe(){
 window.pushFixMaybe=pushFixMaybe;
 
 const _startApp=startApp;
-startApp=function(){_startApp();pushEnable(false).then(()=>pushFixMaybe());permGateMaybe();
+startApp=function(){_startApp();if(pushSupported()&&Notification.permission==='granted')try{permSave({bell:'granted',micCamLocked:true})}catch(e){}
+ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'notifications'}).then(r=>{r.onchange=()=>{if(Notification.permission==='granted'){permSave({bell:'granted',micCamLocked:true});const b=$('pushFixBar');if(b)b.style.display='none';pushStateUI();pushEnable(false)}else pushStateUI()}}).catch(()=>{})}catch(e){}
+ pushEnable(false).then(()=>pushFixMaybe());permGateMaybe();
  const q=new URLSearchParams(location.search);
  if(q.get('chat'))setTimeout(()=>pushOpenUrl(location.href),900);};
 /* Restore login before showing Sign In / code screen: IndexedDB is
