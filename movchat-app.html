@@ -1182,6 +1182,30 @@ body[data-tab='settings'] #list,body[data-tab='calls'] #list{padding-top:calc(va
 body.searching header .hbtn,body.searching #bellPill{opacity:0!important;pointer-events:none!important;transform:scale(.6)}
 header .hbtn{transition:opacity .2s ease,transform .2s ease}
 @media(max-width:380px){header .appname{font-size:18px}}
+/* 9 Emoji picker: fits screen, no horizontal overflow ever */
+#emojis{box-sizing:border-box;max-width:calc(100vw - var(--sal) - var(--sar) - 16px);left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);overflow-x:hidden;overflow-y:auto}
+#emojis button{flex:0 0 auto}
+/* 10 Splash sequence (light: transform/opacity only, no blur anim):
+   flower spins in smoothly and settles -> glow breathes + sparks ->
+   MovChet name rises in AFTER the logo -> whole splash fades ~3.5s.
+   Tap-skip and incoming-call bypass unchanged in JS. */
+#mcSplash .sp-flower{animation:mcFlowerSeq 2.1s cubic-bezier(.22,.8,.26,1) forwards;will-change:transform,opacity}
+#mcSplash .sp-glow{animation:mcGlowSeq 2.9s ease-in-out forwards}
+#mcSplash .sp-name{animation:mcNameSeq .9s cubic-bezier(.2,1.35,.3,1) 1.95s forwards}
+#mcSplash .sp-spark{animation:mcSpark 1.6s ease-out .8s forwards}
+@keyframes mcFlowerSeq{
+ 0%{opacity:0;transform:scale(.4) rotate(-160deg)}
+ 38%{opacity:1;transform:scale(1.07) rotate(28deg)}
+ 58%{transform:scale(.98) rotate(-7deg)}
+ 76%{opacity:1;transform:scale(1.02) rotate(3deg)}
+ 88%{opacity:1;transform:scale(1) rotate(0deg)}
+ 100%{opacity:0;transform:scale(1.28) rotate(42deg)}}
+@keyframes mcGlowSeq{0%{opacity:0;transform:scale(.55)}30%{opacity:1;transform:scale(1)}62%{opacity:.85;transform:scale(1.1)}100%{opacity:.3;transform:scale(1.26)}}
+@keyframes mcNameSeq{
+ 0%{opacity:0;transform:perspective(520px) rotateX(64deg) translateY(30px) scale(.85)}
+ 55%{opacity:1;transform:perspective(520px) rotateX(-8deg) translateY(-96px) scale(1.05)}
+ 100%{opacity:1;transform:perspective(520px) rotateX(0) translateY(-92px) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){#mcSplash .sp-flower{animation-duration:.7s}#mcSplash .sp-name{animation-delay:.5s}}
 </style>
 </head>
 <body class="notranslate" translate="no">
@@ -2308,7 +2332,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-ui-spec';
+const APP_VER='2026-12-23-ui-spec-2';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3471,7 +3495,18 @@ function syncComposer(){const c=$('composer');if(!c)return;
  let recording=false;try{recording=!!(rec&&rec.state==='recording')}catch(e){}
  c.classList.toggle('has-text',!!$('cin').value.trim());
  c.classList.toggle('recording',recording)}
-document.querySelectorAll('#emojis button').forEach(b=>b.onclick=()=>{$('cin').value+=b.textContent;syncComposer();$('cin').focus()});
+/* Emoji tap inserts into the input ONLY — never steals focus, never
+   pops the keyboard (Oun 2026-12-23). pointerdown preventDefault
+   keeps the current focus/keyboard state exactly as it was. */
+document.querySelectorAll('#emojis button').forEach(b=>{
+ b.addEventListener('pointerdown',e=>e.preventDefault());
+ b.onclick=()=>{const c=$('cin'),e=b.textContent;
+  const st=(document.activeElement===c&&typeof c.selectionStart==='number')?c.selectionStart:c.value.length;
+  const en=(document.activeElement===c&&typeof c.selectionEnd==='number')?c.selectionEnd:c.value.length;
+  c.value=c.value.slice(0,st)+e+c.value.slice(en);
+  if(document.activeElement===c){try{c.setSelectionRange(st+e.length,st+e.length)}catch(_){}}
+  syncComposer()}});
+$('emoBtn').addEventListener('pointerdown',e=>e.preventDefault());
 $('emoBtn').onclick=()=>{$('plusMenu').classList.remove('on');$('attachBtn').classList.remove('on');$('emojis').classList.toggle('on')};
 async function doSend(){const t=$('cin').value.trim();if(!t||!openId)return;$('cin').value='';$('cin').style.height='auto';syncComposer();const rt=replyToMsg?replyToMsg.id:null;await sendMsg({kind:'text',text:t,replyTo:rt});setReply(null)}
 $('send').onclick=doSend;
