@@ -35,5 +35,9 @@ ok('size budget <520KB ('+Math.round(bytes/1024)+'KB)', bytes<520*1024);
 const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
 ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
 
+ok('messenger-clean nav chats/calls/people/movie/settings', ['data-tab="chats"','data-tab="calls"','data-tab="people"','data-tab="movies"','data-tab="settings"'].every(x=>html.includes(x)) && html.includes('id="msgrclean"'));
+ok('messenger-clean active row + filter pills + calls list', html.includes('activerow') && html.includes('data-cfilter') && html.includes('function callsHTML'));
+ok('tips removed verify/profile', !html.includes('១ ចុចទិញ') && !html.includes('ស៊ុម 1-3 Free 7 ថ្ងៃ ផុតកំណត់'));
+ok('flower logo/name kept', html.includes('MovChet') && html.includes('mxxiz1b4-488648'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
