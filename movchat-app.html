@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-verify-manual-small">
+<link rel="manifest" href="manifest-movchat-app.json?v=2026-12-22-signin-preserve-savepass">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_180,h_180,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_465,h_465/c_pad,w_750,h_1334,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="https://res.cloudinary.com/kdcvjh9z/image/upload/c_fill,w_770,h_770/c_pad,w_1242,h_2208,b_rgb:030220,f_png/v1797872256/movai/chat-edits/mxxipy9o-585853.png">
@@ -681,20 +681,20 @@ img,video{-webkit-user-drag:none}
   <section id="auth">
     <button class="vf-bell auth-bell" id="authBell" type="button" aria-label="Verification code bell"><span id="authBellIc"></span><span class="reddot"></span></button>
     <div class="auth-hero" id="authHero"></div>
-    <div class="auth-card">
+    <form class="auth-card" id="authForm" method="post" action="/movchat-app.html" autocomplete="on">
       <h1 id="authTitle">Welcome Back</h1>
       <p id="authSub" style="display:none"></p>
       <div class="err" id="authErr"></div>
-      <div class="pill"><span data-ic="user"></span><input id="aName" placeholder="Name" autocomplete="username"></div>
-      <div class="pill"><span data-ic="lock"></span><input id="aPass" type="password" placeholder="Password" autocomplete="current-password"><button type="button" id="eye" aria-label="Show password"></button></div>
+      <div class="pill"><span data-ic="user"></span><input id="aName" name="username" placeholder="Name" autocomplete="username" autocapitalize="none" required></div>
+      <div class="pill"><span data-ic="lock"></span><input id="aPass" name="password" type="password" placeholder="Password" autocomplete="current-password" required><button type="button" id="eye" aria-label="Show password"></button></div>
       <div id="signupExtra" style="display:none">
-        <div class="pill"><span data-ic="lock"></span><input id="aPass2" type="password" placeholder="Password again" autocomplete="new-password"></div>
+        <div class="pill"><span data-ic="lock"></span><input id="aPass2" name="password2" type="password" placeholder="Password again" autocomplete="new-password"></div>
         <div class="pill"><span data-ic="cake"></span><input id="aDob" type="date" aria-label="Date of birth"></div>
         <div class="genders"><button type="button" data-g="male">Male</button><button type="button" data-g="female">Female</button></div>
       </div>
-      <button class="bigbtn" id="authBtn">Sign In</button>
-      <div class="switchline"><span id="switchTxt">New to MovChat?</span> <button id="switchBtn">Sign Up</button></div>
-    </div>
+      <button class="bigbtn" id="authBtn" type="submit">Sign In</button>
+      <div class="switchline"><span id="switchTxt">New to MovChat?</span> <button id="switchBtn" type="button">Sign Up</button></div>
+    </form>
   </section>
 
   <!-- ADMIN BELL VERIFY (no SMS) -->
@@ -1178,7 +1178,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-verify-manual-small';
+const APP_VER='2026-12-22-signin-preserve-savepass';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1186,6 +1186,7 @@ let updBusy=false;
 async function checkForceUpdate(){
  if(updBusy||document.hidden)return;
  if(typeof call!=='undefined'&&call)return; /* never reload mid-call */
+ if(window._authBusy||(window._authDirty&&window._authDirty()))return; /* never reload while signing in / fields filled (video 2026-12-22) */
  updBusy=true;
  try{
   const r=await fetch(location.pathname+'?upd='+Date.now(),{cache:'no-store'});
@@ -1225,11 +1226,11 @@ function adminReturnMaybe(){
  if(!_adminReturn||!S||!S.me)return;
  _adminReturn=false;
  try{history.replaceState(null,'',location.pathname)}catch(e){}
- if(S.me.owner){if(auth)saveAuth(auth);location.replace('/movchat-admin-new.html?v=2026-12-22-verify-manual-small')}
+ if(S.me.owner){if(auth)saveAuth(auth);location.replace('/movchat-admin-new.html?v=2026-12-22-signin-preserve-savepass')}
  else toast('គណនីនេះមិនមែន Owner ទេ — Admin ចូលបានតែគណនី Owner ប៉ុណ្ណោះ');
 }
 window.openAdminDirect=function(){try{if(auth)saveAuth(auth)}catch(e){}
- location.assign('/movchat-admin-new.html?v=2026-12-22-verify-manual-small')};
+ location.assign('/movchat-admin-new.html?v=2026-12-22-signin-preserve-savepass')};
 async function loadState(){
  if(!auth)return;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
@@ -1309,7 +1310,7 @@ function render(force){
    +'<button class="setrow" data-setgo="soundsCard"><span class="setic">'+ic('music',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">សំឡេង · Sounds</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="langCard"><span class="setic">'+ic('globe',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">ភាសា · Language</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="devicesCard"><span class="setic">'+ic('device',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Devices · ឧបករណ៍</span></span>'+ic('back',20,'#6b7390')+'</button>'
-   +'<a class="setrow" id="adminNewBtn" href="/movchat-admin-new.html?v=2026-12-22-verify-manual-small" onclick="event.preventDefault();openAdminDirect();return false" style="text-decoration:none;color:inherit"><span class="setic">'+ic('shield',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Admin ថ្មី · MovChat Admin</span><div class="rsub">គណនី Owner តែប៉ុណ្ណោះ · គ្មាន Gmail គ្មាន Key</div></span>'+ic('back',20,'#6b7390')+'</a>'
+   +'<a class="setrow" id="adminNewBtn" href="/movchat-admin-new.html?v=2026-12-22-signin-preserve-savepass" onclick="event.preventDefault();openAdminDirect();return false" style="text-decoration:none;color:inherit"><span class="setic">'+ic('shield',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Admin ថ្មី · MovChat Admin</span><div class="rsub">គណនី Owner តែប៉ុណ្ណោះ · គ្មាន Gmail គ្មាន Key</div></span>'+ic('back',20,'#6b7390')+'</a>'
    +'<button class="setrow" data-setgo="downloadCard"><span class="setic">'+ic('save',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Download · ទាញយក App</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="setrow" data-setgo="aboutCard"><span class="setic">'+ic('info',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">អំពី App · About · Version</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<div class="pcard setpanel" id="editCard"><h3>'+ic('edit',21,'#7c3aed')+'កែ Profile · Edit Profile</h3>'
@@ -1955,29 +1956,38 @@ $('switchBtn').onclick=()=>{signup=!signup;window._logoAngle=(window._logoAngle|
  $('switchTxt').textContent=signup?'Already have an account?':'New to MovChat?';
  $('switchBtn').textContent=signup?'Sign In':'Sign Up';$('authErr').classList.remove('show');$('auth').classList.toggle('signup-mode',signup);requestAnimationFrame(()=>{const c=document.querySelector('.auth-card');if(c)c.scrollTop=0;$('auth').scrollTop=0;if(c)c.scrollIntoView({block:'center',behavior:'smooth'})})};
 function authError(m){const e=$('authErr');e.textContent=m;e.classList.add('show')}
-$('authBtn').onclick=async()=>{
+window._authBusy=false;
+window._authDirty=()=>{try{return !!($('aName').value||$('aPass').value||$('aPass2').value)}catch(e){return false}};
+function authDraftSave(){try{sessionStorage.setItem('movchat-auth-draft',JSON.stringify({name:$('aName').value,pass:$('aPass').value,signup:!!signup}))}catch(e){}}
+function authDraftClear(){try{sessionStorage.removeItem('movchat-auth-draft')}catch(e){}}
+try{const _d=JSON.parse(sessionStorage.getItem('movchat-auth-draft')||'null');if(_d){if(_d.name)$('aName').value=_d.name;if(_d.pass)$('aPass').value=_d.pass}}catch(e){}
+['aName','aPass','aPass2'].forEach(id=>$(id).addEventListener('input',authDraftSave));
+async function savePasswordPrompt(name,password){try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store){await navigator.credentials.store(new PasswordCredential({id:name,name,password}))}}catch(e){}}
+async function pushSubFast(){try{return await Promise.race([existingPushSub(),new Promise(r=>setTimeout(()=>r(null),1500))])}catch(e){return null}}
+$('authForm').addEventListener('submit',e=>{e.preventDefault();authSubmit()});
+async function authSubmit(){
  const name=$('aName').value.trim(),password=$('aPass').value;
  if(!name||password.length<4)return authError('សូមដាក់ឈ្មោះ និង Password យ៉ាងតិច 4 តួ');
- $('authBtn').disabled=true;
+ window._authBusy=true;$('authBtn').disabled=true;authDraftSave();
  try{
   let r;
   if(signup){
    const dob=$('aDob').value;
-   if(password!==$('aPass2').value){$('authBtn').disabled=false;return authError('Password ទាំងពីរមិនដូចគ្នាទេ')}
-   if(!dob){$('authBtn').disabled=false;return authError('សូមជ្រើសថ្ងៃខែឆ្នាំកំណើត')}
-   if(!gender){$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
+   if(password!==$('aPass2').value){window._authBusy=false;$('authBtn').disabled=false;return authError('Password ទាំងពីរមិនដូចគ្នាទេ')}
+   if(!dob){window._authBusy=false;$('authBtn').disabled=false;return authError('សូមជ្រើសថ្ងៃខែឆ្នាំកំណើត')}
+   if(!gender){window._authBusy=false;$('authBtn').disabled=false;return authError('សូមជ្រើសភេទ · Please choose gender')}
    const add=new URLSearchParams(location.search).get('add')||'';
-   r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add,pushSubscription:await existingPushSub()});
-  }else r=await api('/api/movchat/verify/login',{name,password,deviceId,pushSubscription:await existingPushSub()});
+   r=await api('/api/movchat/verify/register',{name,password,password2:$('aPass2').value,dob,gender,country:'Cambodia',countryCode:'KH',deviceId,inviteCode:add,pushSubscription:await pushSubFast()});
+  }else r=await api('/api/movchat/verify/login',{name,password,deviceId,pushSubscription:await pushSubFast()});
   /* Sign Up AND Sign In both receive the auto code at the bell
      (Oun 2026-12-21) — no direct login from this app. */
-  if(r&&r.ok&&r.requestId){vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,kind:r.kind||(signup?'register':'login'),autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();return}
-  if(r&&r.ok&&r.id&&r.token){saveAuth({id:r.id,token:r.token});startApp()}
+  if(r&&r.ok&&r.requestId){savePasswordPrompt(name,password);authDraftClear();vfSave({requestId:r.requestId,secret:r.secret,code:r.code,name,kind:r.kind||(signup?'register':'login'),autoSendAt:r.autoSendAt||0,generation:r.generation||1});$('authBtn').disabled=false;vfShow();window._authBusy=false;return}
+  if(r&&r.ok&&r.id&&r.token){savePasswordPrompt(name,password);authDraftClear();saveAuth({id:r.id,token:r.token});startApp()}
   else authError((r&&r.error)||'ចូលមិនបានទេ សូមសាកម្ដងទៀត');
  }catch(e){authError('ភ្ជាប់ Server មិនបានទេ សូមពិនិត្យ Internet ហើយសាកម្ដងទៀត')}
- $('authBtn').disabled=false;
-};
-$('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup)$('authBtn').click()});
+ window._authBusy=false;$('authBtn').disabled=false;
+}
+$('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup){e.preventDefault();authSubmit()}});
 document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='settings')profileDirty=false;openSetId=null;tab=b.dataset.tab;
  document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x===b));render(true)});
 $('q').addEventListener('input',()=>render());
@@ -2608,7 +2618,8 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
  if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
- if(d.type==='movchat-push-resubscribe')pushEnable(false)});}
+ if(d.type==='movchat-push-resubscribe')pushEnable(false);
+ if(d.type==='movchat-force-update'&&!window._authBusy&&!(window._authDirty&&window._authDirty()))location.replace(d.url)});}
 /* ===== First-open permissions: Notifications + Mic + Camera (Oun 2026-12-21) =====
    Asked from the first open on every phone/model. Browsers only show the
    system Allow prompts after a tap, so the first screen carries one
