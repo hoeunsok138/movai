@@ -978,6 +978,18 @@ img.frameimg:not([src]),img.avimg:not([src]){display:none!important}
 .profile-banner a.personrow:active{background:var(--app-surface2)}
 .profile-banner .sharecircle,.profile-banner .qrbtn{background:var(--app-surface2);border-color:var(--app-line);color:var(--app-accent)}
 .profile-banner .qrframe{background:linear-gradient(var(--app-card),var(--app-surface2)) padding-box,linear-gradient(135deg,#22d3ee,#7c3aed,#ec4899) border-box;color:var(--app-ink)}
+/* Responsive MovChat background (Oun 2026-12-22): portrait 9:16 image on
+   phone/iPad portrait, landscape 16:9 on computer/landscape phone.
+   cover+center = full screen, no distortion. Theme veil keeps text
+   readable; 10 app themes and 16 chat-bg choices are preserved
+   (thread keeps its own chosen chat background). */
+:root{--resp-bg:none;--resp-veil:rgba(255,255,255,.80)}
+html[data-app-theme='midnight-dark'],html[data-app-theme='cosmic-indigo']{--resp-veil:rgba(10,10,22,.84)}
+@media(orientation:portrait){:root{--resp-orient:portrait}}
+@media(orientation:landscape){:root{--resp-orient:landscape}}
+html,body{background:linear-gradient(var(--resp-veil),var(--resp-veil)),var(--resp-bg) center/cover no-repeat,var(--app-bg)!important}
+#app,#side{background:transparent!important}
+#auth,#verifySec{background:transparent!important}
 </style>
 <script>/* Standalone floor for --sat (iOS Home Screen app, safe-area 0). */
 try{if(navigator.standalone||matchMedia('(display-mode:standalone)').matches)document.documentElement.classList.add('standalone')}catch(e){}</script>
@@ -2097,7 +2109,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-verify-checkout';
+const APP_VER='2026-12-22-responsive-bg';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2150,6 +2162,17 @@ function applyTheme(name){const t=APP_THEMES.find(x=>x.id===name)||APP_THEMES[0]
  try{localStorage.setItem('movchat-app-theme',t.id)}catch(e){}
  return t.id}
 try{applyTheme(localStorage.getItem('movchat-app-theme')||'classic-light')}catch(e){}
+/* Responsive background loader: fetch only the orientation the screen
+   is in (compressed WebP ~100KB, not the 1.8MB original), swap on rotate. */
+const _respCache={};
+function loadRespBg(){try{
+ const land=matchMedia('(orientation:landscape)').matches;
+ const key=land?'landscape':'portrait';
+ const apply=u=>{if(matchMedia('(orientation:landscape)').matches===land)document.documentElement.style.setProperty('--resp-bg','url("'+u+'")')};
+ if(_respCache[key]){apply(_respCache[key]);return}
+ fetch('movchat-bg-'+key+'.txt').then(r=>r.ok?r.text():'').then(u=>{u=(u||'').trim();if(u.startsWith('data:image/')){_respCache[key]=u;apply(u)}}).catch(()=>{});
+}catch(e){}}
+try{loadRespBg();matchMedia('(orientation:landscape)').addEventListener('change',loadRespBg)}catch(e){}
 let knownReq=null,knownFriends=null;
 function bellWatch(){
  const reqs=(S.requestsIn||[]);const fr=S.friends||[];
