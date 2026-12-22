@@ -1103,7 +1103,7 @@ input,textarea,select,.composer .cbtn,#send,#cin,#mvCmtIn,#mvCmtX{
 #thread .composer .cbtn,#thread .composer #send{border-radius:50%;transition:opacity .18s ease,transform .18s ease,flex-basis .18s ease,width .18s ease,margin .18s ease}
 #thread .composer:not(.has-text) #send,#thread .composer.has-text:not(.recording) #micBtn{
  opacity:0;transform:scale(.55);flex-basis:0!important;width:0!important;min-width:0;padding:0;border-width:0;margin:0 -3px;pointer-events:none;overflow:hidden}
-#plusBtn.on{transform:rotate(45deg)}
+#attachBtn.on{transform:rotate(45deg)}
 #plusMenu{position:absolute;left:calc(var(--sal) + 16px);bottom:calc(var(--sab) + 82px);z-index:8;display:none;flex-direction:column;gap:4px;
  padding:8px;border-radius:24px;background:var(--milk-fill)!important;border:1px solid var(--milk-line)!important;box-shadow:var(--milk-shadow)!important;
  backdrop-filter:blur(14px) saturate(1.5)!important;-webkit-backdrop-filter:blur(14px) saturate(1.5)!important;color:var(--app-ink)}
@@ -1217,7 +1217,7 @@ try{if(navigator.standalone||matchMedia('(display-mode:standalone)').matches)doc
         <button type="button" data-plus="file"><span data-plus-ic="file"></span>ឯកសារ</button>
       </div>
       <div class="composer" id="composer">
-        <button class="cbtn" id="plusBtn" aria-label="Add photo, camera or file" aria-expanded="false"></button>
+        <button class="cbtn" id="attachBtn" aria-label="Add photo, camera or file" aria-expanded="false"></button>
         <button class="cbtn" id="emoBtn" aria-label="Emoji"></button>
         <textarea id="cin" rows="1" placeholder="Message..."></textarea>
         <button class="cbtn" id="micBtn" aria-label="Voice message"></button>
@@ -2238,7 +2238,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-smart-input';
+const APP_VER='2026-12-22-plus-fix';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3223,7 +3223,7 @@ function fileToB64(file){return new Promise((res,rej)=>{const fr=new FileReader(
 document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=ic(el.dataset.ic,el.closest('nav')?25:22,el.closest('nav')?'currentColor':'#7c3aed')});
 $('logoIc').innerHTML=logoSVG(44);$('authHero').innerHTML=heroSVG();
 $('eye').innerHTML=ic('eye',23,'#6b7390');$('backBtn').innerHTML=ic('back',24,'#5b21b6');
-$('plusBtn').innerHTML=ic('plus',27,'#7c3aed');$('emoBtn').innerHTML=ic('smile',29,'#7c3aed');document.querySelectorAll('[data-plus-ic]').forEach(el=>{el.innerHTML=ic(el.dataset.plusIc,26,'#7c3aed')});
+$('attachBtn').innerHTML=ic('plus',27,'#7c3aed');$('emoBtn').innerHTML=ic('smile',29,'#7c3aed');document.querySelectorAll('[data-plus-ic]').forEach(el=>{el.innerHTML=ic(el.dataset.plusIc,26,'#7c3aed')});
 $('micBtn').innerHTML=ic('mic',29,'currentColor');$('send').innerHTML=ic('send',24,'#5b21b6');
 $('voiceCallBtn').innerHTML=ic('phone',28,'#5b21b6');$('videoCallBtn').innerHTML=ic('video',28,'#5b21b6');
 $('callMute').innerHTML=ic('mic',27,'currentColor');$('callCam').innerHTML=ic('video',27,'currentColor');$('callSpeaker').innerHTML=ic('spk',27,'currentColor');
@@ -3394,22 +3394,22 @@ function syncComposer(){const c=$('composer');if(!c)return;
  c.classList.toggle('has-text',!!$('cin').value.trim());
  c.classList.toggle('recording',recording)}
 document.querySelectorAll('#emojis button').forEach(b=>b.onclick=()=>{$('cin').value+=b.textContent;syncComposer();$('cin').focus()});
-$('emoBtn').onclick=()=>{$('plusMenu').classList.remove('on');$('plusBtn').classList.remove('on');$('emojis').classList.toggle('on')};
+$('emoBtn').onclick=()=>{$('plusMenu').classList.remove('on');$('attachBtn').classList.remove('on');$('emojis').classList.toggle('on')};
 async function doSend(){const t=$('cin').value.trim();if(!t||!openId)return;$('cin').value='';$('cin').style.height='auto';syncComposer();const rt=replyToMsg?replyToMsg.id:null;await sendMsg({kind:'text',text:t,replyTo:rt});setReply(null)}
 $('send').onclick=doSend;
 $('cin').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSend()}});
 $('cin').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px';syncComposer()});
 /* Plus menu (left): image / camera / file — one shared file input. */
-function closePlusMenu(){$('plusMenu').classList.remove('on');$('plusBtn').classList.remove('on');$('plusBtn').setAttribute('aria-expanded','false')}
-$('plusBtn').onclick=e=>{e.stopPropagation();$('emojis').classList.remove('on');
- const on=$('plusMenu').classList.toggle('on');$('plusBtn').classList.toggle('on',on);$('plusBtn').setAttribute('aria-expanded',on?'true':'false')};
+function closePlusMenu(){$('plusMenu').classList.remove('on');$('attachBtn').classList.remove('on');$('attachBtn').setAttribute('aria-expanded','false')}
+$('attachBtn').onclick=e=>{e.stopPropagation();$('emojis').classList.remove('on');
+ const on=$('plusMenu').classList.toggle('on');$('attachBtn').classList.toggle('on',on);$('attachBtn').setAttribute('aria-expanded',on?'true':'false')};
 document.querySelectorAll('#plusMenu button').forEach(b=>b.onclick=()=>{
  const f=$('fileIn');closePlusMenu();
  if(b.dataset.plus==='image'){f.accept='image/*';f.removeAttribute('capture')}
  else if(b.dataset.plus==='camera'){f.accept='image/*';f.setAttribute('capture','environment')}
  else{f.removeAttribute('accept');f.removeAttribute('capture')}
  f.click()});
-document.addEventListener('click',e=>{if($('plusMenu').classList.contains('on')&&!e.target.closest('#plusMenu,#plusBtn'))closePlusMenu()});
+document.addEventListener('click',e=>{if($('plusMenu').classList.contains('on')&&!e.target.closest('#plusMenu,#attachBtn'))closePlusMenu()});
 syncComposer();
 $('fileIn').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f||!openId)return;
