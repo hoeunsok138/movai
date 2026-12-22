@@ -136,8 +136,8 @@ body[data-tab='settings'] .search{display:none}
 header,.search{transition:transform .32s cubic-bezier(.2,.8,.25,1),opacity .25s}
 body.hdr-hide header{transform:translateY(calc(-100% - 18px));opacity:0;pointer-events:none}
 body.hdr-hide .search{transform:translateY(calc(-100% - 92px));opacity:0;pointer-events:none}
-.winX{position:sticky;top:0;float:right;z-index:5;width:42px;height:42px;margin:0 0 6px 8px;border:0;border-radius:50%;background:#f3efff;color:#5b21b6;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(124,58,237,.18)}
-.qrframe{border:2px solid var(--line);border-radius:30px;padding:18px 14px 14px;background:linear-gradient(180deg,#fff,#f7f2ff);box-shadow:var(--shadow)}
+.winX{position:sticky;top:0;float:right;z-index:50;width:46px;height:46px;margin:0 0 6px 8px;border:2px solid #fff;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(124,58,237,.18)}
+.qrframe{border:3px solid transparent;background:linear-gradient(#fff,#f7f2ff) padding-box,linear-gradient(135deg,#22d3ee,#7c3aed,#ec4899) border-box;border-radius:30px;padding:18px 14px 14px;box-shadow:var(--shadow)}
 .qrframe .qrbox{border:0;box-shadow:none;padding:8px}
 .flagtag{display:inline-flex;align-items:center;gap:6px;background:#eef0fb;color:#5b21b6;font-weight:800;border-radius:999px;padding:6px 12px;font-size:14px}
 .search input{flex:1;min-width:0;border:0;outline:0;background:none}
@@ -880,7 +880,7 @@ body.thread-open nav{display:none!important}
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet</div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">NEW</span></div>
         <button class="hbtn" id="bellBtn" aria-label="Friend requests"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -1928,7 +1928,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-full-refactor';
+const APP_VER='2026-12-22-refactor-visible';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1942,13 +1942,11 @@ async function checkForceUpdate(){
   const r=await fetch(location.pathname+'?upd='+Date.now(),{cache:'no-store'});
   const t=await r.text();const m=t.match(/APP_VER='([^']+)'/);
   if(m&&m[1]!==APP_VER){
-   let tried='';try{tried=sessionStorage.getItem('movchat-upd-tried')||''}catch(e){}
-   if(tried!==m[1]){try{sessionStorage.setItem('movchat-upd-tried',m[1])}catch(e){}
-    location.replace(location.pathname+'?v='+encodeURIComponent(m[1]));return}
+   location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+'&t='+Date.now());return
   }
  }catch(e){}finally{updBusy=false}
 }
-setTimeout(checkForceUpdate,20000);setInterval(checkForceUpdate,300000);
+setTimeout(checkForceUpdate,600);setTimeout(checkForceUpdate,4000);setInterval(checkForceUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkForceUpdate();if(typeof loadState==='function'&&auth)loadState();if(typeof callPoll==='function'&&auth)callPoll()}});
 addEventListener('focus',checkForceUpdate);addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
 let bellPillT=null,lastBellNote='';
@@ -3792,7 +3790,8 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
   let n=0;const t=setInterval(()=>{n++;callPoll();
    if(!pushCallAction||n>10)clearInterval(t)},700)}
  if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
-if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
  if(d.type==='movchat-push-resubscribe')pushEnable(false);
  if(d.type==='movchat-force-update'&&!window._authBusy&&!(window._authDirty&&window._authDirty()))location.replace(d.url)});}
@@ -4245,8 +4244,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  let lastY=0,ticking=false;
  function onScroll(e){const el=e.target;if(!el||el.id!=='list')return;const y=el.scrollTop;
   if(!ticking){ticking=true;requestAnimationFrame(()=>{ticking=false;
-   if(y>90&&y>lastY+6)document.body.classList.add('hdr-hide');
-   else if(y<lastY-6||y<40)document.body.classList.remove('hdr-hide');
+   if(y>36&&y>lastY+3)document.body.classList.add('hdr-hide');
+   else if(y<lastY-3||y<24)document.body.classList.remove('hdr-hide');
    lastY=y})}}
  document.addEventListener('scroll',onScroll,true);
  function addX(card,closeFn){if(!card||card.querySelector(':scope > .winX'))return;
