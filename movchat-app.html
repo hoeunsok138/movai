@@ -1306,9 +1306,10 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 let toastT=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400)}
-function saveAuth(a){auth=a;window._authInvalidShown=false;try{localStorage.setItem('movchat-auth',JSON.stringify(a));document.cookie='movchat-auth='+encodeURIComponent(JSON.stringify(a))+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}const _idbP=authIdb('put',a);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}return _idbP}
+function saveAuth(a){if(a&&S&&S.me&&S.me.name)a={...a,name:S.me.name};auth=a;window._authInvalidShown=false;try{const j=JSON.stringify(a);localStorage.setItem('movchat-auth',j);localStorage.setItem('movchat-auth-backup',j);if(a&&a.name){localStorage.setItem('movchat-username',a.name);document.cookie='movchat-username='+encodeURIComponent(a.name)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}document.cookie='movchat-auth='+encodeURIComponent(j)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');document.cookie='movchat-auth-backup='+encodeURIComponent(j)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}const _idbP=authIdb('put',a);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}return _idbP}
+function authCandidates(){const out=[],seen=new Set();const add=a=>{if(a&&a.id&&a.token&&!seen.has(a.token)){seen.add(a.token);out.push(a)}};add(auth);try{add(JSON.parse(localStorage.getItem('movchat-auth')||'null'));add(JSON.parse(localStorage.getItem('movchat-auth-backup')||'null'))}catch(e){}add(authFromCookie());try{const m=document.cookie.match(/(?:^|;\s*)movchat-auth-backup=([^;]+)/);if(m)add(JSON.parse(decodeURIComponent(m[1])))}catch(e){}return out}
 addEventListener('pagehide',()=>{if(auth)saveAuth(auth)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&auth)saveAuth(auth)});setInterval(()=>{if(auth)saveAuth(auth)},300000);
-function clearAuthStorage(){auth=null;try{localStorage.removeItem('movchat-auth');document.cookie='movchat-auth=; Max-Age=0; Path=/; SameSite=Lax'}catch(e){}authIdb('delete')}
+function clearAuthStorage(){auth=null;try{localStorage.removeItem('movchat-auth');localStorage.removeItem('movchat-auth-backup');document.cookie='movchat-auth-backup=; Max-Age=0; Path=/';document.cookie='movchat-auth=; Max-Age=0; Path=/; SameSite=Lax'}catch(e){}authIdb('delete')}
 const userById=id=>(S&&S.users||[]).find(u=>u.id===id)||(S&&S.me&&S.me.id===id?S.me:null);
 const isFriend=id=>!!(S&&S.friends||[]).includes(id);
 function fmtTime(at){const d=new Date(at),now=new Date();const hm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -1322,7 +1323,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-android-notify';
+const APP_VER='2026-12-22-stay-logged-permanent';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -1384,10 +1385,10 @@ window.openAdminDirect=function(){try{if(auth)saveAuth(auth)}catch(e){}
 let _stateBusy=false,_stateSame=0,_stateSig='';
 function scheduleState(){clearTimeout(pollT);const d=document.hidden?20000:(typeof call!=='undefined'&&call&&call.state==='connected')?20000:openId?5000:(_stateSame>4?20000:12000);pollT=setTimeout(async()=>{await loadState();scheduleState()},d)}
 async function loadState(){
- if(!auth||window._authInvalidShown||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
+ if(!auth||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
   if(r&&r.ok){const _sig=JSON.stringify([r.messages&&r.messages.length,r.messages&&r.messages[r.messages.length-1]&&r.messages[r.messages.length-1].id,r.requestsIn&&r.requestsIn.length,r.friends&&r.friends.length]);_stateSame=(_sig===_stateSig)?_stateSame+1:0;_stateSig=_sig;S=r;if(S.me&&S.me.themeColor)applyTheme(S.me.themeColor);applyAppear(S.me);bellWatch();render();if(openId)renderThread(false);handleAddParam();adminReturnMaybe()}
-  else if(r&&r.authInvalid){/* token dead on server: show Sign In prefilled, never blank shell, never clear storage (only manual Log out clears) */ if(!window._authInvalidShown){window._authInvalidShown=true;clearTimeout(pollT);$('shell').classList.remove('on');$('thread').classList.remove('on');document.body.classList.remove('thread-open');$('verifySec').style.display='none';$('auth').style.display='flex';try{$('aName').value=localStorage.getItem('movchat-username')||$('aName').value}catch(e){}authError(r.error||'សូម Sign In ម្តងទៀត')}}
+  else if(r&&r.authInvalid){/* NEVER auto sign out (Oun 2026-12-22): try every saved backup token, keep shell, retry forever. Only manual Log out tap clears. */ const cands=authCandidates().filter(c=>c.token!==auth.token);let recovered=false;for(const c of cands){try{const rr=await api('/api/movchat/state?id='+encodeURIComponent(c.id)+'&token='+encodeURIComponent(c.token));if(rr&&rr.ok){saveAuth(c);S=rr;render();if(openId)renderThread(false);recovered=true;break}}catch(e){}} if(!recovered){window._authRetry=(window._authRetry||0)+1;setTimeout(()=>{if(auth)loadState()},Math.min(30000,2000*window._authRetry));if(!S)toast('កំពុងភ្ជាប់គណនីឡើងវិញ…')}}
  }catch(e){/* offline: keep last state */}finally{_stateBusy=false}
 }
 async function handleAddParam(){
@@ -1678,7 +1679,7 @@ async function localCacheBytes(){let total=0;
  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);total+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}
  return total*2}
 async function clearLocalCache(){if(!confirm('សម្អាត Cache លើទូរស័ព្ទនេះ? គណនី និងសារនៅ Server នៅដដែល។'))return;
- const keep=['movchat-auth','movchat-device-id','movchat-theme','movchat-app-ver','movchat-verify','movchat-permissions-v1','movchat-lang'];
+ const keep=['movchat-auth','movchat-auth-backup','movchat-username','movchat-device-id','movchat-theme','movchat-app-ver','movchat-verify','movchat-permissions-v1','movchat-lang'];
  try{const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)))}catch(e){}
  try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));
   ks.forEach(k=>{if(!keep.includes(k))localStorage.removeItem(k)});sessionStorage.clear()}catch(e){}
@@ -2139,7 +2140,7 @@ window._authBusy=false;
 window._authDirty=()=>{try{return !!($('aPass').value||$('aPass2').value)}catch(e){return false}};/* remembered username alone must not block force-update */
 function authDraftSave(){try{sessionStorage.setItem('movchat-auth-draft',JSON.stringify({name:$('aName').value,pass:$('aPass').value,signup:!!signup}))}catch(e){}}
 function authDraftClear(){try{sessionStorage.removeItem('movchat-auth-draft')}catch(e){}}
-try{const _d=JSON.parse(sessionStorage.getItem('movchat-auth-draft')||'null');if(_d){if(_d.name)$('aName').value=_d.name;if(_d.pass)$('aPass').value=_d.pass} if(!$('aName').value){const _u=localStorage.getItem('movchat-username')||'';if(_u)$('aName').value=_u} if(navigator.credentials&&navigator.credentials.get&&window.PasswordCredential)navigator.credentials.get({password:true,mediation:'optional'}).then(c=>{if(c&&c.id&&!$('aName').value)$('aName').value=c.id;if(c&&c.password&&!$('aPass').value)$('aPass').value=c.password}).catch(()=>{})}catch(e){}
+try{const _d=JSON.parse(sessionStorage.getItem('movchat-auth-draft')||'null');if(_d){if(_d.name)$('aName').value=_d.name;if(_d.pass)$('aPass').value=_d.pass} if(!$('aName').value){const _u=localStorage.getItem('movchat-username')||(()=>{const m=document.cookie.match(/(?:^|;\s*)movchat-username=([^;]+)/);return m?decodeURIComponent(m[1]):''})();if(_u)$('aName').value=_u} if(navigator.credentials&&navigator.credentials.get&&window.PasswordCredential)navigator.credentials.get({password:true,mediation:'optional'}).then(c=>{if(c&&c.id&&!$('aName').value)$('aName').value=c.id;if(c&&c.password&&!$('aPass').value)$('aPass').value=c.password}).catch(()=>{})}catch(e){}
 ['aName','aPass','aPass2'].forEach(id=>$(id).addEventListener('input',authDraftSave));
 async function savePasswordPrompt(name,password){try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store){await navigator.credentials.store(new PasswordCredential({id:name,name,password}))}}catch(e){}}
 async function pushSubFast(){try{return await Promise.race([existingPushSub(),new Promise(r=>setTimeout(()=>r(null),1500))])}catch(e){return null}}
