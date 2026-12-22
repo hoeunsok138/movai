@@ -1360,7 +1360,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-longpress-menu';
+const APP_VER='2026-12-22-dynamic-bitrate';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2724,26 +2724,141 @@ function makePC(){
  };
  return pc;
 }
-function callTier(){const c=navigator.connection||{};if(c.saveData||c.effectiveType==='2g'||c.effectiveType==='slow-2g'||(c.downlink&&c.downlink<0.8)||(navigator.deviceMemory&&navigator.deviceMemory<=2))return{w:640,h:360,fps:20,bitrate:450000};if(c.effectiveType==='3g'||(c.downlink&&c.downlink<2.5)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))return{w:640,h:360,fps:20,bitrate:500000};return{w:960,h:540,fps:24,bitrate:900000}}
-async function getCallStream(kind){const q=callTier();window._callQ=q;
+/* Dynamic bitrate scaling (2026-12-22): media flows peer-to-peer
+   directly between the two phones (WebRTC/ICE host+srflx first);
+   Render is signaling only (invite/answer/ICE via call-signal) and
+   never carries audio/video. TURN relay is only a last-resort NAT
+   fallback, not Render. The media engine watches real-time stats
+   every 2s and throttles resolution/fps/bitrate down fast when the
+   network degrades, then scales back up step by step to maximum
+   capacity once bandwidth is stable again. */
+const CALL_TIERS=[
+ {w:320,h:180,fps:15,bitrate:150000},
+ {w:480,h:270,fps:20,bitrate:300000},
+ {w:640,h:360,fps:20,bitrate:500000},
+ {w:854,h:480,fps:24,bitrate:800000},
+ {w:960,h:540,fps:24,bitrate:1100000},
+ {w:1280,h:720,fps:30,bitrate:1800000}];
+/* Recommended profile from hardware + network (Oun 2026-12-22,
+   fixed: syntax, ver scope, deterministic - no random). */
+function getRecommendedProfile(){
+ const ua=navigator.userAgent||'';
+ const conn=navigator.connection||null;
+ let isHighPerformance=false,isFastNetwork=false,ver=null;
+ if(/iPhone|iPad|iPod/.test(ua)){
+  const match=ua.match(/(?:iPhone OS|CPU OS) (\d+)_/);
+  ver=match?parseInt(match[1],10):null;
+  if(ver!==null&&ver>=15)isHighPerformance=true;
+ }else if(/Android/.test(ua)){
+  if((navigator.deviceMemory||0)>=6&&(navigator.hardwareConcurrency||0)>=8)isHighPerformance=true;
+ }else if((navigator.hardwareConcurrency||0)>=8){isHighPerformance=true}
+ if(conn&&!conn.saveData){
+  if(conn.effectiveType==='4g'||conn.effectiveType==='5g'||conn.type==='wifi'||(conn.downlink||0)>=10)isFastNetwork=true;
+ }
+ if(isHighPerformance&&isFastNetwork)return 'ultra';
+ if(isHighPerformance||isFastNetwork)return 'medium';
+ return 'low';
+}
+function callMaxTier(){const c=navigator.connection||{};
+ if(c.saveData||c.effectiveType==='2g'||c.effectiveType==='slow-2g'||(navigator.deviceMemory&&navigator.deviceMemory<=2))return 2;
+ if(c.effectiveType==='3g'||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))return 3;
+ const prof=getRecommendedProfile();window._callProfile=prof;
+ return prof==='ultra'?5:prof==='medium'?4:2}
+function callTier(){const c=navigator.connection||{};
+ if(c.saveData||c.effectiveType==='2g'||c.effectiveType==='slow-2g'||(c.downlink&&c.downlink<0.8)||(navigator.deviceMemory&&navigator.deviceMemory<=2))return CALL_TIERS[2];
+ if(c.effectiveType==='3g'||(c.downlink&&c.downlink<2.5)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))return CALL_TIERS[3];
+ const prof=getRecommendedProfile();window._callProfile=prof;
+ return CALL_TIERS[prof==='ultra'?4:prof==='medium'?3:2]}
+async function getCallStream(kind){const q=callTier();window._callQ=q;window._callTierIdx=CALL_TIERS.indexOf(q);
  const stream=await navigator.mediaDevices.getUserMedia({
   audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000},
-  video:kind==='video'?{facingMode:'user',width:{ideal:q.w,max:q.w},height:{ideal:q.h,max:q.h},frameRate:{ideal:q.fps,max:q.fps}}:false});
+  /* Capture headroom up to 720p30 so quality can scale UP mid-call
+     without renegotiation; sender scaling keeps actual send low. */
+  video:kind==='video'?{facingMode:'user',width:{ideal:q.w,max:1280},height:{ideal:q.h,max:720},frameRate:{ideal:q.fps,max:30}}:false});
  stream.getVideoTracks().forEach(t=>{try{t.contentHint='motion'}catch(e){}});
  try{permSave(Object.assign({mic:'granted',micCamLocked:true,askedAt:Date.now()},kind==='video'?{camera:'granted'}:{}))}catch(e){}
  return stream;
 }
-/* Clear voice, smooth video: Opus-friendly bitrate caps, no slow/stutter */
-function tuneCallSenders(pc){
+/* Clear voice first, smooth video: Opus priority, video scales. */
+function tuneCallSenders(pc,capBps){
  try{pc.getSenders().forEach(sn=>{
   if(!sn.track)return;
   const prm=sn.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
-  if(sn.track.kind==='audio'){prm.encodings[0].maxBitrate=48000;prm.encodings[0].priority='high';prm.encodings[0].networkPriority='high'}
-  else{const q=window._callQ||callTier();prm.encodings[0].maxBitrate=q.bitrate;prm.encodings[0].maxFramerate=q.fps;prm.encodings[0].networkPriority='high';prm.degradationPreference='maintain-framerate'}
+  if(sn.track.kind==='audio'){prm.encodings[0].maxBitrate=window._callAudioBps||48000;prm.encodings[0].priority='high';prm.encodings[0].networkPriority='high'}
+  else{const q=window._callQ||callTier();
+   prm.encodings[0].maxBitrate=Math.max(100000,Math.min(q.bitrate,capBps||q.bitrate));
+   prm.encodings[0].maxFramerate=q.fps;prm.encodings[0].networkPriority='high';
+   const st=sn.track.getSettings?sn.track.getSettings():{};
+   if(st.width&&st.width>q.w)prm.encodings[0].scaleResolutionDownBy=Math.max(1,st.width/q.w);
+   else prm.encodings[0].scaleResolutionDownBy=1;
+   prm.degradationPreference='maintain-framerate'}
   sn.setParameters(prm).catch(()=>{});
  })}catch(e){}
 }
-function adaptCallQuality(pc){if(!pc||pc._adaptT)return;let lastLoss=0,good=0;pc._adaptT=setInterval(async()=>{try{const st=await pc.getStats();let loss=0,rtt=0;st.forEach(r=>{if(r.type==='outbound-rtp'&&r.kind==='video')loss=r.packetsLost||0;if(r.type==='candidate-pair'&&r.state==='succeeded')rtt=r.currentRoundTripTime||0});const d=loss-lastLoss;lastLoss=loss;const q=window._callQ||callTier();if(d>20||rtt>0.45){good=0;window._callQ={w:640,h:360,fps:20,bitrate:450000};tuneCallSenders(pc);const vt=call&&call.localStream&&call.localStream.getVideoTracks()[0];if(vt&&vt.applyConstraints)vt.applyConstraints({width:{ideal:640},height:{ideal:360},frameRate:{ideal:20,max:20}}).catch(()=>{})}else if(++good>=3&&q.bitrate<900000){good=0;window._callQ=callTier();tuneCallSenders(pc)}}catch(e){}},8000)}
+function applyCallTier(pc,idx,capBps){
+ idx=Math.max(0,Math.min(callMaxTier(),idx));
+ window._callTierIdx=idx;window._callQ=CALL_TIERS[idx];
+ tuneCallSenders(pc,capBps);
+ const vt=call&&call.localStream&&call.localStream.getVideoTracks()[0];
+ if(vt&&vt.applyConstraints){const q=CALL_TIERS[idx];
+  vt.applyConstraints({width:{ideal:q.w,max:1280},height:{ideal:q.h,max:720},frameRate:{ideal:q.fps,max:30}})
+   .then(()=>tuneCallSenders(pc,capBps)).catch(()=>{})}
+}
+function adaptCallQuality(pc){
+ if(!pc||pc._adaptT)return;
+ let prev=null,goodStreak=0,lastChange=0;
+ pc._adaptT=setInterval(async()=>{
+  if(!call||call.pc!==pc||call.state!=='connected')return;
+  try{
+   const st=await pc.getStats();const now=Date.now();
+   let avail=0,rtt=0,bytesSent=0,packetsSent=0,loss=0,jitter=0,qlr='',fps=0,fw=0,fh=0,fractionLost=null;
+   st.forEach(r=>{
+    if(r.type==='candidate-pair'&&(r.nominated||r.state==='succeeded')){
+     if(r.availableOutgoingBitrate)avail=Math.max(avail,r.availableOutgoingBitrate);
+     if(r.currentRoundTripTime)rtt=r.currentRoundTripTime;
+     bytesSent+=r.bytesSent||0}
+    if(r.type==='outbound-rtp'&&r.kind==='video'){packetsSent=r.packetsSent||0;qlr=r.qualityLimitationReason||'';fps=r.framesPerSecond||0;fw=r.frameWidth||0;fh=r.frameHeight||0}
+    if(r.type==='remote-inbound-rtp'&&r.kind==='video'){loss=r.packetsLost||0;jitter=r.jitter||0;if(r.roundTripTime)rtt=r.roundTripTime;if(typeof r.fractionLost==='number')fractionLost=r.fractionLost}
+   });
+   let actualBps=0,lossRatio=0;
+   if(prev&&now>prev.t){const dt=(now-prev.t)/1000;
+    actualBps=Math.max(0,(bytesSent-prev.bytes)*8/dt);
+    const dSent=Math.max(0,packetsSent-prev.sent),dLoss=Math.max(0,loss-prev.loss);
+    lossRatio=(dSent+dLoss)>0?dLoss/(dSent+dLoss):0}
+   if(fractionLost!==null&&fractionLost>0)lossRatio=Math.max(lossRatio,fractionLost);
+   prev={t:now,bytes:bytesSent,sent:packetsSent,loss};
+   const idx=(typeof window._callTierIdx==='number')?window._callTierIdx:CALL_TIERS.indexOf(callTier());
+   const tier=CALL_TIERS[idx];
+   /* Bandwidth estimate: browser estimate when present (Chrome/
+      Android), else infer from actual send rate + loss (Safari). */
+   const est=avail>0?avail:(actualBps>0?actualBps*(lossRatio>0.03?0.8:1.15):0);
+   window._callStats={availBps:Math.round(avail),actualBps:Math.round(actualBps),lossRatio:+lossRatio.toFixed(3),rttMs:Math.round(rtt*1000),jitterMs:Math.round(jitter*1000),tier:idx,fps,width:fw,height:fh,qualityLimitationReason:qlr,at:now};
+   const severe=lossRatio>0.10||rtt>0.60;
+   const bad=lossRatio>0.04||rtt>0.40||jitter>0.06||(est>0&&est<tier.bitrate*0.55);
+   if(call.kind==='video'){
+    if((severe||bad)&&now-lastChange>=2000){
+     /* Auto-throttle DOWN fast to prevent buffering/stutter. */
+     goodStreak=0;lastChange=now;
+     let target=idx-(severe?2:1);
+     if(est>0){while(target>0&&CALL_TIERS[target].bitrate>est*0.9)target--}
+     if(target<idx)applyCallTier(pc,target,est>0?est*0.85:undefined);
+     else tuneCallSenders(pc,est>0?est*0.85:tier.bitrate*0.7);
+    }else if(!bad&&idx<callMaxTier()&&est>CALL_TIERS[idx+1].bitrate*1.25&&lossRatio<0.01&&rtt<0.25){
+     /* Scale back UP one step after ~6s of stable bandwidth. */
+     if(++goodStreak>=3&&now-lastChange>=4000){goodStreak=0;lastChange=now;applyCallTier(pc,idx+1,est*0.85)}
+     else tuneCallSenders(pc,Math.min(tier.bitrate,est*0.85));
+    }else{goodStreak=0;
+     /* Continuous bitrate inside the tier tracks live bandwidth. */
+     if(est>0)tuneCallSenders(pc,Math.max(100000,Math.min(tier.bitrate,est*0.85)))}
+   }else{
+    /* Voice-only: protect clear audio, step 48k->32k->24k and back. */
+    const cur=window._callAudioBps||48000;
+    if(bad&&cur>24000){window._callAudioBps=cur>32000?32000:24000;tuneCallSenders(pc)}
+    else if(!bad&&cur<48000&&++goodStreak>=3){goodStreak=0;window._callAudioBps=cur<32000?32000:48000;tuneCallSenders(pc)}
+   }
+  }catch(e){}
+ },2000);
+}
 async function startCall(kind){
  if(!openId||openGroup)return;
  if(call)return toast('កំពុងខលរួចហើយ');
