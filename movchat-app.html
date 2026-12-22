@@ -1463,7 +1463,7 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
 const API="https://movai-proxy-wasr.onrender.com";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function vbadge(u,size){if(!u||!u.verified)return '';const s=size||14;return '<span class="vbadge" style="width:'+s+'px;height:'+s+'px" title="Verify" aria-label="Verified"><svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24"><path d="M12 1.8l2.5 2 3.1-.5 1.1 3 3 1.1-.5 3.1 2 2.5-2 2.5.5 3.1-3 1.1-1.1 3-3.1-.5-2.5 2-2.5-2-3.1.5-1.1-3-3-1.1.5-3.1-2-2.5 2-2.5-.5-3.1 3-1.1 1.1-3 3.1.5z" fill="#22c55e"/><path d="M8.2 12.4l2.5 2.5 5-5.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'}
+function vbadge(u,size){if(!u||!(u.verified||u.owner))return '';const s=size||14;return '<span class="vbadge" style="width:'+s+'px;height:'+s+'px" title="Verify" aria-label="Verified"><svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24"><path d="M12 1.8l2.5 2 3.1-.5 1.1 3 3 1.1-.5 3.1 2 2.5-2 2.5.5 3.1-3 1.1-1.1 3-3.1-.5-2.5 2-2.5-2-3.1.5-1.1-3-3-1.1.5-3.1-2-2.5 2-2.5-.5-3.1 3-1.1 1.1-3 3.1.5z" fill="#22c55e"/><path d="M8.2 12.4l2.5 2.5 5-5.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'}
 /* No long-press Copy (Oun 2026-12-22 00:44): kill the native context menu /
    text selection / image drag everywhere except typing fields. App
    long-press menus still receive their events (only the native popup and
@@ -2391,7 +2391,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-profile-backdrop';
+const APP_VER='2026-12-23-verify-badge-all';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2536,7 +2536,7 @@ function convRows(){
  const ids=new Set([...(S.friends||[])]);
  for(const m of (S.messages||[])){if(!m.groupId)ids.add(m.from===S.me.id?m.to:m.from)}
  for(const id of ids){const u=userById(id);if(!u)continue;const m=lastMsgFor(id,false);
-  rows.push({id,group:false,verified:u.verified,profileColor:u.profileColor,ringFrame:u.ringFrame,name:u.name,avatar:u.avatar||'',sub:u.online?'<span class="onTxt">● Online</span>':esc(u.city||u.country||''),m,un:unreadFor(id,false),online:u.online})}
+  rows.push({id,group:false,verified:u.verified,owner:u.owner,profileColor:u.profileColor,ringFrame:u.ringFrame,name:u.name,avatar:u.avatar||'',sub:u.online?'<span class="onTxt">● Online</span>':esc(u.city||u.country||''),m,un:unreadFor(id,false),online:u.online})}
  return rows.filter(r=>!q||r.name.toLowerCase().includes(q)).sort((a,b)=>((b.m?b.m.at:0)-(a.m?a.m.at:0)));
 }
 function rowHTML(r){
@@ -3534,7 +3534,7 @@ $('plusBtn').onclick=()=>{
  if(!S)return;const friends=(S.users||[]).filter(u=>isFriend(u.id));const picked=new Set();
  $('sheetCard').innerHTML='<h2>New Group · បង្កើតក្រុម</h2>'
   +'<div class="pill"><input id="gName" maxlength="60" placeholder="Group name"></div>'
-  +(friends.length?friends.map(u=>'<button class="pick" data-pick="'+u.id+'">'+avatarHTML(u,46)+'<span class="rmeta"><span class="rname" data-notr>'+esc(u.name)+'</span></span><span class="chk">'+ic('check',16)+'</span></button>').join('')
+  +(friends.length?friends.map(u=>'<button class="pick" data-pick="'+u.id+'">'+avatarHTML(u,46)+'<span class="rmeta"><span class="rname"><span data-notr>'+esc(u.name)+'</span>'+vbadge(u,15)+'</span></span><span class="chk">'+ic('check',16)+'</span></button>').join('')
     :'<div class="empty">មិនទាន់មានមិត្តទេ — Add friend នៅ People សិន</div>')
   +'<button class="bigbtn" id="gCreate" style="margin-top:14px">Create Group</button>';
  $('sheet').classList.add('on');
