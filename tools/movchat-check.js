@@ -43,5 +43,6 @@ ok('messenger-clean active row + filter pills + calls list', html.includes('acti
 ok('tips removed verify/profile', !html.includes('១ ចុចទិញ') && !html.includes('ស៊ុម 1-3 Free 7 ថ្ងៃ ផុតកំណត់'));
 ok('flower logo/name kept', html.includes('MovChet') && html.includes('mxxiz1b4-488648'));
 ok('10 app themes exact names/colors instant vars', ['Classic Light','Soft Blue','Lavender Pastel','Midnight Dark','Fresh Mint','Warm Sunset','Ocean Cyan','Holographic Light','Cosmic Indigo','Champagne Gold','#F8F9FA','#12141C','#0F0C1B','#FAF6EE','--app-bg','themegrid10'].every(x=>html.includes(x)));
+ok('safe-area floor + contrast bars + no empty bubble', html.includes('--sat:max(env(safe-area-inset-top,0px),20px)') && html.includes('html.standalone') && html.includes('.bub:empty') && html.includes('background:var(--app-surface)!important;color:var(--app-ink)'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
