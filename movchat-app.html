@@ -1062,7 +1062,6 @@ function avatarSVG(name,size=54,group){
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgb('+g[0]+','+g[1]+','+g[2]+')"/><stop offset="1" stop-color="rgb('+g[3]+','+g[4]+','+g[5]+')"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#'+id+')"/><ellipse cx="34" cy="24" rx="30" ry="15" fill="white" opacity=".28"/>'+inner+'</svg>';
 }
 const FRAME_CACHE={};
-function frameSrc(n){return FRAME_CACHE[n]||''}
 function hydrateFrames(){document.querySelectorAll('img[data-frame]').forEach(img=>{const n=img.dataset.frame;if(FRAME_CACHE[n]){img.src=FRAME_CACHE[n];return}
  if(img.dataset.loading)return;img.dataset.loading=1;
  fetch('/movchat-frame-'+n+'.txt').then(r=>r.text()).then(t=>{FRAME_CACHE[n]='data:image/webp;base64,'+t.trim();
@@ -1921,7 +1920,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-pure-language';
+const APP_VER='2026-12-22-optimization';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2825,7 +2824,6 @@ async function savePasswordPrompt(name,password){try{if(window.PasswordCredentia
 async function pushSubFast(){try{return await Promise.race([existingPushSub(),new Promise(r=>setTimeout(()=>r(null),1500))])}catch(e){return null}}
 $('authForm').addEventListener('submit',e=>{e.preventDefault();authSubmit()});
 /* NEVER f.submit(): POST to static page = blank white screen (Oun 2026-12-22). Save via Credential Management + autocomplete instead. */
-function realFormSubmitForSave(){return false}
 async function authSubmit(){
  const name=$('aName').value.trim(),password=$('aPass').value;
  if(!name||password.length<4)return authError('សូមដាក់ឈ្មោះ និង Password យ៉ាងតិច 4 តួ');
@@ -4203,6 +4201,19 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('mvCmtIn').addEventListener('keydown',e=>{if(e.key==='Enter')mvSendComment()});
 });
 
+
+/* Optimization: lazy media, DOM/cache cleanup, 300MB memory budget guard */
+(function(){try{
+ const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const i=e.target;if(i.dataset&&i.dataset.src&&!i.src)i.src=i.dataset.src;io.unobserve(i)}})},{rootMargin:'200px'}):null;
+ function lazy(root){(root||document).querySelectorAll&&root.querySelectorAll('img:not([loading])').forEach(i=>{i.loading='lazy';i.decoding='async'});if(io)(root||document).querySelectorAll&&root.querySelectorAll('img[data-src]').forEach(i=>io.observe(i))}
+ lazy(document);
+ if('MutationObserver' in window){let q=false;new MutationObserver(()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;lazy(document)})}).observe(document.documentElement,{childList:true,subtree:true})}
+ function trim(){try{if(window.FRAME_CACHE)Object.keys(FRAME_CACHE).forEach(k=>delete FRAME_CACHE[k])}catch(e){}try{document.querySelectorAll('video:not([src])').forEach(v=>{v.removeAttribute('poster')})}catch(e){}}
+ setInterval(()=>{try{const m=performance&&performance.memory;if(m&&m.usedJSHeapSize>300*1024*1024)trim()}catch(e){}},60000);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)trim()});
+ addEventListener('pagehide',trim);
+ window._memBudgetMB=300;
+}catch(e){}})();
 </script>
 </body>
 </html>
