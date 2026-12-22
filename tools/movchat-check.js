@@ -35,7 +35,10 @@ ok('size budget <520KB ('+Math.round(bytes/1024)+'KB)', bytes<520*1024);
 const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
 ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
 
-ok('messenger-clean nav chats/calls/people/movie/settings', ['data-tab="chats"','data-tab="calls"','data-tab="people"','data-tab="movies"','data-tab="settings"'].every(x=>html.includes(x)) && html.includes('id="msgrclean"'));
+ok('nav chats/people/notifications/menu', ['data-tab="chats"','data-tab="people"','data-tab="notifications"','data-tab="menu"'].every(x=>html.includes(x)));
+ok('menu keeps calls/movie/settings', html.includes("data-menugo") && html.includes('menuMovie') && html.includes("mi('calls'") && html.includes("mi('settings'"));
+ok('virtualized chat list recycling', html.includes('__vRows') && html.includes('id="vlist"') && html.includes('WIN=26'));
+ok('bell color changes with notifications', html.includes("bellN?'#e11d48'") && html.includes('navBell'));
 ok('messenger-clean active row + filter pills + calls list', html.includes('activerow') && html.includes('data-cfilter') && html.includes('function callsHTML'));
 ok('tips removed verify/profile', !html.includes('១ ចុចទិញ') && !html.includes('ស៊ុម 1-3 Free 7 ថ្ងៃ ផុតកំណត់'));
 ok('flower logo/name kept', html.includes('MovChet') && html.includes('mxxiz1b4-488648'));

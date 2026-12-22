@@ -936,10 +936,9 @@ nav button.on{background:#e7f3ff;color:#0866ff;box-shadow:none}
       <div id="list"></div>
       <nav>
         <button data-tab="chats" class="on"><span data-ic="chat"></span>Chats</button>
-        <button data-tab="calls"><span data-ic="phone"></span>Calls</button>
         <button data-tab="people"><span data-ic="users"></span>People</button>
-        <button data-tab="movies" id="moviesBtn"><span data-ic="video"></span>Movie</button>
-        <button data-tab="settings"><span data-ic="gear"></span>Settings</button>
+        <button data-tab="notifications" id="navBell"><span data-ic="bell"></span>Notifications</button>
+        <button data-tab="menu"><span data-ic="menu"></span>Menu</button>
       </nav>
     </div>
     <div id="thread">
@@ -1092,6 +1091,7 @@ reply:'<path d="M9 6 4 11l5 5" fill="none" stroke="currentColor" stroke-width="2
 forward:'<path d="m15 6 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 11H10a6 6 0 0 0-6 6v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
 pin:'<path d="M14.5 3.5 20.5 9.5 16 11l-4.5 4.5.5 4-2 1-3-4.5L3 19.5 4.5 16 9 12l-1-4.5L12.5 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
 selchk:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m8.2 12.4 2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
 edit:'<path d="M4 20h4.5L20 8.5a2.1 2.1 0 0 0-3-3L5.5 17z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="m14.5 7 3 3" stroke="currentColor" stroke-width="2.1"/>',
 camera:'<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.6" fill="none" stroke="currentColor" stroke-width="2.1"/>',
 share:'<circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="17.5" cy="5.5" r="3" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="17.5" cy="18.5" r="3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="m8.7 10.7 6.1-3.8M8.7 13.3l6.1 3.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
@@ -1974,7 +1974,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-22-messenger-clean';
+const APP_VER='2026-12-22-virtual-nav';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2117,12 +2117,17 @@ function render(force){
  if(!force&&window.__scrollUntil&&Date.now()<window.__scrollUntil){clearTimeout(window.__scrollRenderT);window.__scrollRenderT=setTimeout(()=>render(),350);return}
  document.body.dataset.tab=tab;
  const req=(S.requestsIn||[]).length;
- const bellSig=String(req);if(bellSig!==lastBellSig){lastBellSig=bellSig;$('bellBtn').innerHTML=ic('bell',24,'#5b21b6')+(req?'<span class="badge">'+req+'</span>':'')}
+ const unreadN=(typeof convRows==='function'?convRows().reduce((a,r)=>a+(r.un||0),0):0);const bellN=req+unreadN;
+ const bellSig=String(bellN);if(bellSig!==lastBellSig){lastBellSig=bellSig;const bc=bellN?'#e11d48':'#5b21b6';$('bellBtn').innerHTML=ic('bell',24,bc)+(bellN?'<span class="badge">'+(bellN>99?'99+':bellN)+'</span>':'');$('bellBtn').style.background=bellN?'#ffe4ec':'';
+  const nb=$('navBell');if(nb){nb.style.color=bellN?'#e11d48':'';let bd=nb.querySelector('.badge');if(bellN){if(!bd){bd=document.createElement('span');bd.className='badge';nb.appendChild(bd)}bd.textContent=bellN>99?'99+':bellN}else if(bd)bd.remove()}}
  const q=$('q').value.trim().toLowerCase();let h='';
  if(tab==='chats'){
   const rows=convRows();
   const shown=chatFilter==='unread'?rows.filter(r=>r.un>0):chatFilter==='groups'?rows.filter(r=>r.group):rows;
-  h=activeRowHTML()+filterPillsHTML(rows)+(shown.length?shown.map(rowHTML).join(''):'<div class="empty">'+T('មិនទាន់មានការជជែកទេ','No chats yet')+'</div>');
+  window.__vRows=shown;
+  if(shown.length>30){const RH=67,WIN=26;let st=Math.max(0,Math.min(shown.length-WIN,window.__vStart||0));window.__vStart=st;
+   h=activeRowHTML()+filterPillsHTML(rows)+'<div id="vlist"><div style="height:'+(st*RH)+'px"></div>'+shown.slice(st,st+WIN).map(rowHTML).join('')+'<div style="height:'+((shown.length-st-WIN)*RH)+'px"></div></div>';
+  }else h=activeRowHTML()+filterPillsHTML(rows)+(shown.length?shown.map(rowHTML).join(''):'<div class="empty">'+T('មិនទាន់មានការជជែកទេ','No chats yet')+'</div>');
  }else if(tab==='calls'){
   h=callsHTML();
  }else if(tab==='people'){
@@ -2131,6 +2136,20 @@ function render(force){
   const people=(S.users||[]).filter(u=>!q||u.name.toLowerCase().includes(q)||String(u.code||'').toLowerCase().includes(q))
     .sort((a,b)=>a.name.localeCompare(b.name));
   h+='<div class="sect">'+T('មនុស្ស','People')+' · '+people.length+'</div>'+(people.length?people.map(u=>personRow(u)).join(''):'<div class="empty">'+T('រកមិនឃើញទេ','Nobody found')+'</div>');
+ }else if(tab==='notifications'){
+  const reqIn=S.requestsIn||[];const un=convRows().filter(r=>r.un>0);
+  h='<div class="sect">'+T('ដំណឹង','Notifications')+'</div>';
+  if(reqIn.length)h+='<div class="sect">'+T('សំណើមិត្ត','Friend requests')+' · '+reqIn.length+'</div>'+reqIn.map(u=>personRow(u,'accept')).join('');
+  if(un.length)h+='<div class="sect">'+T('សារមិនទាន់អាន','Unread messages')+'</div>'+un.map(rowHTML).join('');
+  if(!reqIn.length&&!un.length)h+='<div class="empty">'+T('គ្មានដំណឹងថ្មីទេ','No new notifications')+'</div>';
+ }else if(tab==='menu'){
+  const mi=(t,icn,km,en)=>'<button class="row" data-menugo="'+t+'"><span class="setic">'+ic(icn,24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">'+T(km,en)+'</span></span>'+ic('back',20,'#6b7390')+'</button>';
+  h='<div class="sect">'+T('ម៉ឺនុយ','Menu')+'</div>'
+   +mi('calls','phone','ការហៅ','Calls')
+   +'<button class="row" id="menuMovie"><span class="setic">'+ic('video',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Movie</span></span>'+ic('back',20,'#6b7390')+'</button>'
+   +'<button class="row" id="menuGroup"><span class="setic">'+ic('plus',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">'+T('ក្រុមថ្មី','New group')+'</span></span>'+ic('back',20,'#6b7390')+'</button>'
+   +mi('settings','gear','ការកំណត់','Settings')
+   +mi('people','users','មនុស្ស','People');
  }else{
   const me=S.me;privState={phoneVisibility:me.phoneVisibility==='public'?'public':'private',locationVisibility:me.locationVisibility==='private'?'private':'public'};
   const field=(label,inner)=>'<div class="pfield"><label>'+label+'</label>'+inner+'</div>';
@@ -2236,6 +2255,9 @@ function render(force){
  const listEl=$('list'),keepScroll=listEl.scrollTop;listEl.innerHTML=h;if(keepScroll)listEl.scrollTop=keepScroll;hydrateFrames();
  if(tab==='settings'&&openSetId&&$(openSetId)){$(openSetId).classList.add('open');const rb=document.querySelector('[data-setgo="'+openSetId+'"]');if(rb)rb.classList.add('open')}
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openThread(b.dataset.open,b.dataset.group==='1'));
+ document.querySelectorAll('[data-menugo]').forEach(b=>b.onclick=()=>{tab=b.dataset.menugo;document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab||(tab==='settings'&&x.dataset.tab==='menu')||(tab==='calls'&&x.dataset.tab==='menu')));render(true)});
+ const mm=$('menuMovie');if(mm)mm.onclick=()=>{if(typeof mvOpen==='function')mvOpen()};
+ const mg=$('menuGroup');if(mg)mg.onclick=()=>$('plusBtn').click();
  document.querySelectorAll('[data-cfilter]').forEach(b=>b.onclick=()=>{chatFilter=b.dataset.cfilter;render(true)});
  const apkb=$('apkBtn');if(apkb)apkb.onclick=()=>toast('កំពុងទាញ MovChat.apk · Downloading APK…');
  const r1p=$('ring1Play');if(r1p)r1p.onclick=()=>ringPreview(r1p); const r1r=$('ring1Row');if(r1r)r1r.onclick=()=>ringPreview($('ring1Play'));
@@ -2947,7 +2969,7 @@ $('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup){e.prevent
 document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='settings')profileDirty=false;openSetId=null;tab=b.dataset.tab;
  document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x===b));render(true)});
 $('q').addEventListener('input',()=>render());
-$('bellBtn').onclick=()=>{if(lastBellNote)bellSlide(lastBellNote);tab='people';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='people'));render()};
+$('bellBtn').onclick=()=>{tab='notifications';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='notifications'));render(true)};
 $('vStop').onclick=()=>{vAuto=false;vAudio.pause();toast('ឈប់ Auto ហើយ ⏹')};
 $('bgIn').onchange=async()=>{const f=$('bgIn').files[0];$('bgIn').value='';if(!f)return;
  if(!f.type.startsWith('image/'))return toast('សូមជ្រើសរូបភាព');
@@ -4293,12 +4315,18 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('mvClose').onclick=mvCloseFeed;
  document.querySelectorAll('[data-mvnav]').forEach(b=>b.onclick=()=>{const t=b.dataset.mvnav;if(t==='movies')return;mvCloseFeed();
   if(t==='plus'){$('plusBtn').click();return}
-  const nb=document.querySelector('nav [data-tab="'+t+'"]');if(nb)nb.click()});
+  const nb=document.querySelector('nav [data-tab="'+t+'"]')||document.querySelector('nav [data-tab="menu"]');if(nb)nb.click();if(t==='settings'){tab='settings';render(true)}});
  $('mvCmtX').onclick=()=>$('mvCmt').classList.remove('on');
  $('mvCmtSend').onclick=mvSendComment;
  $('mvCmtIn').addEventListener('keydown',e=>{if(e.key==='Enter')mvSendComment()});
 });
 
+
+/* Virtualized chat list (Oun 2026-12-22): only ~26 rows in DOM, recycled on scroll = smooth 60fps, less RAM/heat */
+(function(){let tick=false;document.addEventListener('scroll',e=>{const el=e.target;if(!el||el.id!=='list'||tab!=='chats')return;
+ const rows=window.__vRows||[];if(rows.length<=30||tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
+  const RH=67,WIN=26;let st=Math.floor(Math.max(0,el.scrollTop-220)/RH)-6;st=Math.max(0,Math.min(rows.length-WIN,st));
+  if(Math.abs(st-(window.__vStart||0))>=6){window.__vStart=st;const keep=el.scrollTop;lastListSig='';render(true);el.scrollTop=keep;}})},true)})();
 
 /* Optimization: lazy media, DOM/cache cleanup, 300MB memory budget guard */
 (function(){try{
