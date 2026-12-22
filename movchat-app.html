@@ -1366,6 +1366,8 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
         <button class="cbtn" id="micBtn" aria-label="Voice message"></button>
         <button id="send" aria-label="Send"></button>
       </div>
+      <input type="file" id="imgIn" accept="image/*" hidden>
+      <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
       <input type="file" id="fileIn" hidden>
     </div>
     <div id="threadEmpty">ជ្រើសការជជែកមួយ · Pick a chat to start</div>
@@ -2381,7 +2383,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-composer-onebar';
+const APP_VER='2026-12-23-composer-plusdirect';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3565,22 +3567,24 @@ $('cin').addEventListener('input',e=>{e.target.style.height='auto';e.target.styl
 function closePlusMenu(){$('plusMenu').classList.remove('on');$('attachBtn').classList.remove('on');$('attachBtn').setAttribute('aria-expanded','false')}
 $('attachBtn').onclick=e=>{e.stopPropagation();$('emojis').classList.remove('on');
  const on=$('plusMenu').classList.toggle('on');$('attachBtn').classList.toggle('on',on);$('attachBtn').setAttribute('aria-expanded',on?'true':'false')};
+/* Separate inputs: each tap goes straight there, no second iOS chooser.
+   Image = photo library (accept image, NO capture), Camera = capture
+   directly, File = file picker directly. */
 document.querySelectorAll('#plusMenu button').forEach(b=>b.onclick=()=>{
- const f=$('fileIn');closePlusMenu();
- if(b.dataset.plus==='image'){f.accept='image/*';f.removeAttribute('capture')}
- else if(b.dataset.plus==='camera'){f.accept='image/*';f.setAttribute('capture','environment')}
- else{f.removeAttribute('accept');f.removeAttribute('capture')}
+ closePlusMenu();
+ const f=b.dataset.plus==='image'?$('imgIn'):b.dataset.plus==='camera'?$('camIn'):$('fileIn');
  f.click()});
 document.addEventListener('click',e=>{if($('plusMenu').classList.contains('on')&&!e.target.closest('#plusMenu,#attachBtn'))closePlusMenu()});
 syncComposer();
-$('fileIn').addEventListener('change',async e=>{
+async function onPickFile(e){
  const f=e.target.files[0];e.target.value='';if(!f||!openId)return;
  if(f.size>25*1024*1024)return toast('ឯកសារធំពេក (អតិបរមា 25 MB)');
  const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'music':'file';
  const localUrl=(kind==='image'||kind==='video')?URL.createObjectURL(f):'';
  const data=await fileToB64(f);
  await sendMsg({kind,data,mime:f.type,name:f.name,size:f.size},localUrl);
-});
+}
+['imgIn','camIn','fileIn'].forEach(id=>$(id).addEventListener('change',onPickFile));
 let rec=null,chunks=[],recStart=0;
 $('micBtn').onclick=async()=>{
  if(!openId)return;
