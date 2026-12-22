@@ -42,5 +42,6 @@ ok('bell color changes with notifications', html.includes("bellN?'#e11d48'") && 
 ok('messenger-clean active row + filter pills + calls list', html.includes('activerow') && html.includes('data-cfilter') && html.includes('function callsHTML'));
 ok('tips removed verify/profile', !html.includes('១ ចុចទិញ') && !html.includes('ស៊ុម 1-3 Free 7 ថ្ងៃ ផុតកំណត់'));
 ok('flower logo/name kept', html.includes('MovChet') && html.includes('mxxiz1b4-488648'));
+ok('10 app themes exact names/colors instant vars', ['Classic Light','Soft Blue','Lavender Pastel','Midnight Dark','Fresh Mint','Warm Sunset','Ocean Cyan','Holographic Light','Cosmic Indigo','Champagne Gold','#F8F9FA','#12141C','#0F0C1B','#FAF6EE','--app-bg','themegrid10'].every(x=>html.includes(x)));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
