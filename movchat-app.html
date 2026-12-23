@@ -2201,8 +2201,8 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='image')return pre+'📷 '+T('រូបភាព','Photo');if(m.kind==='voice')return pre+'🎤 '+T('សំឡេង','Voice message');
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
- if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-movie-nav-fix';
+ if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
+const APP_VER='2026-12-23-live-video';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -2399,6 +2399,7 @@ function render(force){
   const mi=(t,icn,km,en)=>'<button class="row" data-menugo="'+t+'"><span class="setic">'+ic(icn,24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">'+T(km,en)+'</span></span>'+ic('back',20,'#6b7390')+'</button>';
   h='<div class="sect">'+T('ម៉ឺនុយ','Menu')+'</div>'
    +mi('calls','phone','ការហៅ','Calls')
+   +'<button class="row" id="menuLive"><span class="setic">'+ic('video',24,'#e11d48')+'</span><span class="rmeta"><span class="rname">'+T('ឡាយវីដេអូ','Live Video')+'</span><div class="rsub">'+T('បង្កើតបន្ទប់ អញ្ជើញមិត្តចូលនិយាយលេង','Create a room, invite friends to talk')+'</div></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="row" id="menuMovie"><span class="setic">'+ic('video',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">Movie</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +'<button class="row" id="menuGroup"><span class="setic">'+ic('plus',24,'#7c3aed')+'</span><span class="rmeta"><span class="rname">'+T('ក្រុមថ្មី','New group')+'</span></span>'+ic('back',20,'#6b7390')+'</button>'
    +mi('settings','gear','ការកំណត់','Settings')
@@ -2926,7 +2927,8 @@ function msgHTML(m){
  else if(m.kind==='video'&&m.url)body='<video src="'+esc(m.url)+'" controls playsinline></video>';
  else if((m.kind==='voice'||m.kind==='music')&&m.url)body=voiceHTML(m,tick0);
  else if(m.kind==='file'&&m.url)body='<a href="'+esc(m.url)+'" target="_blank" rel="noopener" style="color:inherit;font-weight:700">📎 '+esc(m.name||'File')+'</a>';
- else if(m.kind==='location'||m.kind==='liveloc'){body='<div>📍 '+T('ទីតាំង','Location')+'<br>'+Number(m.lat).toFixed(5)+', '+Number(m.lng).toFixed(5)+'</div>'}
+ else if(m.kind==='liveinvite'){body='<div style="min-width:210px"><div style="font-weight:900;font-size:16px">🔴 '+T('ឡាយវីដេអូ','Live Video')+'</div><div style="opacity:.85;margin:4px 0 10px">'+esc(m.text||'')+'</div><button type="button" data-livejoin="'+esc(m.roomId||'')+'" style="width:100%;border:0;border-radius:999px;padding:11px;background:linear-gradient(135deg,#e11d48,#7c3aed);color:#fff;font:inherit;font-weight:900;cursor:pointer">'+T('ចូលនិយាយលេង','Join and talk')+'</button></div>'}
+  else if(m.kind==='location'||m.kind==='liveloc'){body='<div>📍 '+T('ទីតាំង','Location')+'<br>'+Number(m.lat).toFixed(5)+', '+Number(m.lng).toFixed(5)+'</div>'}
  else body=esc(m.text||'');
  const who=openGroup&&!me?'<div class="mwho">'+esc((userById(m.from)||{}).name||'')+'</div>':'';
  const quote=m.replyTo?'<div class="mquote"><b>'+esc((userById(m.replyTo.from)||{}).name||'MovChat')+'</b>'+esc(m.replyTo.text||(m.replyTo.kind==='voice'?'🎤 សំឡេង':m.replyTo.kind==='image'?'🖼 រូបភាព':m.replyTo.name||'សារ'))+'</div>':'';
@@ -4719,5 +4721,111 @@ document.addEventListener('touchmove',function(e){var t0=e.touches&&e.touches[0]
 #ctxMenu .winX{position:absolute!important;top:8px!important;right:8px!important;float:none!important;z-index:10001!important;width:40px!important;height:40px!important;margin:0!important}
 nav button{font-size:11px!important;padding:6px 2px!important}
 </style>
+
+<style id="live-video-20261223">
+#liveVid[hidden]{display:none!important}
+#liveVid{position:fixed;inset:0;z-index:95;background:#0b0714;color:#fff;display:flex;flex-direction:column;padding-top:var(--sat,0px);padding-bottom:var(--sab,0px)}
+#liveVid .lvtop{display:flex;align-items:center;gap:10px;padding:12px 16px}
+#liveVid .lvdot{width:11px;height:11px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 5px rgba(244,63,94,.25);flex:none}
+#liveVid .lvtitle{font-weight:900;font-size:18px}
+#liveVid .lvsub{opacity:.75;font-size:13px}
+#lvGrid{flex:1;display:grid;gap:8px;padding:8px;overflow-y:auto;align-content:center}
+#lvGrid.n1{grid-template-columns:1fr}#lvGrid.n2{grid-template-columns:1fr 1fr}
+#lvGrid.n3,#lvGrid.n4{grid-template-columns:1fr 1fr}
+#lvGrid.n5,#lvGrid.n6{grid-template-columns:1fr 1fr 1fr}
+.lvtile{position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#2e1065,#17122b);aspect-ratio:3/4;min-height:140px}
+#lvGrid.n1 .lvtile{aspect-ratio:auto;height:100%}
+.lvtile video{width:100%;height:100%;object-fit:cover;display:block}
+.lvtile.me video{transform:scaleX(-1)}
+.lvtile .lvname{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvtile .lvava{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:900;color:#c4b5fd}
+#liveVid .lvbar{display:flex;justify-content:center;gap:14px;padding:14px 16px calc(14px + var(--sab,0px))}
+#liveVid .lvbtn{width:58px;height:58px;border-radius:50%;border:0;font-size:24px;cursor:pointer;background:rgba(255,255,255,.16);color:#fff}
+#liveVid .lvbtn.off{background:#f43f5e}
+#liveVid .lvbtn.leave{background:#e11d48;width:auto;border-radius:999px;padding:0 26px;font:inherit;font-weight:900;font-size:16px}
+#lvInvite[hidden]{display:none!important}
+#lvInvite{position:fixed;inset:0;z-index:96;background:rgba(10,6,24,.6);display:flex;align-items:flex-end;justify-content:center}
+#lvInvite .lvcard{background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#17122b;width:min(430px,100vw);max-height:72dvh;overflow-y:auto;border-radius:26px 26px 0 0;padding:18px 16px calc(18px + var(--sab,0px))}
+#lvInvite .lvfriend{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;font:inherit;padding:10px 6px;border-radius:16px;cursor:pointer;text-align:left}
+#lvInvite .lvfriend:active{background:#f1eafd}
+#lvInvite .lvinv{margin-left:auto;background:linear-gradient(135deg,#e11d48,#7c3aed);color:#fff;border-radius:999px;padding:7px 16px;font-weight:900;font-size:14px}
+</style>
+<div id="liveVid" hidden>
+ <div class="lvtop"><span class="lvdot"></span><div><div class="lvtitle" id="lvTitle">ឡាយវីដេអូ</div><div class="lvsub" id="lvSub"></div></div></div>
+ <div id="lvGrid" class="n1"></div>
+ <div class="lvbar">
+  <button class="lvbtn" id="lvMic" type="button" aria-label="Microphone">🎤</button>
+  <button class="lvbtn" id="lvCam" type="button" aria-label="Camera">🎥</button>
+  <button class="lvbtn" id="lvInviteBtn" type="button" aria-label="Invite">➕</button>
+  <button class="lvbtn leave" id="lvLeave" type="button">ចាកចេញ</button>
+ </div>
+</div>
+<div id="lvInvite" hidden><div class="lvcard"><h2 id="lvInviteTitle" style="margin:0 0 6px">អញ្ជើញមិត្ត</h2><div id="lvFriendList"></div><button class="bigbtn" id="lvInviteClose" type="button" style="width:100%;margin-top:10px">បិទ</button></div></div>
+<script>
+/* Live Video room (Oun 2026-12-23): video-call-like room, invite friends,
+   join and talk face to face. Media phone -> LiveKit SFU special server
+   -> everyone; token from our server only. Mic/camera only while in room,
+   tracks truly stop on leave. Isolated: never touches 1-1 call/chat. */
+let liveVid={room:null,lk:null,roomId:'',host:false,mic:true,cam:true,starting:false};
+function lvLoadSdk(){if(window.LivekitClient)return Promise.resolve(true);return new Promise(res=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>res(!!window.LivekitClient);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.LivekitClient),9000)})}
+function lvTile(id,name,me){let t=document.querySelector('.lvtile[data-lv="'+CSS.escape(id)+'"]');if(t)return t;t=document.createElement('div');t.className='lvtile'+(me?' me':'');t.dataset.lv=id;t.innerHTML='<div class="lvava">'+esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')+'</div><span class="lvname">'+esc(name||'')+(me?' · '+T('អ្នក','You'):'')+'</span>';$('lvGrid').appendChild(t);lvGridClass();return t}
+function lvGridClass(){const n=Math.max(1,Math.min(6,$('lvGrid').children.length));$('lvGrid').className='n'+n;$('lvSub').textContent=T('នៅក្នុងបន្ទប់ ','In room ')+$('lvGrid').children.length+T(' នាក់',' people')}
+function lvAttach(participant,track){const t=lvTile(participant.identity,participant.name||participant.identity,participant===liveVid.lk.localParticipant);if(track.kind==='video'){const el=track.attach();el.playsInline=true;el.muted=participant===liveVid.lk.localParticipant;const old=t.querySelector('video');if(old)old.remove();t.insertBefore(el,t.firstChild);const av=t.querySelector('.lvava');if(av)av.style.display='none'}else{const el=track.attach();el.style.display='none';el.dataset.lvAudio=participant.identity;document.body.appendChild(el);el.play&&el.play().catch(()=>{})}}
+function lvDetach(participant,track){try{track.detach().forEach(el=>el.remove())}catch(e){}if(track.kind==='video'){const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');const av=t&&t.querySelector('.lvava');if(av)av.style.display='flex'}}
+async function lvConnect(r,host){
+ if(liveVid.starting)return;liveVid.starting=true;
+ try{
+  if(!r||!r.ok){toast((r&&r.error)||T('ចូលឡាយមិនបានទេ','Could not join live'));return}
+  if(!await lvLoadSdk()){toast(T('ទាញប្រព័ន្ធឡាយមិនបានទេ សូមសាកម្ដងទៀត','Could not load live system, try again'));return}
+  const LK=window.LivekitClient;
+  const room=new LK.Room({adaptiveStream:true,dynacast:true,audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:true,videoEncoding:{maxBitrate:900000,maxFramerate:30}}});
+  liveVid.lk=room;liveVid.roomId=r.room.id;liveVid.host=!!host;liveVid.mic=true;liveVid.cam=true;
+  $('lvTitle').textContent=T('ឡាយវីដេអូ','Live Video');$('lvLeave').textContent=host?T('បិទឡាយ','End live'):T('ចាកចេញ','Leave');
+  $('lvMic').classList.remove('off');$('lvCam').classList.remove('off');
+  $('lvGrid').innerHTML='';$('liveVid').hidden=false;document.body.classList.add('live-open');
+  room.on(LK.RoomEvent.TrackSubscribed,(track,pub,participant)=>lvAttach(participant,track));
+  room.on(LK.RoomEvent.TrackUnsubscribed,(track,pub,participant)=>lvDetach(participant,track));
+  room.on(LK.RoomEvent.ParticipantConnected,p=>{lvTile(p.identity,p.name||p.identity,false);toast((p.name||'')+' '+T('ចូលបន្ទប់ហើយ','joined the room'))});
+  room.on(LK.RoomEvent.ParticipantDisconnected,p=>{const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(p.identity)+'"]');if(t)t.remove();document.querySelectorAll('audio[data-lv-audio="'+CSS.escape(p.identity)+'"]').forEach(el=>el.remove());lvGridClass()});
+  room.on(LK.RoomEvent.LocalTrackPublished,pub=>{if(pub.track)lvAttach(room.localParticipant,pub.track)});
+  room.on(LK.RoomEvent.LocalTrackUnpublished,pub=>{if(pub.track)lvDetach(room.localParticipant,pub.track)});
+  room.on(LK.RoomEvent.Disconnected,()=>{if(liveVid.lk===room)lvClose(false)});
+  await room.connect(r.url,r.token);
+  lvTile(room.localParticipant.identity,S.me.name,true);
+  room.remoteParticipants.forEach(p=>{lvTile(p.identity,p.name||p.identity,false);p.trackPublications.forEach(pub=>{if(pub.track&&pub.isSubscribed)lvAttach(p,pub.track)})});
+  try{await room.localParticipant.setMicrophoneEnabled(true)}catch(e){liveVid.mic=false;$('lvMic').classList.add('off');toast(T('បើកមីក្រូមិនបានទេ សូមអនុញ្ញាតមីក្រូ','Microphone blocked, please allow it'))}
+  try{await room.localParticipant.setCameraEnabled(true)}catch(e){liveVid.cam=false;$('lvCam').classList.add('off');toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'))}
+  lvGridClass();
+ }catch(e){toast(T('ចូលឡាយមិនបានទេ៖ ','Could not join live: ')+(e&&e.message||e));lvClose(false)}
+ finally{liveVid.starting=false}
+}
+async function lvStart(){if(!auth||!S)return;if(liveVid.lk){$('liveVid').hidden=false;return}toast(T('កំពុងបង្កើតបន្ទប់ឡាយ…','Creating live room…'));const r=await api('/api/movchat/live-video/create',{id:auth.id,token:auth.token});await lvConnect(r,true);if(liveVid.lk)lvOpenInvite()}
+async function lvJoin(roomId){if(!auth||!roomId)return;if(liveVid.lk&&liveVid.roomId===roomId){$('liveVid').hidden=false;return}if(liveVid.lk)await lvClose(true);toast(T('កំពុងចូលបន្ទប់ឡាយ…','Joining live room…'));const r=await api('/api/movchat/live-video/join',{id:auth.id,token:auth.token,roomId});await lvConnect(r,r&&r.room&&r.room.hostId===S.me.id)}
+async function lvClose(notifyServer){
+ const room=liveVid.lk,roomId=liveVid.roomId,host=liveVid.host;
+ liveVid.lk=null;liveVid.roomId='';liveVid.host=false;
+ $('liveVid').hidden=true;$('lvInvite').hidden=true;document.body.classList.remove('live-open');
+ $('lvGrid').innerHTML='';document.querySelectorAll('audio[data-lv-audio]').forEach(el=>el.remove());
+ if(room){try{await room.localParticipant.setCameraEnabled(false)}catch(e){}try{await room.localParticipant.setMicrophoneEnabled(false)}catch(e){}try{room.disconnect()}catch(e){}}
+ if(notifyServer&&host&&roomId&&auth)api('/api/movchat/live-video/end',{id:auth.id,token:auth.token,roomId}).catch(()=>{});
+}
+function lvOpenInvite(){
+ const ids=(S&&S.friends)||[];
+ $('lvInviteTitle').textContent=T('អញ្ជើញមិត្តចូលឡាយ','Invite friends to live');
+ $('lvFriendList').innerHTML=ids.length?ids.map(id=>{const u=userById(id);if(!u)return '';return '<button type="button" class="lvfriend" data-lvinvite="'+esc(id)+'"><span class="avwrap">'+avatarHTML(u,46)+'</span><span class="rmeta"><span class="rname">'+esc(u.name)+'</span><div class="rsub">'+(u.online?T('កំពុងអនឡាញ','Online'):T('មិនអនឡាញ','Offline'))+'</div></span><span class="lvinv">'+T('អញ្ជើញ','Invite')+'</span></button>'}).join(''):'<div class="empty">'+T('មិនទាន់មានមិត្តទេ','No friends yet')+'</div>';
+ $('lvInvite').hidden=false;
+}
+document.addEventListener('click',async e=>{
+ if(e.target.closest('#menuLive')){lvStart();return}
+ const j=e.target.closest('[data-livejoin]');if(j){lvJoin(j.dataset.livejoin);return}
+ const inv=e.target.closest('[data-lvinvite]');
+ if(inv){inv.disabled=true;const r=await api('/api/movchat/live-video/invite',{id:auth.id,token:auth.token,roomId:liveVid.roomId,to:inv.dataset.lvinvite});toast(r&&r.ok?T('អញ្ជើញហើយ ✓ គេនឹងឃើញក្នុងឆាត','Invited ✓ they will see it in chat'):((r&&r.error)||T('អញ្ជើញមិនបានទេ','Invite failed')));inv.disabled=false;return}
+ if(e.target.closest('#lvInviteBtn')){lvOpenInvite();return}
+ if(e.target.closest('#lvInviteClose')||e.target.id==='lvInvite'){$('lvInvite').hidden=true;return}
+ if(e.target.closest('#lvLeave')){lvClose(true);return}
+ if(e.target.closest('#lvMic')&&liveVid.lk){liveVid.mic=!liveVid.mic;try{await liveVid.lk.localParticipant.setMicrophoneEnabled(liveVid.mic)}catch(err){liveVid.mic=!liveVid.mic} $('lvMic').classList.toggle('off',!liveVid.mic);return}
+ if(e.target.closest('#lvCam')&&liveVid.lk){liveVid.cam=!liveVid.cam;try{await liveVid.lk.localParticipant.setCameraEnabled(liveVid.cam)}catch(err){liveVid.cam=!liveVid.cam} $('lvCam').classList.toggle('off',!liveVid.cam);return}
+});
+</script>
 </body>
 </html>
