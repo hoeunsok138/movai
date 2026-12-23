@@ -88,9 +88,9 @@ self.addEventListener('push', (e) => {
   const sep = baseUrl.includes('?') ? '&' : '?';
   const opts = {
     body: d.body || '',
-    icon: ((isCall||isLive) && d.icon) ? d.icon : 'https://movai-78r6.onrender.com/movchat-icon-512.png',
+    icon: ((isCall||isLive) && d.icon) ? d.icon : 'https://movai-78r6.onrender.com/movchat-logo.svg',
     image: ((isCall||isLive) && d.icon) ? d.icon : undefined,
-    badge: 'https://movai-78r6.onrender.com/movchat-icon-512.png',
+    badge: 'https://movai-78r6.onrender.com/movchat-logo.svg',
     tag: d.tag || 'movchat',
     renotify: true,
     silent: false,
