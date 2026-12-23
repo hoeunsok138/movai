@@ -924,7 +924,6 @@ nav button.on{background:var(--app-accent-soft)!important;color:var(--app-accent
 .profile-banner{background:var(--milk-fill)!important}
 .verifycard.checkout{background:var(--milk-fill)!important}
 
-
 header .logo,header .appname,header .hbtn,.search,nav,.composer,.thead .back,.thead .rmeta,.thead .callbtn,
 #mvNav,#mvCmt,#replyBar,#pinBar,#selBar,#pushFixBar,#toast,#bellPill,#vfBellPill,#emojis,
 .sheetcard,.ctxcard,#callUI.banner,.callbar .cact,#callMini,.lbtop,#vStop,.permcard{
@@ -1248,7 +1247,7 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
 .mc-route-pill{background:rgba(255,255,255,.96);border-radius:999px;padding:8px 16px;font-weight:800;color:#7c3aed;box-shadow:0 8px 22px rgba(30,10,70,.3);white-space:nowrap;font-size:15px;text-align:center}
 .leaflet-container{font:inherit;background:#17102e}
 #liveMap .leaflet-control-attribution{font-size:8px;opacity:.55}
-/* map much smaller */
+
 #lmTop{padding:5px 8px;border-radius:16px;left:8px;right:8px}
 #lmTop .lm-circ{width:30px;height:30px;font-size:16px}#lmTop img{width:26px!important;height:26px!important}
 #lmTop b{font-size:15px!important}#liveMapTitle{font-size:11px}
@@ -2225,7 +2224,7 @@ let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat-auth')||'null')
 if(!auth||!auth.id||!auth.token)auth=authFromCookie();
 if(!auth||!auth.id||!auth.token)auth=null;
 let S=null,tab='chats',openId=null,openGroup=false,gender='',signup=false,pollT=null,lastMsgCount=0;
-let pending=[]; 
+let pending=[];
 let addHandled=false;
 const deviceId=(()=>{let d=null;try{d=localStorage.getItem('movchat-device-id')}catch(e){} if(!d){const m=document.cookie.match(/(?:^|;\s*)movchat-device-id=([^;]+)/);if(m)d=decodeURIComponent(m[1])} if(!d)d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); try{localStorage.setItem('movchat-device-id',d);document.cookie='movchat-device-id='+encodeURIComponent(d)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){} return d})();
 async function api(path,body){
@@ -2303,12 +2302,12 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-map-zoom17-dbltap-km';
+const APP_VER='2026-12-23-map-osm16';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
- if(typeof call!=='undefined'&&call)return; /* never reload mid-call */
- if(window._authBusy||(window._authDirty&&window._authDirty()))return; 
+ if(typeof call!=='undefined'&&call)return;
+ if(window._authBusy||(window._authDirty&&window._authDirty()))return;
  updBusy=true;
  try{
   const r=await fetch('/movchat-version.txt?upd='+Date.now(),{cache:'no-store'});
@@ -2405,7 +2404,7 @@ async function loadState(){
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
   if(r&&r.ok){const _sig=JSON.stringify([r.messages&&r.messages.length,r.messages&&r.messages[r.messages.length-1]&&r.messages[r.messages.length-1].id,r.requestsIn&&r.requestsIn.length,r.friends&&r.friends.length]);_stateSame=(_sig===_stateSig)?_stateSame+1:0;_stateSig=_sig;S=r;if(S.me&&APP_THEMES.some(x=>x.id===S.me.themeColor))applyTheme(S.me.themeColor);applyAppear(S.me);bellWatch();render();if(openId)renderThread(false);handleAddParam();adminReturnMaybe()}
   else if(r&&r.authInvalid){ const cands=authCandidates().filter(c=>c.token!==auth.token);let recovered=false;for(const c of cands){try{const rr=await api('/api/movchat/state?id='+encodeURIComponent(c.id)+'&token='+encodeURIComponent(c.token));if(rr&&rr.ok){saveAuth(c);S=rr;render();if(openId)renderThread(false);recovered=true;break}}catch(e){}} if(!recovered){window._authRetry=(window._authRetry||0)+1;setTimeout(()=>{if(auth)loadState()},Math.min(30000,2000*window._authRetry));if(!S)toast('កំពុងភ្ជាប់គណនីឡើងវិញ…')}}
- }catch(e){/* offline: keep last state */}finally{_stateBusy=false}
+ }catch(e){}finally{_stateBusy=false}
 }
 async function handleAddParam(){
  if(addHandled||!S)return;const code=new URLSearchParams(location.search).get('add');
@@ -2617,7 +2616,7 @@ function render(force){
    +'<div style="font-size:18px;font-weight:900;color:#7c3aed">Yem Sokhoeun · បងមូវ</div>'
    +'<div style="color:var(--mut);margin-top:4px">ថ្ងៃទី 21 ខែធ្នូ ឆ្នាំ 2026 · 21 December 2026</div></div>'
  }
- if(tab==='settings'&&!force&&$('profileForm'))return; 
+ if(tab==='settings'&&!force&&$('profileForm'))return;
  const sig=tab+'|'+h;if(!force&&tab!=='settings'&&sig===lastListSig)return;lastListSig=sig;
  const listEl=$('list'),keepScroll=listEl.scrollTop;listEl.innerHTML=h;if(keepScroll)listEl.scrollTop=keepScroll;hydrateFrames();
  if(tab==='settings'&&openSetId&&$(openSetId)){$(openSetId).classList.add('open');const rb=document.querySelector('[data-setgo="'+openSetId+'"]');if(rb)rb.classList.add('open')}
@@ -2835,7 +2834,7 @@ function showMyQR(){
 let vipSess=null;try{vipSess=JSON.parse(localStorage.getItem('movchat-vip-session')||'null')}catch(e){}
 function vipSave(){try{if(vipSess)localStorage.setItem('movchat-vip-session',JSON.stringify(vipSess));else localStorage.removeItem('movchat-vip-session')}catch(e){}}
 function vipCardHTML(){
- 
+
  const opts='<span class="vopts"><button class="vopt" type="button" data-coffee-amount="0.50"><span class="vamt">$0.50</span><span class="vlab">កាហ្វេមួយកែវ</span></button><button class="vopt second" type="button" data-coffee-amount="1.25"><span class="vamt">$1.25</span><span class="vlab">កាហ្វេពិសេស</span></button></span>';
  const sub=(vipSess&&vipSess.session_id&&vipSess.status==='Pending')?'⏳ $'+Number(vipSess.amount||0).toFixed(2)+' · កំពុងរង់ចាំ':'សូមអរគុណទុកមុន';
  return '<div class="vipcard" id="vipCard"><div class="vrow"><span class="vicon">'+ic('coffee',24,'#b45309')+'</span><span><div class="vtitle">ថ្លៃកាហ្វេ</div><div class="vsub">'+sub+'</div></span>'+opts+'</div></div>';
@@ -2890,7 +2889,7 @@ function vipAttach(){
 }
 
 let verifyPend=false;
-let verifyCheckoutOpen=false; 
+let verifyCheckoutOpen=false;
 function verifyCardHTML(){
  const me=S.me;const active=!!me.verified;
  const until=Number(me.verifiedUntil||0);
@@ -3535,12 +3534,12 @@ function paintLiveMap(){
    mapLineGroup=L.layerGroup().addTo(mapObj);
    if(!mapLine)mapLine=L.polyline(linePts,{color:'#a21caf',weight:6,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else{mapLine.addTo(mapObj);mapLine.setLatLngs(linePts)}
    if(mapRouteInfo){const mid=linePts[Math.floor(linePts.length/2)];const pill=L.divIcon({className:'',html:'<div class="mc-route-pill">🚶 '+etaTxt(mapRouteInfo.dur).replace('~','')+' • '+distTxt(mapRouteInfo.dist)+'</div>',iconSize:[150,36],iconAnchor:[75,18]});L.marker(mid,{icon:pill,interactive:false}).addTo(mapLineGroup)}
-   if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[56,56],maxZoom:17})}
+   if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[56,56],maxZoom:16})}
   }else{
    if(mapLineCase){mapObj.removeLayer(mapLineCase);mapLineCase=null}
    if(mapLine){mapObj.removeLayer(mapLine);mapLine=null}
    if(mapLineGroup){mapObj.removeLayer(mapLineGroup);mapLineGroup=null}
-   if(!mapFit){mapFit=true;mapObj.fitBounds(pts,{padding:[56,56],maxZoom:17})}
+   if(!mapFit){mapFit=true;mapObj.fitBounds(pts,{padding:[56,56],maxZoom:16})}
   }
  }else mapObj.setView([plat,plng],Math.min(17,Math.max(mapObj.getZoom(),15)));
 }
@@ -3550,7 +3549,7 @@ function startMapWatch(){if(mapWatch!==null||!navigator.geolocation)return;
  {enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
 
 function paintMap(){if(mapMsgId)paintLiveMap();else paintOwnMap()}
-function ensureSatMap(lat,lng){if(!window.L)return false;if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false,doubleClickZoom:false,maxZoom:17}).setView([lat,lng],15);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,maxNativeZoom:17,attribution:'© OSM'}).addTo(mapObj);const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,attribution:'Esri'}).addTo(mapObj);sat.on('tileerror',e=>{try{const c=e.coords,t=e.tile;if(t&&c&&!t.dataset.osmFbk){t.dataset.osmFbk='1';t.src='https://tile.openstreetmap.org/'+c.z+'/'+c.x+'/'+c.y+'.png'}}catch(_){}});L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,opacity:.9}).addTo(mapObj);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17}).addTo(mapObj)}if(mapObj.getZoom()>17)mapObj.setZoom(17);setTimeout(()=>mapObj&&mapObj.invalidateSize(),60);return true}
+function ensureSatMap(lat,lng){if(!window.L)return false;if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false,doubleClickZoom:false,maxZoom:16}).setView([lat,lng],15);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:16,maxNativeZoom:16,attribution:'© OSM'}).addTo(mapObj);const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,opacity:0,attribution:'Esri'}).addTo(mapObj);let satOk=0;sat.on('tileload',()=>{satOk++;if(satOk>=2)sat.setOpacity(1)});sat.on('tileerror',e=>{if(e.tile)e.tile.style.display='none'});L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,opacity:.9}).addTo(mapObj);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16}).addTo(mapObj)}if(mapObj.getZoom()>16)mapObj.setZoom(16);setTimeout(()=>mapObj&&mapObj.invalidateSize(),60);return true}
 function paintOwnMap(){const c=mapOwn,me=(S&&S.me)||{name:T('អ្នក','You')};
  const peer=mapPeerId?userById(mapPeerId):null;
  const hasPeer=peer&&peer.lat!=null&&peer.lng!=null&&isFinite(Number(peer.lat))&&isFinite(Number(peer.lng));
@@ -3585,11 +3584,11 @@ function paintOwnMap(){const c=mapOwn,me=(S&&S.me)||{name:T('អ្នក','You'
   mapLineGroup=L.layerGroup().addTo(mapObj);
    if(!mapLine)mapLine=L.polyline(linePts,{color:'#a21caf',weight:6,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else{mapLine.addTo(mapObj);mapLine.setLatLngs(linePts)}
   if(mapRouteInfo){const mid=linePts[Math.floor(linePts.length/2)];const pill=L.divIcon({className:'',html:'<div class="mc-route-pill">🚶 '+etaTxt(mapRouteInfo.dur).replace('~','')+' • '+distTxt(mapRouteInfo.dist)+'</div>',iconSize:[150,36],iconAnchor:[75,18]});L.marker(mid,{icon:pill,interactive:false}).addTo(mapLineGroup)}
-  if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[46,46],maxZoom:17})}
+  if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[46,46],maxZoom:16})}
  }else{
   if(mapLineCase){mapObj.removeLayer(mapLineCase);mapLineCase=null}
   if(mapLineGroup){mapObj.removeLayer(mapLineGroup);mapLineGroup=null}
-  if(!mapFit){mapFit=true;if(peerShown&&mapOwn)mapObj.fitBounds([[c.lat,c.lng],[plat,plng]],{padding:[46,46],maxZoom:17});else if(c)mapObj.setView([c.lat,c.lng],15);else if(peerShown)mapObj.setView([plat,plng],15)}
+  if(!mapFit){mapFit=true;if(peerShown&&mapOwn)mapObj.fitBounds([[c.lat,c.lng],[plat,plng]],{padding:[46,46],maxZoom:16});else if(c)mapObj.setView([c.lat,c.lng],15);else if(peerShown)mapObj.setView([plat,plng],15)}
  }}
 function openOwnMap(){mapMsgId=null;mapPeerId=(!openGroup&&openId&&S&&S.me&&openId!==S.me.id)?openId:null;mapConnected=false;mapFit=false;mapPermShown=false;mapRoute=null;mapRouteInfo=null;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;mapRouteSeq++;
  if(profLocPos&&Date.now()-(profLocPos.at||0)<300000){mapOwn={lat:profLocPos.lat,lng:profLocPos.lng};mapOwnDefault=false}
@@ -3659,7 +3658,6 @@ $('micBtn').onclick=async()=>{
   rec.start();$('micBtn').classList.add('rec');syncComposer();toast('កំពុងថតសំឡេង... ចុច Mic ម្ដងទៀតដើម្បីផ្ញើ');
  }catch(e){$('micBtn').classList.remove('rec');syncComposer();toast('បើក Mic មិនបានទេ សូមអនុញ្ញាត Microphone')}
 };
-
 
 let vf=null; try{vf=JSON.parse(localStorage.getItem('movchat-verify')||'null')}catch(e){}
 let vfCode='',vfPollT=null,vfWs=null,vfBusy=false,vfCountT=null,vfAutoAt=0,vfCodeExpiresAt=0,vfServerOffset=0,vfState='Pending',vfPillT=null;
@@ -3763,7 +3761,7 @@ async function vfPoll(){
    toast('គណនីផ្ទៀងផ្ទាត់ហើយ ✓ សូម Sign In');
   }
   vfTick();
- }catch(e){/* offline: poll again */}
+ }catch(e){}
 }
 $('vfBell').onclick=()=>{
  if(vfCode){vfPillShow()}
@@ -3825,7 +3823,7 @@ async function vfDoVerify(){
 }
 
 let call=null,callSeq=0,callPollT=null,callPollBusy=false,handledInvites=new Set();
-const CALL_RING_MS=95000; 
+const CALL_RING_MS=95000;
 function ringLeft(){return call&&call.ringEndsAt?Math.max(0,Math.ceil((call.ringEndsAt-Date.now())/1000)):95}
 let ICECFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],iceCandidatePoolSize:4,bundlePolicy:'max-bundle'};
 async function fetchCallConfig(){
@@ -4378,7 +4376,6 @@ $('callMiniAccept').onclick=()=>acceptCall(false);
 $('callMiniEnd').onclick=()=>{if(call&&!call.outgoing&&call.state==='ringing'){handledInvites.add(call.id);endCall(true,'reject')}};
 document.addEventListener('keydown',e=>{if(/Volume|Mute/i.test(e.key||'')&&call&&!call.outgoing&&call.state==='ringing')ringSilence()});
 
-
 const pushSupported=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
 const isAndroid=/Android/i.test(navigator.userAgent);
 function androidAskNotify(){
@@ -4431,7 +4428,7 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
   let n=0;const t=setInterval(()=>{n++;callPoll();
    if(!pushCallAction||n>10)clearInterval(t)},700)}
  if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER).catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>{const u=new URL(location.href);if(u.searchParams.get('v')!==APP_VER){u.searchParams.set('v',APP_VER);location.replace(u.pathname+u.search)}});navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER,{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
  navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
  if(d.type==='movchat-push-resubscribe')pushEnable(false);
@@ -4503,9 +4500,9 @@ async function permAskMedia(){
  return {mic,cam};
 }
 document.querySelectorAll('[data-permic]').forEach(el=>{el.innerHTML=ic(el.dataset.permic,22,'#7c3aed')});
-$('permLater').onclick=()=>{permSave({laterAt:Date.now(),micCamLocked:true,askedAt:Date.now()});$('permGate').classList.remove('on')}; 
+$('permLater').onclick=()=>{permSave({laterAt:Date.now(),micCamLocked:true,askedAt:Date.now()});$('permGate').classList.remove('on')};
 $('permAllow').onclick=async()=>{
- const _pp=androidAskNotify(); 
+ const _pp=androidAskNotify();
  const btn=$('permAllow');if(btn.disabled)return;btn.disabled=true;btn.textContent='កំពុងសុំអនុញ្ញាត…';
  permSave({askedAt:Date.now(),micCamLocked:true}); /* one tap, locked at once */
  try{
@@ -4536,7 +4533,7 @@ async function pushFixMaybe(){
   pushFixShown=true;const bar=$('pushFixBar');bar.style.display='flex';document.body.classList.add('pushbar-on');
   $('pushFixX').onclick=()=>{try{sessionStorage.setItem('movchat-pushfix-x','1')}catch(e){}bar.style.display='none';document.body.classList.remove('pushbar-on')};
   $('pushFixBtn').onclick=async()=>{
-   const pp=androidAskNotify(); 
+   const pp=androidAskNotify();
    if(!pushSupported()){toast(/iphone|ipad/i.test(navigator.userAgent)?'iPhone៖ លុប Icon ចាស់ រួចបើក Link ក្នុង Safari → Share → Add to Home Screen → បើក Icon ថ្មី 📱':isAndroid?'Android៖ បើក MovChat ក្នុង Chrome → ⋮ → Add to Home screen → បើក Icon នោះ រួចចុច «បើកដំណឹង» 🔔':'Browser នេះមិនគាំទ្រដំណឹងទេ');return}
    const ok=await pushEnable(true,pp);
    if(ok){bar.style.display='none';document.body.classList.remove('pushbar-on');pushTest()}
@@ -4793,7 +4790,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('mvCmtSend').onclick=mvSendComment;
  $('mvCmtIn').addEventListener('keydown',e=>{if(e.key==='Enter')mvSendComment()});
 });
-
 
 (function(){let tick=false;document.addEventListener('scroll',e=>{const el=e.target;if(!el||el.id!=='list'||tab!=='chats')return;
  const rows=window.__vRows||[];if(rows.length<=30||tick)return;tick=true;requestAnimationFrame(()=>{tick=false;

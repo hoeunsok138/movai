@@ -5,6 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
+const APP_VER = '2026-12-23-map-osm16';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -22,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-23-map-iploc')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-23-map-iploc'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-23-map-osm16')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-23-map-osm16'}); } catch (err) {}
     }
   }
 })()); });
@@ -54,7 +55,15 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   const p = url.pathname;
   if (p === '/movchat-version.txt') return; /* tiny, always fresh */
-  if (p === APP_PAGE) { e.respondWith(cacheFirst(req, APP_PAGE)); return; }
+  if (p === APP_PAGE) {
+    if (url.searchParams.get('v') !== APP_VER) {
+      e.respondWith((async () => {
+        try { const res = await fetch(req, {cache:'no-store'}); if (res && res.ok) { const c = await caches.open(STATIC_CACHE); try { await c.put(APP_PAGE, res.clone()); } catch(err){} } return res; }
+        catch(err) { const c = await caches.open(STATIC_CACHE); const hit = await c.match(APP_PAGE); if (hit) return hit; throw err; }
+      })());
+    } else e.respondWith(cacheFirst(req, APP_PAGE));
+    return;
+  }
   if (isStaticAsset(p)) { e.respondWith(cacheFirst(req, p)); return; }
   /* Everything else (MovAi pages, API, media) goes to network as before. */
 });
