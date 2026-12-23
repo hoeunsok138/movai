@@ -1184,15 +1184,15 @@ html[data-smooth-on="1"] .thead .callbtn,body .thead .callbtn{flex:0 0 46px!impo
       <div id="emojis"></div>
       <div class="composer" id="composer">
         <label class="cbtn" id="attachBtn" for="imgIn" aria-label="Add photo, camera or file"></label>
-        <button class="cbtn" id="locBtn" aria-label="Live location"></button>
+        <button class="cbtn" id="locBtn" aria-label="Live location" style="display:none!important" hidden></button>
         <button class="cbtn" id="emoBtn" aria-label="Emoji"></button>
         <textarea id="cin" rows="1" placeholder="Message..."></textarea>
         <button class="cbtn" id="micBtn" aria-label="Voice message"></button>
         <button id="send" aria-label="Send"></button>
       </div>
-      <input type="file" id="imgIn" accept="image/*" hidden>
+      <input type="file" id="imgIn" accept="image/*" multiple hidden>
       <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
-      <input type="file" id="fileIn" hidden>
+      <input type="file" id="fileIn" multiple hidden>
       <style>#camSheet[hidden]{display:none!important}</style><div id="camSheet" hidden style="position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column">
         <video id="camVid" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover"></video>
         <div style="display:flex;justify-content:space-around;align-items:center;padding:calc(14px + var(--sab)) 20px 18px;background:rgba(0,0,0,.85)">
@@ -2194,7 +2194,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-loc-fix2';
+const APP_VER='2026-12-23-fast-image';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -3134,6 +3134,7 @@ async function sendMsg(payload,localUrl){
    kind:payload.kind||'text',text:payload.text||'',url:localUrl||payload.url||'',replyTo:payload.replyTo&&replyToMsg?{id:replyToMsg.id,from:replyToMsg.from,kind:replyToMsg.kind,text:msgPreview(replyToMsg)}:null,
    name:payload.name||'',dur:payload.dur||0,_pending:true,_payload:payload,_localUrl:localUrl||''};
  pending.push(tmp);renderThread._sig='';renderThread(true);render();
+ if(payload._dataPromise){try{Object.assign(payload,await payload._dataPromise)}catch(e){}delete payload._dataPromise}
  const body=Object.assign({id:auth.id,token:auth.token},openGroup?{groupId:openId}:{to:openId},payload);
  let r=null;try{r=await api('/api/movchat/message',body)}catch(e){}
  if(r&&r.ok){pending=pending.filter(x=>x.id!==tmp.id);await loadState();renderThread(true)}
@@ -3428,13 +3429,24 @@ document.addEventListener('click',e=>{
  const stop=e.target.closest('[data-livestop]');if(stop){e.stopPropagation();liveMsgId=stop.dataset.livestop;stopLiveLoc();return}
  const card=e.target.closest('[data-liveloc]');if(card)openLiveMap(card.dataset.liveloc)});
 syncComposer();
+async function compressImage(f){
+ if(!f.type.startsWith('image/')||/gif|svg/.test(f.type))return f;
+ try{const bmp=await createImageBitmap(f);const scale=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+  if(scale>=1&&/jpe?g/.test(f.type)&&f.size<350*1024)return f;
+  const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bmp.width*scale));cv.height=Math.max(1,Math.round(bmp.height*scale));
+  cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);if(bmp.close)bmp.close();
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.8));
+  return blob&&blob.size<f.size?blob:f}catch(e){return f}}
 async function onPickFile(e){
- const f=e.target.files[0];e.target.value='';if(!f||!openId)return;
- if(f.size>25*1024*1024)return toast('ឯកសារធំពេក (អតិបរមា 25 MB)');
- const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'music':'file';
- const localUrl=(kind==='image'||kind==='video')?URL.createObjectURL(f):'';
- const data=await fileToB64(f);
- await sendMsg({kind,data,mime:f.type,name:f.name,size:f.size},localUrl);
+ const files=[...(e.target.files||[])];e.target.value='';if(!files.length||!openId)return;
+ await Promise.all(files.map(async f=>{
+  if(f.size>25*1024*1024)return toast('ឯកសារធំពេក (អតិបរមា 25 MB)');
+  const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'music':'file';
+  const localUrl=(kind==='image'||kind==='video')?URL.createObjectURL(f):'';
+  const prep=(async()=>{const file=kind==='image'?await compressImage(f):f;
+   return{data:await fileToB64(file),mime:file.type||f.type,name:file===f?f.name:f.name.replace(/\.[^.]+$/,'')+'.jpg',size:file.size}})();
+  await sendMsg({kind,_dataPromise:prep,mime:f.type,name:f.name,size:f.size},localUrl);
+ }));
 }
 ['imgIn','camIn','fileIn'].forEach(id=>$(id).addEventListener('change',onPickFile));
 let rec=null,chunks=[],recStart=0;
@@ -4769,7 +4781,7 @@ function tick(){let f='';
  try{if(typeof call!=='undefined'&&call&&(call.state==='connected'||call.state==='connecting'))f=call.kind==='video'?'video':'voice';
  else if(typeof openId!=='undefined'&&openId)f='chat'}catch(e){}
  if(f!==cur){cur=f;document.body.dataset.focus=f;window.__focusMode=f;
-  if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio').forEach(a=>{if(!a.closest('#callUI'))try{a.pause()}catch(e){}})}
+  if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio,video').forEach(a=>{if(!a.closest('#callUI'))try{a.pause()}catch(e){}})}
   if(typeof scheduleState==='function')scheduleState()}}
 setInterval(tick,1000);tick()})();
 </script>
