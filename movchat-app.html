@@ -2194,7 +2194,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-profile-loc-auto';
+const APP_VER='2026-12-23-loc-fix2';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -3337,31 +3337,32 @@ async function startShare(pos){const lat=pos.coords.latitude,lng=pos.coords.long
  const r=await sendMsg({kind:'liveloc',lat,lng,liveUntil:Date.now()+3600000});
  if(r&&r.ok&&r.message){liveMsgId=r.message.id;$('locBtn').style.opacity='.45';toast(T('កំពុងចែកទីតាំងផ្ទាល់ 📍','Sharing live location 📍'));
   liveWatch=navigator.geolocation.watchPosition(p=>{const now=Date.now();if(now-liveLastSend<5000)return;liveLastSend=now;liveSend(p.coords.latitude,p.coords.longitude)},()=>{},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
- }else await sendMsg({kind:'location',lat,lng})}
+ }else{const r2=await sendMsg({kind:'location',lat,lng});if(!r2||!r2.ok)toast(T('ផ្ញើទីតាំងមិនបាន សូមចុចម្ដងទៀត','Could not send location; tap again'))}}
 let profLocWatch=null,profLocLast=0,profLocPos=null;
-window.startProfileLoc=async function(){if(profLocWatch!==null||!auth||!navigator.geolocation)return;
- let asked=false;try{asked=localStorage.getItem('movchat-loc-asked')==='1'}catch(e){}
- let perm='prompt';try{if(navigator.permissions&&navigator.permissions.query)perm=(await navigator.permissions.query({name:'geolocation'})).state}catch(e){}
- if(perm==='denied')return;
- if(perm!=='granted'&&asked)return; /* first open/register: auto prompt once; granted: follow silently every open */
- try{localStorage.setItem('movchat-loc-asked','1')}catch(e){}
+window.startProfileLoc=function(){if(profLocWatch!==null||!auth||!navigator.geolocation)return;
+ try{localStorage.removeItem('movchat-loc-asked')}catch(e){}
  profLocWatch=navigator.geolocation.watchPosition(p=>{
   const lat=p.coords.latitude,lng=p.coords.longitude,now=Date.now();
   const moved=!profLocPos||distM(profLocPos.lat,profLocPos.lng,lat,lng)>25;
-  profLocPos={lat,lng};
-  if(S&&S.me&&S.me.locationVisibility==='private')return; /* privacy toggle: do not send while private */
+  profLocPos={lat,lng,at:now};
+  if(S&&S.me&&S.me.locationVisibility==='private')return;
   if(!moved&&now-profLocLast<60000)return;
   if(now-profLocLast<15000&&profLocLast)return;
   profLocLast=now;
   api('/api/movchat/profile-location',{id:auth.id,token:auth.token,lat,lng}).catch(()=>{});
- },()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000})};
+ },err=>{if(err&&err.code===1&&!window.__locErrShown){window.__locErrShown=1;toast(T('ទីតាំងមិនដំណើរការ (កូដ 1)','Location error (code 1)'))}},{enableHighAccuracy:false,maximumAge:60000,timeout:30000})};
+function locErrToast(err){const c=err&&err.code?err.code:0;toast(T('ទីតាំងមិនដំណើរការ (កូដ '+c+') សូមចុចម្ដងទៀត','Location error (code '+c+'); tap again'))}
 function requestLoc(action){locAction=action;
  if(!navigator.geolocation)return toast(T('ទូរស័ព្ទនេះគ្មានទីតាំងទេ','No location on this phone'));
- navigator.geolocation.getCurrentPosition(pos=>{
+ if(window.startProfileLoc)startProfileLoc();
+ const ok=pos=>{profLocPos={lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()};
   if(action==='map'){mapOwn={lat:pos.coords.latitude,lng:pos.coords.longitude};startMapWatch();paintLiveMap()}
-  else startShare(pos);
- },err=>{toast(err&&err.code===1?T('ទីតាំងត្រូវបានបិទសម្រាប់គេហទំព័រនេះ សូមបើកអនុញ្ញាតទីតាំងក្នុងការកំណត់ទូរស័ព្ទម្ដង','Location is blocked for this site; allow it once in phone Settings'):T('រកទីតាំងមិនឃើញ សូមចុចម្ដងទៀត','Location unavailable; tap again'))},
- {enableHighAccuracy:true,timeout:20000})}
+  else startShare(pos)};
+ if(profLocPos&&Date.now()-(profLocPos.at||0)<120000){ok({coords:{latitude:profLocPos.lat,longitude:profLocPos.lng}});return}
+ navigator.geolocation.getCurrentPosition(ok,err=>{
+  if(err&&err.code===1)return locErrToast(err);
+  navigator.geolocation.getCurrentPosition(ok,locErrToast,{enableHighAccuracy:false,maximumAge:300000,timeout:15000});
+ },{enableHighAccuracy:true,maximumAge:60000,timeout:10000})}
 $('locBtn').onclick=()=>{if(!openId)return;if(liveWatch!==null)return stopLiveLoc();requestLoc('share')};
 function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
  leafP=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
