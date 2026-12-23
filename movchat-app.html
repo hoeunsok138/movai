@@ -1274,6 +1274,9 @@ body.map-open nav{display:none!important}
 .lm-stat span,.lm-tile span{min-width:0}
 #lmTop .lm-row>div,#lmBottom .lm-row>div{text-align:left}
 .mc-pin .bubble{text-align:center}
+#lmTop,#lmBottom{transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .35s}
+#liveMap.bars-hidden #lmTop{transform:translateY(calc(-100% - 30px));opacity:0;pointer-events:none}
+#liveMap.bars-hidden #lmBottom{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}
 </style>
 <div id="liveMap" hidden>
 <div id="liveMapCanvas"></div>
@@ -2300,7 +2303,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-map-iploc';
+const APP_VER='2026-12-23-map-real-dbltap';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -3441,10 +3444,10 @@ async function stopLiveLoc(){if(liveWatch!==null&&navigator.geolocation)navigato
 let leafP=null,mapObj=null,mapPeer=null,mapOwnMark=null,mapLine=null,mapLineCase=null,mapFit=false,mapPermShown=false,locAction='share';
 let mapPeerId=null,mapRoute=null,mapRouteInfo=null,mapRouteAt=0,mapRouteKey='',mapRouteSeq=0,mapRouteFit=false,mapConnected=false,mapLineGroup=null,mapOwnDefault=false;const PP_DEFAULT={lat:11.5564,lng:104.9282};
 function etaTxt(sec){const m=Math.round(sec/60);if(m<1)return T('<1 នាទី','<1 min');if(m<60)return '~'+m+T(' នាទី',' min');return '~'+Math.floor(m/60)+T(' ម៉ោង ','h ')+(m%60)+T(' នាទី','m')}
-function fetchRoute(plat,plng){if(!mapConnected)return;if(!mapOwn)mapOwn={...PP_DEFAULT};const key=mapOwn.lat.toFixed(4)+','+mapOwn.lng.toFixed(4)+'|'+plat.toFixed(4)+','+plng.toFixed(4);const now=Date.now();if(key===mapRouteKey||now-mapRouteAt<5000)return;mapRouteKey=key;mapRouteAt=now;const seq=++mapRouteSeq;if(!mapRoute||mapRoute.length<2){mapRoute=[[mapOwn.lat,mapOwn.lng],[plat,plng]];const hd=haversine(mapOwn.lat,mapOwn.lng,plat,plng);mapRouteInfo={dist:hd,dur:hd/8.3}}
+function fetchRoute(plat,plng){if(!mapConnected||!mapOwn||!isFinite(plat)||!isFinite(plng))return;const key=mapOwn.lat.toFixed(4)+','+mapOwn.lng.toFixed(4)+'|'+plat.toFixed(4)+','+plng.toFixed(4);const now=Date.now();if(key===mapRouteKey||now-mapRouteAt<5000)return;mapRouteKey=key;mapRouteAt=now;const seq=++mapRouteSeq;if(!mapRoute||mapRoute.length<2){mapRoute=[[mapOwn.lat,mapOwn.lng],[plat,plng]];const hd=haversine(mapOwn.lat,mapOwn.lng,plat,plng);mapRouteInfo={dist:hd,dur:hd/8.3}}
  const url='https://router.project-osrm.org/route/v1/driving/'+mapOwn.lng+','+mapOwn.lat+';'+plng+','+plat+'?overview=full&geometries=geojson';
  fetch(url).then(r=>r.json()).then(j=>{if(seq!==mapRouteSeq||$('liveMap').hidden)return;const rt=j&&j.routes&&j.routes[0];if(!rt||!rt.geometry){mapRoute=[[mapOwn.lat,mapOwn.lng],[plat,plng]];const hd=haversine(mapOwn.lat,mapOwn.lng,plat,plng);mapRouteInfo={dist:hd,dur:hd/8.3};paintMap();return}
-  mapRoute=rt.geometry.coordinates.map(c=>[c[1],c[0]]);mapRouteInfo={dist:rt.distance,dur:rt.duration};paintMap()}).catch(()=>{mapRoute=[[mapOwn.lat,mapOwn.lng],[plat,plng]];mapRouteInfo={dist:haversine(mapOwn.lat,mapOwn.lng,plat,plng),dur:haversine(mapOwn.lat,mapOwn.lng,plat,plng)/8.3};paintMap()})}
+  mapRoute=[[mapOwn.lat,mapOwn.lng],...rt.geometry.coordinates.map(c=>[c[1],c[0]]),[plat,plng]];mapRouteInfo={dist:rt.distance,dur:rt.duration};paintMap()}).catch(()=>{mapRoute=[[mapOwn.lat,mapOwn.lng],[plat,plng]];mapRouteInfo={dist:haversine(mapOwn.lat,mapOwn.lng,plat,plng),dur:haversine(mapOwn.lat,mapOwn.lng,plat,plng)/8.3};paintMap()})}
 async function startShare(pos){const lat=pos.coords.latitude,lng=pos.coords.longitude;
  const r=await sendMsg({kind:'liveloc',lat,lng,liveUntil:Date.now()+3600000});
  if(r&&r.ok&&r.message){liveMsgId=r.message.id;$('locBtn').style.opacity='.45';toast(T('កំពុងចែកទីតាំងផ្ទាល់ 📍','Sharing live location 📍'));
@@ -3462,9 +3465,8 @@ window.startProfileLoc=function(){if(profLocWatch!==null||!auth||!navigator.geol
   if(now-profLocLast<15000&&profLocLast)return;
   profLocLast=now;
   api('/api/movchat/profile-location',{id:auth.id,token:auth.token,lat,lng}).catch(()=>{});
- },err=>{if(err&&err.code===1&&!window.__locErrShown){window.__locErrShown=1;ipLoc().then(c=>{profLocPos={lat:c.lat,lng:c.lng,at:Date.now()};if(!$('liveMap').hidden){mapOwn=c;mapOwnDefault=false;paintMap()}})}},{enableHighAccuracy:false,maximumAge:60000,timeout:30000})};
-async function ipLoc(){try{const r=await api('/api/movchat/ip-location',{id:auth.id,token:auth.token});const lat=Number(r&&r.lat),lng=Number(r&&r.lng);if(r&&r.ok&&isFinite(lat)&&isFinite(lng)&&haversine(lat,lng,PP_DEFAULT.lat,PP_DEFAULT.lng)<400000)return{lat,lng}}catch(e){}try{const c=new AbortController();setTimeout(()=>c.abort(),3500);const r=await fetch('https://ipapi.co/json/',{signal:c.signal});const j=await r.json();const lat=Number(j.latitude),lng=Number(j.longitude);if(isFinite(lat)&&isFinite(lng)&&haversine(lat,lng,PP_DEFAULT.lat,PP_DEFAULT.lng)<400000)return{lat,lng}}catch(e){}return{...PP_DEFAULT}}
-async function locFallback(action){const c=await ipLoc();profLocPos={lat:c.lat,lng:c.lng,at:Date.now()};toast(T('ផ្ញើទីតាំងប្រហែលពីអ៊ីនធឺណិត 📍','Sending approximate location from internet 📍'));if(action==='map'){mapOwn=c;mapOwnDefault=false;paintMap()}else startShare({coords:{latitude:c.lat,longitude:c.lng}})}
+ },err=>{if(err&&err.code===1&&!window.__locErrShown){window.__locErrShown=1;toast(T('រង់ចាំទីតាំងពិតរបស់អ្នក សូមអនុញ្ញាតទីតាំង','Waiting for your real location; please allow location'))}},{enableHighAccuracy:false,maximumAge:60000,timeout:30000})};
+function locFallback(action){toast(T('រង់ចាំទីតាំងពិតរបស់អ្នក សូមអនុញ្ញាតទីតាំង','Waiting for your real location; please allow location'));if(action==='map')paintMap()}
 function locErrToast(err){const c=err&&err.code?err.code:0;toast(T('ទីតាំងមិនដំណើរការ (កូដ '+c+') សូមចុចម្ដងទៀត','Location error (code '+c+'); tap again'))}
 function requestLoc(action){locAction=action;
  if(!navigator.geolocation)return locFallback(action);
@@ -3494,7 +3496,7 @@ function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leaf
  leafP=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
  const j=document.createElement('script');j.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';j.onload=res;j.onerror=rej;document.head.appendChild(j)});return leafP}
 function pinIcon(u,label,sub,blue){return L.divIcon({className:'mc-pin',html:'<div class="pinwrap">'+avatarHTML({...u,ringFrame:0},46)+'<span class="dot'+(blue?' blue':'')+'"></span><div class="bubble"><b>'+esc(label)+'</b><small class="'+(blue?'blue':'')+'">● '+esc(sub||'')+'</small></div></div><div class="tip"></div>',iconSize:[64,84],iconAnchor:[32,80]})}
-function closeLiveMap(){document.body.classList.remove('map-open');$('liveMap').hidden=true;$('liveMap').style.display='none';if(mapWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(mapWatch);mapWatch=null;if(mapTimer)clearInterval(mapTimer);mapTimer=null;mapMsgId=null;mapConnected=false;mapOwnDefault=false}
+function closeLiveMap(){document.body.classList.remove('map-open');$('liveMap').classList.remove('bars-hidden');$('liveMap').hidden=true;$('liveMap').style.display='none';if(mapWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(mapWatch);mapWatch=null;if(mapTimer)clearInterval(mapTimer);mapTimer=null;mapMsgId=null;mapConnected=false;mapOwnDefault=false}
 function paintLiveMap(){
  const m=(S.messages||[]).find(x=>x.id===mapMsgId);if(!m)return;
  const peer=userById(m.from)||{name:'MovChat'},who=peer.name||'MovChat',plat=Number(m.lat),plng=Number(m.lng);
@@ -3518,7 +3520,7 @@ function paintLiveMap(){
  }else{$('liveMapDist').textContent=T('កំពុងរកទីតាំងរបស់អ្នក…','Finding your location…')}
  $('liveMapInfo').textContent=info;
  if(!window.L)return;
- if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false}).setView([plat,plng],16);
+ if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false,doubleClickZoom:false}).setView([plat,plng],16);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}).addTo(mapObj);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.9}).addTo(mapObj);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(mapObj)}
@@ -3538,11 +3540,7 @@ function paintLiveMap(){
    if(mapLine){mapObj.removeLayer(mapLine);mapLine=null}
    if(mapLineGroup)mapObj.removeLayer(mapLineGroup);
    mapLineGroup=L.layerGroup().addTo(mapObj);
-   const chunks=Math.min(28,linePts.length-1),per=Math.ceil((linePts.length-1)/chunks);
-   const c1=[109,40,217],c2=[217,70,239];
-   for(let i=0;i<chunks;i++){const a=i*per,b=Math.min(linePts.length-1,(i+1)*per);if(b<=a)break;
-    const t=chunks>1?i/(chunks-1):0,col='rgb('+c1.map((v,k)=>Math.round(v+(c2[k]-v)*t)).join(',')+')';
-    L.polyline(linePts.slice(a,b+1),{color:col,weight:6,lineCap:'round',lineJoin:'round'}).addTo(mapLineGroup)}
+   if(!mapLine)mapLine=L.polyline(linePts,{color:'#a21caf',weight:6,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else{mapLine.addTo(mapObj);mapLine.setLatLngs(linePts)}
    if(mapRouteInfo){const mid=linePts[Math.floor(linePts.length/2)];const pill=L.divIcon({className:'',html:'<div class="mc-route-pill">🚶 '+etaTxt(mapRouteInfo.dur).replace('~','')+' • '+distTxt(mapRouteInfo.dist)+'</div>',iconSize:[150,36],iconAnchor:[75,18]});L.marker(mid,{icon:pill,interactive:false}).addTo(mapLineGroup)}
    if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[56,56]})}
   }else{
@@ -3560,20 +3558,20 @@ function startMapWatch(){if(mapWatch!==null||!navigator.geolocation)return;
 
 function paintMap(){if(mapMsgId)paintLiveMap();else paintOwnMap()}
 function ensureSatMap(lat,lng){if(!window.L)return false;
- if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false}).setView([lat,lng],15);
+ if(!mapObj){mapObj=L.map('liveMapCanvas',{zoomControl:false,doubleClickZoom:false}).setView([lat,lng],15);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}).addTo(mapObj);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.9}).addTo(mapObj);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(mapObj)}
  setTimeout(()=>mapObj&&mapObj.invalidateSize(),60);return true}
-function paintOwnMap(){const c=mapOwn||PP_DEFAULT,me=(S&&S.me)||{name:T('អ្នក','You')};
+function paintOwnMap(){const c=mapOwn,me=(S&&S.me)||{name:T('អ្នក','You')};
  const peer=mapPeerId?userById(mapPeerId):null;
  const hasPeer=peer&&peer.lat!=null&&peer.lng!=null&&isFinite(Number(peer.lat))&&isFinite(Number(peer.lng));
- const cityCoords={'phnom penh':[11.5564,104.9282],'siem reap':[13.3671,103.8448],'battambang':[13.0957,103.2022],'sihanoukville':[10.6104,103.5220],'kampong cham':[11.9934,105.4635]};const cc=peer&&peer.city?cityCoords[String(peer.city).toLowerCase()]:null;const plat=hasPeer?Number(peer.lat):(peer?(cc?cc[0]:PP_DEFAULT.lat+0.012):null),plng=hasPeer?Number(peer.lng):(peer?(cc?cc[1]:PP_DEFAULT.lng+0.012):null);const peerShown=!!peer;
+ const plat=hasPeer?Number(peer.lat):null,plng=hasPeer?Number(peer.lng):null;const peerShown=hasPeer;
  $('liveMapTitle').textContent=T('ទីតាំងផ្ទាល់','Live Location');
  const shown=peer||me;
  $('lmPeerAv').innerHTML=avatarHTML({...shown,ringFrame:0},44)+'<span style="position:absolute;right:0;bottom:2px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid #fff"></span>';
  $('lmPeerName').innerHTML=esc(shown.name||T('អ្នក','You'))+' '+vbadge(shown,16);
- $('lmPeerSub').innerHTML='<span style="color:#16a34a;font-weight:700">● '+(peer?(hasPeer?T('កំពុងឡាយ','Live now'):T('មិនទាន់ចែកទីតាំង','Location not shared yet')):(mapOwnDefault?T('ភ្នំពេញ','Phnom Penh'):T('ទីតាំងរបស់អ្នក','Your location')))+'</span>'+(peer&&peer.city?' · '+esc(peer.city)+(peer.country?', '+esc(peer.country):''):'');
+ $('lmPeerSub').innerHTML='<span style="color:#16a34a;font-weight:700">● '+(peer?(hasPeer?T('កំពុងឡាយ','Live now'):T('មិនទាន់ចែកទីតាំង','Location not shared yet')):(c?T('ទីតាំងរបស់អ្នក','Your location'):T('រង់ចាំទីតាំងពិតរបស់អ្នក…','Waiting for your real location…')))+'</span>'+(peer&&peer.city?' · '+esc(peer.city)+(peer.country?', '+esc(peer.country):''):'');
  $('lmDistL').textContent=T('ចម្ងាយ','Distance');$('lmDist2L').textContent=T('ចម្ងាយ','Distance');
  $('lmEta2L').textContent=T('ពេលដល់','Estimated arrival');
  $('lmLive').textContent='Live';$('lmMode').textContent='Live';
@@ -3585,35 +3583,32 @@ function paintOwnMap(){const c=mapOwn||PP_DEFAULT,me=(S&&S.me)||{name:T('អ្�
   $('liveMapInfo').textContent=plat.toFixed(4)+', '+plng.toFixed(4);
  }else{$('lmDist').textContent='—';$('lmDist2').textContent='—';$('lmEta').textContent='—';$('lmEta2').textContent='—';
   $('liveMapDist').textContent=peer&&!hasPeer?T('រង់ចាំទីតាំងគេ…','Waiting for their location…'):(mapOwnDefault?T('កំពុងរកទីតាំងរបស់អ្នក…','Finding your location…'):T('ទើបអាប់ដេត','Updated just now'));
-  $('liveMapInfo').textContent=c.lat.toFixed(4)+', '+c.lng.toFixed(4)}
+  $('liveMapInfo').textContent=c?c.lat.toFixed(4)+', '+c.lng.toFixed(4):T('រង់ចាំទីតាំងពិត…','Waiting for real location…')}
  $('lmConnectL').textContent=peer?(mapConnected?T('បានតភ្ជាប់','Connected'):T('តភ្ជាប់','Connect')):(liveWatch!==null?T('ឈប់ចែកទីតាំង','Stop sharing'):T('ចែកទីតាំងផ្ទាល់','Share live location'));
  $('lmSendL').textContent=liveWatch!==null?T('ឈប់ផ្ញើទីតាំង','Stop sending'):T('ផ្ញើទីតាំងផ្ទាល់','Send Live Location');$('lmMsgL').textContent=T('សារ','Message');$('lmCallL').textContent=T('ខល','Call');$('lmDirL').textContent=T('ទិសដៅ','Directions');
- if(!ensureSatMap(c.lat,c.lng))return;
+ if(!ensureSatMap(c?c.lat:(plat||PP_DEFAULT.lat),c?c.lng:(plng||PP_DEFAULT.lng)))return;
  if(peerShown){if(!mapPeer)mapPeer=L.marker([plat,plng]).addTo(mapObj);else{mapPeer.addTo(mapObj);mapPeer.setLatLng([plat,plng])}
-  mapPeer.setIcon(pinIcon(peer,peer.name||'MovChat',hasPeer?'Live':T('ប្រហែល','Approx')));
+  mapPeer.setIcon(pinIcon(peer,peer.name||'MovChat','Live'));
   mapPeer.off('click');mapPeer.on('click',()=>{mapConnected=true;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;paintOwnMap()});
  }else if(mapPeer){mapObj.removeLayer(mapPeer);mapPeer=null}
- if(!mapOwnMark)mapOwnMark=L.marker([c.lat,c.lng]).addTo(mapObj);else{mapOwnMark.addTo(mapObj);mapOwnMark.setLatLng([c.lat,c.lng])}
- mapOwnMark.setIcon(pinIcon(me,T('អ្នក','You'),mapOwnDefault?T('ភ្នំពេញ','Phnom Penh'):T('ទីតាំងបច្ចុប្បន្ន','Current location'),true));
+ if(c){if(!mapOwnMark)mapOwnMark=L.marker([c.lat,c.lng]).addTo(mapObj);else{mapOwnMark.addTo(mapObj);mapOwnMark.setLatLng([c.lat,c.lng])}
+ mapOwnMark.setIcon(pinIcon(me,T('អ្នក','You'),T('ទីតាំងបច្ចុប្បន្ន','Current location'),true))}else if(mapOwnMark){mapObj.removeLayer(mapOwnMark);mapOwnMark=null}
  if(peerShown&&mapConnected&&mapRoute&&mapRoute.length>1&&mapOwn){
   const linePts=mapRoute;
   if(!mapLineCase)mapLineCase=L.polyline(linePts,{color:'#fff',weight:9,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else{mapLineCase.addTo(mapObj);mapLineCase.setLatLngs(linePts)}
   if(mapLineGroup)mapObj.removeLayer(mapLineGroup);
   mapLineGroup=L.layerGroup().addTo(mapObj);
-  const chunks=Math.min(28,linePts.length-1),per=Math.ceil((linePts.length-1)/chunks),c1=[109,40,217],c2=[217,70,239];
-  for(let i=0;i<chunks;i++){const a=i*per,b=Math.min(linePts.length-1,(i+1)*per);if(b<=a)break;
-   const t=chunks>1?i/(chunks-1):0,col='rgb('+c1.map((v,k)=>Math.round(v+(c2[k]-v)*t)).join(',')+')';
-   L.polyline(linePts.slice(a,b+1),{color:col,weight:6,lineCap:'round',lineJoin:'round'}).addTo(mapLineGroup)}
+   if(!mapLine)mapLine=L.polyline(linePts,{color:'#a21caf',weight:6,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else{mapLine.addTo(mapObj);mapLine.setLatLngs(linePts)}
   if(mapRouteInfo){const mid=linePts[Math.floor(linePts.length/2)];const pill=L.divIcon({className:'',html:'<div class="mc-route-pill">🚶 '+etaTxt(mapRouteInfo.dur).replace('~','')+' • '+distTxt(mapRouteInfo.dist)+'</div>',iconSize:[150,36],iconAnchor:[75,18]});L.marker(mid,{icon:pill,interactive:false}).addTo(mapLineGroup)}
   if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[46,46]})}
  }else{
   if(mapLineCase){mapObj.removeLayer(mapLineCase);mapLineCase=null}
   if(mapLineGroup){mapObj.removeLayer(mapLineGroup);mapLineGroup=null}
-  if(!mapFit){mapFit=true;if(peerShown&&mapOwn)mapObj.fitBounds([[c.lat,c.lng],[plat,plng]],{padding:[46,46]});else mapObj.setView([c.lat,c.lng],15)}
+  if(!mapFit){mapFit=true;if(peerShown&&mapOwn)mapObj.fitBounds([[c.lat,c.lng],[plat,plng]],{padding:[46,46]});else if(c)mapObj.setView([c.lat,c.lng],15);else if(peerShown)mapObj.setView([plat,plng],15)}
  }}
 function openOwnMap(){mapMsgId=null;mapPeerId=(!openGroup&&openId&&S&&S.me&&openId!==S.me.id)?openId:null;mapConnected=false;mapFit=false;mapPermShown=false;mapRoute=null;mapRouteInfo=null;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;mapRouteSeq++;
- if(profLocPos){mapOwn={lat:profLocPos.lat,lng:profLocPos.lng};mapOwnDefault=false}
- else{mapOwn={...PP_DEFAULT};mapOwnDefault=true}
+ if(profLocPos&&Date.now()-(profLocPos.at||0)<300000){mapOwn={lat:profLocPos.lat,lng:profLocPos.lng};mapOwnDefault=false}
+ else{mapOwn=null;mapOwnDefault=true}
  document.body.classList.add('map-open');$('liveMap').hidden=false;$('liveMap').style.display='flex';paintOwnMap();
  loadLeaflet().then(paintOwnMap).catch(()=>{$('liveMapDist').textContent=T('ផ្ទុកផែនទីមិនបាន សូមពិនិត្យអ៊ីនធឺណិត','Map failed to load; check internet')});
  requestLoc('map');startMapWatch();loadState().then(()=>paintOwnMap());if(mapTimer)clearInterval(mapTimer);mapTimer=setInterval(()=>{loadState().then(()=>paintOwnMap())},5000)}
@@ -3623,6 +3618,8 @@ function openLiveMap(id){mapMsgId=id;mapConnected=false;mapOwn=null;mapOwnDefaul
  requestLoc('map');
  if(mapTimer)clearInterval(mapTimer);mapTimer=setInterval(()=>{loadState();setTimeout(paintLiveMap,800)},8000)}
 $('liveMapX').onclick=closeLiveMap;
+let lmLastTap=0;$('liveMapCanvas').addEventListener('dblclick',e=>{e.preventDefault();$('liveMap').classList.toggle('bars-hidden')});
+$('liveMapCanvas').addEventListener('touchend',e=>{const now=Date.now();if(now-lmLastTap<350){e.preventDefault();$('liveMap').classList.toggle('bars-hidden');lmLastTap=0}else lmLastTap=now},{passive:false});
 $('lmConnect').onclick=()=>{if(!mapMsgId&&mapPeerId){mapConnected=true;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;loadState().then(()=>paintOwnMap());paintOwnMap();return}if(!mapMsgId){if(liveWatch!==null){stopLiveLoc().then(paintOwnMap)}else requestLoc('share');setTimeout(paintOwnMap,600);return}mapConnected=true;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;paintLiveMap()};
 $('lmSend').onclick=()=>{if(liveWatch!==null){stopLiveLoc().then(paintMap)}else requestLoc('share');setTimeout(paintMap,700)};
 $('lmReq').onclick=async()=>{if(!openId)return;await sendMsg({kind:'text',text:T('សូមផ្ញើទីតាំងផ្ទាល់របស់អ្នកមកខ្ញុំ 📍','Please send me your live location 📍')});toast(T('បានស្នើទីតាំងគេហើយ','Location requested'))};
