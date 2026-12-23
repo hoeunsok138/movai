@@ -62,3 +62,5 @@ ok('ui spec 9-10 emoji no focus steal fits screen splash sequence', html.include
 ok('compact chat list + deep purple option bar beats smooth-on override', html.includes('id="compact-list-nav-20261223"') && html.includes('.row{padding:7px 10px!important;margin-bottom:6px!important') && html.includes('avatarHTML(r,44,r.group)') && html.includes('const RH=64,WIN=26') && html.includes('html[data-smooth-on="1"] nav,html[data-smooth-weak="1"] nav,body nav{background:linear-gradient(135deg,rgba(59,7,100,.97)') && html.includes('body nav button.on{background:rgba(255,255,255,.30)!important;color:#fff!important'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
+
+ok('settings style1 milky frosted coffee verify together', html.includes('settings-style1-20261223') && html.includes('vipCardHTML()+verifyCardHTML()'));
