@@ -2202,7 +2202,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-24-live-full';
+const APP_VER='2026-12-24-live-svg-onebar';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -2298,7 +2298,7 @@ function connectSyncWs(){
 }
 function closeSyncWs(){clearInterval(syncWsPing);if(syncWs){try{syncWs.onclose=null;syncWs.close()}catch(e){}syncWs=null}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth){connectSyncWs();loadState()}});
-function scheduleState(){clearTimeout(pollT);const d=(window.__focusMode==='voice'||window.__focusMode==='video')?120000:syncWsOpen()?180000:document.hidden?60000:openId?30000:(_stateSame>4?45000:20000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
+function scheduleState(){clearTimeout(pollT);const d=(window.__focusMode==='voice'||window.__focusMode==='video'||window.__focusMode==='live')?120000:syncWsOpen()?180000:document.hidden?60000:openId?30000:(_stateSame>4?45000:20000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
 async function loadState(){
  if(!auth||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
@@ -4666,17 +4666,18 @@ html[data-smooth-on="1"] #sheet.on,html[data-smooth-weak="1"] #sheet.on{backdrop
 </style>
 <style id="focus-mode-20261223">
 body[data-focus="chat"] *:not(#thread *):not(.composer *),body[data-focus="voice"] *:not(#callUI *),body[data-focus="video"] *:not(#callUI *){animation-play-state:paused!important}
-body[data-focus="voice"] #mvFeed,body[data-focus="video"] #mvFeed,body[data-focus="chat"] #mvFeed{visibility:hidden!important}
+body[data-focus="voice"] #mvFeed,body[data-focus="video"] #mvFeed,body[data-focus="chat"] #mvFeed,body[data-focus="live"] #mvFeed{visibility:hidden!important}
+body[data-focus="live"] *:not(#liveVid *):not(.lvsheet *):not(#lvInvite *){animation-play-state:paused!important}
 </style>
 <script>
 (function(){let cur='';
 function pauseMedia(){document.querySelectorAll('#mvFeed video,#mvFeed audio').forEach(v=>{try{v.pause()}catch(e){}});
  document.querySelectorAll('#mvFeed iframe').forEach(f=>{try{f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}','*')}catch(e){}})}
 function tick(){let f='';
- try{if(typeof call!=='undefined'&&call&&(call.state==='connected'||call.state==='connecting'))f=call.kind==='video'?'video':'voice';
+ try{var lv=document.getElementById('liveVid');if(lv&&!lv.hidden)f='live';else if(typeof call!=='undefined'&&call&&(call.state==='connected'||call.state==='connecting'))f=call.kind==='video'?'video':'voice';
  else if(typeof openId!=='undefined'&&openId)f='chat'}catch(e){}
  if(f!==cur){cur=f;document.body.dataset.focus=f;window.__focusMode=f;
-  if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio,video').forEach(a=>{if(!a.closest('#callUI'))try{a.pause()}catch(e){}})}
+  if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio,video').forEach(a=>{if(!a.closest('#callUI')&&!a.closest('#liveVid'))try{a.pause()}catch(e){}})}
   if(typeof scheduleState==='function')scheduleState()}}
 setInterval(function(){if(!document.hidden)tick()},1000);tick()})();
 </script>
@@ -4850,31 +4851,42 @@ nav button{font-size:11px!important;padding:6px 2px!important}
 .lvrowin button{border:0;border-radius:12px;padding:0 15px;background:linear-gradient(90deg,#7c3aed,#d946ef);color:#fff;font-weight:900;cursor:pointer;font:inherit}
 .lvsheet .bigbtn{width:100%;margin-top:8px}
 </style>
+
+<style id="live-svg-onebar-20261224">
+#liveVid.lvcombined{background:radial-gradient(circle at 88% 30%,rgba(217,70,239,.28),transparent 34%),radial-gradient(circle at 8% 62%,rgba(124,58,237,.32),transparent 36%),#120722}
+#liveVid.lvcombined #lvGrid:not(.n1){inset:calc(var(--sat,0px) + 92px) 10px calc(var(--sab,0px) + 238px);gap:7px;background:transparent}
+#liveVid.lvcombined #lvGrid:not(.n1) .lvtile{border-radius:18px}
+#liveVid.lvcombined #lvMusic{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;border-radius:14px;padding:7px 11px;margin-bottom:6px;cursor:pointer;text-align:center}
+#liveVid.lvcombined #lvMusic>span:nth-child(3){text-align:center}
+#lvMusic .lvmico svg{display:block;margin:auto}.lvmyt{background:rgba(255,255,255,.92)!important}
+.lvtitle{display:flex;align-items:center;gap:7px}.lvfollow{flex:none;padding:4px 11px!important;font-size:11px!important}
+.lvrail button svg,#lvMoreBar button svg,#lvDisc svg{display:block;margin:auto}
+.lvmtiles{display:flex;justify-content:center;gap:14px;margin:8px 0 14px}.lvmtiles button{width:104px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:18px;padding:14px 8px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}.lvmtiles svg{display:block;margin:auto}
+</style>
 <div id="liveVid" hidden>
- <div id="lvGrid" class="n1"></div><div id="lvEventBanner"></div><iframe id="lvYt" allow="autoplay; encrypted-media" allowfullscreen></iframe><button id="lvDisc" type="button" aria-label="Music">🎵</button><div id="lvMusicCtl"><button id="lvMusPlay" type="button">⏸</button><button id="lvMusNext" type="button">⏭</button><span>🔊</span><input id="lvVol" type="range" min="0" max="100" value="80"><small id="lvVolN">80%</small></div>
+ <div id="lvGrid" class="n1"></div><div id="lvEventBanner"></div><iframe id="lvYt" allow="autoplay; encrypted-media" allowfullscreen></iframe><button id="lvDisc" type="button" aria-label="Music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><div id="lvMusicCtl"><button id="lvMusPlay" type="button">⏸</button><button id="lvMusNext" type="button">⏭</button><span>🔊</span><input id="lvVol" type="range" min="0" max="100" value="80"><small id="lvVolN">80%</small></div>
  <div class="lvui">
-  <div class="lvrow"><div class="lvhost"><span class="lvava2" id="lvHostAva">M</span><div><div class="lvtitle" id="lvTitle">ឡាយវីដេអូ</div><div class="lvsub" id="lvSub"></div></div></div><span class="lvsp"></span><span class="lvlive">● LIVE</span><button class="lvicon" id="lvShareTop" type="button" aria-label="Share">⬆</button><button class="lvicon lv-leave" type="button" aria-label="Close">✕</button></div>
-  <div class="lvrow lvrow2"><button class="lvfollow" id="lvFollow" type="button">តាមដាន</button><div class="lvviewers" id="lvViewers"></div><span class="lvsp"></span><button class="lvtopcard" id="lvPk" type="button">👑 <span id="lvTopHost">ម្ចាស់ឡាយកំពូល</span><br>🔥 PK Battle</button></div>
-  <div class="lvstylerow"><span id="lvStyleLab">ម៉ូត</span><button type="button" data-lvstyle="1">1</button><button type="button" data-lvstyle="4">4</button></div>
-  <div class="lvrail"><button id="lvHeartBtn" type="button" aria-label="Like">❤️</button><label id="lvHeartN">0</label><button class="lvgiftbtn" id="lvGiftBtn" type="button" aria-label="Gift">🎁</button><label id="lvGiftLab">អំណោយ</label><button id="lvShareBtn" type="button" aria-label="Share">↗</button><label id="lvShareLab">ចែករំលែក</label><button id="lvMoreBtn" type="button" aria-label="More">•••</button></div>
+  <div class="lvrow"><div class="lvhost"><span class="lvava2" id="lvHostAva">M</span><div><div class="lvtitle"><span id="lvTitle">ឡាយវីដេអូ</span><button class="lvfollow" id="lvFollow" type="button">តាមដាន</button></div><div class="lvsub" id="lvSub"></div></div></div><span class="lvsp"></span><span class="lvlive">● LIVE</span><button class="lvicon" id="lvShareTop" type="button" aria-label="Share">⬆</button><button class="lvicon lv-leave" type="button" aria-label="Close">✕</button></div>
+  <div class="lvrow lvrow2"><div class="lvviewers" id="lvViewers"></div><span class="lvsp"></span><button class="lvtopcard" id="lvPk" type="button">👑 <span id="lvTopHost">ម្ចាស់ឡាយកំពូល</span><br>🔥 PK Battle</button></div>
+  <div class="lvrail"><button id="lvHeartBtn" type="button" aria-label="Like"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.6-9.5-9C.9 8.9 2.6 5 6.2 5c2 0 3.4 1.1 4.3 2.4h3C14.4 6.1 15.8 5 17.8 5c3.6 0 5.3 3.9 3.7 7C19 16.4 12 21 12 21z" fill="currentColor" stroke="none"/></svg></button><label id="lvHeartN">0</label><button class="lvgiftbtn" id="lvGiftBtn" type="button" aria-label="Gift"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8zm0 0s4 0 4-2.5S12 3 12 8z"/></svg></button><label id="lvGiftLab">អំណោយ</label><button id="lvShareBtn" type="button" aria-label="Share"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5M5 15v6h14v-6"/></svg></button><label id="lvShareLab">ចែករំលែក</label><button id="lvMoreBtn" type="button" aria-label="More">•••</button></div>
   <div id="lvComments"></div>
-  <button id="lvMusic" type="button"><span class="lvmico">🎵</span><span><b id="lvMusicT">មើល និងលេងជាមួយគ្នា</b><small id="lvMusicS">អញ្ជើញមិត្តមកចូលរួមពិធី</small></span><span class="lvmend">🎉</span></button>
-  <div class="lvcommentbar"><div class="lvinwrap"><input id="lvCommentIn" autocomplete="off"><button class="lvicon" id="lvEmojiBtn" type="button" aria-label="Emoji">😊</button></div><button class="lvicon lvgift2" id="lvGiftBtn2" type="button" aria-label="Gift">🎁</button><button class="lvicon" id="lvSendCmt" type="button" aria-label="Send">➤</button></div>
+  <button id="lvMusic" type="button"><span class="lvmico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span class="lvmico lvmyt"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></span><span><b id="lvMusicT">មើល និងលេងជាមួយគ្នា</b><small id="lvMusicS">អញ្ជើញមិត្តមកចូលរួមពិធី</small></span><span class="lvmend">›</span></button>
+  <div class="lvcommentbar"><div class="lvinwrap"><input id="lvCommentIn" autocomplete="off"><button class="lvicon" id="lvEmojiBtn" type="button" aria-label="Emoji">😊</button></div><button class="lvicon lvgift2" id="lvGiftBtn2" type="button" aria-label="Gift"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8zm0 0s4 0 4-2.5S12 3 12 8z"/></svg></button><button class="lvicon" id="lvSendCmt" type="button" aria-label="Send">➤</button></div>
   <button id="lvInviteBtn" type="button"><span class="lvppl">👥</span><span><b id="lvInviteLab">អញ្ជើញមិត្តភក្តិ</b><small id="lvInviteSub"></small></span><span class="lvchev">›</span></button>
-  <div id="lvMoreBar"><button id="lvScreen" type="button" aria-label="Share screen">🖥</button><button id="lvMusicBtn" type="button" aria-label="Music">🎵</button><button id="lvEventBtn" type="button" aria-label="Events">🎉</button><button id="lvMic" type="button" aria-label="Microphone">🎤</button><button id="lvCam" type="button" aria-label="Camera">🎥</button><button id="lvLeave" type="button">ចាកចេញ</button></div>
+  <div id="lvMoreBar"><button id="lvScreen" type="button" aria-label="Share screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 21v-4M8 21h8"/></svg></button><button id="lvMusicBtn" type="button" aria-label="Music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><button id="lvEventBtn" type="button" aria-label="Events"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg></button><button id="lvMic" type="button" aria-label="Microphone"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><button id="lvCam" type="button" aria-label="Camera"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="lvLeave" type="button">ចាកចេញ</button></div>
  </div>
 </div>
 <div id="lvGiftSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvGiftTitle">🎁 អំណោយ</h2><div class="lvsub2" id="lvCoinBal"></div><div class="lvgiftgrid" id="lvGiftGrid"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvEventSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvEventTitle">🎉 ព្រឹត្តិការណ៍ Live</h2><div class="lvsub2" id="lvEventSub"></div><div id="lvEventList"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
-<div id="lvMusicSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvMusicTitle">🎵 តន្ត្រីក្នុង Live</h2><div class="lvsub2" id="lvMusicSub"></div><div class="lvrowin"><input id="lvYtIn" placeholder="YouTube link"><button id="lvYtGo" type="button">▶</button></div><label class="lvrowin" style="align-items:center"><span style="flex:1">MP3</span><input id="lvMp3In" type="file" accept="audio/*,.mp3" style="flex:2"></label><div class="lvrowin" style="align-items:center"><span>🔊</span><input id="lvVol2" type="range" min="0" max="100" value="80" style="flex:1;accent-color:#e879f9"><b id="lvVol2N">80%</b></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
+<div id="lvMusicSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvMusicTitle">🎵 តន្ត្រីក្នុង Live</h2><div class="lvsub2" id="lvMusicSub"></div><div class="lvmtiles"><button type="button" id="lvMp3Tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><b>MP3</b></button><button type="button" id="lvYtTile"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg><b>YouTube</b></button></div><div class="lvrowin"><input id="lvYtIn" placeholder="YouTube link"><button id="lvYtGo" type="button">▶</button></div><label class="lvrowin" style="align-items:center"><span style="flex:1">MP3</span><input id="lvMp3In" type="file" accept="audio/*,.mp3" style="flex:2"></label><div class="lvrowin" style="align-items:center"><span>🔊</span><input id="lvVol2" type="range" min="0" max="100" value="80" style="flex:1;accent-color:#e879f9"><b id="lvVol2N">80%</b></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvInvite" hidden><div class="lvcard"><h2 id="lvInviteTitle" style="margin:0 0 6px">អញ្ជើញមិត្ត</h2><div id="lvFriendList"></div><button class="bigbtn" id="lvInviteClose" type="button" style="width:100%;margin-top:10px">បិទ</button></div></div>
 <script>
 /* Live Video room (Oun 2026-12-23): video-call-like room, invite friends,
    join and talk face to face. Media phone -> LiveKit SFU special server
    -> everyone; token from our server only. Mic/camera only while in room,
    tracks truly stop on leave. Isolated: never touches 1-1 call/chat. */
-let liveVid={room:null,lk:null,roomId:'',host:false,hostId:'',mic:true,cam:true,starting:false,hearts:0,following:false,style:(()=>{try{return localStorage.getItem('mcLvStyle')==='4'?'4':'1'}catch(e){return '1'}})()};
-function lvApplyStyle(s){liveVid.style=s==='4'?'4':'1';try{localStorage.setItem('mcLvStyle',liveVid.style)}catch(e){}$('liveVid').classList.toggle('lv4',liveVid.style==='4');document.querySelectorAll('[data-lvstyle]').forEach(b=>b.classList.toggle('on',b.dataset.lvstyle===liveVid.style));$('lvStyleLab').textContent=T('ម៉ូត','Style');$('lvMusicT').textContent=T('មើល និងលេងជាមួយគ្នា','Watch and play together');$('lvMusicS').textContent=T('អញ្ជើញមិត្តមកចូលរួមពិធី','Invite friends to the party');$('lvInviteLab').textContent=liveVid.style==='4'?T('អញ្ជើញមិត្តមកចូលរួមពិធី','Invite friends to the party'):T('អញ្ជើញមិត្តភក្តិ','Invite Friends')}
+let liveVid={room:null,lk:null,roomId:'',host:false,hostId:'',mic:true,cam:true,starting:false,hearts:0,following:false,style:'1'};
+function lvApplyStyle(s){liveVid.style='1';$('liveVid').classList.remove('lv4');$('liveVid').classList.add('lvcombined');$('lvMusicT').textContent=T('ចាក់ MP3 ឬ YouTube','Play MP3 or YouTube');$('lvMusicS').textContent=T('ចុចជ្រើសបទ ឲ្យឮជាមួយគ្នា','Tap to pick a song together');$('lvInviteLab').textContent=T('អញ្ជើញមិត្តភក្តិ','Invite Friends')}
 function lvAva(u,name){return u&&u.photo?'<img src="'+esc(u.photo)+'">':esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')}
 function lvPaint(){const host=userById(liveVid.hostId)||S.me;const n=$('lvGrid').children.length;$('lvHostAva').innerHTML=lvAva(host,host.name);$('lvTitle').innerHTML=esc(host.name||'')+vbadge(host,16)+' 💕';$('lvSub').textContent='ID: '+String(liveVid.hostId||'').replace(/^MC-/,'')+' • '+n+' '+T('នាក់កំពុងមើល','watching');const ids=[...$('lvGrid').children].map(t=>t.dataset.lv);$('lvViewers').innerHTML=ids.slice(0,3).map(id=>{const u=userById(id);return '<span class="lvvava">'+lvAva(u,u?u.name:id)+'</span>'}).join('')+'<span>'+n+'</span>';const on=((S&&S.friends)||[]).filter(id=>{const u=userById(id);return u&&u.online}).length;$('lvInviteSub').textContent=on+' '+T('មិត្តកំពុងអនឡាញ','friends are online');$('lvHeartN').textContent=liveVid.hearts}
 function lvComment(name,text,gift){const box=$('lvComments');const d=document.createElement('div');d.className='lvcomment'+(gift?' gift':'');d.innerHTML=gift?'🎁 <b>'+esc(name)+'</b>&nbsp;'+esc(text):'<span class="lvava2">'+lvAva(userById(name),name)+'</span><span><b>'+esc(name)+'</b>'+esc(text)+'</span>';box.appendChild(d);while(box.children.length>4)box.firstChild.remove()}
@@ -4957,7 +4969,6 @@ document.addEventListener('click',async e=>{
  const j=e.target.closest('[data-livejoin]');if(j){lvJoin(j.dataset.livejoin);return}
  const inv=e.target.closest('[data-lvinvite]');
  if(inv){inv.disabled=true;const r=await api('/api/movchat/live-video/invite',{id:auth.id,token:auth.token,roomId:liveVid.roomId,to:inv.dataset.lvinvite});toast(r&&r.ok?T('អញ្ជើញហើយ ✓ គេនឹងឃើញក្នុងឆាត','Invited ✓ they will see it in chat'):((r&&r.error)||T('អញ្ជើញមិនបានទេ','Invite failed')));inv.disabled=false;return}
- const lst=e.target.closest('[data-lvstyle]');if(lst){lvApplyStyle(lst.dataset.lvstyle);lvPaint();return}
  if(e.target.closest('#lvInviteBtn')||e.target.closest('#lvMusic')){lvOpenInvite();return}
  if(e.target.closest('#lvInviteClose')||e.target.id==='lvInvite'){$('lvInvite').hidden=true;return}
  if(e.target.closest('#lvHeartBtn')){lvHeart();return}
@@ -4966,7 +4977,7 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-lvclose]')){document.querySelectorAll('.lvsheet').forEach(x=>x.hidden=true);return}
  if(e.target.closest('#lvGiftBtn')||e.target.closest('#lvGiftBtn2')){lvGiftOpen();return}
  if(e.target.closest('#lvEventBtn')){lvEventOpen();return}
- if(e.target.closest('#lvMusicBtn')){lvMusicOpen();return}
+ if(e.target.closest('#lvMp3Tile')){$('lvMp3In').click();return}if(e.target.closest('#lvYtTile')){$('lvYtIn').focus();return}if(e.target.closest('#lvMusicBtn')){lvMusicOpen();return}
  if(e.target.closest('#lvScreen')){lvScreenShare();return}
  if(e.target.closest('#lvDisc')){$('lvMusicCtl').classList.toggle('on');return}
  if(e.target.closest('#lvMusPlay')){lvMusToggle();return}
