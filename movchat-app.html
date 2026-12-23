@@ -2384,7 +2384,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-live-location-permission';
+const APP_VER='2026-12-23-focus-settings';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2497,7 +2497,7 @@ function connectSyncWs(){
 }
 function closeSyncWs(){clearInterval(syncWsPing);if(syncWs){try{syncWs.onclose=null;syncWs.close()}catch(e){}syncWs=null}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth){connectSyncWs();loadState()}});
-function scheduleState(){clearTimeout(pollT);const d=syncWsOpen()?180000:document.hidden?60000:(typeof call!=='undefined'&&call&&call.state==='connected')?30000:openId?8000:(_stateSame>4?45000:20000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
+function scheduleState(){clearTimeout(pollT);const d=(window.__focusMode==='voice'||window.__focusMode==='video')?120000:syncWsOpen()?180000:document.hidden?60000:openId?30000:(_stateSame>4?45000:20000);pollT=setTimeout(async()=>{await loadState();if(!syncWsOpen())connectSyncWs();scheduleState()},d)}
 async function loadState(){
  if(!auth||_stateBusy||document.hidden||(typeof call!=='undefined'&&call&&call.state==='connected'))return;_stateBusy=true;
  try{const r=await api('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
@@ -2520,7 +2520,7 @@ function startApp(){
  $('auth').style.display='none';$('verifySec').style.display='none';$('shell').classList.add('on');
  try{const pv=localStorage.getItem('movchat-app-ver');if(pv&&pv!==APP_VER)setTimeout(()=>bellSlide('✨ MovChat Update ថ្មីហើយ'),700);localStorage.setItem('movchat-app-ver',APP_VER)}catch(e){}
  loadState().then(scheduleState);connectSyncWs();
- setInterval(()=>{if(auth&&!document.hidden&&!syncWsOpen())api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},60000);
+ setInterval(()=>{if(auth&&!document.hidden&&!syncWsOpen()&&!window.__focusMode)api('/api/movchat/heartbeat',{id:auth.id,token:auth.token}).catch(()=>{})},60000);
  startCallPoll();fetchCallConfig();
 }
 function convRows(){
@@ -2656,7 +2656,7 @@ function render(force){
    +appearColorHTML('ពណ៌ Call / Video','callColor',me.callColor)
    +appearColorHTML('ពណ៌ Online','onlineColor',me.onlineColor)
    +'<h4>ស៊ុមរង្វង់ Profile · AI Frames</h4><div class="framegrid">'+[1,2,3,4,5,6,7,8,9].map(n=>{const free=n<=3,unlocked=free||me.verified||me.premium||me.owner;const daysLeft=(Number(me.ringFrame)===n&&Number(me.ringFrameUntil)>Date.now())?Math.ceil((Number(me.ringFrameUntil)-Date.now())/86400000):0;return '<button type="button" class="framecell'+(Number(me.ringFrame)===n?' on':'')+'" data-ringframe="'+n+'">'+(unlocked?'':'<span class="lock">🔒</span>')+'<img data-frame="'+n+'" alt=""><div>ស៊ុម '+n+'</div><div class="'+(free?'free':'paid')+'">'+(daysLeft?'នៅ '+daysLeft+' ថ្ងៃ':(free?'Free · 7 ថ្ងៃ':(unlocked?'Verify · 30 ថ្ងៃ':'🔒 Verify / កញ្ចប់ · 30 ថ្ងៃ')))+'</div></button>'}).join('')+'</div>'
-   
+   +'</div>'
    +'<div class="pcard setpanel" id="smoothCard"><h3>'+ic('smile',21,'#7c3aed')+'Smooth 60Hz · អូសរលូន</h3>'
    +'<div class="langrow"><button type="button" class="langbtn'+((window.__smoothMode!=='on')?' on':'')+'" data-smoothmode="auto">Auto'+((window.__smoothMode!=='on')?' ✓':'')+'</button><button type="button" class="langbtn'+((window.__smoothMode==='on')?' on':'')+'" data-smoothmode="on">On'+((window.__smoothMode==='on')?' ✓':'')+'</button></div>'
    +'<div id="smoothState" style="color:var(--mut);margin-top:10px;line-height:1.6">'+((window.__smoothMode==='on')?'On':'Auto')+'</div></div>'
@@ -2664,7 +2664,7 @@ function render(force){
    +'<div id="vgBadge" style="display:inline-block;background:#eef2ff;color:#5b21b6;font-weight:900;border-radius:999px;padding:6px 12px;margin-bottom:10px">Recommended: …</div>'
    +'<div class="pill"><select id="vgProfileSel" aria-label="Video Graphics profile" style="width:100%;border:0;outline:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:4px 2px"></select></div>'
    +'<label style="display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:800;text-align:left"><input type="checkbox" id="vgAutoFallback" style="width:20px;height:20px">Auto fallback · បណ្ដាញខ្សោយបន្ថយខ្លួនឯង (RTT / Packet Loss)</label>'
-   
+   +'</div>'
    +'<div class="pcard setpanel" id="securityCard"><h3>'+ic('shield',21,'#7c3aed')+'សុវត្ថិភាព · Security</h3>'
    +field('Password ចាស់ · Current Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="curPass" type="password" autocomplete="current-password" placeholder="Password ចាស់"></div>')
    +field('Password ថ្មី · New Password','<div class="pill">'+ic('lock',20,'#7c3aed')+'<input id="newPass" type="password" autocomplete="new-password" placeholder="យ៉ាងតិច 4 តួ"></div>')
@@ -2691,7 +2691,7 @@ function render(force){
    +'<div class="pcard setpanel" id="downloadCard"><h3>'+ic('save',21,'#7c3aed')+'Download · ទាញយក App</h3>'
    +'<a class="bigbtn" id="apkBtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChat.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
    +'<button class="bigbtn" id="appleInstallBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',26,'#fff')+'MovChet · Apple iPhone</button>'
-   
+   +'</div>'
    +'<div class="pcard setpanel" id="aboutCard" style="text-align:center"><div style="display:flex;justify-content:center">'+logoSVG(64)+'</div>'
    +'<div style="font-size:20px;font-weight:900;margin-top:6px">MovChat · MovChet</div>'
    +'<div style="color:var(--mut);margin-top:4px">Version 1.0 · '+APP_VER+'</div>'
@@ -3500,6 +3500,7 @@ function appleInstall(){
   return}
  appleSheet();
 }
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-setgo]');if(!b)return;const el=document.getElementById(b.dataset.setgo);if(!el)return;const was=el.classList.contains('open');document.querySelectorAll('.setpanel').forEach(x=>x.classList.remove('open'));document.querySelectorAll('[data-setgo]').forEach(x=>x.classList.remove('open'));openSetId=was?null:b.dataset.setgo;if(!was){el.classList.add('open');b.classList.add('open');if(b.dataset.setgo==='devicesCard'||b.dataset.setgo==='dataCard')loadDevices();setTimeout(()=>el.scrollIntoView({behavior:'auto',block:'start'}),60)}});
 /* Delegation, registered once: the Apple tap works even if Settings was
    rebuilt by polling or the per-render binding was skipped. */
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#appleInstallBtn'))appleInstall()});
@@ -5139,5 +5140,26 @@ document.addEventListener('DOMContentLoaded',()=>{
 #sheet.on{background:rgba(26,16,54,.48)!important;backdrop-filter:blur(22px) saturate(.85)!important;-webkit-backdrop-filter:blur(22px) saturate(.85)!important}
 html[data-smooth-on="1"] #sheet.on,html[data-smooth-weak="1"] #sheet.on{backdrop-filter:blur(22px) saturate(.85)!important;-webkit-backdrop-filter:blur(22px) saturate(.85)!important}
 </style>
+
+<style id="focus-mode-20261223">
+body[data-focus="chat"] *:not(#thread *):not(.composer *),body[data-focus="voice"] *:not(#callUI *),body[data-focus="video"] *:not(#callUI *){animation-play-state:paused!important}
+body[data-focus="voice"] #mvFeed,body[data-focus="video"] #mvFeed,body[data-focus="chat"] #mvFeed{visibility:hidden!important}
+</style>
+<script>
+/* Focus Mode (Oun 2026-12-23): per-user, per-device. Whatever screen
+   THIS user is on gets the power; everything else pauses. Chat ->
+   pause movie/animations, slow polling (WS still delivers messages).
+   Voice call -> only audio. Video call -> audio+video only. */
+(function(){let cur='';
+function pauseMedia(){document.querySelectorAll('#mvFeed video,#mvFeed audio').forEach(v=>{try{v.pause()}catch(e){}});
+ document.querySelectorAll('#mvFeed iframe').forEach(f=>{try{f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}','*')}catch(e){}})}
+function tick(){let f='';
+ try{if(typeof call!=='undefined'&&call&&(call.state==='connected'||call.state==='connecting'))f=call.kind==='video'?'video':'voice';
+ else if(typeof openId!=='undefined'&&openId)f='chat'}catch(e){}
+ if(f!==cur){cur=f;document.body.dataset.focus=f;window.__focusMode=f;
+  if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio').forEach(a=>{if(!a.closest('#callUI'))try{a.pause()}catch(e){}})}
+  if(typeof scheduleState==='function')scheduleState()}}
+setInterval(tick,1000);tick()})();
+</script>
 </body>
 </html>
