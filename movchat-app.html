@@ -2194,7 +2194,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-loc-direct';
+const APP_VER='2026-12-23-live-map-connect';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -3327,9 +3327,9 @@ function distTxt(m){return m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km'}
 async function liveSend(lat,lng,stop){if(!liveMsgId)return;try{await api('/api/movchat/live-location',{id:auth.id,token:auth.token,messageId:liveMsgId,lat,lng,stop:!!stop})}catch(e){}}
 async function stopLiveLoc(){if(liveWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(liveWatch);liveWatch=null;const id=liveMsgId;liveMsgId=null;$('locBtn').style.opacity='';if(id){liveMsgId=id;await liveSend(0,0,true);liveMsgId=null}toast(T('ឈប់ចែកទីតាំងផ្ទាល់ហើយ','Live location stopped'));loadState()}
 let leafP=null,mapObj=null,mapPeer=null,mapOwnMark=null,mapLine=null,mapLineCase=null,mapFit=false,mapPermShown=false,locAction='share';
-let mapRoute=null,mapRouteInfo=null,mapRouteAt=0,mapRouteKey='',mapRouteSeq=0,mapRouteFit=false;
+let mapRoute=null,mapRouteInfo=null,mapRouteAt=0,mapRouteKey='',mapRouteSeq=0,mapRouteFit=false,mapConnected=false,mapLineGroup=null;
 function etaTxt(sec){const m=Math.round(sec/60);if(m<1)return T('<1 នាទី','<1 min');if(m<60)return '~'+m+T(' នាទី',' min');return '~'+Math.floor(m/60)+T(' ម៉ោង ','h ')+(m%60)+T(' នាទី','m')}
-function fetchRoute(plat,plng){if(!mapOwn)return;const key=mapOwn.lat.toFixed(4)+','+mapOwn.lng.toFixed(4)+'|'+plat.toFixed(4)+','+plng.toFixed(4);const now=Date.now();if(key===mapRouteKey||now-mapRouteAt<10000)return;mapRouteKey=key;mapRouteAt=now;const seq=++mapRouteSeq;
+function fetchRoute(plat,plng){if(!mapOwn||!mapConnected)return;const key=mapOwn.lat.toFixed(4)+','+mapOwn.lng.toFixed(4)+'|'+plat.toFixed(4)+','+plng.toFixed(4);const now=Date.now();if(key===mapRouteKey||now-mapRouteAt<10000)return;mapRouteKey=key;mapRouteAt=now;const seq=++mapRouteSeq;
  const url='https://router.project-osrm.org/route/v1/driving/'+mapOwn.lng+','+mapOwn.lat+';'+plng+','+plat+'?overview=full&geometries=geojson';
  fetch(url).then(r=>r.json()).then(j=>{if(seq!==mapRouteSeq||!mapMsgId)return;const rt=j&&j.routes&&j.routes[0];if(!rt||!rt.geometry)return;
   mapRoute=rt.geometry.coordinates.map(c=>[c[1],c[0]]);mapRouteInfo={dist:rt.distance,dur:rt.duration};paintLiveMap()}).catch(()=>{})}
@@ -3350,13 +3350,13 @@ function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leaf
  leafP=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
  const j=document.createElement('script');j.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';j.onload=res;j.onerror=rej;document.head.appendChild(j)});return leafP}
 function pinIcon(u,label){return L.divIcon({className:'mc-pin',html:avatarHTML({...u,ringFrame:0},42)+'<span>'+esc(label)+'</span>',iconSize:[72,66],iconAnchor:[36,60]})}
-function closeLiveMap(){$('liveMap').hidden=true;$('liveMap').style.display='none';if(mapWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(mapWatch);mapWatch=null;if(mapTimer)clearInterval(mapTimer);mapTimer=null;mapMsgId=null}
+function closeLiveMap(){$('liveMap').hidden=true;$('liveMap').style.display='none';if(mapWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(mapWatch);mapWatch=null;if(mapTimer)clearInterval(mapTimer);mapTimer=null;mapMsgId=null;mapConnected=false}
 function paintLiveMap(){
  const m=(S.messages||[]).find(x=>x.id===mapMsgId);if(!m)return;
  const peer=userById(m.from)||{name:'MovChat'},who=peer.name||'MovChat',plat=Number(m.lat),plng=Number(m.lng);
  $('liveMapTitle').textContent=(m.kind==='liveloc'&&Number(m.liveUntil)>Date.now()?T('ទីតាំងផ្ទាល់','Live location'):T('ទីតាំង','Location'))+' · '+who;
  let info='📍 '+esc(who)+': '+plat.toFixed(5)+', '+plng.toFixed(5);
- if(mapOwn){fetchRoute(plat,plng);$('liveMapDist').textContent=mapRouteInfo?('🛣 '+T('ផ្លូវ ','Route ')+distTxt(mapRouteInfo.dist)+' · '+etaTxt(mapRouteInfo.dur)):(T('ចម្ងាយ ','Distance ')+distTxt(distM(mapOwn.lat,mapOwn.lng,plat,plng)));
+ if(mapOwn){if(mapConnected)fetchRoute(plat,plng);$('liveMapDist').textContent=!mapConnected?T('ចុចលើរូប '+who+' រួចចុច តភ្ជាប់','Tap '+who+' then Connect'):(mapRouteInfo?('🛣 '+T('ផ្លូវ ','Route ')+distTxt(mapRouteInfo.dist)+' · '+etaTxt(mapRouteInfo.dur)):T('កំពុងគណនាផ្លូវពិត…','Calculating real route…'));
   info+='<br>🧍 '+T('អ្នក','You')+': '+mapOwn.lat.toFixed(5)+', '+mapOwn.lng.toFixed(5)}
  else $('liveMapDist').textContent=T('កំពុងរកទីតាំងរបស់អ្នក…','Finding your location…');
  $('liveMapInfo').innerHTML=info+'<br><small style="opacity:.65">Esri World Imagery · © OpenStreetMap · OSRM</small>';
@@ -3366,31 +3366,47 @@ function paintLiveMap(){
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.9}).addTo(mapObj);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(mapObj)}
  setTimeout(()=>mapObj&&mapObj.invalidateSize(),60);
- if(!mapPeer)mapPeer=L.marker([plat,plng]).addTo(mapObj);else mapPeer.setLatLng([plat,plng]);
+ if(!mapPeer){mapPeer=L.marker([plat,plng]).addTo(mapObj);
+  mapPeer.bindPopup(()=>{const mm=(S.messages||[]).find(x=>x.id===mapMsgId);const pp=mm?(userById(mm.from)||{}):{};const nm=pp.name||'MovChat';
+   return '<div style="text-align:center;min-width:150px">'+avatarHTML({...pp,ringFrame:0},54)+'<div style="font-weight:800;margin:6px 0">'+esc(nm)+'</div>'+(mapConnected?'<div style="color:#16a34a;font-weight:800">🟢 '+T('បានតភ្ជាប់','Connected')+'</div>':'<button id="mapConnectBtn" style="border:0;border-radius:999px;padding:10px 22px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(90deg,#6d28d9,#d946ef)">'+T('តភ្ជាប់','Connect')+'</button>')+'</div>'},{closeButton:true,offset:[0,-52]});
+ }else mapPeer.setLatLng([plat,plng]);
  mapPeer.setIcon(pinIcon(peer,who));
  if(mapOwn){const me=S.me||{name:T('អ្នក','You')};
   if(!mapOwnMark)mapOwnMark=L.marker([mapOwn.lat,mapOwn.lng]).addTo(mapObj);else mapOwnMark.setLatLng([mapOwn.lat,mapOwn.lng]);
   mapOwnMark.setIcon(pinIcon(me,T('អ្នក','You')));
   const pts=[[mapOwn.lat,mapOwn.lng],[plat,plng]];
-  const linePts=(mapRoute&&mapRoute.length>1)?mapRoute:pts;
-  if(!mapLineCase)mapLineCase=L.polyline(linePts,{color:'#fff',weight:9,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else mapLineCase.setLatLngs(linePts);
-  if(!mapLine)mapLine=L.polyline(linePts,{color:'#2563eb',weight:5,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else mapLine.setLatLngs(linePts);
-  mapLine.setStyle(mapRoute?{dashArray:null}:{dashArray:'8 8'});
-  if(mapRoute&&!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[56,56]})}
-  else if(!mapFit){mapFit=true;mapObj.fitBounds(pts,{padding:[56,56]})}
+  if(mapConnected&&mapRoute&&mapRoute.length>1){
+   const linePts=mapRoute;
+   if(!mapLineCase)mapLineCase=L.polyline(linePts,{color:'#fff',weight:10,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(mapObj);else mapLineCase.setLatLngs(linePts);
+   if(mapLine){mapObj.removeLayer(mapLine);mapLine=null}
+   if(mapLineGroup)mapObj.removeLayer(mapLineGroup);
+   mapLineGroup=L.layerGroup().addTo(mapObj);
+   const chunks=Math.min(28,linePts.length-1),per=Math.ceil((linePts.length-1)/chunks);
+   const c1=[109,40,217],c2=[217,70,239];
+   for(let i=0;i<chunks;i++){const a=i*per,b=Math.min(linePts.length-1,(i+1)*per);if(b<=a)break;
+    const t=chunks>1?i/(chunks-1):0,col='rgb('+c1.map((v,k)=>Math.round(v+(c2[k]-v)*t)).join(',')+')';
+    L.polyline(linePts.slice(a,b+1),{color:col,weight:6,lineCap:'round',lineJoin:'round'}).addTo(mapLineGroup)}
+   if(!mapRouteFit){mapRouteFit=true;mapFit=true;mapObj.fitBounds(linePts,{padding:[56,56]})}
+  }else{
+   if(mapLineCase){mapObj.removeLayer(mapLineCase);mapLineCase=null}
+   if(mapLine){mapObj.removeLayer(mapLine);mapLine=null}
+   if(mapLineGroup){mapObj.removeLayer(mapLineGroup);mapLineGroup=null}
+   if(!mapFit){mapFit=true;mapObj.fitBounds(pts,{padding:[56,56]})}
+  }
  }else mapObj.setView([plat,plng],Math.max(mapObj.getZoom(),15));
 }
 function startMapWatch(){if(mapWatch!==null||!navigator.geolocation)return;
  mapWatch=navigator.geolocation.watchPosition(p=>{mapOwn={lat:p.coords.latitude,lng:p.coords.longitude};paintLiveMap()},
  err=>{if(err&&err.code===1&&!mapPermShown){mapPermShown=true;toast(T('ទីតាំងត្រូវបានបិទសម្រាប់គេហទំព័រនេះ សូមបើកអនុញ្ញាតទីតាំងក្នុងការកំណត់ទូរស័ព្ទម្ដង','Location is blocked for this site; allow it once in phone Settings'))}paintLiveMap()},
  {enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
-function openLiveMap(id){mapMsgId=id;mapOwn=null;mapFit=false;mapPermShown=false;mapRoute=null;mapRouteInfo=null;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;mapRouteSeq++;
+function openLiveMap(id){mapMsgId=id;mapConnected=false;mapOwn=null;mapFit=false;mapPermShown=false;mapRoute=null;mapRouteInfo=null;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;mapRouteSeq++;
  $('liveMap').hidden=false;$('liveMap').style.display='flex';paintLiveMap();
  loadLeaflet().then(paintLiveMap).catch(()=>{$('liveMapDist').textContent=T('ផ្ទុកផែនទីមិនបាន សូមពិនិត្យអ៊ីនធឺណិត','Map failed to load; check internet')});
  requestLoc('map');
  if(mapTimer)clearInterval(mapTimer);mapTimer=setInterval(()=>{loadState();setTimeout(paintLiveMap,800)},8000)}
 $('liveMapX').onclick=closeLiveMap;
 document.addEventListener('click',e=>{
+ if(e.target.closest('#mapConnectBtn')){mapConnected=true;mapRouteKey='';mapRouteAt=0;mapRouteFit=false;if(mapPeer)mapPeer.closePopup();paintLiveMap();return}
  const stop=e.target.closest('[data-livestop]');if(stop){e.stopPropagation();liveMsgId=stop.dataset.livestop;stopLiveLoc();return}
  const card=e.target.closest('[data-liveloc]');if(card)openLiveMap(card.dataset.liveloc)});
 syncComposer();
