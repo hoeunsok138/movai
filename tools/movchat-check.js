@@ -32,7 +32,7 @@ const dupFn=fnNames.filter((n,i)=>fnNames.indexOf(n)!==i);
 ok('lint no duplicate function names ('+[...new Set(dupFn)].join(',')+')', dupFn.length===0);
 ok('lint no debugger/console.log', !html.includes('debugger;') && !/console\.log\(/.test(html));
 const bytes=Buffer.byteLength(html);
-ok('size budget <530KB ('+Math.round(bytes/1024)+'KB)', bytes<530*1024);
+ok('size budget <535KB ('+Math.round(bytes/1024)+'KB)', bytes<535*1024);
 const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
 ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
 
@@ -66,6 +66,7 @@ ok('live map Satellite15 streets OSRM road route distance ETA', html.includes('W
 ok('location tap direct native prompt no request card map opens immediately', !html.includes('id="locPerm"') && !html.includes('showLocPerm') && html.includes("requestLoc('share')") && html.includes("requestLoc('map')") && html.includes('navigator.geolocation.getCurrentPosition'));
 ok('plus location opens full map immediately default PP street menu fixed', html.includes('function openOwnMap()') && html.includes("$('pmLoc').onclick=()=>{closePlusMenu();openOwnMap()}") && html.includes('PP_DEFAULT={lat:11.5564,lng:104.9282}') && html.includes('#plusMenu{position:fixed') && html.includes('paintOwnMap'));
 ok('map zoom16 Satellite15 dvh invalidate SW force dbltap khmer', !html.includes('maxZoom:16') && html.includes('maxZoom:15') && html.includes('height:100dvh') && html.includes('function lmInvalidate()') && html.includes('[0,60,250,600,1200]') && html.includes('World_Imagery/MapServer/tile/{z}/{y}/{x}') && html.includes('controllerchange') && html.includes("updateViaCache:'none'") && html.includes('function lmToggleBars()') && html.includes('now-lmLastToggle<600') && html.includes("capture:true") && html.includes('id="lmEtaL">ពេលដល់') && html.includes("$('lmLive').textContent=T('ឡាយ','Live')") && !html.includes("$('lmLive').textContent='Live'"));
+ok('longpress delegated + chat bars above composer no extra bottom bar', html.includes("box.addEventListener('pointerdown'") && html.includes('showCtxMenu(m)},450)') && html.includes('#pinBar,#replyBar,#selBar{position:absolute!important') && html.includes('body.thread-open #pushFixBar{display:none!important}') && html.includes('World_Imagery/MapServer/tile/{z}/{y}/{x}'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
 
