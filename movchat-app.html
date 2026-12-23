@@ -2384,7 +2384,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-live-location-fix';
+const APP_VER='2026-12-23-live-location-permission';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -3584,14 +3584,13 @@ $('locBtn').onclick=()=>{
  if(!openId)return;
  if(liveWatch!==null)return stopLiveLoc();
  if(!navigator.geolocation)return toast(T('ទូរស័ព្ទនេះគ្មានទីតាំងទេ','No location on this phone'));
- toast(T('កំពុងសុំអនុញ្ញាតទីតាំង…','Asking location permission…'));
  navigator.geolocation.getCurrentPosition(async pos=>{
   const lat=pos.coords.latitude,lng=pos.coords.longitude;
   const r=await sendMsg({kind:'liveloc',lat,lng,liveUntil:Date.now()+3600000});
   if(r&&r.ok&&r.message){liveMsgId=r.message.id;$('locBtn').style.opacity='.45';toast(T('កំពុងចែកទីតាំងផ្ទាល់ 📍 ចុចម្ដងទៀតដើម្បីឈប់','Sharing live location 📍 tap again to stop'));
    liveWatch=navigator.geolocation.watchPosition(p=>{const now=Date.now();if(now-liveLastSend<5000)return;liveLastSend=now;liveSend(p.coords.latitude,p.coords.longitude)},()=>{},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
   }else{await sendMsg({kind:'location',lat,lng})}
- },err=>{toast(T('សូមអនុញ្ញាតទីតាំង (Location) ក្នុង Settings ទូរស័ព្ទ','Please allow Location in phone Settings'))},{enableHighAccuracy:true,timeout:20000});
+ },err=>{toast(err&&err.code===1?T('ទីតាំងត្រូវបានបិទសម្រាប់ MovChat សូមបើកអនុញ្ញាតទីតាំងក្នុង Settings ទូរស័ព្ទម្ដង','Location was denied for MovChat; allow Location once in phone Settings'):T('រកទីតាំងមិនឃើញ សូមចុចម្ដងទៀត','Location unavailable; tap again'))},{enableHighAccuracy:true,timeout:20000});
 };
 function closeLiveMap(){$('liveMap').hidden=true;$('liveMap').style.display='none';$('liveMapFrame').removeAttribute('src');if(mapWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(mapWatch);mapWatch=null;if(mapTimer)clearInterval(mapTimer);mapTimer=null;mapMsgId=null}
 function paintLiveMap(){
