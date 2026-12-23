@@ -64,6 +64,7 @@ ok('profile location auto prompt follow privacy', html.includes('startProfileLoc
 ok('live map connect before route purple gradient', html.includes('mapConnectBtn') && html.includes('mapConnected') && html.includes('109,40,217'));
 ok('live map satellite labels OSRM road route distance ETA', html.includes('World_Imagery/MapServer/tile/{z}/{y}/{x}') && html.includes('World_Boundaries_and_Places') && html.includes('World_Transportation') && html.includes('router.project-osrm.org/route/v1/driving/') && html.includes('mapRouteInfo') && html.includes('etaTxt'));
 ok('location tap direct native prompt no request card map opens immediately', !html.includes('id="locPerm"') && !html.includes('showLocPerm') && html.includes("requestLoc('share')") && html.includes("requestLoc('map')") && html.includes('navigator.geolocation.getCurrentPosition'));
+ok('plus location opens full map immediately default PP satellite menu fixed', html.includes('function openOwnMap()') && html.includes("$('pmLoc').onclick=()=>{closePlusMenu();openOwnMap()}") && html.includes('PP_DEFAULT={lat:11.5564,lng:104.9282}') && html.includes('#plusMenu{position:fixed') && html.includes('paintOwnMap'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
 
@@ -71,4 +72,4 @@ ok('coffee compact verify height prices right', html.includes('Coffee compact sa
 ok('settings style1 milky frosted coffee verify together', html.includes('settings-style1-20261223') && html.includes('vipCardHTML()+verifyCardHTML()'));
 
 ok('fast image compress 1600 jpeg0.8 optimistic parallel', html.includes('1600/Math.max(bmp.width,bmp.height)') && html.includes("'image/jpeg',0.8") && html.includes('_dataPromise') && html.includes('Promise.all(files.map'));
-ok('live map exact design top bottom frosted connect pin restored', html.includes('id="lmTop"') && html.includes('id="lmBottom"') && html.includes('id="lmConnect"') && html.includes('mc-route-pill') && html.includes('2026-12-23-plus-menu-loc'));
+ok('live map exact design top bottom frosted connect pin restored', html.includes('id="lmTop"') && html.includes('id="lmBottom"') && html.includes('id="lmConnect"') && html.includes('mc-route-pill') && html.includes('2026-12-23-map-open-direct'));
