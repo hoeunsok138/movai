@@ -63,4 +63,5 @@ ok('compact chat list + deep purple option bar beats smooth-on override', html.i
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
 
+ok('coffee compact verify height prices right', html.includes('Coffee compact same size/height as Verify') && html.includes('data-coffee-amount="0.50"') && html.includes('data-coffee-amount="1.25"'));
 ok('settings style1 milky frosted coffee verify together', html.includes('settings-style1-20261223') && html.includes('vipCardHTML()+verifyCardHTML()'));

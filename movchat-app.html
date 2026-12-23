@@ -2384,7 +2384,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំងផ្ទាល់','Live location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-settings-style1';
+const APP_VER='2026-12-23-coffee-compact';
 /* Force update (Oun 2026-12-21 23:38): Home-Screen app kept showing the old
    page (Apple button still jumped to Sign). Check the live page version;
    if newer, reload once with cache-bust so the phone updates itself. */
@@ -2926,18 +2926,11 @@ function showMyQR(){
 let vipSess=null;try{vipSess=JSON.parse(localStorage.getItem('movchat-vip-session')||'null')}catch(e){}
 function vipSave(){try{if(vipSess)localStorage.setItem('movchat-vip-session',JSON.stringify(vipSess));else localStorage.removeItem('movchat-vip-session')}catch(e){}}
 function vipCardHTML(){
- /* Oun 2026-12-22: coffee money with two choices — tap the first
-    $0.50 or the second $1.25. Thank you in advance; card pops out
-    at the very top of Settings, beautiful design. */
- const coffeeOpts='<div class="vopts"><button class="vopt" type="button" data-coffee-amount="0.50">'+ic('coffee',24,'#9a3412')+'<span class="vamt">$0.50</span><span class="vlab">កាហ្វេមួយកែវ</span></button><button class="vopt second" type="button" data-coffee-amount="1.25">'+ic('coffee',24,'#9a3412')+'<span class="vamt">$1.25</span><span class="vlab">កាហ្វេពិសេស</span></button></div>';
- let inner='<div class="vrow"><span class="vicon">'+ic('coffee',34,'#b45309')+'</span><span><div class="vtitle">ថ្លៃកាហ្វេ</div></span></div>';
- if(vipSess&&vipSess.session_id){
-  inner+='<div class="vsess">Session: <b>'+esc(vipSess.session_id)+'</b><br>ថ្លៃកាហ្វេ: <b>$'+Number(vipSess.amount||0).toFixed(2)+'</b> · Status: <b>'+esc(vipSess.status||'Pending')+'</b></div>';
-  if(vipSess.status==='Pending')inner+='<div class="vacts"><button id="vipComplete">បញ្ចប់ · Complete</button><button class="ghost" id="vipCheck">ផ្ទៀងស្ថានភាព</button><button class="ghost" id="vipFail">បោះបង់</button></div>';
-  else inner+=coffeeOpts;
- }else inner+=coffeeOpts;
- inner+='<div class="vthanks">សូមអរគុណទុកមុន '+ic('heart',15,'#fff')+' Thank you in advance</div>';
- return '<div class="vipcard" id="vipCard">'+inner+'</div>';
+ /* Oun 2026-12-23: Coffee compact same size/height as Verify row —
+    cup icon left, name, $0.50 / $1.25 prices right, tap opens KHQR. */
+ const opts='<span class="vopts"><button class="vopt" type="button" data-coffee-amount="0.50"><span class="vamt">$0.50</span><span class="vlab">កាហ្វេមួយកែវ</span></button><button class="vopt second" type="button" data-coffee-amount="1.25"><span class="vamt">$1.25</span><span class="vlab">កាហ្វេពិសេស</span></button></span>';
+ const sub=(vipSess&&vipSess.session_id&&vipSess.status==='Pending')?'⏳ $'+Number(vipSess.amount||0).toFixed(2)+' · កំពុងរង់ចាំ':'សូមអរគុណទុកមុន';
+ return '<div class="vipcard" id="vipCard"><div class="vrow"><span class="vicon">'+ic('coffee',24,'#b45309')+'</span><span><div class="vtitle">ថ្លៃកាហ្វេ</div><div class="vsub">'+sub+'</div></span>'+opts+'</div></div>';
 }
 /* Coffee KHQR (Oun 2026-12-22): tapping either coffee choice pops the
    KHQR up right away; it auto-disappears after 1 minute, and the X
@@ -2978,7 +2971,7 @@ function vipAttach(){
   const amount=Number(b.dataset.coffeeAmount);
   showCoffeeKhqr(amount);
   document.querySelectorAll('[data-coffee-amount]').forEach(x=>{x.disabled=true});
-  b.querySelector('.vlab').textContent='កំពុងបង្កើត Session…';
+  const _vl=b.querySelector('.vlab');if(_vl)_vl.textContent='កំពុងបង្កើត Session…';
   const r=await api('/api/vip/session',{id:auth.id,token:auth.token,amount});
   if(r&&r.ok&&r.session){vipSess=r.session;vipSave();toast('សូមអរគុណទុកមុន ☕ $'+Number(r.session.amount).toFixed(2)+' · Session '+r.session.session_id)}
   else toast((r&&r.error)||'បង្កើត Session មិនបានទេ សូមសាកម្ដងទៀត');
@@ -5172,6 +5165,17 @@ body[data-tab="settings"] .setrow .rsub{color:#6d28d9!important}
 body[data-tab="settings"] .setic{background:rgba(237,233,255,.9)!important;border-radius:12px!important;width:38px!important;height:38px!important;flex-basis:38px!important}
 body[data-tab="settings"] .setpanel.open{margin:2px 4px 10px;border-radius:20px;background:rgba(255,255,255,.72)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 body[data-tab="settings"] #logoutBtn{color:#e11d48!important}
+/* Coffee compact = Verify row height (Oun 2026-12-23): cup left, name, prices right */
+body[data-tab="settings"] .vipcard{padding:13px 14px!important;color:#1e1b4b!important}
+body[data-tab="settings"] .vipcard:before{display:none!important}
+body[data-tab="settings"] .vipcard .vrow{gap:12px!important}
+body[data-tab="settings"] .vipcard .vicon{width:42px!important;height:42px!important;background:rgba(254,243,199,.92)!important;box-shadow:none!important}
+body[data-tab="settings"] .vipcard .vtitle{font-size:16.5px!important;font-weight:800!important;text-shadow:none!important;color:#1e1b4b!important}
+body[data-tab="settings"] .vipcard .vsub{font-size:13.5px!important;font-weight:600!important;color:#6d28d9!important;opacity:1!important;margin-top:2px!important;line-height:1.35!important}
+body[data-tab="settings"] .vipcard .vopts{display:flex!important;gap:6px!important;margin:0 0 0 auto!important;flex:0 0 auto}
+body[data-tab="settings"] .vipcard .vopt{border-radius:999px!important;padding:8px 10px!important;background:rgba(255,255,255,.92)!important;box-shadow:0 4px 12px rgba(180,83,9,.16)!important;flex-direction:row!important;gap:0!important}
+body[data-tab="settings"] .vipcard .vopt .vamt{font-size:14.5px!important}
+body[data-tab="settings"] .vipcard .vopt .vlab{display:none!important}
 </style>
 </body>
 </html>
