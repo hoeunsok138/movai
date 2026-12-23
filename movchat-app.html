@@ -2125,8 +2125,11 @@ let pending=[];
 let addHandled=false;
 const deviceId=(()=>{let d=null;try{d=localStorage.getItem('movchat-device-id')}catch(e){} if(!d){const m=document.cookie.match(/(?:^|;\s*)movchat-device-id=([^;]+)/);if(m)d=decodeURIComponent(m[1])} if(!d)d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); try{localStorage.setItem('movchat-device-id',d);document.cookie='movchat-device-id='+encodeURIComponent(d)+'; Max-Age=315360000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){} return d})();
 async function api(path,body){
- const r=await fetch(API+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
- return r.json();
+ const ctl=('AbortController' in window)?new AbortController():null;
+ const ms=/\/message$/.test(path)?120000:30000;
+ const t=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},ms):null;
+ try{const r=await fetch(API+path,Object.assign(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{},ctl?{signal:ctl.signal}:{}));
+  return await r.json()}finally{if(t)clearTimeout(t)}
 }
 const _adTrackSent=new Map();
 function adTrack(type,meta){
@@ -2199,7 +2202,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-23-longpress-visible';
+const APP_VER='2026-12-23-full-audit';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -2289,7 +2292,7 @@ function connectSyncWs(){
  if(!auth||syncWsOpen()||(syncWs&&syncWs.readyState===0))return;
  try{syncWs=new WebSocket(API.replace(/^http/,'ws')+'/api/movchat/sync-ws?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token))}catch(e){return}
  syncWs.onopen=()=>{syncWsRetry=0;clearInterval(syncWsPing);syncWsPing=setInterval(()=>{try{if(syncWsOpen())syncWs.send('{"type":"ping"}')}catch(e){}},45000);scheduleState()};
- syncWs.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d&&d.type==='sync'){clearTimeout(_syncLoadT);_syncLoadT=setTimeout(()=>{loadState();if(typeof callPoll==='function')callPoll()},120)}}catch(e){}};
+ syncWs.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d&&d.type==='call'){if(typeof callPoll==='function')callPoll()}if(d&&d.type==='sync'){clearTimeout(_syncLoadT);_syncLoadT=setTimeout(()=>{loadState();if(typeof callPoll==='function')callPoll()},120)}}catch(e){}};
  const drop=()=>{clearInterval(syncWsPing);syncWs=null;scheduleState();if(auth&&!document.hidden){syncWsRetry=Math.min(30000,1000*Math.pow(2,Math.min(5,syncWsRetry/1000||0))+1000);setTimeout(connectSyncWs,syncWsRetry)}};
  syncWs.onclose=drop;syncWs.onerror=()=>{try{syncWs.close()}catch(e){}};
 }
@@ -3125,13 +3128,14 @@ function openLightbox(m){lbMsg=m;$('lbImg').src=m.url;
  $('lightbox').classList.add('on')}
 function closeLightbox(){$('lightbox').classList.remove('on');$('lbImg').src='';lbMsg=null}
 async function sendMsg(payload,localUrl){
+ const destId=openId,destGroup=openGroup;payload.clientId=payload.clientId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
  const tmp={id:'tmp'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
-   from:S.me.id,to:openGroup?null:openId,groupId:openGroup?openId:null,at:Date.now(),
+   from:S.me.id,to:destGroup?null:destId,groupId:destGroup?destId:null,at:Date.now(),
    kind:payload.kind||'text',text:payload.text||'',url:localUrl||payload.url||'',replyTo:payload.replyTo&&replyToMsg?{id:replyToMsg.id,from:replyToMsg.from,kind:replyToMsg.kind,text:msgPreview(replyToMsg)}:null,
    name:payload.name||'',dur:payload.dur||0,_pending:true,_payload:payload,_localUrl:localUrl||''};
  pending.push(tmp);renderThread._sig='';renderThread(true);render();
  if(payload._dataPromise){try{Object.assign(payload,await payload._dataPromise)}catch(e){}delete payload._dataPromise}
- const body=Object.assign({id:auth.id,token:auth.token},openGroup?{groupId:openId}:{to:openId},payload);
+ const body=Object.assign({id:auth.id,token:auth.token},destGroup?{groupId:destId}:{to:destId},payload);
  let r=null;try{r=await api('/api/movchat/message',body)}catch(e){}
  if(r&&r.ok){pending=pending.filter(x=>x.id!==tmp.id);await loadState();renderThread(true)}
  else{tmp._pending=false;tmp._failed=true;renderThread._sig='';renderThread(false);
@@ -3540,7 +3544,7 @@ async function fetchCallConfig(){
  }catch(e){}
 }
 function startCallPoll(){stopCallPoll();(async()=>{await callPoll();scheduleCallPoll()})()}
-function scheduleCallPoll(){clearTimeout(callPollT);const d=document.hidden?30000:!call?20000:(call.state==='ringing'||call.state==='connecting')?1000:4000;callPollT=setTimeout(async()=>{await callPoll();scheduleCallPoll()},d)}
+function scheduleCallPoll(){clearTimeout(callPollT);const d=document.hidden?30000:!call?8000:(call.state==='ringing'||call.state==='connecting')?1000:4000;callPollT=setTimeout(async()=>{await callPoll();scheduleCallPoll()},d)}
 function stopCallPoll(){if(callPollT)clearTimeout(callPollT);callPollT=null}
 async function callPoll(){
  if(!auth||callPollBusy)return;callPollBusy=true;
@@ -3551,8 +3555,7 @@ async function callPoll(){
    if(r.nextSeq)callSeq=Math.max(callSeq,r.nextSeq);
    if(r.pendingInvite)await onCallSignal(r.pendingInvite);
   }
- }catch(e){}
- callPollBusy=false;
+ }catch(e){}finally{callPollBusy=false}
 }
 async function callSig(to,type,data){
  try{return await api('/api/movchat/call-signal',{id:auth.id,token:auth.token,to,callId:call?call.id:'',type,kind:call?call.kind:'voice',data:data||null})}
@@ -4092,7 +4095,7 @@ function androidNotifyBlocked(){
  const el=$('pushState');if(el)el.textContent='❌ Android Block៖ Chrome ⋮ → Settings → Site settings → Notifications → movai-78r6.onrender.com → Allow';
 }
 const b64uToBytes=t=>{const pad='='.repeat((4-t.length%4)%4);const raw=atob((t+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
-async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js')}
+async function pushReg(){return navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER,{updateViaCache:'none'})}
 async function pushStateUI(){const el=$('pushState');if(!el)return;
  if(!pushSupported()){el.textContent=/iphone|ipad/i.test(navigator.userAgent)?'📱 iPhone៖ បើក MovChat ពី Icon នៅ Home Screen សិន (Safari → Share → Add to Home Screen) ទើបបើកដំណឹងបាន':'ទូរស័ព្ទ/Browser នេះមិនទាន់គាំទ្រដំណឹងទេ';return}
  if(Notification.permission==='granted'){el.textContent='✅ ដំណឹងបើកហើយ · Notifications on';try{permSave({bell:'granted',micCamLocked:true})}catch(e){}}
@@ -4344,7 +4347,7 @@ async function mvOpen(){
   $('mvScroll').innerHTML=mvList.map((m,i)=>{
    const soc=mvSocial[m.id]||{likes:0,liked:false,comments:[]};
    return '<section class="mvSlide" data-i="'+i+'" style="background:#000">'
-   +'<div id="mvPlayer'+i+'"></div><div class="mvCover" id="mvCover'+i+'" style="background-image:url('+mvThumb(m)+')"></div><div class="mvTap" data-mvtap="'+i+'"></div>'
+   +'<div id="mvPlayer'+i+'"></div><div class="mvCover" id="mvCover'+i+'" data-cover="'+esc(mvThumb(m))+'"></div><div class="mvTap" data-mvtap="'+i+'"></div>'
    +'<div class="mvPlayIc" id="mvPlayIc'+i+'">'+ic('video',76,'#fff')+'</div>'
    +'<div class="mvInfo"><span class="mvBadge">'+esc((m.c||[]).includes('anim')?'គំនូរជីវចល':(m.c||[]).includes('series')?'ភាគបន្ត':'ភាពយន្ត')+'</span><b data-notr>'+esc(m.t)+'</b><small><span data-notr>'+esc(m.d||'')+'</span>'+(m.eps?' · ភាគ <span id="mvEp'+i+'">1</span>/'+m.eps:'')+' · <span data-notr>'+esc(m.src||'')+'</span></small><div data-notr style="font-size:13px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(m.desc||'')+'</div><span class="mvWatch">▶ មើលឥឡូវ</span></div>'
    +'<div class="mvRail"><div class="mvAvatar">🎬</div>'
@@ -4364,6 +4367,7 @@ function mvBind(){
  const sc=$('mvScroll');
  mvObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.65){const i=+e.target.dataset.i;if(i!==mvIdx||!mvPlayer)mvPlay(i)}})},{root:sc,threshold:[.65]});
  document.querySelectorAll('.mvSlide').forEach(s=>mvObs.observe(s));
+ const covObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const c=e.target.querySelector('.mvCover[data-cover]');if(c){c.style.backgroundImage='url('+c.dataset.cover+')';delete c.dataset.cover}covObs.unobserve(e.target)}})},{root:sc,rootMargin:'150% 0px'});document.querySelectorAll('.mvSlide').forEach(s=>covObs.observe(s));
  document.querySelectorAll('[data-mvtap]').forEach(el=>el.onclick=ev=>{
   const now=Date.now();
   if(now-mvTapT<320){mvTapT=0;mvHeartPop(el,ev);mvLike(+el.dataset.mvtap,true)}
@@ -4374,7 +4378,7 @@ function mvBind(){
  document.querySelectorAll('[data-mvshare]').forEach(b=>b.onclick=()=>mvShare(+b.dataset.mvshare));
  document.querySelectorAll('[data-mvmute]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();mvToggleMute()});mvSyncMute();
  document.querySelectorAll('[data-mvcat]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mvcat]').forEach(x=>x.classList.toggle('on',x===b));const cat=b.dataset.mvcat;let first=-1;document.querySelectorAll('.mvSlide').forEach((sl,i)=>{const c=mvList[i].c||[];const show=cat==='all'||(cat==='cartoon'&&c.includes('anim'))||(cat==='series'&&c.includes('series'))||(cat==='drama'&&c.includes('drama'))||(cat==='movie'&&!c.includes('series'));sl.style.display=show?'':'none';if(show&&first<0)first=i});if(first>=0){document.querySelector('.mvSlide[data-i="'+first+'"]').scrollIntoView();mvPlay(first)}});
- const ms=$('mvSearch');if(ms)ms.onclick=()=>toast('ស្វែងរករឿង');
+ const ms=$('mvSearch');if(ms)ms.onclick=()=>{const q=(prompt('ស្វែងរករឿង · Search movie')||'').trim().toLowerCase();let first=-1;document.querySelectorAll('.mvSlide').forEach((sl,i)=>{const m=mvList[i]||{};const show=!q||String(m.t||'').toLowerCase().includes(q)||String(m.desc||'').toLowerCase().includes(q);sl.style.display=show?'':'none';if(show&&first<0)first=i});if(first>=0){document.querySelector('.mvSlide[data-i="'+first+'"]').scrollIntoView();mvPlay(first)}else toast('រករឿងមិនឃើញទេ 🎬')};
 }
 function mvPlay(i,attempt){
  if(!mvYtReady||!mvList||!mvList[i])return;
@@ -4414,7 +4418,7 @@ function mvPlay(i,attempt){
 function mvWatchStart(token){
  if(mvWatch)clearInterval(mvWatch);
  mvWatch=setInterval(()=>{
-  if(token!==mvPlayToken||!mvPlayer||mvUserPaused||!$('mvFeed').classList.contains('on'))return;
+  if(token!==mvPlayToken||!mvPlayer)return;if(document.hidden||!$('mvFeed').classList.contains('on')){clearInterval(mvWatch);mvWatch=null;try{mvPlayer.pauseVideo()}catch(e){}return}if(mvUserPaused)return;
   let st=-1,t=0;try{st=mvPlayer.getPlayerState();t=mvPlayer.getCurrentTime()||0}catch(e){return}
   const now=Date.now();
   if(st===YT.PlayerState.PLAYING&&t>mvLastT+0.15){
@@ -4435,7 +4439,7 @@ function mvWatchStart(token){
  },700);
 }
 function mvNext(){
- const n=mvIdx+1;
+ let n=mvIdx+1;while(n<mvList.length){const s0=document.querySelector('.mvSlide[data-i="'+n+'"]');if(s0&&s0.style.display!=='none')break;n++}
  if(n>=mvList.length){toast('ចប់រឿងទាំងអស់ហើយ 🎬');return}
  const el=document.querySelector('.mvSlide[data-i="'+n+'"]');
  if(el)el.scrollIntoView({behavior:'smooth'});
@@ -4672,7 +4676,7 @@ function tick(){let f='';
  if(f!==cur){cur=f;document.body.dataset.focus=f;window.__focusMode=f;
   if(f){pauseMedia();if(f!=='chat')document.querySelectorAll('audio,video').forEach(a=>{if(!a.closest('#callUI'))try{a.pause()}catch(e){}})}
   if(typeof scheduleState==='function')scheduleState()}}
-setInterval(tick,1000);tick()})();
+setInterval(function(){if(!document.hidden)tick()},1000);tick()})();
 </script>
 <style id="settings-style1-20261223">
 body[data-tab="settings"] .vipcard{padding:13px 14px!important;color:#1e1b4b!important}
@@ -4692,11 +4696,12 @@ body.thread-open #pushFixBar{display:none!important}
 </style>
 <script>
 (function(){function paint(){var b=document.getElementById('myProfileBtn');if(!b)return;try{var me=(typeof S!=='undefined'&&S.me)||null;if(me&&me.photo)b.innerHTML='<img src="'+me.photo+'" style="width:100%;height:100%;object-fit:cover;display:block">';else if(me)b.textContent=(me.name||'M').slice(0,1)}catch(e){}}
-setInterval(paint,1500);document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#myProfileBtn')){try{tab='settings';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='menu'));render(true)}catch(err){}}});
+setInterval(function(){if(!document.hidden)paint()},5000);paint();document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#myProfileBtn')){try{tab='settings';document.querySelectorAll('nav [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='menu'));render(true)}catch(err){}}});
 /* long-press fallback touch+contextmenu, voice/chat */
-var lpT=null,lpRow=null;
-document.addEventListener('touchstart',function(e){var row=e.target.closest&&e.target.closest('#msgs .mrow');if(!row)return;lpRow=row;clearTimeout(lpT);lpT=setTimeout(function(){var m=(typeof threadMsgs==='function'?threadMsgs():[]).find(x=>x.id===row.dataset.mid);if(m&&m.kind!=='call'&&typeof showCtxMenu==='function'){if(navigator.vibrate)navigator.vibrate(25);showCtxMenu(m)}},500)},{passive:true});
-['touchend','touchmove','touchcancel'].forEach(function(ev){document.addEventListener(ev,function(){clearTimeout(lpT)},{passive:true})});
+var lpT=null,lpRow=null,lpX=0,lpY=0;
+document.addEventListener('touchstart',function(e){var row=e.target.closest&&e.target.closest('#msgs .mrow');if(!row)return;lpRow=row;var t0=e.touches&&e.touches[0];lpX=t0?t0.clientX:0;lpY=t0?t0.clientY:0;clearTimeout(lpT);lpT=setTimeout(function(){if(document.getElementById('ctxMenu')&&document.getElementById('ctxMenu').classList.contains('on'))return;var m=(typeof threadMsgs==='function'?threadMsgs():[]).find(x=>x.id===row.dataset.mid);if(m&&m.kind!=='call'&&!m._pending&&typeof showCtxMenu==='function'){if(navigator.vibrate)navigator.vibrate(25);showCtxMenu(m)}},520)},{passive:true});
+document.addEventListener('touchmove',function(e){var t0=e.touches&&e.touches[0];if(t0&&(Math.abs(t0.clientX-lpX)>14||Math.abs(t0.clientY-lpY)>14))clearTimeout(lpT)},{passive:true});
+['touchend','touchcancel'].forEach(function(ev){document.addEventListener(ev,function(){clearTimeout(lpT)},{passive:true})});
 })();
 </script>
 <style id="ctx-visible-bottomsheet-20261223">

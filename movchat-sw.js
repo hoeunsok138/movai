@@ -5,7 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
-const APP_VER = '2026-12-23-longpress-visible';
+const APP_VER = '2026-12-23-full-audit';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -23,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-23-longpress-visible')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-23-longpress-visible'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=2026-12-23-full-audit')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=2026-12-23-full-audit'}); } catch (err) {}
     }
   }
 })()); });
@@ -74,6 +74,13 @@ self.addEventListener('message',(e)=>{const d=e.data||{};if(d.type==='movchat-la
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  if (d.kind === 'call-end') { /* caller hung up / rejected: clear the ringing banner */
+    e.waitUntil((async () => {
+      try { (await self.registration.getNotifications({ tag: d.tag || 'movchat-call' })).forEach((n) => n.close()); } catch (err) {}
+      try { await self.registration.showNotification(d.title || 'MovChat', { body: d.body || '', tag: d.tag || 'movchat-call', silent: true }); (await self.registration.getNotifications({ tag: d.tag || 'movchat-call' })).forEach((n) => n.close()); } catch (err) {}
+    })());
+    return;
+  }
   const title = d.title || 'MovChat';
   const isCall = d.kind === 'call';
   const baseUrl = d.url || '/movchat-app.html';
@@ -129,8 +136,24 @@ self.addEventListener('notificationclick', (e) => {
   })());
 });
 self.addEventListener('pushsubscriptionchange', (e) => {
-  /* Browser rotated the subscription: tell open pages to re-subscribe. */
+  /* Browser rotated the subscription: re-subscribe here in the worker
+     (works even when the app is closed / phone locked) and swap the
+     subscription on the server keyed by the old endpoint. Open pages
+     are also told, as a fallback. */
   e.waitUntil((async () => {
+    try {
+      const oldSub = e.oldSubscription || null;
+      let sub = e.newSubscription || null;
+      if (!sub && oldSub && oldSub.options && oldSub.options.applicationServerKey) {
+        sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: oldSub.options.applicationServerKey });
+      }
+      if (sub && oldSub && oldSub.endpoint) {
+        await fetch('https://movai-proxy-wasr.onrender.com/api/movchat/push/resubscribe', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ oldEndpoint: oldSub.endpoint, subscription: sub.toJSON() })
+        }).catch(() => {});
+      }
+    } catch (err) {}
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     list.forEach((c) => c.postMessage({ type: 'movchat-push-resubscribe' }));
   })());
