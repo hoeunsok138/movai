@@ -2202,27 +2202,46 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-24-logo2';
-let updBusy=false,_updLast=0;
-async function checkForceUpdate(){
- if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
- if(typeof call!=='undefined'&&call)return;
- if(window._authBusy||(window._authDirty&&window._authDirty()))return;
- updBusy=true;
+const APP_VER='2026-12-24-force-auto-update';
+let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
+function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||(typeof liveVid!=='undefined'&&liveVid&&liveVid.lk)||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
+async function updApply(v){
+ /* Loop guard: at most 3 reloads for one version in 10 minutes (CDN/deploy
+    lag can briefly serve the old page at the new URL); after the cooldown
+    the check retries, so every user still ends up on the new version. */
+ try{const k='movchat-upd-'+v;const a=JSON.parse(localStorage.getItem(k)||'[]').filter(t=>Date.now()-t<600000);
+  if(a.length>=3){_updPending=v;clearTimeout(_updRetryT);_updRetryT=setTimeout(()=>checkForceUpdate(true),600000);return}
+  a.push(Date.now());localStorage.setItem(k,JSON.stringify(a))}catch(e){}
+ try{const c=await caches.open('movchat-static-v1');await c.delete('/movchat-app.html')}catch(e){}
+ try{if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}}catch(e){}
+ const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('t');
+ location.replace(u.pathname+u.search);
+}
+async function checkForceUpdate(force){
+ /* Force auto-update for ALL users (Oun 2026-12-24): website, Home Screen
+    app and the Android APK (WebView loads this same page) all poll the tiny
+    version file and reload themselves onto the new version. A call, a Live
+    room or a half-typed sign-in defers the reload and retries every 15s
+    until it is safe, instead of dropping the update. */
+ if(updBusy||document.hidden)return;
+ if(!force&&Date.now()-_updLast<45000)return;
+ _updLast=Date.now();updBusy=true;
  try{
   const r=await fetch('/movchat-version.txt?upd='+Date.now(),{cache:'no-store'});
   const v=(await r.text()).trim();
   if(v&&v!==APP_VER){
-   try{if(sessionStorage.getItem('movchat-upd-'+v))return;sessionStorage.setItem('movchat-upd-'+v,'1')}catch(e){}
-   try{const c=await caches.open('movchat-static-v1');await c.delete('/movchat-app.html')}catch(e){}
-   const u=new URL(location.href);u.searchParams.set('v',v);u.searchParams.delete('t');
-   location.replace(u.pathname+u.search);return
+   if(updUnsafe()){_updPending=v;clearTimeout(_updRetryT);_updRetryT=setTimeout(()=>checkForceUpdate(true),15000);return}
+   await updApply(v);return;
   }
+  _updPending='';
  }catch(e){}finally{updBusy=false}
 }
-setTimeout(checkForceUpdate,2500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkForceUpdate();if(typeof loadState==='function'&&auth)loadState();if(typeof callPoll==='function'&&auth)callPoll()}});
-addEventListener('pageshow',e=>{if(e.persisted)checkForceUpdate()});
+setTimeout(()=>checkForceUpdate(true),2500);
+setInterval(()=>{checkForceUpdate();try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration)navigator.serviceWorker.getRegistration().then(r=>{if(r)r.update()}).catch(()=>{})}catch(e){}},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkForceUpdate(true);if(typeof loadState==='function'&&auth)loadState();if(typeof callPoll==='function'&&auth)callPoll()}});
+addEventListener('pageshow',()=>checkForceUpdate(true));
+addEventListener('focus',()=>checkForceUpdate());
+addEventListener('online',()=>checkForceUpdate(true));
 let bellPillT=null,lastBellNote='';
 function bellSlide(text){lastBellNote=text;const pl=$('bellPill');if(!pl)return;pl.innerHTML=ic('bell',21,'#7c3aed')+'<span style="overflow:hidden;text-overflow:ellipsis">'+esc(trText(String(text||'')))+'</span>';pl.classList.remove('retract');requestAnimationFrame(()=>pl.classList.add('on'));clearTimeout(bellPillT);bellPillT=setTimeout(()=>{pl.classList.add('retract');pl.classList.remove('on')},5000);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 const APPEAR_COLORS=['#17203a','#7c3aed','#ec4899','#f59e0b','#22c55e','#06b6d4','#2563eb','#e11d48'];
@@ -4141,7 +4160,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('contr
  navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
  if(d.type==='movchat-push-resubscribe')pushEnable(false);
- if(d.type==='movchat-force-update'&&!window._authBusy&&!(window._authDirty&&window._authDirty()))location.replace(d.url)});}
+ if(d.type==='movchat-force-update'){if(updUnsafe()){clearTimeout(_updRetryT);_updRetryT=setTimeout(()=>checkForceUpdate(true),15000)}else location.replace(d.url)}});}
 const PERM_KEY='movchat-permissions-v1';
 function permFromCookie(){try{const m=document.cookie.match(/(?:^|;\s*)movchat-permissions=([^;]+)/);if(m)return JSON.parse(decodeURIComponent(m[1]))}catch(e){}return null}
 function permSaved(){let a={},b={};try{a=JSON.parse(localStorage.getItem(PERM_KEY)||'{}')}catch(e){}b=permFromCookie()||{};return Object.assign({},b,a)}
