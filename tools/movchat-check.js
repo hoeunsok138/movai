@@ -12,7 +12,7 @@ const bgs = html.match(/const CHAT_BGS=\[([\s\S]*?)\];/);
 ok('16 chat background themes', !!bgs && (bgs[1].match(/\{n:'/g) || []).length === 16);
 ok('websocket primary sync', html.includes('/api/movchat/sync-ws') && html.includes('syncWsOpen()?180000'));
 ok('polling fallback kept + focus mode slows chat/call polling', html.includes('openId?30000') && html.includes('focus-mode-20261223') && html.includes("__focusMode==='voice'"));
-ok('settings panels not nested + delegated setgo click', html.includes("closest('[data-setgo]')") && (html.match(/id="smoothCard"/g)||[]).length===1);
+ok('settings rows single click handler panels open + wifi sim toggle', !html.includes("closest('[data-setgo]')") && html.includes("querySelectorAll('[data-setgo]')") && html.includes('wifiSimCard') && html.includes('netBoostOn') && html.includes('navigator.connection') && (html.match(/id="smoothCard"/g)||[]).length===1);
 ok('cool heat: no perpetual rAF, throttled update fetch', html.includes('measureFps') && !html.includes('setInterval(checkForceUpdate') && html.includes('❄ COOL'));
 ok('header hide on scroll', html.includes('hdr-hide') && html.includes('appname'));
 ok('popup window close X', html.includes('winX') && html.includes('addX'));
