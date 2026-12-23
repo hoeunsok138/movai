@@ -32,7 +32,7 @@ const dupFn=fnNames.filter((n,i)=>fnNames.indexOf(n)!==i);
 ok('lint no duplicate function names ('+[...new Set(dupFn)].join(',')+')', dupFn.length===0);
 ok('lint no debugger/console.log', !html.includes('debugger;') && !/console\.log\(/.test(html));
 const bytes=Buffer.byteLength(html);
-ok('size budget <545KB ('+Math.round(bytes/1024)+'KB)', bytes<545*1024);
+ok('size budget <560KB ('+Math.round(bytes/1024)+'KB)', bytes<560*1024);
 const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
 ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
 
@@ -75,3 +75,4 @@ ok('coffee compact verify height prices right', html.includes('Coffee compact sa
 ok('settings style1 milky frosted coffee verify together', html.includes('settings-style1-20261223') && html.includes('vipCardHTML()+verifyCardHTML()'));
 
 ok('fast image compress 1600 jpeg0.8 optimistic parallel', html.includes('1600/Math.max(bmp.width,bmp.height)') && html.includes("'image/jpeg',0.8") && html.includes('_dataPromise') && html.includes('Promise.all(files.map'));
+ok('live full spec speaking gifts50to66 events music volume screenshare livering camoff', html.includes('ActiveSpeakersChanged') && html.includes('lvtile.speaking') && html.includes('LV_GIFTS') && html.includes('3300') && html.includes('50 coins = $1') && html.includes('lvEventOpen') && html.includes('PK Battle') && html.includes('lvMp3Play') && html.includes('lvYtPlay') && html.includes('id="lvVol"') && html.includes('setScreenShareEnabled') && html.includes('livering') && html.includes('data-liveroom') && html.includes('camoff') && html.includes('/api/movchat/live-video/gift') && html.includes('/api/movchat/live-video/heartbeat') && html.includes('lvDisc'));

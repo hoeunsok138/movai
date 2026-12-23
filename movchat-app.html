@@ -2202,7 +2202,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-24-live-tidy';
+const APP_VER='2026-12-24-live-full';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -2330,19 +2330,19 @@ function convRows(){
  const ids=new Set([...(S.friends||[])]);
  for(const m of (S.messages||[])){if(!m.groupId)ids.add(m.from===S.me.id?m.to:m.from)}
  for(const id of ids){const u=userById(id);if(!u)continue;const m=lastMsgFor(id,false);
-  rows.push({id,group:false,verified:u.verified,owner:u.owner,profileColor:u.profileColor,ringFrame:u.ringFrame,name:u.name,avatar:u.avatar||'',sub:u.online?'<span class="onTxt">● Online</span>':esc(u.city||u.country||''),m,un:unreadFor(id,false),online:u.online})}
+  rows.push({id,group:false,verified:u.verified,owner:u.owner,profileColor:u.profileColor,ringFrame:u.ringFrame,liveRoomId:u.liveRoomId||'',name:u.name,avatar:u.avatar||'',sub:u.online?'<span class="onTxt">● Online</span>':esc(u.city||u.country||''),m,un:unreadFor(id,false),online:u.online})}
  return rows.filter(r=>!q||r.name.toLowerCase().includes(q)).sort((a,b)=>((b.m?b.m.at:0)-(a.m?a.m.at:0)));
 }
 function rowHTML(r){
- return '<button class="row" data-open="'+esc(r.id)+'" data-group="'+(r.group?1:0)+'"><span class="avwrap">'+avatarHTML(r,44,r.group)+(r.online?'<span class="dot"></span>':'')+'</span>'
+ return '<button class="row" data-open="'+esc(r.id)+'" data-group="'+(r.group?1:0)+'"><span class="avwrap'+(r.liveRoomId?' livering':'')+'"'+(r.liveRoomId?' data-liveroom="'+esc(r.liveRoomId)+'"':'')+'>'+avatarHTML(r,44,r.group)+(r.liveRoomId?'<span class="livepill">LIVE</span>':(r.online?'<span class="dot"></span>':''))+'</span>'
  +'<span class="rmeta"><span class="rname"><span data-notr>'+esc(r.name)+'</span>'+vbadge(r,15)+(r.group?' <small style="color:var(--violet)">GROUP</small>':'')+'</span><div class="rsub">'+(r.m?'<span data-notr>'+esc(preview(r.m))+'</span>':r.sub)+'</div></span>'
  +'<span class="rtime">'+(r.m?esc(fmtTime(r.m.at)):'')+(r.un?'<br><span class="unread">'+r.un+'</span>':'')+'</span></button>';
 }
 let chatFilter='all';
 function activeRowHTML(){
- const on=(S.users||[]).filter(u=>u.online&&u.id!==S.me.id).slice(0,14);
+ const on=(S.users||[]).filter(u=>(u.online||u.liveRoomId)&&u.id!==S.me.id).sort((a,b)=>(b.liveRoomId?1:0)-(a.liveRoomId?1:0)).slice(0,14);
  if(!on.length)return '';
- return '<div class="activerow">'+on.map(u=>'<button type="button" class="actcell" data-open="'+esc(u.id)+'" data-group="0"><span class="avwrap">'+avatarHTML(u,44)+'<span class="dot"></span></span><span class="actname" data-notr>'+esc(String(u.name||'').split(' ')[0])+'</span></button>').join('')+'</div>';
+ return '<div class="activerow">'+on.map(u=>'<button type="button" class="actcell" data-open="'+esc(u.id)+'" data-group="0"><span class="avwrap'+(u.liveRoomId?' livering':'')+'"'+(u.liveRoomId?' data-liveroom="'+esc(u.liveRoomId)+'"':'')+'>'+avatarHTML(u,44)+(u.liveRoomId?'<span class="livepill">LIVE</span>':'<span class="dot"></span>')+'</span><span class="actname" data-notr>'+esc(String(u.name||'').split(' ')[0])+'</span></button>').join('')+'</div>';
 }
 function filterPillsHTML(rows){
  const un=rows.reduce((a,r)=>a+(r.un||0),0);
@@ -4814,9 +4814,44 @@ nav button{font-size:11px!important;padding:6px 2px!important}
 #liveVid.lv4 #lvMoreBar{display:flex}
 #liveVid.lv4 #lvComments{max-width:88%}
 @media(max-height:700px){#liveVid.lv4 #lvGrid{top:calc(var(--sat,0px) + 90px);bottom:calc(var(--sab,0px) + 232px)}}
+/* Live full spec (Oun 2026-12-24): speaking ring, cam-off profile, sheets, disc, live ring */
+#lvGrid.n7,#lvGrid.n8,#lvGrid.n9{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+.lvtile{border:3px solid transparent;transition:border-color .15s}
+.lvtile.speaking{border-color:#22c55e;box-shadow:inset 0 0 0 2px rgba(34,197,94,.7),0 0 18px rgba(34,197,94,.55)}
+.lvtile .lvmicb{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.lvtile.camoff .lvava{font-size:15px;flex-direction:column;gap:8px;color:#fff}
+.lvtile.camoff .lvava img{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid #e879f9}
+.lvtile.camoff .lvava .lvbig{width:92px;height:92px;border-radius:50%;background:linear-gradient(150deg,#7c3aed,#d946ef);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900}
+.lvtile.camoff .lvname{display:block!important}
+.lvsheet{position:fixed;inset:0;z-index:97;background:rgba(10,6,24,.6);display:flex;align-items:flex-end;justify-content:center}
+.lvsheet[hidden]{display:none!important}
+.lvsheet .lvcard{background:linear-gradient(180deg,#2a1152,#170a33);color:#fff;width:min(430px,100vw);max-height:76dvh;overflow-y:auto;border-radius:26px 26px 0 0;padding:16px 14px calc(16px + var(--sab,0px));border:1px solid rgba(232,121,249,.4)}
+.lvsheet h2{margin:0 0 4px;font-size:18px}.lvsheet .lvsub2{opacity:.85;font-size:12px;margin-bottom:10px}
+.lvgiftgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.lvgiftitem{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.09);color:#fff;border-radius:16px;padding:10px 4px;cursor:pointer;font:inherit;text-align:center}
+.lvgiftitem .gi{font-size:30px;display:block}.lvgiftitem b{font-size:11px;display:block}.lvgiftitem small{font-size:11px;color:#fbbf24;font-weight:800;display:block}
+.lvevent{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:1px solid rgba(255,255,255,.2);background:linear-gradient(120deg,rgba(124,58,237,.5),rgba(217,70,239,.28));color:#fff;border-radius:17px;padding:11px 12px;margin-bottom:8px;cursor:pointer;font:inherit}
+.lvevent .ei{font-size:27px}.lvevent b{display:block;font-size:14px}.lvevent small{opacity:.88;font-size:11px}
+#lvDisc{position:absolute;left:10px;bottom:calc(var(--sab,0px) + 196px);z-index:3;width:52px;height:52px;border-radius:50%;border:2px solid #e879f9;background:radial-gradient(circle,#e879f9 0 18%,#1b0b3b 19% 62%,#4c1d95 63%);color:#fff;font-size:19px;cursor:pointer;display:none;align-items:center;justify-content:center}
+#lvDisc.on{display:flex}#lvDisc.spin{animation:lvSpin 3.2s linear infinite}
+@keyframes lvSpin{to{transform:rotate(360deg)}}
+#lvMusicCtl{position:absolute;left:10px;bottom:calc(var(--sab,0px) + 254px);z-index:3;background:rgba(20,10,40,.82);border:1px solid rgba(232,121,249,.5);border-radius:16px;padding:9px 11px;display:none;align-items:center;gap:8px;max-width:82%}
+#lvMusicCtl.on{display:flex}#lvMusicCtl button{border:0;border-radius:50%;width:34px;height:34px;background:linear-gradient(150deg,#7c3aed,#d946ef);color:#fff;font-size:15px;cursor:pointer;flex:none}
+#lvVol{width:110px;accent-color:#e879f9}#lvMusicCtl small{font-weight:800;font-size:11px;white-space:nowrap}
+#lvYt{position:absolute;right:10px;top:calc(var(--sat,0px) + 128px);width:150px;height:86px;border:0;border-radius:12px;z-index:2;display:none}
+#lvYt.on{display:block}
+#lvEventBanner{position:absolute;left:50%;top:calc(var(--sat,0px) + 118px);transform:translateX(-50%);z-index:4;background:linear-gradient(90deg,#7c3aed,#d946ef);border-radius:999px;padding:8px 16px;font-weight:900;font-size:13px;display:none;white-space:nowrap;box-shadow:0 10px 28px rgba(217,70,239,.55)}
+#lvEventBanner.on{display:block}
+.avwrap.livering{position:relative;border-radius:50%;padding:2.5px;background:conic-gradient(from 0deg,#f43f5e,#e879f9,#7c3aed,#f43f5e);animation:lvSpin 2.6s linear infinite}
+.avwrap.livering>*{animation:lvSpinR 2.6s linear infinite}
+@keyframes lvSpinR{to{transform:rotate(-360deg)}}
+.livepill{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:linear-gradient(90deg,#f43f5e,#d946ef);color:#fff;font-size:8.5px;font-weight:900;letter-spacing:.6px;border-radius:6px;padding:1.5px 6px;z-index:2;white-space:nowrap}
+.lvrowin{display:flex;gap:7px;margin-bottom:9px}.lvrowin input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:10px;font:inherit}
+.lvrowin button{border:0;border-radius:12px;padding:0 15px;background:linear-gradient(90deg,#7c3aed,#d946ef);color:#fff;font-weight:900;cursor:pointer;font:inherit}
+.lvsheet .bigbtn{width:100%;margin-top:8px}
 </style>
 <div id="liveVid" hidden>
- <div id="lvGrid" class="n1"></div>
+ <div id="lvGrid" class="n1"></div><div id="lvEventBanner"></div><iframe id="lvYt" allow="autoplay; encrypted-media" allowfullscreen></iframe><button id="lvDisc" type="button" aria-label="Music">🎵</button><div id="lvMusicCtl"><button id="lvMusPlay" type="button">⏸</button><button id="lvMusNext" type="button">⏭</button><span>🔊</span><input id="lvVol" type="range" min="0" max="100" value="80"><small id="lvVolN">80%</small></div>
  <div class="lvui">
   <div class="lvrow"><div class="lvhost"><span class="lvava2" id="lvHostAva">M</span><div><div class="lvtitle" id="lvTitle">ឡាយវីដេអូ</div><div class="lvsub" id="lvSub"></div></div></div><span class="lvsp"></span><span class="lvlive">● LIVE</span><button class="lvicon" id="lvShareTop" type="button" aria-label="Share">⬆</button><button class="lvicon lv-leave" type="button" aria-label="Close">✕</button></div>
   <div class="lvrow lvrow2"><button class="lvfollow" id="lvFollow" type="button">តាមដាន</button><div class="lvviewers" id="lvViewers"></div><span class="lvsp"></span><button class="lvtopcard" id="lvPk" type="button">👑 <span id="lvTopHost">ម្ចាស់ឡាយកំពូល</span><br>🔥 PK Battle</button></div>
@@ -4826,9 +4861,12 @@ nav button{font-size:11px!important;padding:6px 2px!important}
   <button id="lvMusic" type="button"><span class="lvmico">🎵</span><span><b id="lvMusicT">មើល និងលេងជាមួយគ្នា</b><small id="lvMusicS">អញ្ជើញមិត្តមកចូលរួមពិធី</small></span><span class="lvmend">🎉</span></button>
   <div class="lvcommentbar"><div class="lvinwrap"><input id="lvCommentIn" autocomplete="off"><button class="lvicon" id="lvEmojiBtn" type="button" aria-label="Emoji">😊</button></div><button class="lvicon lvgift2" id="lvGiftBtn2" type="button" aria-label="Gift">🎁</button><button class="lvicon" id="lvSendCmt" type="button" aria-label="Send">➤</button></div>
   <button id="lvInviteBtn" type="button"><span class="lvppl">👥</span><span><b id="lvInviteLab">អញ្ជើញមិត្តភក្តិ</b><small id="lvInviteSub"></small></span><span class="lvchev">›</span></button>
-  <div id="lvMoreBar"><button id="lvMic" type="button" aria-label="Microphone">🎤</button><button id="lvCam" type="button" aria-label="Camera">🎥</button><button id="lvLeave" type="button">ចាកចេញ</button></div>
+  <div id="lvMoreBar"><button id="lvScreen" type="button" aria-label="Share screen">🖥</button><button id="lvMusicBtn" type="button" aria-label="Music">🎵</button><button id="lvEventBtn" type="button" aria-label="Events">🎉</button><button id="lvMic" type="button" aria-label="Microphone">🎤</button><button id="lvCam" type="button" aria-label="Camera">🎥</button><button id="lvLeave" type="button">ចាកចេញ</button></div>
  </div>
 </div>
+<div id="lvGiftSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvGiftTitle">🎁 អំណោយ</h2><div class="lvsub2" id="lvCoinBal"></div><div class="lvgiftgrid" id="lvGiftGrid"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
+<div id="lvEventSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvEventTitle">🎉 ព្រឹត្តិការណ៍ Live</h2><div class="lvsub2" id="lvEventSub"></div><div id="lvEventList"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
+<div id="lvMusicSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvMusicTitle">🎵 តន្ត្រីក្នុង Live</h2><div class="lvsub2" id="lvMusicSub"></div><div class="lvrowin"><input id="lvYtIn" placeholder="YouTube link"><button id="lvYtGo" type="button">▶</button></div><label class="lvrowin" style="align-items:center"><span style="flex:1">MP3</span><input id="lvMp3In" type="file" accept="audio/*,.mp3" style="flex:2"></label><div class="lvrowin" style="align-items:center"><span>🔊</span><input id="lvVol2" type="range" min="0" max="100" value="80" style="flex:1;accent-color:#e879f9"><b id="lvVol2N">80%</b></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvInvite" hidden><div class="lvcard"><h2 id="lvInviteTitle" style="margin:0 0 6px">អញ្ជើញមិត្ត</h2><div id="lvFriendList"></div><button class="bigbtn" id="lvInviteClose" type="button" style="width:100%;margin-top:10px">បិទ</button></div></div>
 <script>
 /* Live Video room (Oun 2026-12-23): video-call-like room, invite friends,
@@ -4843,13 +4881,29 @@ function lvComment(name,text,gift){const box=$('lvComments');const d=document.cr
 function lvFloatHeart(){const h=document.createElement('span');h.className='lvheart';h.textContent=['💗','💜','🩷'][Math.floor(Math.random()*3)];h.style.right=(18+Math.random()*36)+'px';$('liveVid').appendChild(h);setTimeout(()=>h.remove(),2300)}
 function lvSendData(o){try{if(liveVid.lk)liveVid.lk.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(o)),{reliable:true})}catch(e){}}
 function lvHeart(){liveVid.hearts++;lvPaint();lvFloatHeart();lvSendData({k:'h'})}
-function lvGift(){lvComment(S.me.name,T('ផ្ញើផ្កាកុលាប 🌹','sent a Rose 🌹'),true);lvFloatHeart();lvSendData({k:'g',name:S.me.name})}
+const LV_GIFTS=[['rose','🌹','Rose','ផ្កាកុលាប',50],['heart','❤️','Heart','បេះដូង',100],['star','⭐','Star','ផ្កាយ',250],['crown','👑','Crown','ម្កុដ',500],['diamond','💎','Diamond','ពេជ្រ',1000],['rocket','🚀','Rocket','រ៉ុក្កែត',1500],['castle','🏰','Castle','ប្រាសាទ',2500],['galaxy','🌌','Galaxy','កាឡាក់ស៊ី',3300]];
+function lvGiftOpen(){$('lvGiftTitle').textContent='🎁 '+T('អំណោយ','Gifts');$('lvCoinBal').textContent='🪙 '+(liveVid.coins||0).toLocaleString()+' '+T('កាក់','coins')+' · 50 '+T('កាក់ = $1','coins = $1');$('lvGiftGrid').innerHTML=LV_GIFTS.map(g=>'<button type="button" class="lvgiftitem" data-lvgift="'+g[0]+'"><span class="gi">'+g[1]+'</span><b>'+T(g[3],g[2])+'</b><small>🪙 '+g[4].toLocaleString()+' · $'+(g[4]/50)+'</small></button>').join('');$('lvGiftSheet').hidden=false}
+async function lvGiftSend(id){const g=LV_GIFTS.find(x=>x[0]===id);if(!g)return;const r=await api('/api/movchat/live-video/gift',{id:auth.id,token:auth.token,roomId:liveVid.roomId,gift:id});if(!r||!r.ok){toast((r&&r.error)||T('ផ្ញើអំណោយមិនបានទេ','Gift failed'));if(r&&typeof r.coins==='number'){liveVid.coins=r.coins;lvGiftOpen()}return}liveVid.coins=r.coins;$('lvGiftSheet').hidden=true;lvComment(S.me.name,T('ផ្ញើ','sent')+' '+g[1]+' '+T(g[3],g[2])+' · 🪙 '+g[4].toLocaleString(),true);lvFloatHeart();lvSendData({k:'g',name:S.me.name,icon:g[1],gift:T(g[3],g[2]),coins:g[4]})}
+const LV_EVENTS=[['pk','🔥','PK Battle','ប្រកួត PK','Invite a friend and battle for gifts','អញ្ជើញមិត្តមកប្រកួតយកអំណោយ'],['gift','🎁','Gift Rush','ប្រណាំងអំណោយ','Who sends the biggest gift wins','អ្នកផ្ញើអំណោយធំជាងគេឈ្នះ'],['wheel','🎡','Lucky Wheel','កង់សំណាង','Spin for hearts and luck','បង្វិលយកបេះដូង និងសំណាង'],['music','🎵','Music Party','ពិធីតន្ត្រី','Play MP3 or YouTube together','ចាក់ MP3 ឬ YouTube ជាមួយគ្នា'],['talent','🎤','Talent Show','បង្ហាញទេពកោសល្យ','Sing or show your talent','ច្រៀង ឬបង្ហាញទេពកោសល្យ'],['fan','💜','Fan Meeting','ជួបអ្នកគាំទ្រ','Meet and talk with fans','ជួបនិយាយជាមួយអ្នកគាំទ្រ'],['birthday','🎂','Birthday Live','ឡាយថ្ងៃកំណើត','Celebrate a birthday live','អបអរថ្ងៃកំណើតក្នុងឡាយ'],['qa','❓','Q and A','សួរ និងឆ្លើយ','Ask the host anything','សួរម្ចាស់ឡាយអ្វីក៏បាន']];
+function lvEventOpen(){$('lvEventTitle').textContent='🎉 '+T('ព្រឹត្តិការណ៍ Live','Live Events');$('lvEventSub').textContent=T('ជ្រើសព្រឹត្តិការណ៍មួយសម្រាប់បន្ទប់នេះ','Pick an event for this room');$('lvEventList').innerHTML=LV_EVENTS.map(e=>'<button type="button" class="lvevent" data-lvevent="'+e[0]+'"><span class="ei">'+e[1]+'</span><span><b>'+T(e[3],e[2])+'</b><small>'+T(e[5],e[4])+'</small></span></button>').join('');$('lvEventSheet').hidden=false}
+function lvEventBanner(txt){const b=$('lvEventBanner');b.textContent=txt;b.classList.add('on');clearTimeout(liveVid._evT);liveVid._evT=setTimeout(()=>b.classList.remove('on'),6000)}
+function lvEventStart(id){const e=LV_EVENTS.find(x=>x[0]===id);if(!e)return;$('lvEventSheet').hidden=true;const lab=e[1]+' '+T(e[3],e[2]);lvEventBanner(lab);lvComment(S.me.name,T('ចាប់ផ្ដើម','started')+' '+lab,true);lvSendData({k:'e',name:S.me.name,event:lab});if(id==='pk'||id==='fan')lvOpenInvite();else if(id==='music')lvMusicOpen();else if(id==='gift')lvGiftOpen();else if(id==='wheel'){for(let i=0;i<6;i++)setTimeout(lvFloatHeart,i*220);toast('🎡 '+T('សំណាងល្អ!','Good luck!'))}}
+let lvMus={audio:null,ctx:null,gain:null,track:null,ytId:'',playing:false,vol:80};
+function lvMusicOpen(){$('lvMusicTitle').textContent='🎵 '+T('តន្ត្រីក្នុង Live','Live Music');$('lvMusicSub').textContent=T('ចាក់ MP3 ពីទូរស័ព្ទ ឬបទ YouTube ឲ្យឮក្នុងឡាយ','Play an MP3 or a YouTube song in the live');$('lvMusicSheet').hidden=false}
+function lvDiscPaint(){$('lvDisc').classList.toggle('on',!!(lvMus.audio||lvMus.ytId));$('lvDisc').classList.toggle('spin',lvMus.playing);$('lvMusPlay').textContent=lvMus.playing?'⏸':'▶'}
+function lvVolSet(v){lvMus.vol=Math.max(0,Math.min(100,Number(v)||0));$('lvVol').value=lvMus.vol;$('lvVol2').value=lvMus.vol;$('lvVolN').textContent=lvMus.vol+'%';$('lvVol2N').textContent=lvMus.vol+'%';if(lvMus.audio)lvMus.audio.volume=lvMus.vol/100;if(lvMus.gain)lvMus.gain.gain.value=lvMus.vol/100;const yt=$('lvYt');if(lvMus.ytId&&yt.contentWindow)yt.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[lvMus.vol]}),'*')}
+async function lvMp3Play(file){if(!file)return;try{if(lvMus.audio){lvMus.audio.pause()}const url=URL.createObjectURL(file);const a=new Audio(url);a.loop=true;a.volume=lvMus.vol/100;lvMus.audio=a;lvMus.ytId='';$('lvYt').classList.remove('on');$('lvYt').src='';await a.play();lvMus.playing=true;
+ try{const LK=window.LivekitClient;if(liveVid.lk&&LK){if(!lvMus.ctx){lvMus.ctx=new (window.AudioContext||window.webkitAudioContext)();lvMus.gain=lvMus.ctx.createGain();const dest=lvMus.ctx.createMediaStreamDestination();lvMus.gain.connect(dest);lvMus.dest=dest}const src=lvMus.ctx.createMediaElementSource(a);src.connect(lvMus.gain);src.connect(lvMus.ctx.destination);lvMus.gain.gain.value=lvMus.vol/100;if(lvMus.track){try{await liveVid.lk.localParticipant.unpublishTrack(lvMus.track)}catch(e){}}lvMus.track=new LK.LocalAudioTrack(lvMus.dest.stream.getAudioTracks()[0]);await liveVid.lk.localParticipant.publishTrack(lvMus.track,{name:'music',source:LK.Track.Source.Microphone})}}catch(e){}
+ $('lvMusicSheet').hidden=true;lvDiscPaint();lvSendData({k:'m',name:S.me.name});toast('🎵 '+file.name)}catch(e){toast(T('ចាក់បទនេះមិនបានទេ','Could not play this song'))}}
+function lvYtPlay(link){const m=String(link||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|^[\w-]{11}$)([\w-]{11})/);if(!m){toast(T('ដាក់ Link YouTube ឲ្យត្រឹមត្រូវ','Paste a correct YouTube link'));return}if(lvMus.audio)lvMus.audio.pause();lvMus.ytId=m[1];lvMus.playing=true;const yt=$('lvYt');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0';yt.classList.add('on');$('lvMusicSheet').hidden=true;lvDiscPaint();setTimeout(()=>lvVolSet(lvMus.vol),1200);lvSendData({k:'m',name:S.me.name})}
+function lvMusToggle(){if(lvMus.audio){if(lvMus.playing)lvMus.audio.pause();else lvMus.audio.play().catch(()=>{});lvMus.playing=!lvMus.playing}else if(lvMus.ytId){const yt=$('lvYt');if(yt.contentWindow)yt.contentWindow.postMessage(JSON.stringify({event:'command',func:lvMus.playing?'pauseVideo':'playVideo',args:[]}),'*');lvMus.playing=!lvMus.playing}lvDiscPaint()}
+async function lvScreenShare(){if(!liveVid.lk)return;try{const on=!liveVid.screen;await liveVid.lk.localParticipant.setScreenShareEnabled(on);liveVid.screen=on;$('lvScreen').classList.toggle('off',on);toast(on?T('កំពុងចែករំលែកអេក្រង់ 🖥','Sharing your screen 🖥'):T('ឈប់ចែករំលែកអេក្រង់','Screen share stopped'))}catch(e){toast(T('ចែករំលែកអេក្រង់មិនបានទេ ទូរស័ព្ទនេះអាចមិនគាំទ្រ','Screen share not available on this phone'))}}
 async function lvShare(){const txt=T('ចូលឡាយវីដេអូជាមួយខ្ញុំក្នុង MovChet 🔴','Join my Live Video on MovChet 🔴');try{if(navigator.share)await navigator.share({title:'MovChet Live',text:txt});else{await navigator.clipboard.writeText(txt);toast(T('ចម្លងហើយ ✓','Copied ✓'))}}catch(e){}}
 function lvLoadSdk(){if(window.LivekitClient)return Promise.resolve(true);return new Promise(res=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>res(!!window.LivekitClient);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.LivekitClient),9000)})}
-function lvTile(id,name,me){let t=document.querySelector('.lvtile[data-lv="'+CSS.escape(id)+'"]');if(t)return t;t=document.createElement('div');t.className='lvtile'+(me?' me':'');t.dataset.lv=id;t.innerHTML='<div class="lvava">'+esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')+'</div><span class="lvname">'+esc(name||'')+(me?' · '+T('អ្នក','You'):'')+'</span>';$('lvGrid').appendChild(t);lvGridClass();return t}
-function lvGridClass(){const n=Math.max(1,Math.min(6,$('lvGrid').children.length));$('lvGrid').className='n'+n;lvPaint()}
-function lvAttach(participant,track){const t=lvTile(participant.identity,participant.name||participant.identity,participant===liveVid.lk.localParticipant);if(track.kind==='video'){const el=track.attach();el.playsInline=true;el.muted=participant===liveVid.lk.localParticipant;const old=t.querySelector('video');if(old)old.remove();t.insertBefore(el,t.firstChild);const av=t.querySelector('.lvava');if(av)av.style.display='none'}else{const el=track.attach();el.style.display='none';el.dataset.lvAudio=participant.identity;document.body.appendChild(el);el.play&&el.play().catch(()=>{})}}
-function lvDetach(participant,track){try{track.detach().forEach(el=>el.remove())}catch(e){}if(track.kind==='video'){const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');const av=t&&t.querySelector('.lvava');if(av)av.style.display='flex'}}
+function lvTile(id,name,me){let t=document.querySelector('.lvtile[data-lv="'+CSS.escape(id)+'"]');if(t)return t;t=document.createElement('div');t.className='lvtile'+(me?' me':'');t.dataset.lv=id;t.classList.add('camoff');const _u=userById(id);t.innerHTML='<div class="lvava">'+(_u&&_u.photo?'<img src="'+esc(_u.photo)+'">':'<span class="lvbig">'+esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')+'</span>')+'<span>'+esc(name||'')+'</span></div><span class="lvname">'+esc(name||'')+(me?' · '+T('អ្នក','You'):'')+'</span><span class="lvmicb">🎤</span>';$('lvGrid').appendChild(t);lvGridClass();return t}
+function lvGridClass(){const n=Math.max(1,Math.min(9,$('lvGrid').children.length));$('lvGrid').className='n'+n;lvPaint()}
+function lvAttach(participant,track){const t=lvTile(participant.identity,participant.name||participant.identity,participant===liveVid.lk.localParticipant);if(track.kind==='video'){const el=track.attach();el.playsInline=true;el.muted=participant===liveVid.lk.localParticipant;const old=t.querySelector('video');if(old)old.remove();t.insertBefore(el,t.firstChild);const av=t.querySelector('.lvava');if(av)av.style.display='none';t.classList.remove('camoff')}else{const el=track.attach();el.style.display='none';el.dataset.lvAudio=participant.identity;document.body.appendChild(el);el.play&&el.play().catch(()=>{})}}
+function lvDetach(participant,track){try{track.detach().forEach(el=>el.remove())}catch(e){}if(track.kind==='video'){const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');const av=t&&t.querySelector('.lvava');if(av)av.style.display='flex';if(t)t.classList.add('camoff')}}
 async function lvConnect(r,host){
  if(liveVid.starting)return;liveVid.starting=true;
  try{
@@ -4857,7 +4911,7 @@ async function lvConnect(r,host){
   if(!await lvLoadSdk()){toast(T('ទាញប្រព័ន្ធឡាយមិនបានទេ សូមសាកម្ដងទៀត','Could not load live system, try again'));return}
   const LK=window.LivekitClient;
   const room=new LK.Room({adaptiveStream:true,dynacast:true,audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:true,videoEncoding:{maxBitrate:900000,maxFramerate:30}}});
-  liveVid.lk=room;liveVid.roomId=r.room.id;liveVid.host=!!host;liveVid.hostId=r.room.hostId||S.me.id;liveVid.mic=true;liveVid.cam=true;liveVid.hearts=0;liveVid.following=false;$('lvComments').innerHTML='';$('lvMoreBar').classList.remove('on');
+  liveVid.lk=room;liveVid.roomId=r.room.id;liveVid.host=!!host;liveVid.hostId=r.room.hostId||S.me.id;liveVid.mic=true;liveVid.cam=true;liveVid.hearts=0;liveVid.following=false;liveVid.screen=false;if(typeof r.coins==='number')liveVid.coins=r.coins;$('lvComments').innerHTML='';$('lvMoreBar').classList.remove('on');
   $('lvLeave').textContent=host?T('បិទឡាយ','End live'):T('ចាកចេញ','Leave');$('lvFollow').textContent=T('តាមដាន','Follow');$('lvFollow').classList.remove('on');$('lvTopHost').textContent=T('ម្ចាស់ឡាយកំពូល','Top Host');$('lvGiftLab').textContent=T('អំណោយ','Gift');$('lvShareLab').textContent=T('ចែករំលែក','Share');$('lvInviteLab').textContent=T('អញ្ជើញមិត្តភក្តិ','Invite Friends');$('lvCommentIn').placeholder=T('សរសេរមតិ…','Add a comment…');lvPaint();lvApplyStyle(liveVid.style);
   $('lvMic').classList.remove('off');$('lvCam').classList.remove('off');
   $('lvGrid').innerHTML='';$('liveVid').hidden=false;document.body.classList.add('live-open');
@@ -4868,13 +4922,17 @@ async function lvConnect(r,host){
   room.on(LK.RoomEvent.LocalTrackPublished,pub=>{if(pub.track)lvAttach(room.localParticipant,pub.track)});
   room.on(LK.RoomEvent.LocalTrackUnpublished,pub=>{if(pub.track)lvDetach(room.localParticipant,pub.track)});
   room.on(LK.RoomEvent.Disconnected,()=>{if(liveVid.lk===room)lvClose(false)});
-  room.on(LK.RoomEvent.DataReceived,(payload,participant)=>{try{const d=JSON.parse(new TextDecoder().decode(payload));if(d.k==='c')lvComment(d.name||(participant&&participant.name)||'',d.text||'');else if(d.k==='h'){liveVid.hearts++;lvPaint();lvFloatHeart()}else if(d.k==='g'){lvComment(d.name||'',T('ផ្ញើផ្កាកុលាប 🌹','sent a Rose 🌹'),true);lvFloatHeart()}}catch(e){}});
+  room.on(LK.RoomEvent.ActiveSpeakersChanged,speakers=>{const ids=new Set((speakers||[]).map(p=>p.identity));document.querySelectorAll('.lvtile').forEach(t=>t.classList.toggle('speaking',ids.has(t.dataset.lv)))});
+  room.on(LK.RoomEvent.TrackMuted,(pub,participant)=>{const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');if(!t)return;if(pub.kind==='audio'){const b=t.querySelector('.lvmicb');if(b)b.textContent='🔇'}if(pub.kind==='video'){const v=t.querySelector('video');if(v)v.style.display='none';const av=t.querySelector('.lvava');if(av)av.style.display='flex';t.classList.add('camoff')}});
+  room.on(LK.RoomEvent.TrackUnmuted,(pub,participant)=>{const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');if(!t)return;if(pub.kind==='audio'){const b=t.querySelector('.lvmicb');if(b)b.textContent='🎤'}if(pub.kind==='video'){const v=t.querySelector('video');if(v)v.style.display='';const av=t.querySelector('.lvava');if(av)av.style.display='none';t.classList.remove('camoff')}});
+  room.on(LK.RoomEvent.DataReceived,(payload,participant)=>{try{const d=JSON.parse(new TextDecoder().decode(payload));if(d.k==='c')lvComment(d.name||(participant&&participant.name)||'',d.text||'');else if(d.k==='h'){liveVid.hearts++;lvPaint();lvFloatHeart()}else if(d.k==='g'){lvComment(d.name||'',T('ផ្ញើ','sent')+' '+(d.icon||'🎁')+' '+(d.gift||'')+(d.coins?' · 🪙 '+Number(d.coins).toLocaleString():''),true);lvFloatHeart()}else if(d.k==='e'){lvEventBanner(d.event||'');lvComment(d.name||'',T('ចាប់ផ្ដើម','started')+' '+(d.event||''),true)}else if(d.k==='m'){lvEventBanner('🎵 '+(d.name||'')+' '+T('ចាក់តន្ត្រី','is playing music'))}}catch(e){}});
   await room.connect(r.url,r.token);
   lvTile(room.localParticipant.identity,S.me.name,true);
   room.remoteParticipants.forEach(p=>{lvTile(p.identity,p.name||p.identity,false);p.trackPublications.forEach(pub=>{if(pub.track&&pub.isSubscribed)lvAttach(p,pub.track)})});
   try{await room.localParticipant.setMicrophoneEnabled(true)}catch(e){liveVid.mic=false;$('lvMic').classList.add('off');toast(T('បើកមីក្រូមិនបានទេ សូមអនុញ្ញាតមីក្រូ','Microphone blocked, please allow it'))}
   try{await room.localParticipant.setCameraEnabled(true)}catch(e){liveVid.cam=false;$('lvCam').classList.add('off');toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'))}
   lvGridClass();
+  clearInterval(liveVid._hb);const hb=()=>{if(liveVid.lk&&auth)api('/api/movchat/live-video/heartbeat',{id:auth.id,token:auth.token,roomId:liveVid.roomId,cam:liveVid.cam,mic:liveVid.mic}).catch(()=>{})};hb();liveVid._hb=setInterval(hb,10000);
  }catch(e){toast(T('ចូលឡាយមិនបានទេ៖ ','Could not join live: ')+(e&&e.message||e));lvClose(false)}
  finally{liveVid.starting=false}
 }
@@ -4882,7 +4940,7 @@ async function lvStart(){if(!auth||!S)return;if(liveVid.lk){$('liveVid').hidden=
 async function lvJoin(roomId){if(!auth||!roomId)return;if(liveVid.lk&&liveVid.roomId===roomId){$('liveVid').hidden=false;return}if(liveVid.lk)await lvClose(true);toast(T('កំពុងចូលបន្ទប់ឡាយ…','Joining live room…'));const r=await api('/api/movchat/live-video/join',{id:auth.id,token:auth.token,roomId});await lvConnect(r,r&&r.room&&r.room.hostId===S.me.id)}
 async function lvClose(notifyServer){
  const room=liveVid.lk,roomId=liveVid.roomId,host=liveVid.host;
- liveVid.lk=null;liveVid.roomId='';liveVid.host=false;
+ liveVid.lk=null;liveVid.roomId='';liveVid.host=false;liveVid.screen=false;clearInterval(liveVid._hb);if(lvMus.audio)lvMus.audio.pause();lvMus.playing=false;lvMus.ytId='';$('lvYt').src='';$('lvYt').classList.remove('on');$('lvMusicCtl').classList.remove('on');lvDiscPaint();document.querySelectorAll('.lvsheet').forEach(x=>x.hidden=true);
  $('liveVid').hidden=true;$('lvInvite').hidden=true;document.body.classList.remove('live-open');
  $('lvGrid').innerHTML='';document.querySelectorAll('audio[data-lv-audio]').forEach(el=>el.remove());
  if(room){try{await room.localParticipant.setCameraEnabled(false)}catch(e){}try{await room.localParticipant.setMicrophoneEnabled(false)}catch(e){}try{room.disconnect()}catch(e){}}
@@ -4903,7 +4961,17 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('#lvInviteBtn')||e.target.closest('#lvMusic')){lvOpenInvite();return}
  if(e.target.closest('#lvInviteClose')||e.target.id==='lvInvite'){$('lvInvite').hidden=true;return}
  if(e.target.closest('#lvHeartBtn')){lvHeart();return}
- if(e.target.closest('#lvGiftBtn')||e.target.closest('#lvGiftBtn2')){lvGift();return}
+ const gf=e.target.closest('[data-lvgift]');if(gf){lvGiftSend(gf.dataset.lvgift);return}
+ const ev=e.target.closest('[data-lvevent]');if(ev){lvEventStart(ev.dataset.lvevent);return}
+ if(e.target.closest('[data-lvclose]')){document.querySelectorAll('.lvsheet').forEach(x=>x.hidden=true);return}
+ if(e.target.closest('#lvGiftBtn')||e.target.closest('#lvGiftBtn2')){lvGiftOpen();return}
+ if(e.target.closest('#lvEventBtn')){lvEventOpen();return}
+ if(e.target.closest('#lvMusicBtn')){lvMusicOpen();return}
+ if(e.target.closest('#lvScreen')){lvScreenShare();return}
+ if(e.target.closest('#lvDisc')){$('lvMusicCtl').classList.toggle('on');return}
+ if(e.target.closest('#lvMusPlay')){lvMusToggle();return}
+ if(e.target.closest('#lvMusNext')){if(lvMus.audio){lvMus.audio.currentTime=0;lvMus.audio.play().catch(()=>{});lvMus.playing=true;lvDiscPaint()}else toast(T('ដាក់បទថ្មីក្នុង 🎵 តន្ត្រី','Pick a new song in 🎵 Music'));return}
+ if(e.target.closest('#lvYtGo')){lvYtPlay($('lvYtIn').value);return}
  if(e.target.closest('#lvShareBtn')||e.target.closest('#lvShareTop')){lvShare();return}
  if(e.target.closest('#lvFollow')){liveVid.following=!liveVid.following;$('lvFollow').textContent=liveVid.following?T('កំពុងតាមដាន','Following'):T('តាមដាន','Follow');$('lvFollow').classList.toggle('on',liveVid.following);return}
  if(e.target.closest('#lvPk')){toast(T('អញ្ជើញមិត្តមកប្រកួត PK 🔥','Invite a friend for a PK Battle 🔥'));lvOpenInvite();return}
@@ -4914,6 +4982,9 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('#lvMic')&&liveVid.lk){liveVid.mic=!liveVid.mic;try{await liveVid.lk.localParticipant.setMicrophoneEnabled(liveVid.mic)}catch(err){liveVid.mic=!liveVid.mic} $('lvMic').classList.toggle('off',!liveVid.mic);return}
  if(e.target.closest('#lvCam')&&liveVid.lk){liveVid.cam=!liveVid.cam;try{await liveVid.lk.localParticipant.setCameraEnabled(liveVid.cam)}catch(err){liveVid.cam=!liveVid.cam} $('lvCam').classList.toggle('off',!liveVid.cam);return}
 });
+document.addEventListener('change',e=>{if(e.target.id==='lvMp3In'&&e.target.files&&e.target.files[0])lvMp3Play(e.target.files[0])});
+document.addEventListener('input',e=>{if(e.target.id==='lvVol'||e.target.id==='lvVol2')lvVolSet(e.target.value)});
+document.addEventListener('click',e=>{const ring=e.target.closest('.avwrap.livering');if(ring&&ring.dataset.liveroom){e.preventDefault();e.stopPropagation();lvJoin(ring.dataset.liveroom)}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lvCommentIn'){e.preventDefault();$('lvSendCmt').click()}});
 </script>
 </body>
