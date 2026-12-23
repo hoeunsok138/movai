@@ -72,4 +72,5 @@ ok('coffee compact verify height prices right', html.includes('Coffee compact sa
 ok('settings style1 milky frosted coffee verify together', html.includes('settings-style1-20261223') && html.includes('vipCardHTML()+verifyCardHTML()'));
 
 ok('fast image compress 1600 jpeg0.8 optimistic parallel', html.includes('1600/Math.max(bmp.width,bmp.height)') && html.includes("'image/jpeg',0.8") && html.includes('_dataPromise') && html.includes('Promise.all(files.map'));
-ok('live map exact design top bottom frosted connect pin restored', html.includes('id="lmTop"') && html.includes('id="lmBottom"') && html.includes('id="lmConnect"') && html.includes('mc-route-pill') && html.includes('2026-12-23-map-open-direct'));
+ok('live map exact design top bottom frosted connect pin restored', html.includes('id="lmTop"') && html.includes('id="lmBottom"') && html.includes('id="lmConnect"') && html.includes('mc-route-pill') && html.includes('2026-12-23-map-fallback'));
+ok('map buttons 40px send ip fallback connect fallback line', html.includes('.lm-btnrow button{flex:1') && html.includes('height:40px;padding:0 6px') && html.includes('async function ipLoc()') && html.includes('locFallback(action)') && html.includes('cityCoords') && html.includes('peerShown'));
