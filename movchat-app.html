@@ -2202,7 +2202,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-24-live-svg-onebar';
+const APP_VER='2026-12-24-beauty-livepush-apk';
 let updBusy=false,_updLast=0;
 async function checkForceUpdate(){
  if(updBusy||document.hidden||Date.now()-_updLast<300000)return;_updLast=Date.now();
@@ -2506,7 +2506,7 @@ function render(force){
    +'<button class="bigbtn" id="revokeOthers" type="button" style="background:#ffe4ec;color:#be123c;box-shadow:none;display:none">'+ic('shield',20,'#be123c')+'បិទឧបករណ៍ផ្សេងទាំងអស់ · Log out other devices</button>'
    +'<div class="sect" style="text-align:left;margin-top:14px">ប្រវត្តិ Login · Login history</div><div id="loginInfo" style="color:var(--mut);text-align:left">…</div></div>'
    +'<div class="pcard setpanel" id="downloadCard"><h3>'+ic('save',21,'#7c3aed')+'Download · ទាញយក App</h3>'
-   +'<a class="bigbtn" id="apkBtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChat.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
+   +'<a class="bigbtn" id="apkBtn" href="https://movai-proxy-wasr.onrender.com/api/movchat/apk" download="MovChet.apk" style="text-decoration:none">'+ic('android',26,'#fff')+'MovChet APK · Android</a>'
    +'<button class="bigbtn" id="appleInstallBtn" type="button" style="background:#17203a;box-shadow:none">'+ic('apple',26,'#fff')+'MovChet · Apple iPhone</button>'
    +'</div>'
    +'<div class="pcard setpanel" id="aboutCard" style="text-align:center"><div style="display:flex;justify-content:center">'+logoSVG(64)+'</div>'
@@ -4136,7 +4136,7 @@ function pushOpenUrl(url){try{const u=new URL(url,location.origin);const chat=u.
  if(act==='answer'||act==='decline'){pushCallAction={peer:chat,act,at:Date.now()};
   let n=0;const t=setInterval(()=>{n++;callPoll();
    if(!pushCallAction||n>10)clearInterval(t)},700)}
- if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
+ const live=u.searchParams.get('live');if(live&&auth){loadState().then(()=>{if(typeof lvJoin==='function')lvJoin(live)});return} if(chat&&auth){loadState().then(()=>openThread(chat,u.searchParams.get('group')==='1'))}}catch(e){}}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>{const u=new URL(location.href);if(u.searchParams.get('v')!==APP_VER){u.searchParams.set('v',APP_VER);location.replace(u.pathname+u.search)}});navigator.serviceWorker.register('/movchat-sw.js?v='+APP_VER,{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
  navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
  if(d.type==='movchat-push-open')pushOpenUrl(d.url);
@@ -4255,7 +4255,7 @@ startApp=function(){_startApp();if(pushSupported()&&Notification.permission==='g
  try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'notifications'}).then(r=>{r.onchange=()=>{if(Notification.permission==='granted'){permSave({bell:'granted',micCamLocked:true});const b=$('pushFixBar');if(b)b.style.display='none';document.body.classList.remove('pushbar-on');pushStateUI();pushEnable(false)}else pushStateUI()}}).catch(()=>{})}catch(e){}
  pushEnable(false).then(()=>pushFixMaybe());permGateMaybe();
  const q=new URLSearchParams(location.search);
- if(q.get('chat'))setTimeout(()=>pushOpenUrl(location.href),900);};
+ if(q.get('chat')||q.get('live'))setTimeout(()=>pushOpenUrl(location.href),900);};
 (async()=>{if(!auth){const saved=await authIdb('get');if(saved&&saved.id&&saved.token)auth=saved}
  if(auth){saveAuth(auth);if(vf)vfClear();startApp()}
  else{if(vf&&vf.requestId&&vf.secret)vfShow();permGateMaybe()}})();
@@ -4861,6 +4861,7 @@ nav button{font-size:11px!important;padding:6px 2px!important}
 #lvMusic .lvmico svg{display:block;margin:auto}.lvmyt{background:rgba(255,255,255,.92)!important}
 .lvtitle{display:flex;align-items:center;gap:7px}.lvfollow{flex:none;padding:4px 11px!important;font-size:11px!important}
 .lvrail button svg,#lvMoreBar button svg,#lvDisc svg{display:block;margin:auto}
+.lvbgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:10px 0}.lvbgrid button{border:2px solid rgba(255,255,255,.25);border-radius:16px;padding:11px 4px;color:#fff;font:inherit;font-weight:800;font-size:12px;cursor:pointer}.lvbgrid button.on{border-color:#fff;box-shadow:0 0 0 2px #e879f9}.lvbslide{display:flex;align-items:center;gap:10px;margin:9px 2px;color:#fff;font-weight:800;font-size:13px}.lvbslide span{flex:0 0 92px;text-align:left}.lvbslide input{flex:1;accent-color:#e879f9}.lvbslide b{flex:0 0 44px;text-align:right}
 .lvmtiles{display:flex;justify-content:center;gap:14px;margin:8px 0 14px}.lvmtiles button{width:104px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:18px;padding:14px 8px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}.lvmtiles svg{display:block;margin:auto}
 </style>
 <div id="liveVid" hidden>
@@ -4873,11 +4874,12 @@ nav button{font-size:11px!important;padding:6px 2px!important}
   <button id="lvMusic" type="button"><span class="lvmico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span class="lvmico lvmyt"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></span><span><b id="lvMusicT">មើល និងលេងជាមួយគ្នា</b><small id="lvMusicS">អញ្ជើញមិត្តមកចូលរួមពិធី</small></span><span class="lvmend">›</span></button>
   <div class="lvcommentbar"><div class="lvinwrap"><input id="lvCommentIn" autocomplete="off"><button class="lvicon" id="lvEmojiBtn" type="button" aria-label="Emoji">😊</button></div><button class="lvicon lvgift2" id="lvGiftBtn2" type="button" aria-label="Gift"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8zm0 0s4 0 4-2.5S12 3 12 8z"/></svg></button><button class="lvicon" id="lvSendCmt" type="button" aria-label="Send">➤</button></div>
   <button id="lvInviteBtn" type="button"><span class="lvppl">👥</span><span><b id="lvInviteLab">អញ្ជើញមិត្តភក្តិ</b><small id="lvInviteSub"></small></span><span class="lvchev">›</span></button>
-  <div id="lvMoreBar"><button id="lvScreen" type="button" aria-label="Share screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 21v-4M8 21h8"/></svg></button><button id="lvMusicBtn" type="button" aria-label="Music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><button id="lvEventBtn" type="button" aria-label="Events"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg></button><button id="lvMic" type="button" aria-label="Microphone"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><button id="lvCam" type="button" aria-label="Camera"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="lvLeave" type="button">ចាកចេញ</button></div>
+  <div id="lvMoreBar"><button id="lvScreen" type="button" aria-label="Share screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 21v-4M8 21h8"/></svg></button><button id="lvMusicBtn" type="button" aria-label="Music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><button id="lvEventBtn" type="button" aria-label="Events"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></svg></button><button id="lvMic" type="button" aria-label="Microphone"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><button id="lvCam" type="button" aria-label="Camera"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="lvBeautyBtn" type="button" aria-label="Beauty edit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8zM5 16l.6 1.6L7.2 18.2l-1.6.6L5 20.4l-.6-1.6L2.8 18.2l1.6-.6z"/></svg></button><button id="lvLeave" type="button">ចាកចេញ</button></div>
  </div>
 </div>
 <div id="lvGiftSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvGiftTitle">🎁 អំណោយ</h2><div class="lvsub2" id="lvCoinBal"></div><div class="lvgiftgrid" id="lvGiftGrid"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvEventSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvEventTitle">🎉 ព្រឹត្តិការណ៍ Live</h2><div class="lvsub2" id="lvEventSub"></div><div id="lvEventList"></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
+<div id="lvBeautySheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvBeautyTitle">✨ កែស្អាត</h2><div class="lvsub2" id="lvBeautySub"></div><div class="lvbgrid" id="lvBeautyGrid"></div><label class="lvbslide"><span id="lvBsSmoothLab">ស្បែករលោង</span><input id="lvBsSmooth" type="range" min="0" max="100" value="55"><b id="lvBsSmoothN">55%</b></label><label class="lvbslide"><span id="lvBsBrightLab">ពន្លឺ</span><input id="lvBsBright" type="range" min="0" max="100" value="50"><b id="lvBsBrightN">50%</b></label><label class="lvbslide"><span id="lvBsColorLab">ពណ៌</span><input id="lvBsColor" type="range" min="0" max="100" value="50"><b id="lvBsColorN">50%</b></label><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvMusicSheet" class="lvsheet" hidden><div class="lvcard"><h2 id="lvMusicTitle">🎵 តន្ត្រីក្នុង Live</h2><div class="lvsub2" id="lvMusicSub"></div><div class="lvmtiles"><button type="button" id="lvMp3Tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><b>MP3</b></button><button type="button" id="lvYtTile"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg><b>YouTube</b></button></div><div class="lvrowin"><input id="lvYtIn" placeholder="YouTube link"><button id="lvYtGo" type="button">▶</button></div><label class="lvrowin" style="align-items:center"><span style="flex:1">MP3</span><input id="lvMp3In" type="file" accept="audio/*,.mp3" style="flex:2"></label><div class="lvrowin" style="align-items:center"><span>🔊</span><input id="lvVol2" type="range" min="0" max="100" value="80" style="flex:1;accent-color:#e879f9"><b id="lvVol2N">80%</b></div><button class="bigbtn" data-lvclose type="button">បិទ</button></div></div>
 <div id="lvInvite" hidden><div class="lvcard"><h2 id="lvInviteTitle" style="margin:0 0 6px">អញ្ជើញមិត្ត</h2><div id="lvFriendList"></div><button class="bigbtn" id="lvInviteClose" type="button" style="width:100%;margin-top:10px">បិទ</button></div></div>
 <script>
@@ -4911,6 +4913,39 @@ function lvYtPlay(link){const m=String(link||'').match(/(?:youtu\.be\/|youtube\.
 function lvMusToggle(){if(lvMus.audio){if(lvMus.playing)lvMus.audio.pause();else lvMus.audio.play().catch(()=>{});lvMus.playing=!lvMus.playing}else if(lvMus.ytId){const yt=$('lvYt');if(yt.contentWindow)yt.contentWindow.postMessage(JSON.stringify({event:'command',func:lvMus.playing?'pauseVideo':'playVideo',args:[]}),'*');lvMus.playing=!lvMus.playing}lvDiscPaint()}
 async function lvScreenShare(){if(!liveVid.lk)return;try{const on=!liveVid.screen;await liveVid.lk.localParticipant.setScreenShareEnabled(on);liveVid.screen=on;$('lvScreen').classList.toggle('off',on);toast(on?T('កំពុងចែករំលែកអេក្រង់ 🖥','Sharing your screen 🖥'):T('ឈប់ចែករំលែកអេក្រង់','Screen share stopped'))}catch(e){toast(T('ចែករំលែកអេក្រង់មិនបានទេ ទូរស័ព្ទនេះអាចមិនគាំទ្រ','Screen share not available on this phone'))}}
 async function lvShare(){const txt=T('ចូលឡាយវីដេអូជាមួយខ្ញុំក្នុង MovChet 🔴','Join my Live Video on MovChet 🔴');try{if(navigator.share)await navigator.share({title:'MovChet Live',text:txt});else{await navigator.clipboard.writeText(txt);toast(T('ចម្លងហើយ ✓','Copied ✓'))}}catch(e){}}
+
+/* Beauty Edit like B612 (Oun 2026-12-24): smooth skin + colour filters
+   drawn on a canvas; the FILTERED canvas stream is what publishes to
+   the SFU, so everyone in the room sees the edited face, not only
+   the local preview. Preset + sliders saved on this phone. */
+const LV_BEAUTY=[['orig','Original','ដើម','linear-gradient(135deg,#64748b,#334155)',0,0,0,0],['smooth','Smooth','រលោង','linear-gradient(135deg,#f9a8d4,#c084fc)',55,8,6,0],['glow','Glow','ភ្លឺរលោង','linear-gradient(135deg,#fde68a,#f9a8d4)',65,16,12,4],['pink','Pink','ផ្កាឈូក','linear-gradient(135deg,#fb7185,#e879f9)',60,10,18,18],['bright','Bright','សភ្លឺ','linear-gradient(135deg,#e0f2fe,#a5b4fc)',45,24,2,-4],['warm','Warm','កក់ក្ដៅ','linear-gradient(135deg,#f59e0b,#ef4444)',50,8,16,26],['cool','Cool','ត្រជាក់','linear-gradient(135deg,#22d3ee,#6366f1)',50,6,10,-22],['vivid','Vivid','ពណ៌ច្បាស់','linear-gradient(135deg,#22c55e,#eab308,#ec4899)',35,6,34,6]];
+let lvBeauty={preset:'smooth',smooth:55,bright:50,color:50};
+try{const _b=JSON.parse(localStorage.getItem('mcBeauty')||'null');if(_b&&LV_BEAUTY.some(x=>x[0]===_b.preset))lvBeauty=Object.assign(lvBeauty,_b)}catch(e){}
+function lvBeautySave(){try{localStorage.setItem('mcBeauty',JSON.stringify(lvBeauty))}catch(e){}}
+function lvBeautyPaint(){$('lvBeautyTitle').textContent='✨ '+T('កែស្អាត','Beauty Edit');$('lvBeautySub').textContent=T('ជ្រើសម៉ូត ស្បែករលោង ពណ៌ស្អាត — គេក្នុងឡាយឃើញដូចអ្នកឃើញ','Pick a style: smooth skin, pretty colour — everyone sees it too');$('lvBsSmoothLab').textContent=T('ស្បែករលោង','Smooth skin');$('lvBsBrightLab').textContent=T('ពន្លឺ','Brightness');$('lvBsColorLab').textContent=T('ពណ៌','Colour');$('lvBeautyGrid').innerHTML=LV_BEAUTY.map(b=>'<button type="button" data-lvbeauty="'+b[0]+'" class="'+(lvBeauty.preset===b[0]?'on':'')+'" style="background:'+b[3]+'">'+T(b[2],b[1])+'</button>').join('');$('lvBsSmooth').value=lvBeauty.smooth;$('lvBsBright').value=lvBeauty.bright;$('lvBsColor').value=lvBeauty.color;$('lvBsSmoothN').textContent=lvBeauty.smooth+'%';$('lvBsBrightN').textContent=lvBeauty.bright+'%';$('lvBsColorN').textContent=lvBeauty.color+'%'}
+function lvBeautyOpen(){lvBeautyPaint();$('lvBeautySheet').hidden=false}
+function lvBeautyFilter(){const b=LV_BEAUTY.find(x=>x[0]===lvBeauty.preset)||LV_BEAUTY[1];const br=1+(b[5]+(lvBeauty.bright-50)*0.7)/100;const sa=1+(b[6]+(lvBeauty.color-50)*0.9)/100;const hue=b[7];return 'brightness('+br.toFixed(3)+') saturate('+Math.max(.2,sa).toFixed(3)+') contrast(1.04) hue-rotate('+hue+'deg)'}
+let lvCamPipe={stream:null,video:null,canvas:null,ctx:null,track:null,lkTrack:null,raf:0,raw:null};
+async function lvCamStop(){cancelAnimationFrame(lvCamPipe.raf);lvCamPipe.raf=0;if(lvCamPipe.lkTrack&&liveVid.lk){try{await liveVid.lk.localParticipant.unpublishTrack(lvCamPipe.lkTrack)}catch(e){}}if(lvCamPipe.track)try{lvCamPipe.track.stop()}catch(e){}if(lvCamPipe.raw)lvCamPipe.raw.getTracks().forEach(t=>{try{t.stop()}catch(e){}});if(lvCamPipe.video){lvCamPipe.video.srcObject=null}lvCamPipe={stream:null,video:null,canvas:null,ctx:null,track:null,lkTrack:null,raf:0,raw:null};if(liveVid.lk){try{await liveVid.lk.localParticipant.setCameraEnabled(false)}catch(e){}}}
+async function lvCamStart(){
+ const LK=window.LivekitClient;if(!liveVid.lk||!LK)throw new Error('no room');
+ await lvCamStop();
+ const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}},audio:false});
+ const video=document.createElement('video');video.playsInline=true;video.muted=true;video.srcObject=raw;await video.play();
+ const vw=video.videoWidth||720,vh=video.videoHeight||1280;const scale=Math.min(1,720/Math.max(vw,vh));
+ const canvas=document.createElement('canvas');canvas.width=Math.max(2,Math.round(vw*scale/2)*2);canvas.height=Math.max(2,Math.round(vh*scale/2)*2);
+ const ctx=canvas.getContext('2d');
+ lvCamPipe={stream:null,video,canvas,ctx,track:null,lkTrack:null,raf:0,raw};
+ const draw=()=>{if(!lvCamPipe.canvas)return;const b=LV_BEAUTY.find(x=>x[0]===lvBeauty.preset)||LV_BEAUTY[1];const sm=Math.max(0,Math.min(100,lvBeauty.smooth+(b[4]-55)*0.4))/100;
+  ctx.filter=lvBeautyFilter();ctx.globalAlpha=1;ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  if(sm>0.03){/* smooth skin: soft blurred copy blended over, B612-style */ctx.filter='blur('+(2+sm*7).toFixed(1)+'px) '+lvBeautyFilter();ctx.globalAlpha=sm*0.55;ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.globalAlpha=1}
+  ctx.filter='none';lvCamPipe.raf=requestAnimationFrame(draw)};
+ draw();
+ const stream=canvas.captureStream(30);const mst=stream.getVideoTracks()[0];
+ const lkTrack=new LK.LocalVideoTrack(mst,{deviceId:'movchet-beauty'});
+ lvCamPipe.stream=stream;lvCamPipe.track=mst;lvCamPipe.lkTrack=lkTrack;
+ await liveVid.lk.localParticipant.publishTrack(lkTrack,{name:'camera',source:LK.Track.Source.Camera,videoEncoding:{maxBitrate:900000,maxFramerate:30}});
+}
 function lvLoadSdk(){if(window.LivekitClient)return Promise.resolve(true);return new Promise(res=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>res(!!window.LivekitClient);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.LivekitClient),9000)})}
 function lvTile(id,name,me){let t=document.querySelector('.lvtile[data-lv="'+CSS.escape(id)+'"]');if(t)return t;t=document.createElement('div');t.className='lvtile'+(me?' me':'');t.dataset.lv=id;t.classList.add('camoff');const _u=userById(id);t.innerHTML='<div class="lvava">'+(_u&&_u.photo?'<img src="'+esc(_u.photo)+'">':'<span class="lvbig">'+esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')+'</span>')+'<span>'+esc(name||'')+'</span></div><span class="lvname">'+esc(name||'')+(me?' · '+T('អ្នក','You'):'')+'</span><span class="lvmicb">🎤</span>';$('lvGrid').appendChild(t);lvGridClass();return t}
 function lvGridClass(){const n=Math.max(1,Math.min(9,$('lvGrid').children.length));$('lvGrid').className='n'+n;lvPaint()}
@@ -4942,7 +4977,7 @@ async function lvConnect(r,host){
   lvTile(room.localParticipant.identity,S.me.name,true);
   room.remoteParticipants.forEach(p=>{lvTile(p.identity,p.name||p.identity,false);p.trackPublications.forEach(pub=>{if(pub.track&&pub.isSubscribed)lvAttach(p,pub.track)})});
   try{await room.localParticipant.setMicrophoneEnabled(true)}catch(e){liveVid.mic=false;$('lvMic').classList.add('off');toast(T('បើកមីក្រូមិនបានទេ សូមអនុញ្ញាតមីក្រូ','Microphone blocked, please allow it'))}
-  try{await room.localParticipant.setCameraEnabled(true)}catch(e){liveVid.cam=false;$('lvCam').classList.add('off');toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'))}
+  try{await lvCamStart()}catch(e){try{await room.localParticipant.setCameraEnabled(true)}catch(e2){liveVid.cam=false;$('lvCam').classList.add('off');toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'))}}
   lvGridClass();
   clearInterval(liveVid._hb);const hb=()=>{if(liveVid.lk&&auth)api('/api/movchat/live-video/heartbeat',{id:auth.id,token:auth.token,roomId:liveVid.roomId,cam:liveVid.cam,mic:liveVid.mic}).catch(()=>{})};hb();liveVid._hb=setInterval(hb,10000);
  }catch(e){toast(T('ចូលឡាយមិនបានទេ៖ ','Could not join live: ')+(e&&e.message||e));lvClose(false)}
@@ -4955,7 +4990,7 @@ async function lvClose(notifyServer){
  liveVid.lk=null;liveVid.roomId='';liveVid.host=false;liveVid.screen=false;clearInterval(liveVid._hb);if(lvMus.audio)lvMus.audio.pause();lvMus.playing=false;lvMus.ytId='';$('lvYt').src='';$('lvYt').classList.remove('on');$('lvMusicCtl').classList.remove('on');lvDiscPaint();document.querySelectorAll('.lvsheet').forEach(x=>x.hidden=true);
  $('liveVid').hidden=true;$('lvInvite').hidden=true;document.body.classList.remove('live-open');
  $('lvGrid').innerHTML='';document.querySelectorAll('audio[data-lv-audio]').forEach(el=>el.remove());
- if(room){try{await room.localParticipant.setCameraEnabled(false)}catch(e){}try{await room.localParticipant.setMicrophoneEnabled(false)}catch(e){}try{room.disconnect()}catch(e){}}
+ await lvCamStop();if(room){try{await room.localParticipant.setCameraEnabled(false)}catch(e){}try{await room.localParticipant.setMicrophoneEnabled(false)}catch(e){}try{room.disconnect()}catch(e){}}
  if(notifyServer&&host&&roomId&&auth)api('/api/movchat/live-video/end',{id:auth.id,token:auth.token,roomId}).catch(()=>{});
 }
 function lvOpenInvite(){
@@ -4987,14 +5022,17 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('#lvFollow')){liveVid.following=!liveVid.following;$('lvFollow').textContent=liveVid.following?T('កំពុងតាមដាន','Following'):T('តាមដាន','Follow');$('lvFollow').classList.toggle('on',liveVid.following);return}
  if(e.target.closest('#lvPk')){toast(T('អញ្ជើញមិត្តមកប្រកួត PK 🔥','Invite a friend for a PK Battle 🔥'));lvOpenInvite();return}
  if(e.target.closest('#lvMoreBtn')){$('lvMoreBar').classList.toggle('on');return}
+ if(e.target.closest('#lvBeautyBtn')){lvBeautyOpen();return}
+ const _bb=e.target.closest('[data-lvbeauty]');if(_bb){lvBeauty.preset=_bb.dataset.lvbeauty;const _p=LV_BEAUTY.find(x=>x[0]===lvBeauty.preset);if(_p)lvBeauty.smooth=_p[4];lvBeautySave();lvBeautyPaint();return}
  if(e.target.closest('#lvEmojiBtn')){$('lvCommentIn').value+='❤️';$('lvCommentIn').focus();return}
  if(e.target.closest('#lvSendCmt')){const v=$('lvCommentIn').value.trim();if(v){lvComment(S.me.name,v);lvSendData({k:'c',name:S.me.name,text:v});$('lvCommentIn').value=''}return}
  if(e.target.closest('#lvLeave')||e.target.closest('.lv-leave')){lvClose(true);return}
  if(e.target.closest('#lvMic')&&liveVid.lk){liveVid.mic=!liveVid.mic;try{await liveVid.lk.localParticipant.setMicrophoneEnabled(liveVid.mic)}catch(err){liveVid.mic=!liveVid.mic} $('lvMic').classList.toggle('off',!liveVid.mic);return}
- if(e.target.closest('#lvCam')&&liveVid.lk){liveVid.cam=!liveVid.cam;try{await liveVid.lk.localParticipant.setCameraEnabled(liveVid.cam)}catch(err){liveVid.cam=!liveVid.cam} $('lvCam').classList.toggle('off',!liveVid.cam);return}
+ if(e.target.closest('#lvCam')&&liveVid.lk){liveVid.cam=!liveVid.cam;$('lvCam').classList.toggle('off',!liveVid.cam);try{if(liveVid.cam)await lvCamStart();else await lvCamStop()}catch(err){if(liveVid.cam){try{await liveVid.lk.localParticipant.setCameraEnabled(true)}catch(e2){liveVid.cam=false;$('lvCam').classList.add('off')}}}return}
 });
 document.addEventListener('change',e=>{if(e.target.id==='lvMp3In'&&e.target.files&&e.target.files[0])lvMp3Play(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.id==='lvVol'||e.target.id==='lvVol2')lvVolSet(e.target.value)});
+document.addEventListener('input',e=>{if(['lvBsSmooth','lvBsBright','lvBsColor'].includes(e.target.id)){lvBeauty.smooth=Number($('lvBsSmooth').value);lvBeauty.bright=Number($('lvBsBright').value);lvBeauty.color=Number($('lvBsColor').value);lvBeautySave();$('lvBsSmoothN').textContent=lvBeauty.smooth+'%';$('lvBsBrightN').textContent=lvBeauty.bright+'%';$('lvBsColorN').textContent=lvBeauty.color+'%'}});
 document.addEventListener('click',e=>{const ring=e.target.closest('.avwrap.livering');if(ring&&ring.dataset.liveroom){e.preventDefault();e.stopPropagation();lvJoin(ring.dataset.liveroom)}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lvCommentIn'){e.preventDefault();$('lvSendCmt').click()}});
 </script>
