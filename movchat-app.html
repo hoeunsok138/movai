@@ -1111,7 +1111,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v46</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v47</span></div>
         <button class="hbtn" id="plusBtn" aria-label="New group"><span data-ic="edit"></span></button><button class="hbtn" id="bellBtn" aria-label="Friend requests"></button><button id="myProfileBtn" aria-label="My profile" style="margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;background:#7c3aed;color:#fff;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -1143,6 +1143,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
 #plusMenu .pmic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
 .composer{position:relative}</style>
 <div id="plusMenu" hidden>
+<button class="pmrow" id="pmLive" type="button"><span class="pmic" id="pmLiveIc" style="background:rgba(220,38,38,.16)"></span><span id="pmLiveL">🔴 ឡាយក្នុងឆាត</span></button>
 <label class="pmrow" for="imgIn"><span class="pmic" id="pmImgIc" style="background:rgba(124,58,237,.16)"></span><span id="pmImgL">រូបភាព</span></label>
 <button class="pmrow" id="pmCam" type="button"><span class="pmic" id="pmCamIc" style="background:rgba(236,72,153,.16)"></span><span id="pmCamL">កាមេរ៉ា</span></button>
 <label class="pmrow" for="fileIn"><span class="pmic" id="pmFileIc" style="background:rgba(59,130,246,.16)"></span><span id="pmFileL">ឯកសារ</span></label>
@@ -2179,7 +2180,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('ឡាយវីដេអូ','Live Video');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='v46-2026-12-24-safari-live';
+const APP_VER='v47-2026-12-24-live-in-chat';
 /* Update numbering (Oun 2026-12-24): every update gets the next number,
    shown in the header/About so a bad update can be rolled back by number.
    v1 = first Live Video (commit 0418f38, 2026-12-23); each later commit
@@ -2216,7 +2217,7 @@ const APP_VER='v46-2026-12-24-safari-live';
    nav button, lobby/room/camera engine, invite Join, ?live= link and
    update-defer hook removed. Do NOT rebuild Live until Oun orders it.
    Keep incrementing, never reuse a number. */
-const UPDATE_NO=46;
+const UPDATE_NO=47;
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -3242,21 +3243,40 @@ async function authSubmit(){
  window._authBusy=false;$('authBtn').disabled=false;
 }
 $('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup){e.preventDefault();authSubmit()}});
-/* v46: Live opens visibly through Safari on the separate Cloudflare
-   camera page (face immediately there); no in-app Live module, no
-   hidden Safari. Session handoff by fragment, stripped on arrival. */
-function openLiveSafari(roomId){
+/* v47: Live in chat (Oun 2026-12-24 «បង្កើតលាយក្នុងឆាត»): the
+   in-thread + menu Live row hands off visibly to the separate
+   Cloudflare camera page (face immediately there) with this chat's
+   friend/group members preselected; after Go LIVE there, the real
+   server invite card is sent into this chat. No in-app Live module,
+   no hidden browser. Session+invite handoff by fragment, stripped
+   on arrival, never logged/shown. */
+function openLiveSafari(roomId,invite){
  const base='https://movai.hoeunsok138.workers.dev/movchat-camera.html';
  let url=base+(roomId?('?live='+encodeURIComponent(roomId)):'');
  try{
   if(auth&&auth.id&&auth.token){
-   const payload=JSON.stringify({id:auth.id,token:auth.token,name:(S&&S.me&&S.me.name)||auth.name||''});
-   const b64=btoa(unescape(encodeURIComponent(payload))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   const payload={id:auth.id,token:auth.token,name:(S&&S.me&&S.me.name)||auth.name||''};
+   if(invite&&Array.isArray(invite.ids)&&invite.ids.length)payload.invite={ids:invite.ids.slice(0,50).map(String),groupId:String(invite.groupId||''),chatName:String(invite.chatName||'').slice(0,80)};
+   const b64=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    url+='#s='+b64;
   }
  }catch(e){}
  const w=window.open(url,'_blank');
  if(!w)location.href=url;
+}
+function openLiveInChat(){
+ if(!openId||!S||!S.me)return;
+ let ids=[],chatName='';
+ if(openGroup){
+  const g=(S.groups||[]).find(x=>x.id===openId);
+  if(!g)return;
+  chatName=g.name||'';
+  ids=(g.members||[]).map(String).filter(id=>id&&id!==String(S.me.id));
+ }else{
+  const u=userById(openId);chatName=(u&&u.name)||'';ids=[String(openId)];
+ }
+ if(!ids.length){toast(T('ក្រុមនេះមិនទាន់មានសមាជិកផ្សេងទេ','This group has no other members yet'));return}
+ openLiveSafari('',{ids,groupId:openGroup?String(openId):'',chatName});
 }
 document.addEventListener('click',e=>{const j=e.target.closest&&e.target.closest('[data-livejoin]');if(j){e.preventDefault();openLiveSafari(j.getAttribute('data-livejoin'))}});
 document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='live'){openLiveSafari('');return}if(b.dataset.tab==='movies'){if(typeof mvOpen==='function')mvOpen();return}if(typeof mvCloseFeed==='function')mvCloseFeed();$('thread').classList.remove('on');document.body.classList.remove('thread-open');openId=null;openGroup=false;if(b.dataset.tab!=='settings')profileDirty=false;openSetId=null;tab=b.dataset.tab;
@@ -3371,12 +3391,13 @@ $('camShot').onclick=()=>{const v=$('camVid');if(!v.videoWidth)return;
  c.getContext('2d').drawImage(v,0,0);stopCam();
  c.toBlob(async b=>{if(!b||!openId)return;const data=await fileToB64(b);
   await sendMsg({kind:'image',data,mime:'image/jpeg',name:'camera.jpg',size:b.size},URL.createObjectURL(b))},'image/jpeg',.9)};
-function paintPlusMenu(){$('pmImgIc').innerHTML=ic('image',24,'#7c3aed');$('pmCamIc').innerHTML=ic('camera',24,'#db2777');$('pmFileIc').innerHTML=ic('file',24,'#2563eb');
- $('pmImgL').textContent=T('រូបភាព','Image');$('pmCamL').textContent=T('កាមេរ៉ា','Camera');$('pmFileL').textContent=T('ឯកសារ','File')}
+function paintPlusMenu(){$('pmLiveIc').innerHTML=ic('video',24,'#dc2626');$('pmImgIc').innerHTML=ic('image',24,'#7c3aed');$('pmCamIc').innerHTML=ic('camera',24,'#db2777');$('pmFileIc').innerHTML=ic('file',24,'#2563eb');
+ $('pmLiveL').textContent='🔴 '+T('ឡាយក្នុងឆាត','Live in chat');$('pmImgL').textContent=T('រូបភាព','Image');$('pmCamL').textContent=T('កាមេរ៉ា','Camera');$('pmFileL').textContent=T('ឯកសារ','File')}
 function closePlusMenu(){$('plusMenu').hidden=true}
 $('attachBtn').onclick=e=>{e.stopPropagation();paintPlusMenu();$('plusMenu').hidden=!$('plusMenu').hidden};
 document.addEventListener('click',e=>{if(!$('plusMenu').hidden&&!e.target.closest('#plusMenu')&&!e.target.closest('#attachBtn'))closePlusMenu();
  if(e.target.closest('#plusMenu label'))closePlusMenu()});
+$('pmLive').onclick=()=>{closePlusMenu();openLiveInChat()};
 $('pmCam').onclick=async()=>{closePlusMenu();
  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
   $('camVid').srcObject=camStream;$('camSheet').hidden=false;await $('camVid').play()}

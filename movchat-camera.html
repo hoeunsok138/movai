@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MovChat Camera Live · v46</title>
+<title>MovChat Camera Live · v47</title>
 <meta name="theme-color" content="#030220">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Camera">
-<link rel="manifest" href="/manifest-movchat-camera.json?v=v46-camera">
+<link rel="manifest" href="/manifest-movchat-camera.json?v=v47-camera">
 <link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <meta property="og:title" content="MovChat Camera">
@@ -68,14 +68,14 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 </head>
 <body>
 <video id="cam" class="front" autoplay playsinline webkit-playsinline muted disablepictureinpicture></video>
-<div class="top"><div class="title">Camera<small>v46</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
+<div class="top"><div class="title">Camera<small>v47</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
 <div id="diag"></div>
 <div id="check"></div>
 
 <div id="start">
   <img src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512" alt="">
   <h1>MovChat Camera Live</h1>
-  <p>Live បើកតាម Safari ឲ្យឃើញ តែមុខចេញភ្លាម។ ចុចបើកកាមេរ៉ា ឃើញមុខសិន រួចចុច Go LIVE។</p>
+  <p>MovChat Live · ចុចបើកកាមេរ៉ា មុខចេញភ្លាម ឃើញមុខសិន រួចចុច Go LIVE។</p>
   <button id="openBtn" type="button">📷 បើកកាមេរ៉ា</button>
 </div>
 
@@ -103,7 +103,8 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 <div id="toast"></div>
 
 <script>
-/* MovChat Camera Live v46 (Oun 2026-12-24): Live opens visibly
+/* MovChat Camera Live v47 (Oun 2026-12-24): Live in chat —
+   preselected chat friend/group invite after Go LIVE. v46: Live opens visibly
    through Safari, face immediately. The v45 camera acquire/preview
    path below is preserved exactly; Go LIVE publishes those exact
    preview tracks to the LiveKit SFU via the existing server
@@ -344,11 +345,12 @@ document.getElementById('recBtn').addEventListener('click',function(){
   rec.start();btn.classList.add('rec');setPill('🔴 កំពុងថតវីដេអូ…');
 });
 
-/* ---- v46 Live (Safari-visible) ---- */
+/* ---- v47 Live in chat (browser-visible, MovChat branding) ---- */
 var API='https://movai-proxy-wasr.onrender.com';
 var CAM_URL='https://movai.hoeunsok138.workers.dev/movchat-camera.html';
 var joinRoomId='';try{joinRoomId=new URLSearchParams(location.search).get('live')||''}catch(e){}
 var liveAuth=null;
+var chatInvite=null;
 (function(){
   try{
     var h=location.hash||'';
@@ -358,12 +360,19 @@ var liveAuth=null;
       while(b64.length%4)b64+='=';
       var obj=JSON.parse(decodeURIComponent(escape(atob(b64))));
       if(obj&&obj.id&&obj.token){liveAuth={id:String(obj.id),token:String(obj.token),name:String(obj.name||'')};}
+      if(obj&&obj.invite&&Array.isArray(obj.invite.ids)&&obj.invite.ids.length){
+        chatInvite={ids:obj.invite.ids.slice(0,50).map(String),groupId:String(obj.invite.groupId||''),chatName:String(obj.invite.chatName||'').slice(0,80)};
+        try{sessionStorage.setItem('movchat-live-invite',JSON.stringify(chatInvite))}catch(e){}
+      }
+      if(!chatInvite){try{sessionStorage.removeItem('movchat-live-invite')}catch(e){}}
       try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
       if(liveAuth){try{sessionStorage.setItem('movchat-live-auth',JSON.stringify(liveAuth))}catch(e){}}
     }
     if(!liveAuth){try{liveAuth=JSON.parse(sessionStorage.getItem('movchat-live-auth')||'null')}catch(e){}}
     if(!liveAuth||!liveAuth.id||!liveAuth.token){try{liveAuth=JSON.parse(localStorage.getItem('movchat-auth')||'null')}catch(e){}}
     if(!liveAuth||!liveAuth.id||!liveAuth.token)liveAuth=null;
+    if(!chatInvite){try{chatInvite=JSON.parse(sessionStorage.getItem('movchat-live-invite')||'null')}catch(e){}}
+    if(!chatInvite||!Array.isArray(chatInvite.ids)||!chatInvite.ids.length)chatInvite=null;
   }catch(e){liveAuth=null}
 })();
 var goBtn=document.getElementById('goLive'),liveBar=document.getElementById('liveBar'),
@@ -444,6 +453,39 @@ function syncPubMute(){
     if(!want&&!pub.isMuted)pub.mute().catch(function(){});
   })}catch(e){}
 }
+var chatInviteSent=false;
+async function sendChatInvites(){
+  if(chatInviteSent||!chatInvite||!liveRoom||!liveAuth||joinRoomId)return;
+  chatInviteSent=true;
+  var ids=chatInvite.ids.filter(function(id){return id&&id!==String(liveAuth.id)});
+  var okN=0,failErr='';
+  for(var i=0;i<ids.length;i++){
+    try{
+      var ir=await apiPost('/api/movchat/live-video/invite',{id:liveAuth.id,token:liveAuth.token,roomId:liveRoom.id,to:ids[i]});
+      if(!ir||!ir.ok)throw new Error((ir&&ir.error)||'អញ្ជើញមិនបានទេ');
+      okN++;
+    }catch(e){failErr=(e&&e.message)||'អញ្ជើញមិនបានទេ'}
+  }
+  var groupNote='';
+  if(chatInvite.groupId&&okN>0){
+    try{
+      var gr=await apiPost('/api/movchat/message',{id:liveAuth.id,token:liveAuth.token,groupId:chatInvite.groupId,kind:'text',text:'🔴 ខ្ញុំកំពុងឡាយវីដេអូ សូមចុចកាតអញ្ជើញចូលឡាយដែលខ្ញុំផ្ញើឲ្យ'});
+      if(!gr||!gr.ok)groupNote=' · ប្រកាសក្នុងក្រុមមិនបានទេ';
+    }catch(e){groupNote=' · ប្រកាសក្នុងក្រុមមិនបានទេ'}
+  }
+  try{sessionStorage.removeItem('movchat-live-invite')}catch(e){}
+  var where=chatInvite.chatName?('ក្នុងឆាត '+chatInvite.chatName):'ក្នុងឆាត';
+  if(okN>0&&okN===ids.length){
+    diag.textContent='✓ ផ្ញើកាតអញ្ជើញចូលឡាយ'+where+'ហើយ ('+okN+' នាក់)'+groupNote;
+    toast('✓ ផ្ញើកាតអញ្ជើញ'+where+'ហើយ');
+  }else if(okN>0){
+    diag.textContent='ផ្ញើកាតអញ្ជើញបាន '+okN+'/'+ids.length+' នាក់ · '+failErr+groupNote;
+    toast('ផ្ញើកាតអញ្ជើញបាន '+okN+'/'+ids.length+' នាក់');
+  }else{
+    diag.textContent='ផ្ញើកាតអញ្ជើញ'+where+'មិនបានទេ · '+failErr;
+    toast('ផ្ញើកាតអញ្ជើញមិនបានទេ · '+failErr);
+  }
+}
 async function goLive(){
   if(liveBusy||lkRoom)return;
   if(!stream||!stream.getVideoTracks().length){toast('សូមបើកកាមេរ៉ាឃើញមុខសិន');return}
@@ -504,6 +546,7 @@ async function goLive(){
     document.getElementById('endBtn').textContent=isHost?'⏹ បញ្ចប់ឡាយ':'⏹ ចាកចេញ';
     viewerText();
     toast(isHost?'🔴 ឡាយហើយ! ចុចអញ្ជើញមិត្តបាន':'🔴 ចូលឡាយហើយ!');
+    if(isHost&&chatInvite)sendChatInvites();
     clearInterval(heartT);
     heartT=setInterval(function(){
       if(!liveRoom||!liveAuth)return;
@@ -575,6 +618,9 @@ if(joinRoomId){
   var sp=start.querySelector('p');
   if(sp)sp.textContent='អ្នកត្រូវបានអញ្ជើញចូលឡាយ។ ចុចបើកកាមេរ៉ា ឃើញមុខសិន រួចចុចចូលឡាយ។';
   liveLabel();
+}else if(chatInvite){
+  var sp2=start.querySelector('p');
+  if(sp2)sp2.textContent='🔴 ឡាយក្នុងឆាត'+(chatInvite.chatName?('ជាមួយ '+chatInvite.chatName):'')+' · ចុចបើកកាមេរ៉ា មុខចេញភ្លាម ឃើញមុខសិន រួចចុច Go LIVE កាតអញ្ជើញនឹងចូលក្នុងឆាត។';
 }
 
 function release(){gen++;clearInterval(heartT);
