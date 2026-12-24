@@ -38,7 +38,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=v30-logo-png">
+<link rel="manifest" href="manifest-movchat-app.json?v=v31-home-camera">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-icon-precomposed" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
@@ -1111,7 +1111,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v30</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v31</span></div>
         <button class="hbtn" id="plusBtn" aria-label="New group"><span data-ic="edit"></span></button><button class="hbtn" id="bellBtn" aria-label="Friend requests"></button><button id="myProfileBtn" aria-label="My profile" style="margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;background:#7c3aed;color:#fff;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -2179,7 +2179,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='v30-2026-12-24-logo-png-apple-touch';
+const APP_VER='v31-2026-12-24-home-screen-camera';
 /* Update numbering (Oun 2026-12-24): every update gets the next number,
    shown in the header/About so a bad update can be rolled back by number.
    v1 = first Live Video (commit 0418f38, 2026-12-23); each later commit
@@ -2188,9 +2188,11 @@ const APP_VER='v30-2026-12-24-logo-png-apple-touch';
    v26 = camera acquired in tap gesture + preview first (v25 blank tile fix);
    v27 = camera opened separately from mic, real error shown on tile + retry;
    v28 = exact 05:55 camera path (20e0ae5), pre-acquire/manual publish deleted;
-   v29 = old Live deleted completely, fresh simple Live rebuilt (live29).
+   v29 = old Live deleted completely, fresh simple Live rebuilt (live29);
+   v30 = logo PNG apple-touch; v31 = Home Screen (standalone) camera
+   preview like Safari: preview track never published, clones published.
    Keep incrementing, never reuse a number. */
-const UPDATE_NO=30;
+const UPDATE_NO=31;
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||window.__live29On||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -4795,7 +4797,7 @@ nav button{font-size:11px!important;padding:6px 2px!important}
 <script>
 (function(){
 'use strict';
-var L={stream:null,room:null,roomId:'',host:false,mic:true,cam:true,busy:false,hb:null,countT:null,
+var L={stream:null,pubTracks:[],room:null,roomId:'',host:false,mic:true,cam:true,busy:false,hb:null,countT:null,watchT:null,noFrame:0,
  mus:{audio:null,ctx:null,gain:null,dest:null,track:null,queue:[],qi:0,playing:false}};
 function l9El(id){return document.getElementById(id)}
 function l9Status(m){l9El('l9Sub').textContent=m}
@@ -4813,11 +4815,49 @@ function l9Paint(){
  l9El('l9End').textContent=L.host?T('បិទឡាយ','End live'):T('ចាកចេញ','Leave');
 }
 function l9Open(){l9El('live29').hidden=false;window.__live29On=true;l9Paint()}
+function l9Standalone(){try{return !!(navigator.standalone||matchMedia('(display-mode:standalone)').matches)}catch(e){return false}}
+function l9Preview(){
+ var v=l9El('l9Video');if(!v||!L.stream)return;
+ var vt=L.stream.getVideoTracks()[0];if(!vt)return;
+ /* v31 Home Screen fix: the preview element gets ONLY the original
+    camera track (no audio track in the element). Safari showed the
+    face, the Home Screen app showed black, because that same track
+    was then handed to LiveKit to publish (simulcast/renegotiation
+    mutes the shared track in standalone iOS). The original track now
+    stays with the preview forever; clones are published instead. */
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;
+ v.setAttribute('muted','');v.setAttribute('playsinline','');
+ v.setAttribute('webkit-playsinline','');v.setAttribute('autoplay','');
+ try{v.srcObject=new MediaStream([vt])}catch(e){v.srcObject=L.stream}
+ var play=function(){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})};
+ v.onloadedmetadata=play;v.oncanplay=play;
+ vt.onunmute=play;
+ vt.onmute=function(){setTimeout(play,300)};
+ play();
+}
+function l9Watch(){
+ /* Standalone iOS can leave the preview paused / frameless after the
+    room connects even though the camera track is live (red status
+    bar, black screen). While Live is open, revive playback and, if
+    no frames arrive, re-attach the same track. Never stops/restarts
+    the camera itself. */
+ clearInterval(L.watchT);L.noFrame=0;
+ L.watchT=setInterval(function(){
+  if(l9El('live29').hidden||!L.stream||!L.cam)return;
+  var v=l9El('l9Video');
+  if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})}
+  if(v.videoWidth>0){L.noFrame=0;return}
+  L.noFrame++;
+  if(L.noFrame>=3){L.noFrame=0;l9Preview()}
+ },1000);
+}
 async function l9Acquire(){
  if(L.stream)return true;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
   toast(T('ទូរស័ព្ទនេះបើកកាមេរ៉ាមិនបានទេ','This phone cannot open the camera'));return false}
- var tries=[{video:{facingMode:'user'},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
+ var vid={facingMode:'user',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}};
+ var tries=[{video:vid,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
+            {video:vid,audio:false},
             {video:{facingMode:'user'},audio:false},
             {video:false,audio:true}];
  for(var i=0;i<tries.length;i++){
@@ -4826,8 +4866,7 @@ async function l9Acquire(){
  if(!L.stream){toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'));return false}
  L.cam=L.stream.getVideoTracks().length>0;
  L.mic=L.stream.getAudioTracks().length>0;
- var v=l9El('l9Video');v.srcObject=L.stream;v.muted=true;v.playsInline=true;
- try{await v.play()}catch(e){v.onloadedmetadata=function(){v.play().catch(function(){})}}
+ l9Preview();l9Watch();
  l9Paint();return true;
 }
 function l9Sdk(){if(window.LivekitClient)return Promise.resolve(true);
@@ -4873,11 +4912,19 @@ async function l9Connect(mode,joinId){
   room.remoteParticipants.forEach(function(p){l9GuestTile(p);
    p.trackPublications.forEach(function(pub){if(pub.track&&pub.isSubscribed)l9Attach(p,pub.track)})});
   if(L.stream){
+   /* Publish CLONES only (v31): the original tracks stay with the
+      local preview / mic toggle, so LiveKit simulcast and
+      renegotiation can never black out the Home Screen preview.
+      Standalone also publishes without simulcast, like Safari's
+      simple path. */
    var vt=L.stream.getVideoTracks()[0],at=L.stream.getAudioTracks()[0];
-   if(vt){try{await room.localParticipant.publishTrack(new LK.LocalVideoTrack(vt,undefined,true),
-     {name:'camera',source:LK.Track.Source.Camera,simulcast:true,videoEncoding:{maxBitrate:900000,maxFramerate:30}})}catch(e){}}
-   if(at){try{await room.localParticipant.publishTrack(new LK.LocalAudioTrack(at,undefined,true),
+   if(vt){try{var vc=vt.clone();vc.enabled=L.cam;L.pubTracks.push(vc);
+     await room.localParticipant.publishTrack(new LK.LocalVideoTrack(vc,undefined,true),
+     {name:'camera',source:LK.Track.Source.Camera,simulcast:!l9Standalone(),videoEncoding:{maxBitrate:900000,maxFramerate:30}})}catch(e){}}
+   if(at){try{var ac=at.clone();ac.enabled=L.mic;L.pubTracks.push(ac);
+     await room.localParticipant.publishTrack(new LK.LocalAudioTrack(ac,undefined,true),
      {name:'microphone',source:LK.Track.Source.Microphone,dtx:false,red:true})}catch(e){}}
+   l9Preview();
   }
   l9Paint();l9Count();
   clearInterval(L.hb);
@@ -4890,11 +4937,12 @@ async function l9Connect(mode,joinId){
 function l9MusStop(){L.mus.queue=[];L.mus.playing=false;
  if(L.mus.audio)L.mus.audio.pause();l9Paint()}
 async function l9Close(notify){
- clearInterval(L.countT);L.countT=null;l9El('l9CountNum').classList.remove('on');
+ clearInterval(L.countT);L.countT=null;clearInterval(L.watchT);L.watchT=null;l9El('l9CountNum').classList.remove('on');
  var room=L.room,roomId=L.roomId,host=L.host;
  L.room=null;L.roomId='';L.host=false;clearInterval(L.hb);l9MusStop();
  if(L.mus.track){try{if(room)await room.localParticipant.unpublishTrack(L.mus.track)}catch(e){}L.mus.track=null}
  if(room){try{room.disconnect()}catch(e){}}
+ L.pubTracks.forEach(function(t){try{t.stop()}catch(e){}});L.pubTracks=[];
  if(L.stream){L.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});L.stream=null}
  var v=l9El('l9Video');try{v.pause()}catch(e){}v.srcObject=null;
  l9El('l9Guests').innerHTML='';
@@ -5003,10 +5051,13 @@ document.addEventListener('click',async function(e){
  if(t.closest&&t.closest('#l9Mic')){
   L.mic=!L.mic;
   if(L.stream)L.stream.getAudioTracks().forEach(function(tr){tr.enabled=L.mic});
+  L.pubTracks.forEach(function(tr){if(tr.kind==='audio')tr.enabled=L.mic});
   l9Paint();return}
  if(t.closest&&t.closest('#l9Cam')){
   L.cam=!L.cam;
   if(L.stream)L.stream.getVideoTracks().forEach(function(tr){tr.enabled=L.cam});
+  L.pubTracks.forEach(function(tr){if(tr.kind==='video')tr.enabled=L.cam});
+  if(L.cam)l9Preview();
   l9Paint();return}
  if(t.closest&&t.closest('#l9End')){l9Close(true);return}
 },true);
