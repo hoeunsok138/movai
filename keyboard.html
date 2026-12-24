@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MovKeyboard ខ្មែរ · វាយអក្សរខ្មែរ</title>
+<meta name="theme-color" content="#2a0a5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MovKeyboard">
+<link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"Khmer OS","Noto Sans Khmer",sans-serif;background:linear-gradient(160deg,#1b0636,#2a0a5e 55%,#12042a);color:#fff;min-height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:10px;padding:10px 6px 6px}
+header img{width:42px;height:42px;border-radius:11px}
+header h1{font-size:19px;margin:0}
+header p{margin:2px 0 0;font-size:12.5px;color:#c9b8ff}
+#text{width:100%;min-height:110px;resize:none;border:1px solid #5b3fa8;border-radius:16px;background:rgba(46,16,96,.75);color:#fff;font-size:21px;line-height:1.55;padding:14px;outline:none;font-family:inherit}
+#text::placeholder{color:#8f7fc9}
+.actions{display:flex;gap:8px;margin:10px 0 4px}
+.actions button{flex:1;border:0;border-radius:14px;padding:14px 6px;font-size:16px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
+#copy{background:linear-gradient(90deg,#ff2e88,#7b2ff7,#00c2ff)}
+#clear{background:#2e1060;border:1px solid #5b3fa8}
+#suggest{display:flex;gap:6px;min-height:40px;align-items:center;padding:2px}
+#suggest button{flex:1;background:rgba(46,16,96,.7);border:1px solid #5b3fa8;color:#ffd6f2;border-radius:11px;padding:9px 2px;font-size:16px;font-family:inherit;cursor:pointer}
+#kb{margin-top:auto;padding-bottom:6px}
+.row{display:flex;gap:4px;margin:4px 0}
+.key{flex:1;border:1px solid #5b3fa8;background:#2e1060;color:#fff;border-radius:9px;padding:13px 0;font-size:18px;font-family:inherit;cursor:pointer;min-width:0}
+.key:active{background:#7b2ff7}
+.key.accent{background:linear-gradient(90deg,#ff2e88,#7b2ff7,#00c2ff);border:0;font-weight:700}
+.key.wide{flex:1.4;font-size:15px}
+.key.space{flex:3.2}
+.hint{text-align:center;color:#c9b8ff;font-size:12.5px;padding:4px 8px 8px;line-height:1.6}
+#toast{position:fixed;left:50%;bottom:46%;transform:translateX(-50%);background:rgba(20,4,46,.95);border:1px solid #7b2ff7;color:#fff;padding:12px 20px;border-radius:14px;font-size:16px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header>
+<img src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png" alt="">
+<div><h1>MovKeyboard ខ្មែរ</h1><p>វាយអក្សរខ្មែរនៅទីនេះ រួចចុច ចម្លង យកទៅដាក់គ្រប់ App</p></div>
+</header>
+<textarea id="text" placeholder="វាយខ្មែរនៅទីនេះ… សួស្តី ខ្មែរ កម្ពុជា" inputmode="none"></textarea>
+<div class="actions">
+<button id="copy">📋 ចម្លងអក្សរ</button>
+<button id="clear">🗑 លុបទាំងអស់</button>
+</div>
+<div id="suggest"></div>
+<div id="kb"></div>
+<div class="hint">iPhone៖ ចុច Share → Add to Home Screen ដើម្បីដាក់លើអេក្រង់ដូច App។ វាយរួចចុច «ចម្លងអក្សរ» រួចទៅ App ណាក៏បាន ចុចយូរ → Paste។</div>
+<div id="toast"></div>
+<script>
+var PAGES={
+km:[["ក","ខ","គ","ឃ","ង","ច","ឆ","ជ","ឈ","ញ"],["ដ","ឋ","ឌ","ឍ","ណ","ត","ថ","ទ","ធ","ន"],["ប","ផ","ព","ភ","ម","យ","រ","ល","វ","ស"],["ហ","ឡ","អ","្","ៗ","។","៕","?","!"]],
+km2:[["ា","ិ","ី","ឹ","ឺ","ុ","ូ","ួ","ើ","ឿ"],["ៀ","េ","ែ","ៃ","ោ","ៅ","ុំ","ំ","ាំ","ះ"],["ុះ","េះ","ោះ","ៈ","៉","៊","់","៌","៍","៎"],["៏","័","៑","ឥ","ឦ","ឧ","ឪ","ឫ","ឬ","ឭ"]],
+num:[["១","២","៣","៤","៥","៦","៧","៨","៩","០"],["1","2","3","4","5","6","7","8","9","0"],["@","#","$","%","&","-","+","(",")","/"],["*","\"","'",":",";","<",">","=","_","៛"]],
+en:[["q","w","e","r","t","y","u","i","o","p"],["a","s","d","f","g","h","j","k","l"],["⇧","z","x","c","v","b","n","m","⌫"]],
+emoji:[["😀","😂","🥰","😍","😘","😎","🤔","😴","😢","😡"],["❤️","🔥","⭐","🎉","👍","🙏","👏","💯","🌹","🎵"],["🐰","🎧","📱","💬","🔴","✅","⚠️","🌙","☀️","🌧️"]]
+};
+var WORDS=["ខ្មែរ","សួស្តី","អរគុណ","កម្ពុជា","ភ្នំពេញ","ស្រលាញ់","សូម","បាទ","ចាស","ថ្ងៃនេះ","ស្អែក","ព្រឹក","ល្ងាច","យប់","ផ្ទះ","គ្រួសារ","មិត្តភក្តិ","ធ្វើការ","រៀន","ផ្សារ","ញ៉ាំបាយ","ទឹក","កាហ្វេ","លុយ","ទូរស័ព្ទ","ចម្រៀង","ឡាយ","ឆាត","សប្បាយ","ជោគជ័យ","សុខភាព","សំណាង","ជួបគ្នា","ទៅ","មក","មាន","មិន","បាន","ចង់","ដឹង","និយាយ","សរសេរ","អាន","មើល","យល់","រួចហើយ","ឥឡូវ","ល្អ","ស្អាត","ថ្មី","ម៉ែ","បង","ប្អូន","កូន","មួយ","ពីរ","បី","សូមទោស","ជំរាបសួរ","លាហើយ"];
+var page="km",shift=false;
+var ta=document.getElementById("text"),kb=document.getElementById("kb"),sg=document.getElementById("suggest");
+try{ta.value=localStorage.getItem("movkeyboard-draft")||""}catch(e){}
+function save(){try{localStorage.setItem("movkeyboard-draft",ta.value)}catch(e){}}
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},1600)}
+function normalize(s){
+  var a=s.split(""),i;
+  function cons(c){return c>="\u1780"&&c<="\u17a2"}
+  function vow(c){return c>="\u17b6"&&c<="\u17d1"&&c!=="\u17d2"}
+  for(i=0;i+3<a.length;i++){
+    if(cons(a[i])&&vow(a[i+1])&&a[i+2]==="\u17d2"&&cons(a[i+3])){
+      var b=a[i+1];a[i+1]=a[i+2];a[i+2]=a[i+3];a[i+3]=b;i+=3;
+    }
+  }
+  return a.join("").replace(/\u17d2\u17d2+/g,"\u17d2");
+}
+function insert(s){
+  var st=ta.selectionStart==null?ta.value.length:ta.selectionStart;
+  var en=ta.selectionEnd==null?st:ta.selectionEnd;
+  var before=ta.value.slice(0,st),after=ta.value.slice(en);
+  var combined=normalize(before+s);
+  ta.value=combined+after;
+  var pos=combined.length;ta.focus();ta.setSelectionRange(pos,pos);
+  save();suggest();
+}
+function del(){
+  var st=ta.selectionStart==null?ta.value.length:ta.selectionStart;
+  var en=ta.selectionEnd==null?st:ta.selectionEnd;
+  if(st!==en){ta.value=ta.value.slice(0,st)+ta.value.slice(en);ta.focus();ta.setSelectionRange(st,st)}
+  else if(st>0){
+    var before=ta.value.slice(0,st),cps=Array.from(before);cps.pop();
+    var nb=cps.join("");ta.value=nb+ta.value.slice(st);
+    ta.focus();ta.setSelectionRange(nb.length,nb.length);
+  }
+  save();suggest();
+}
+function suggest(){
+  var before=ta.value.slice(0,ta.selectionStart==null?ta.value.length:ta.selectionStart);
+  var word=before.split(/[\s\n]/).pop();
+  var list=word?WORDS.filter(function(w){return w.indexOf(word)===0&&w!==word}).slice(0,3):["សួស្តី","អរគុណ","ខ្មែរ"];
+  sg.innerHTML="";
+  list.forEach(function(w){
+    var b=document.createElement("button");b.textContent=w;
+    b.onclick=function(){
+      var st=ta.selectionStart==null?ta.value.length:ta.selectionStart;
+      ta.value=ta.value.slice(0,st-word.length)+w+" "+ta.value.slice(st);
+      var p=st-word.length+w.length+1;ta.focus();ta.setSelectionRange(p,p);save();suggest();
+    };
+    sg.appendChild(b);
+  });
+}
+function keyBtn(label,cls,fn){
+  var b=document.createElement("button");b.className="key"+(cls?" "+cls:"");b.textContent=label;
+  b.addEventListener("touchstart",function(e){e.preventDefault();fn()},{passive:false});
+  b.addEventListener("mousedown",function(e){e.preventDefault()});
+  b.addEventListener("click",function(e){if(e.detail===0)fn()});
+  return b;
+}
+function render(){
+  kb.innerHTML="";
+  PAGES[page].forEach(function(row){
+    var r=document.createElement("div");r.className="row";
+    row.forEach(function(k){
+      var label=k==="្"?"្◌":(page==="en"&&shift&&k.length===1&&/[a-z]/.test(k)?k.toUpperCase():k);
+      r.appendChild(keyBtn(label,k==="្"?"accent":"",function(){
+        if(k==="⇧"){shift=!shift;render();return}
+        if(k==="⌫"){del();return}
+        insert(page==="en"&&shift&&k.length===1&&/[a-z]/.test(k)?k.toUpperCase():k);
+        if(page==="en"&&shift){shift=false;render()}
+      }));
+    });
+    kb.appendChild(r);
+  });
+  var r=document.createElement("div");r.className="row";
+  r.appendChild(keyBtn(page==="km"?"ស្រៈ":"កខគ","wide",function(){page=page==="km"?"km2":"km";render()}));
+  r.appendChild(keyBtn("123","wide",function(){page=page==="num"?"km":"num";render()}));
+  r.appendChild(keyBtn(page==="en"?"ខ្មែរ":"EN","wide",function(){page=page==="en"?"km":"en";render()}));
+  r.appendChild(keyBtn("😊","wide",function(){page=page==="emoji"?"km":"emoji";render()}));
+  r.appendChild(keyBtn("␣","space",function(){insert(" ")}));
+  var delBtn=keyBtn("⌫","wide",del);
+  var timer=null,rep=null;
+  delBtn.addEventListener("touchstart",function(){timer=setTimeout(function(){rep=setInterval(del,60)},450)});
+  ["touchend","touchcancel"].forEach(function(ev){delBtn.addEventListener(ev,function(){clearTimeout(timer);clearInterval(rep)})});
+  r.appendChild(delBtn);
+  r.appendChild(keyBtn("↵","wide accent",function(){insert("\n")}));
+  kb.appendChild(r);
+}
+document.getElementById("copy").onclick=function(){
+  if(!ta.value){toast("មិនទាន់មានអក្សរទេ");return}
+  function done(){toast("ចម្លងរួចហើយ ✓ ទៅ Paste ក្នុង App ណាក៏បាន")}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(done,function(){fallback()});
+  }else fallback();
+  function fallback(){ta.removeAttribute("inputmode");ta.focus();ta.select();try{document.execCommand("copy");done()}catch(e){toast("សូមចុចយូរលើអក្សរ រួចចុច Copy")}ta.setAttribute("inputmode","none")}
+};
+document.getElementById("clear").onclick=function(){ta.value="";save();suggest();toast("លុបទាំងអស់ហើយ")};
+ta.addEventListener("input",function(){save();suggest()});
+ta.addEventListener("click",suggest);
+render();suggest();
+</script>
+</body>
+</html>
