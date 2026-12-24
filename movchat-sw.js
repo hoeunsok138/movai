@@ -5,7 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
-const APP_VER = 'v24-2026-12-24-update-numbering';
+const APP_VER = 'v25-2026-12-24-live-v1-mp3';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -23,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v24-2026-12-24-update-numbering')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v24-2026-12-24-update-numbering'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v25-2026-12-24-live-v1-mp3')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v25-2026-12-24-live-v1-mp3'}); } catch (err) {}
     }
   }
 })()); });
