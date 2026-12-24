@@ -2178,7 +2178,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='2026-12-24-live-audio-full';
+const APP_VER='2026-12-24-live-video-mp3logo';
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||(typeof liveVid!=='undefined'&&liveVid&&liveVid.lk)||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -4940,7 +4940,8 @@ function lvBeautyOpen(){lvBeautyPaint();$('lvBeautySheet').hidden=false;if(liveV
 function lvBeautyFilter(){const b=LV_BEAUTY.find(x=>x[0]===lvBeauty.preset)||LV_BEAUTY[1];const br=1+(b[5]+(lvBeauty.bright-50)*0.7)/100;const sa=1+(b[6]+(lvBeauty.color-50)*0.9)/100;const hue=b[7];return 'brightness('+br.toFixed(3)+') saturate('+Math.max(.2,sa).toFixed(3)+') contrast(1.04) hue-rotate('+hue+'deg)'}
 let lvCamPipe={stream:null,video:null,canvas:null,ctx:null,track:null,lkTrack:null,raf:0,raw:null};
 async function lvCamStop(){cancelAnimationFrame(lvCamPipe.raf);lvCamPipe.raf=0;if(lvCamPipe.lkTrack&&liveVid.lk){try{await liveVid.lk.localParticipant.unpublishTrack(lvCamPipe.lkTrack)}catch(e){}}if(lvCamPipe.track)try{lvCamPipe.track.stop()}catch(e){}if(lvCamPipe.raw)lvCamPipe.raw.getTracks().forEach(t=>{try{t.stop()}catch(e){}});if(lvCamPipe.video){lvCamPipe.video.srcObject=null}lvCamPipe={stream:null,video:null,canvas:null,ctx:null,track:null,lkTrack:null,raf:0,raw:null}}
-async function lvCamPlain(){lvBeautyOn=false;await lvCamStop();await liveVid.lk.localParticipant.setCameraEnabled(true);const pub=liveVid.lk.localParticipant.getTrackPublication(window.LivekitClient.Track.Source.Camera);if(pub&&pub.track)lvAttach(liveVid.lk.localParticipant,pub.track)}
+async function lvCamDirect(){const LK=window.LivekitClient;try{await liveVid.lk.localParticipant.setCameraEnabled(false)}catch(e){}const raw=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});const mst=raw.getVideoTracks()[0];const lkTrack=new LK.LocalVideoTrack(mst);lvCamPipe.raw=raw;lvCamPipe.track=mst;lvCamPipe.lkTrack=lkTrack;await liveVid.lk.localParticipant.publishTrack(lkTrack,{name:'camera',source:LK.Track.Source.Camera,simulcast:false,videoEncoding:{maxBitrate:900000,maxFramerate:30}});lvAttach(liveVid.lk.localParticipant,lkTrack)}
+async function lvCamPlain(){lvBeautyOn=false;await lvCamStop();try{await liveVid.lk.localParticipant.setCameraEnabled(true,{facingMode:'user'})}catch(e){await lvCamDirect();return}const pub=liveVid.lk.localParticipant.getTrackPublication(window.LivekitClient.Track.Source.Camera);if(pub&&pub.track)lvAttach(liveVid.lk.localParticipant,pub.track);setTimeout(async()=>{if(!liveVid.lk||!liveVid.cam||lvBeautyOn)return;const v=document.querySelector('.lvtile.me video');if(!v||!v.videoWidth){try{await lvCamDirect()}catch(e){}}},1600)}
 async function lvCamStart(){
  const LK=window.LivekitClient;if(!liveVid.lk||!LK)throw new Error('no room');
  if(!lvBeautyOn)return lvCamPlain();
@@ -4972,7 +4973,7 @@ async function lvCamStart(){
 function lvLoadSdk(){if(window.LivekitClient)return Promise.resolve(true);return new Promise(res=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>res(!!window.LivekitClient);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.LivekitClient),9000)})}
 function lvTile(id,name,me){let t=document.querySelector('.lvtile[data-lv="'+CSS.escape(id)+'"]');if(t)return t;t=document.createElement('div');t.className='lvtile'+(me?' me':'');t.dataset.lv=id;t.classList.add('camoff');const _u=userById(id);t.innerHTML='<div class="lvava">'+(_u&&(_u.avatar||_u.photo)?'<img src="'+esc(_u.avatar||_u.photo)+'">':(_u?avatarHTML(_u,92):'<span class="lvbig">'+esc(String(name||'?').trim().charAt(0).toUpperCase()||'?')+'</span>'))+'<span>'+esc(name||'')+'</span></div><span class="lvname">'+esc(name||'')+(me?' · '+T('អ្នក','You'):'')+'</span><span class="lvmicb">🎤</span>';$('lvGrid').appendChild(t);lvGridClass();return t}
 function lvGridClass(){const n=Math.max(1,Math.min(9,$('lvGrid').children.length));$('lvGrid').className='n'+n;lvPaint()}
-function lvAttach(participant,track){const t=lvTile(participant.identity,participant.name||participant.identity,participant===liveVid.lk.localParticipant);if(track.kind==='video'){const el=track.attach();el.playsInline=true;el.muted=participant===liveVid.lk.localParticipant;el.autoplay=true;el.style.cssText='width:100%;height:100%;object-fit:cover;display:block';setTimeout(()=>{try{el.play()}catch(e){}},60);const old=t.querySelector('video');if(old)old.remove();t.insertBefore(el,t.firstChild);const av=t.querySelector('.lvava');if(av)av.style.display='none';t.classList.remove('camoff')}else{const el=track.attach();el.style.display='none';el.dataset.lvAudio=participant.identity;document.body.appendChild(el);el.play&&el.play().catch(()=>{})}}
+function lvAttach(participant,track){const t=lvTile(participant.identity,participant.name||participant.identity,participant===liveVid.lk.localParticipant);if(track.kind==='video'){const el=track.attach();el.playsInline=true;el.muted=participant===liveVid.lk.localParticipant;el.autoplay=true;el.style.cssText='width:100%;height:100%;object-fit:cover;display:block';setTimeout(()=>{try{el.play()}catch(e){}},60);el.style.position='absolute';el.style.inset='0';const old=t.querySelector('video');if(old)old.remove();t.insertBefore(el,t.firstChild);const av=t.querySelector('.lvava');const _show=()=>{if(el.videoWidth>0){if(av)av.style.display='none';t.classList.remove('camoff')}};el.addEventListener('loadeddata',_show);el.addEventListener('playing',_show);setTimeout(_show,800)}else{const el=track.attach();el.style.display='none';el.dataset.lvAudio=participant.identity;document.body.appendChild(el);el.play&&el.play().catch(()=>{})}}
 function lvDetach(participant,track){try{track.detach().forEach(el=>el.remove())}catch(e){}if(track.kind==='video'){const t=document.querySelector('.lvtile[data-lv="'+CSS.escape(participant.identity)+'"]');const av=t&&t.querySelector('.lvava');if(av)av.style.display='flex';if(t)t.classList.add('camoff')}}
 async function lvConnect(r,host){
  if(liveVid.starting)return;liveVid.starting=true;
@@ -5027,7 +5028,7 @@ document.addEventListener('click',async e=>{
  const j=e.target.closest('[data-livejoin]');if(j){lvJoin(j.dataset.livejoin);return}
  const inv=e.target.closest('[data-lvinvite]');
  if(inv){inv.disabled=true;const r=await api('/api/movchat/live-video/invite',{id:auth.id,token:auth.token,roomId:liveVid.roomId,to:inv.dataset.lvinvite});toast(r&&r.ok?T('អញ្ជើញហើយ ✓ គេនឹងឃើញក្នុងឆាត','Invited ✓ they will see it in chat'):((r&&r.error)||T('អញ្ជើញមិនបានទេ','Invite failed')));inv.disabled=false;return}
- if(e.target.closest('#lvMusic')){if(lvMus.audio||lvMus.ytId)lvMusToggle();else toast(T('បន្ថែមបទក្នុងម៉ឺនុយ •••','Add a song in the ••• menu'));return}if(e.target.closest('#lvInviteBtn')||e.target.closest('#lvInviteBtn2')){lvOpenInvite();return}
+ if(e.target.closest('#lvMusic')){if(lvMus.audio||lvMus.ytId)lvMusToggle();else lvMusicOpen();return}if(e.target.closest('#lvInviteBtn')||e.target.closest('#lvInviteBtn2')){lvOpenInvite();return}
  if(e.target.closest('#lvInviteClose')||e.target.id==='lvInvite'){$('lvInvite').hidden=true;return}
  if(e.target.closest('#lvHeartBtn')){lvHeart();return}
  const gf=e.target.closest('[data-lvgift]');if(gf){lvGiftSend(gf.dataset.lvgift);return}
@@ -5097,6 +5098,11 @@ if(e.target.closest&&e.target.closest('#lvConfirmYes')){n=5;var c=document.getEl
 #lvMoreBar.on{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding-top:8px}
 #lvMoreBar button{width:40px;height:40px;flex:none}
 #lvMoreBar #lvLeave{width:auto;height:40px;padding:0 16px}
+/* MP3 logo present (Oun 2026-12-24): left circle, clear of rail/comments */
+#liveVid #lvMusic{display:flex!important;position:absolute;left:10px;right:auto;top:34%;width:50px;height:50px;border-radius:50%;padding:0;margin:0;align-items:center;justify-content:center;flex-direction:column;gap:1px;z-index:6;background:linear-gradient(150deg,#7c3aed,#d946ef);border:2px solid rgba(255,255,255,.65);box-shadow:0 10px 26px rgba(124,58,237,.55);color:#fff}
+#liveVid #lvMusic>span:nth-child(2),#liveVid #lvMusic>span:nth-child(3),#liveVid #lvMusic .lvmend{display:none!important}
+#liveVid #lvMusic .lvmico{width:22px;height:22px;background:none;display:flex;align-items:center;justify-content:center}
+#liveVid #lvMusic::after{content:'MP3';font-size:9px;font-weight:900;line-height:1;letter-spacing:.4px}
 </style>
 </body>
 </html>

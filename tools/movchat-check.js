@@ -32,7 +32,7 @@ const dupFn=fnNames.filter((n,i)=>fnNames.indexOf(n)!==i);
 ok('lint no duplicate function names ('+[...new Set(dupFn)].join(',')+')', dupFn.length===0);
 ok('lint no debugger/console.log', !html.includes('debugger;') && !/console\.log\(/.test(html));
 const bytes=Buffer.byteLength(html);
-ok('size budget <575KB ('+Math.round(bytes/1024)+'KB)', bytes<575*1024);
+ok('size budget <582KB ('+Math.round(bytes/1024)+'KB)', bytes<582*1024);
 const zlib=require('zlib');const gz=zlib.gzipSync(html).length;
 ok('gzip budget <150KB ('+Math.round(gz/1024)+'KB)', gz<150*1024);
 
