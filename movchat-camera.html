@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MovChat Camera Live · v47</title>
+<title>MovChat Camera Live · v49</title>
 <meta name="theme-color" content="#030220">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Camera">
-<link rel="manifest" href="/manifest-movchat-camera.json?v=v47-camera">
+<link rel="manifest" href="/manifest-movchat-camera.json?v=v49-camera">
 <link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <meta property="og:title" content="MovChat Camera">
@@ -46,6 +46,7 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 #goLive{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);z-index:6;border:0;border-radius:999px;padding:17px;font-size:19px;font-weight:900;color:#fff;background:linear-gradient(90deg,#14e0c8,#1e9bff);box-shadow:0 10px 30px rgba(20,224,200,.35);cursor:pointer;display:none}
 #goLive.on{display:block}
 #goLive:disabled{opacity:.55}
+body.liveEntry #shot,body.liveEntry #recBtn{display:none}
 #liveBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);z-index:6;display:none;justify-content:center;gap:10px;padding:0 12px}
 #liveBar.on{display:flex}
 #liveBar button{border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:800;cursor:pointer}
@@ -64,11 +65,20 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 .frow button,.wideBtn{border:0;border-radius:999px;padding:10px 16px;font-weight:800;color:#fff;background:linear-gradient(90deg,#7c3aed,#db2777);cursor:pointer}
 .frow button:disabled{opacity:.5}
 .wideBtn{width:100%;margin-top:12px;padding:14px;background:rgba(255,255,255,.14)}
+#errSheet{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px}
+#errSheet.on{display:flex}
+#errCard{background:#171233;color:#fff;width:min(400px,100vw);border-radius:22px;padding:20px 18px;border:1px solid rgba(255,255,255,.2);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#errTitle{margin:0 0 8px;font-size:19px;font-weight:900}
+#errCause{margin:0 0 8px;font-size:15px;line-height:1.65;color:rgba(255,255,255,.92)}
+#errTech{margin:0 0 14px;font-size:11px;color:rgba(255,255,255,.55);word-break:break-all}
+#errBtns{display:flex;gap:10px}
+#errRetry{flex:1;border:0;border-radius:999px;padding:14px;font-size:16px;font-weight:900;color:#fff;background:linear-gradient(90deg,#14e0c8,#1e9bff);cursor:pointer}
+#errClose{flex:1;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:14px;font-size:16px;font-weight:800;color:#fff;background:rgba(255,255,255,.12);cursor:pointer}
 </style>
 </head>
 <body>
 <video id="cam" class="front" autoplay playsinline webkit-playsinline muted disablepictureinpicture></video>
-<div class="top"><div class="title">Camera<small>v47</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
+<div class="top"><div class="title">Camera<small>v49</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
 <div id="diag"></div>
 <div id="check"></div>
 
@@ -101,9 +111,29 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
   <button class="wideBtn" id="inviteClose" type="button">បិទ</button>
 </div></div>
 <div id="toast"></div>
+<div id="errSheet"><div id="errCard">
+  <h2 id="errTitle">⚠️ មានបញ្ហា</h2>
+  <p id="errCause"></p>
+  <p id="errTech"></p>
+  <div id="errBtns"><button id="errRetry" type="button">សាកម្ដងទៀត</button><button id="errClose" type="button">បិទ</button></div>
+</div></div>
 
 <script>
-/* MovChat Camera Live v47 (Oun 2026-12-24): Live in chat —
+/* MovChat Camera Live v49 (Oun 2026-12-24): black-picture
+   auto-recovery. His v47 screenshot: track live MUTED, black screen,
+   no Go LIVE button, recovery had already given up after one
+   reacquire and only told him to tap. iOS intermittently returns a
+   live-but-muted black track. v48: muted/black/noframes auto-recovers
+   through a constraint ladder (stop video fully, wait, reacquire,
+   recheck light) up to 4 attempts with no tap; a watcher keeps
+   sampling light + track mute state after preview and during Live
+   and recovers again (mic track preserved, republished if live);
+   Go LIVE/Join stays visible disabled «កំពុងបើកកាមេរ៉ា…» while
+   recovering on Live entry, retry button if the ladder is exhausted;
+   loopback diagnostic runs only after a bright picture and its stale
+   "no Live/SFU" line is corrected. First attempt keeps the exact
+   v45 acquire order; recovery only after proven black/muted.
+   v47: Live in chat —
    preselected chat friend/group invite after Go LIVE. v46: Live opens visibly
    through Safari, face immediately. The v45 camera acquire/preview
    path below is preserved exactly; Go LIVE publishes those exact
@@ -141,16 +171,49 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 var v=document.getElementById('cam'),pill=document.getElementById('pill'),diag=document.getElementById('diag'),
 checkEl=document.getElementById('check'),start=document.getElementById('start'),bar=document.getElementById('bar'),toastEl=document.getElementById('toast');
 var stream=null,gen=0,facing='user',micOn=true,camOn=true,rec=null,chunks=[],toastT=null;
+var attempt=1,bright=false,recovering=false,watchT=null,badCount=0,diagHoldUntil=0,goMode='live',checkPcs=[],savedMicTracks=[],liveEntry=false,micErrShown=false,endingLive=false;
 function toast(m){toastEl.textContent=m;toastEl.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){toastEl.style.display='none'},2600)}
 function setPill(t){pill.textContent=t}
+/* v49 error popup system (Oun 2026-12-24): every failure pops up
+   with plain Khmer cause + what to do + retry, never silent black. */
+var lastErr='',errRetryFn=null;
+function showErrPopup(title,cause,tech,retryFn){
+  lastErr=(tech||title||'Error');
+  document.getElementById('errTitle').textContent='⚠️ '+title;
+  document.getElementById('errCause').textContent=cause;
+  document.getElementById('errTech').textContent=tech||'';
+  errRetryFn=retryFn||null;
+  document.getElementById('errRetry').style.display=retryFn?'':'none';
+  document.getElementById('errSheet').classList.add('on');
+  setDiag(true);
+}
+function hideErrPopup(){document.getElementById('errSheet').classList.remove('on');errRetryFn=null}
+document.getElementById('errClose').addEventListener('click',hideErrPopup);
+document.getElementById('errRetry').addEventListener('click',function(){var f=errRetryFn;hideErrPopup();if(f)f()});
+function errCauseText(e,what){
+  var name=(e&&e.name)||'';
+  if(!navigator.onLine)return 'ទូរស័ព្ទគ្មាន Internet ទេ។ សូមបើក WiFi ឬទិន្នន័យទូរស័ព្ទ រួចចុចសាកម្ដងទៀត។';
+  if(name==='NotAllowedError'||name==='SecurityError')return 'ទូរស័ព្ទមិនអនុញ្ញាត'+what+'ទេ។ សូមចុចសាកម្ដងទៀត ហើយបើផ្ទាំងសុំសិទ្ធិលោត សូមចុច Allow។ បើគ្មានផ្ទាំងលោតទេ សូមទៅ Settings → Safari → Camera/Microphone ហើយជ្រើស Allow។';
+  if(name==='NotFoundError'||name==='DevicesNotFoundError')return 'ទូរស័ព្ទរក'+what+'មិនឃើញទេ។ សូមបិទកម្មវិធីឲ្យអស់ បើកទូរស័ព្ទឡើងវិញ រួចសាកម្ដងទៀត។';
+  if(name==='NotReadableError'||name==='TrackStartError'||name==='AbortError')return what+'កំពុងជាប់ដោយកម្មវិធីផ្សេង។ សូមបិទកម្មវិធីផ្សេងដែលកំពុងប្រើកាមេរ៉ា/មីក្រូ រួចចុចសាកម្ដងទៀត។';
+  if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')return 'ទូរស័ព្ទមិនអាចបើក'+what+'តាមទំហំដែលសុំបានទេ។ សូមចុចសាកម្ដងទៀត វានឹងសាកទំហំតូចជាង។';
+  if(name==='TimeoutError')return what+'ជាប់ មិនឆ្លើយទេ។ សូមបិទកម្មវិធីឲ្យអស់ រួចបើកវិញ ហើយសាកម្ដងទៀត។';
+  if(name==='TypeError')return 'ភ្ជាប់ទៅ Server មិនបានទេ។ សូមពិនិត្យ Internet រួចចុចសាកម្ដងទៀត។';
+  return 'បើក'+what+'មិនចេញទេ។ សូមចុចសាកម្ដងទៀត បើនៅតែមិនចេញ សូមថតអេក្រង់នេះផ្ញើមក។';
+}
+window.addEventListener('offline',function(){showErrPopup('គ្មាន Internet','ទូរស័ព្ទដាច់ Internet ហើយ។ ឡាយនឹងដាច់ បើ Internet មិនត្រឡប់មកវិញ។ សូមបើក WiFi ឬទិន្នន័យទូរស័ព្ទ។','offline',null)});
 var lastLight=null;
-function setDiag(){if(!stream){diag.textContent='';return}var t=stream.getVideoTracks()[0];diag.textContent=t?('track '+t.readyState+(t.muted?' muted':'')+' · '+v.videoWidth+'x'+v.videoHeight+' · '+(facing==='user'?'front':'back')+(lastLight===null?'':' · light '+lastLight)):''}
+function setDiag(force){if(!force&&Date.now()<diagHoldUntil)return;if(!stream){diag.textContent='';return}var t=stream.getVideoTracks()[0];diag.textContent=t?('track '+t.readyState+(t.muted?' muted':'')+' · '+v.videoWidth+'x'+v.videoHeight+' · '+(facing==='user'?'front':'back')+' · light '+(lastLight===null?'?':lastLight)+' · try '+attempt+(lastErr?' · ⚠ '+lastErr:'')):''}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function stopCheckPcs(){checkPcs.forEach(function(pc){try{pc.close()}catch(e){}});checkPcs=[]}
 function sampleLight(){try{if(!v.videoWidth)return null;var c=document.createElement('canvas');c.width=48;c.height=48;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,48,48);var d=x.getImageData(0,0,48,48).data,sum=0,mx=0,n=0;for(var i=0;i<d.length;i+=16){var l=(d[i]+d[i+1]+d[i+2])/3;sum+=l;if(l>mx)mx=l;n++}lastLight=Math.round(sum/n);return{avg:lastLight,max:Math.round(mx)}}catch(e){return null}}
 function isBlack(){var r=sampleLight();return !!(r&&r.avg<3&&r.max<14)}
-function stopStream(){if(stream){stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});stream=null}v.srcObject=null}
+function stopStream(keepSavedMic){if(!keepSavedMic){savedMicTracks.forEach(function(t){try{t.stop()}catch(e){}});savedMicTracks=[]}if(stream){stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});stream=null}v.srcObject=null;bright=false}
+function stopVideoKeepMic(){if(!stream)return;savedMicTracks=stream.getAudioTracks().filter(function(t){return t.readyState==='live'});savedMicTracks.forEach(function(t){try{stream.removeTrack(t)}catch(e){}});stream.getVideoTracks().forEach(function(t){try{t.stop()}catch(e){}})}
+function reattachMic(){if(stream&&savedMicTracks.length){savedMicTracks.forEach(function(t){if(t.readyState==='live'&&stream.getAudioTracks().indexOf(t)<0)stream.addTrack(t)});savedMicTracks=[]}}
 function gum(c){return navigator.mediaDevices.getUserMedia(c)}
 function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){var e=new Error('Timeout');e.name='TimeoutError';rej(e)},ms)})])}
-function waitFrames(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(v.videoWidth>0&&v.readyState>=2&&v.currentTime>0)return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,120)})()})}
+function waitFrames(ms){return new Promise(function(res){var t0=Date.now(),mutedSince=0;(function chk(){var t=stream&&stream.getVideoTracks()[0];if(t&&t.muted){if(!mutedSince)mutedSince=Date.now();else if(Date.now()-mutedSince>1500)return res(false)}else mutedSince=0;if(v.videoWidth>0&&v.readyState>=2&&v.currentTime>0&&!(t&&t.muted))return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,120)})()})}
 async function acquire(myGen){
   var tries=[
     {video:{facingMode:{ideal:facing}},audio:false},
@@ -173,7 +236,7 @@ async function acquire(myGen){
   throw lastErr||new Error('CameraError');
 }
 async function attachAndCheck(myGen,s){
-  stopStream();stream=s;
+  if(stream!==s)stopStream(true);stream=s;
   var vt=s.getVideoTracks()[0];
   if(vt)vt.enabled=camOn;
   v.muted=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
@@ -182,24 +245,32 @@ async function attachAndCheck(myGen,s){
   try{await withTimeout(v.play(),4000)}catch(e){}
   var frames=await waitFrames(4000);
   if(myGen!==gen)return 'stale';
+  if(frames){await sleep(350);if(myGen!==gen)return 'stale'}
+  var r=sampleLight();
+  var vt2=s.getVideoTracks()[0];
+  if(vt2&&vt2.muted)return 'muted';
   if(!frames)return 'noframes';
-  await new Promise(function(r){setTimeout(r,350)});
-  if(myGen!==gen)return 'stale';
-  return isBlack()?'black':'ok';
+  return (r&&r.avg<3&&r.max<14)?'black':'ok';
 }
 async function addMic(myGen){
   if(!stream||stream.getAudioTracks().length)return;
   try{
     var ms=await withTimeout(gum({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false}),6000);
     if(myGen!==gen||!stream){ms.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return}
-    ms.getAudioTracks().forEach(function(t){t.enabled=micOn;stream.addTrack(t)});
-  }catch(e){micOn=false;document.getElementById('micBtn').classList.add('off')}
+    micErrShown=false;
+    ms.getAudioTracks().forEach(function(t){t.enabled=micOn;stream.addTrack(t);
+      t.onmute=function(){setTimeout(function(){if(stream&&micOn&&t.muted&&!micErrShown){micErrShown=true;showErrPopup('មីក្រូគ្មានសំឡេង','មីក្រូភ្ជាប់ហើយ តែទូរស័ព្ទមិនបញ្ជូនសំឡេងទេ (muted)។ មិត្តនឹងមិនឮសំឡេងអ្នកទេ។ សូមចុចសាកម្ដងទៀតដើម្បីបើកមីក្រូឡើងវិញ។','mic muted',function(){micErrShown=false;if(stream)stream.getAudioTracks().forEach(function(a){try{a.stop()}catch(e){}try{stream.removeTrack(a)}catch(e){}});addMic(gen).then(function(){if(lkRoom)publishExact().catch(function(){})})})}},1600)};});
+    /* v48: if adding the mic mutes the video on iOS, recover the
+       video automatically while keeping this mic track. */
+    setTimeout(function(){if(myGen===gen&&stream&&camOn&&!recovering){var vt3=stream.getVideoTracks()[0];var r3=sampleLight();setDiag();if((vt3&&vt3.muted)||(r3&&r3.avg<3&&r3.max<14))recoverCamera('mic')}},900);
+  }catch(e){micOn=false;document.getElementById('micBtn').classList.add('off');
+    if(!micErrShown){micErrShown=true;showErrPopup('បើកមីក្រូមិនចេញ',errCauseText(e,'មីក្រូ')+' អ្នកនៅឡាយរូបបាន តែមិត្តមិនឮសំឡេងទេ។','mic · '+((e&&e.name)||'Error'),function(){micErrShown=false;micOn=true;document.getElementById('micBtn').classList.remove('off');addMic(gen).then(function(){if(lkRoom)publishExact().catch(function(){})})})}}
 }
 
 var checkDone=false;
 function codecsFromSdp(sdp){var out=[];var lines=(sdp||'').split(/\r?\n/);var inVideo=false;for(var i=0;i<lines.length;i++){var L=lines[i];if(L.indexOf('m=')===0)inVideo=L.indexOf('m=video')===0;if(inVideo){var m=L.match(/^a=rtpmap:\d+ ([A-Za-z0-9-]+)\//);if(m&&out.indexOf(m[1])<0)out.push(m[1])}}return out}
 async function runWebrtcCheck(myGen){
-  if(checkDone||!stream)return;checkDone=true;
+  if(checkDone||!stream||!bright)return;checkDone=true;
   var lines=[];
   function show(){checkEl.textContent=lines.join('\n')}
   try{
@@ -207,7 +278,7 @@ async function runWebrtcCheck(myGen){
     var st=vt&&vt.getSettings?vt.getSettings():{};
     lines.push('getUserMedia: '+(vt?vt.readyState:'none')+' '+(st.width||v.videoWidth)+'x'+(st.height||v.videoHeight)+' '+(st.frameRate?Math.round(st.frameRate)+'fps ':'')+(st.facingMode||facing));show();
     if(typeof RTCPeerConnection==='undefined'){lines.push('WebRTC: not supported');show();return}
-    var pc1=new RTCPeerConnection(),pc2=new RTCPeerConnection();
+    var pc1=new RTCPeerConnection(),pc2=new RTCPeerConnection();checkPcs=[pc1,pc2];
     var ice1=0,ice2=0,types={};
     pc1.onicecandidate=function(e){if(e.candidate){ice1++;var t=(e.candidate.candidate.match(/ typ (\w+)/)||[])[1];if(t)types[t]=1;pc2.addIceCandidate(e.candidate).catch(function(){})}};
     pc2.onicecandidate=function(e){if(e.candidate){ice2++;pc1.addIceCandidate(e.candidate).catch(function(){})}};
@@ -227,76 +298,141 @@ async function runWebrtcCheck(myGen){
     await pc1.setRemoteDescription(answer);
     lines.push('SDP answer codecs: '+codecsFromSdp(answer.sdp).join(', '));show();
     await new Promise(function(r){setTimeout(r,2500)});
-    if(myGen!==gen){pc1.close();pc2.close();return}
+    if(myGen!==gen||!bright){stopCheckPcs();return}
     lines.push('ICE: '+pc1.iceConnectionState+' / '+pc1.connectionState+' · candidates '+(ice1+ice2)+' ('+Object.keys(types).join(',')+')');show();
     var stats=await pc1.getStats();var codecName='',fw=0,fh=0,fps=0;
     var codecById={};stats.forEach(function(r){if(r.type==='codec')codecById[r.id]=r.mimeType});
     stats.forEach(function(r){if(r.type==='outbound-rtp'&&r.kind==='video'){codecName=codecById[r.codecId]||codecName;fw=r.frameWidth||fw;fh=r.frameHeight||fh;fps=r.framesPerSecond||fps}});
     lines.push('Sending: '+(codecName||'?')+' '+(fw?fw+'x'+fh:v.videoWidth+'x'+v.videoHeight)+(fps?' '+Math.round(fps)+'fps':''));
-    lines.push('SFU: camera ដាច់ គ្មាន Live/SFU · loopback ពិនិត្យ SDP/ICE/Codec');
+    lines.push('SFU: ចុច Go LIVE ដើម្បីភ្ជាប់ SFU · loopback ពិនិត្យ SDP/ICE/Codec');
     show();
-    pc1.close();pc2.close();
+    stopCheckPcs();
   }catch(e){
     lines.push('WebRTC check error: '+((e&&e.name)||'Error'));show();
   }
 }
 
+async function tryAttach(myGen,s){
+  var state=await attachAndCheck(myGen,s);
+  reattachMic();
+  if(state==='black'){
+    /* reattach same stream + repaint once before reacquiring */
+    try{v.pause()}catch(e){}
+    v.srcObject=null;
+    await sleep(200);
+    if(myGen!==gen)return 'stale';
+    state=await attachAndCheck(myGen,s);
+    reattachMic();
+  }
+  return state;
+}
+async function ladder(myGen,state){
+  /* v48 recovery ladder: proven black/muted/noframes only. Stop the
+     video track fully (mic preserved), let iOS release, reacquire
+     with a different constraint set, recheck light. Generation
+     guarded, never stacked. */
+  var sets=[
+    {video:true,audio:false},
+    {video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480}},audio:false},
+    {video:{width:{ideal:480},height:{ideal:640},frameRate:{ideal:24}},audio:false}
+  ];
+  for(var i=0;i<sets.length&&state!=='ok'&&state!=='stale';i++){
+    attempt=i+2;
+    setPill('📷 រូបខ្មៅ កំពុងបើកកាមេរ៉ាម្ដងទៀត… លើកទី '+attempt);
+    showGoOpening();setDiag(true);
+    stopCheckPcs();stopVideoKeepMic();
+    await sleep(500+i*300);
+    if(myGen!==gen)return 'stale';
+    var s=null;
+    try{s=await withTimeout(gum(sets[i]),9000)}
+    catch(e){if(e&&e.name==='NotAllowedError')throw e;state='noframes';continue}
+    if(myGen!==gen){s.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return 'stale'}
+    state=await tryAttach(myGen,s);
+    setDiag(true);
+  }
+  return state;
+}
+function watchTrack(myGen){
+  var vt=stream&&stream.getVideoTracks()[0];
+  if(vt){
+    vt.onmute=function(){setTimeout(function(){if(myGen===gen&&stream&&camOn&&!recovering){var t=stream.getVideoTracks()[0];if(t&&t.muted)recoverCamera('mute')}},1600)};
+    vt.onended=function(){setTimeout(function(){if(myGen===gen&&stream&&camOn&&!recovering)recoverCamera('ended')},800)};
+  }
+  clearInterval(watchT);
+  watchT=setInterval(function(){
+    if(myGen!==gen||!stream||recovering||document.hidden||!camOn)return;
+    var t=stream.getVideoTracks()[0];
+    var r=sampleLight();setDiag();
+    if((t&&t.muted)||(r&&r.avg<3&&r.max<14)){badCount++;if(badCount>=2){badCount=0;recoverCamera('watch')}}
+    else{badCount=0;bright=true}
+  },900);
+}
+function finishOpen(myGen,state){
+  setDiag(true);
+  if(state==='ok'){
+    bright=true;badCount=0;
+    if(lkRoom)viewerText();else setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
+    watchTrack(myGen);
+    addMic(myGen).then(function(){if(lkRoom)publishExact().catch(function(){})});
+    showGoReady();
+    setTimeout(function(){runWebrtcCheck(myGen)},600);
+  }else{
+    bright=false;
+    setPill('📷 ភ្ជាប់ហើយ តែរូបនៅខ្មៅ');
+    var vtB=stream&&stream.getVideoTracks()[0];
+    showErrPopup('កាមេរ៉ាបើកហើយ តែរូបខ្មៅ','កាមេរ៉ាភ្ជាប់ហើយ តែទូរស័ព្ទមិនបញ្ជូនរូបទេ'+((vtB&&vtB.muted)?' (កាមេរ៉ា muted)':'')+'។ សាកបើកឡើងវិញឲ្យ '+attempt+' លើកហើយ នៅតែខ្មៅ (light '+(lastLight===null?'?':lastLight)+')។ សូមបិទកម្មវិធីផ្សេងដែលកំពុងប្រើកាមេរ៉ា រួចចុចសាកម្ដងទៀត។ បើនៅតែខ្មៅ សូមបិទទំព័រនេះ បើកវិញ ឬថតអេក្រង់នេះផ្ញើមក។','black · muted='+!!(vtB&&vtB.muted)+' · light='+(lastLight===null?'?':lastLight)+' · try='+attempt,function(){checkDone=false;checkEl.textContent='';openCamera()});
+    showGoRetry();
+  }
+}
+async function recoverCamera(reason){
+  if(recovering||!stream)return;
+  recovering=true;bright=false;badCount=0;
+  var myGen=++gen;
+  showGoOpening();
+  setPill('📷 រូបខ្មៅ កំពុងបើកកាមេរ៉ាម្ដងទៀត…');
+  try{
+    var state=await ladder(myGen,'black');
+    recovering=false;
+    if(state==='stale'||myGen!==gen)return;
+    finishOpen(myGen,state);
+  }catch(e){
+    recovering=false;
+    if(myGen!==gen)return;
+    setPill('📷 ភ្ជាប់ហើយ តែរូបនៅខ្មៅ');
+    showErrPopup('បើកកាមេរ៉ាម្ដងទៀតមិនចេញ',errCauseText(e,'កាមេរ៉ា'),'recover · '+((e&&e.name)||'Error'),function(){checkDone=false;checkEl.textContent='';openCamera()});
+    showGoRetry();
+  }
+}
 async function openCamera(){
   var myGen=++gen;
+  attempt=1;bright=false;recovering=false;badCount=0;lastLight=null;
   /* v44: hide the opaque start screen BEFORE requesting, so the
      <video> is fully visible when play() starts (v43 black screen). */
   start.style.display='none';bar.classList.add('on');
   setPill('📷 កំពុងភ្ជាប់កាមេរ៉ា…');diag.textContent='';
+  showGoOpening();
   try{
     var s=await acquire(myGen);
     if(!s||myGen!==gen)return;
-    var state=await attachAndCheck(myGen,s);
+    var state=await tryAttach(myGen,s);
     if(state==='stale')return;
-    if(state==='black'){
-      /* recovery 1: reattach same stream + repaint */
-      setPill('📷 រូបខ្មៅ កំពុងសាកម្ដងទៀត…');
-      try{v.pause()}catch(e){}
-      v.srcObject=null;
-      await new Promise(function(r){setTimeout(r,200)});
-      if(myGen!==gen)return;
-      state=await attachAndCheck(myGen,s);
-      if(state==='stale')return;
-    }
-    if(state==='black'||state==='noframes'){
-      /* recovery 2: stop, let iOS release, reacquire simplest */
-      setPill('📷 រូបខ្មៅ កំពុងបើកឡើងវិញ…');
-      stopStream();
-      await new Promise(function(r){setTimeout(r,400)});
-      if(myGen!==gen)return;
-      var s2=await withTimeout(gum({video:true,audio:false}),9000);
-      if(myGen!==gen){s2.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return}
-      state=await attachAndCheck(myGen,s2);
-      if(state==='stale')return;
-    }
-    setDiag();
-    if(state==='ok'){
-      setPill(lkRoom?'🔴 កំពុងឡាយ':'📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
-      addMic(myGen).then(function(){if(lkRoom)publishExact().catch(function(){})});
-      showGo();
-      setTimeout(function(){runWebrtcCheck(myGen)},600);
-    }else{
-      setPill('📷 ភ្ជាប់ហើយ តែរូបនៅខ្មៅ');
-      toast('រូបនៅខ្មៅ សូមចុចលើអេក្រង់ដើម្បីសាកម្ដងទៀត ឬបិទបើកវិញ');
-      setTimeout(function(){runWebrtcCheck(myGen)},600);
-    }
+    if(state!=='ok')state=await ladder(myGen,state);
+    if(state==='stale'||myGen!==gen)return;
+    finishOpen(myGen,state);
   }catch(e){
     if(myGen!==gen)return;
     var name=(e&&e.name)||'Error';
     setPill('📷 បើកមិនចេញ · '+name);
     diag.textContent=name;
+    goBtn.classList.remove('on');
     start.style.display='flex';bar.classList.remove('on');
-    toast(name==='NotAllowedError'?'ទូរស័ព្ទមិនអនុញ្ញាតកាមេរ៉ា សូមចុច Allow':(name==='TimeoutError'?'កាមេរ៉ាជាប់ សូមបិទកម្មវិធីឲ្យអស់ រួចបើកវិញ':'បើកកាមេរ៉ាមិនចេញ · '+name));
+    showErrPopup('បើកកាមេរ៉ាមិនចេញ',errCauseText(e,'កាមេរ៉'),'camera · '+name,function(){openCamera()});
   }
 }
-v.addEventListener('click',function(){if(stream&&isBlack()){setDiag();openCamera()}});
+v.addEventListener('click',function(){if(stream&&!recovering&&isBlack()){setDiag(true);openCamera()}});
 document.getElementById('openBtn').addEventListener('click',function(){openCamera()});
 document.getElementById('flipBtn').addEventListener('click',async function(){
-  facing=facing==='user'?'environment':'user';gen++;checkDone=false;checkEl.textContent='';stopStream();
+  facing=facing==='user'?'environment':'user';gen++;checkDone=false;checkEl.textContent='';clearInterval(watchT);stopCheckPcs();stopStream();
   await new Promise(function(r){setTimeout(r,350)});
   openCamera();
 });
@@ -306,7 +442,7 @@ document.getElementById('micBtn').addEventListener('click',function(){
   toast(micOn?'មីក្រូបើក':'មីក្រូបិទ');
 });
 document.getElementById('camBtn').addEventListener('click',function(){
-  camOn=!camOn;this.classList.toggle('off',!camOn);
+  camOn=!camOn;badCount=0;this.classList.toggle('off',!camOn);
   if(stream)stream.getVideoTracks().forEach(function(t){t.enabled=camOn});
   syncPubMute();setPill(lkRoom?(camOn?'🔴 កំពុងឡាយ':'📷 កាមេរ៉ាបិទ · កំពុងឡាយ'):(camOn?'📷 កាមេរ៉ាភ្ជាប់ហើយ ✓':'📷 កាមេរ៉ាបិទ'));
 });
@@ -360,6 +496,7 @@ var chatInvite=null;
       while(b64.length%4)b64+='=';
       var obj=JSON.parse(decodeURIComponent(escape(atob(b64))));
       if(obj&&obj.id&&obj.token){liveAuth={id:String(obj.id),token:String(obj.token),name:String(obj.name||'')};}
+      if(obj&&obj.live){liveEntry=true;try{sessionStorage.setItem('movchat-live-entry','1')}catch(e){}}
       if(obj&&obj.invite&&Array.isArray(obj.invite.ids)&&obj.invite.ids.length){
         chatInvite={ids:obj.invite.ids.slice(0,50).map(String),groupId:String(obj.invite.groupId||''),chatName:String(obj.invite.chatName||'').slice(0,80)};
         try{sessionStorage.setItem('movchat-live-invite',JSON.stringify(chatInvite))}catch(e){}
@@ -373,16 +510,25 @@ var chatInvite=null;
     if(!liveAuth||!liveAuth.id||!liveAuth.token)liveAuth=null;
     if(!chatInvite){try{chatInvite=JSON.parse(sessionStorage.getItem('movchat-live-invite')||'null')}catch(e){}}
     if(!chatInvite||!Array.isArray(chatInvite.ids)||!chatInvite.ids.length)chatInvite=null;
+    if(joinRoomId||chatInvite)liveEntry=true;
+    if(!liveEntry){try{liveEntry=sessionStorage.getItem('movchat-live-entry')==='1'&&!!liveAuth}catch(e){}}
+    if(liveEntry)document.body.classList.add('liveEntry');
   }catch(e){liveAuth=null}
 })();
 var goBtn=document.getElementById('goLive'),liveBar=document.getElementById('liveBar'),
 guestsEl=document.getElementById('guests'),inviteSheet=document.getElementById('inviteSheet');
 var lkRoom=null,liveRoom=null,isHost=false,liveBusy=false,heartT=null,published={};
 function liveLabel(){goBtn.textContent=joinRoomId?'🔴 ចូលឡាយ · Join Live':'🔴 Go LIVE'}
-function showGo(){liveLabel();if(!lkRoom)goBtn.classList.add('on')}
+function showGo(){showGoReady()}
+function showGoReady(){goMode='live';liveLabel();goBtn.disabled=false;if(!lkRoom)goBtn.classList.add('on')}
+function showGoOpening(){if(lkRoom)return;if(!liveEntry){goBtn.classList.remove('on');return}goMode='opening';goBtn.textContent='⏳ កំពុងបើកកាមេរ៉ា…';goBtn.disabled=true;goBtn.classList.add('on')}
+function showGoRetry(){goMode='retry';goBtn.textContent='📷 សាកបើកកាមេរ៉ាម្ដងទៀត';goBtn.disabled=false;goBtn.classList.add('on')}
 function apiPost(path,body){
   return fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(function(r){return r.json()});
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+      if(!r.ok&&!(j&&j.error)){var e=new Error('Server ឆ្លើយកំហុស '+r.status);e.name='HttpError';e.status=r.status;throw e}
+      if(j&&typeof j==='object')j._http=r.status;
+      return j})});
 }
 function loadSdk(){
   if(window.LivekitClient)return Promise.resolve(true);
@@ -429,7 +575,7 @@ async function publishExact(){
     t.enabled=t.kind==='video'?camOn:micOn;
     var opts=t.kind==='video'
       ?{name:'camera',simulcast:false,videoCodec:'h264',videoEncoding:{maxBitrate:900000,maxFramerate:30}}
-      :{name:'microphone',audioBitrate:64000};
+      :{name:'microphone',audioBitrate:96000};
     try{
       var pub=await lkRoom.localParticipant.publishTrack(t,opts);
       published[t.kind]=t.id;
@@ -474,6 +620,7 @@ async function sendChatInvites(){
     }catch(e){groupNote=' · ប្រកាសក្នុងក្រុមមិនបានទេ'}
   }
   try{sessionStorage.removeItem('movchat-live-invite')}catch(e){}
+  diagHoldUntil=Date.now()+15000;
   var where=chatInvite.chatName?('ក្នុងឆាត '+chatInvite.chatName):'ក្នុងឆាត';
   if(okN>0&&okN===ids.length){
     diag.textContent='✓ ផ្ញើកាតអញ្ជើញចូលឡាយ'+where+'ហើយ ('+okN+' នាក់)'+groupNote;
@@ -483,18 +630,21 @@ async function sendChatInvites(){
     toast('ផ្ញើកាតអញ្ជើញបាន '+okN+'/'+ids.length+' នាក់');
   }else{
     diag.textContent='ផ្ញើកាតអញ្ជើញ'+where+'មិនបានទេ · '+failErr;
-    toast('ផ្ញើកាតអញ្ជើញមិនបានទេ · '+failErr);
+    showErrPopup('ផ្ញើកាតអញ្ជើញក្នុងឆាតមិនបានទេ','ឡាយកំពុងដំណើរការ តែផ្ញើកាតអញ្ជើញ'+where+'មិនបានទេ៖ '+failErr+'។ សូមចុចសាកម្ដងទៀត ឬចុចអញ្ជើញមិត្តដោយខ្លួនឯង។','invite · '+failErr,function(){chatInviteSent=false;sendChatInvites()});
   }
+  if(okN>0&&okN<ids.length)showErrPopup('ផ្ញើកាតអញ្ជើញបានខ្លះ','ផ្ញើកាតអញ្ជើញបាន '+okN+'/'+ids.length+' នាក់។ អ្នកដែលមិនបាន៖ '+failErr+'។ សូមចុចអញ្ជើញមិត្តដើម្បីអញ្ជើញគេម្ដងទៀត។','invite partial · '+failErr,null);
 }
 async function goLive(){
   if(liveBusy||lkRoom)return;
-  if(!stream||!stream.getVideoTracks().length){toast('សូមបើកកាមេរ៉ាឃើញមុខសិន');return}
+  if(!stream||!stream.getVideoTracks().length){showErrPopup('មិនទាន់បើកកាមេរ៉ាទេ','សូមចុចបើកកាមេរ៉ាឲ្យឃើញមុខសិន ទើបចុច Go LIVE បាន។','no camera',function(){openCamera()});return}
+  if(!bright){toast('រូបនៅខ្មៅ កំពុងសាកបើកកាមេរ៉ាឲ្យឃើញមុខសិន');recoverCamera('golive');return}
   if(!liveAuth){
-    toast('សូមចូលតាមប៊ូតុង Live ក្នុង MovChat សិន ទើបឡាយបាន');
+    showErrPopup('មិនទាន់ចូលគណនី MovChat ទេ','ទំព័រនេះមិនទាន់មានគណនី MovChat របស់អ្នកទេ ដូច្នេះឡាយមិនបានទេ។ សូមបើក MovChat ចូលគណនី រួចចុចប៊ូតុង Live ក្នុង MovChat ដើម្បីចូលមកវិញ។','no session',null);
     diag.textContent='មិនទាន់មានគណនី MovChat លើទំព័រនេះទេ · សូមបើក MovChat រួចចុច Live';
     return;
   }
-  liveBusy=true;goBtn.disabled=true;goBtn.textContent='⏳ កំពុងភ្ជាប់ឡាយ…';
+  if(!navigator.onLine){showErrPopup('គ្មាន Internet','ទូរស័ព្ទគ្មាន Internet ទេ ដូច្នេះភ្ជាប់ឡាយមិនបានទេ។ សូមបើក WiFi ឬទិន្នន័យទូរស័ព្ទ រួចចុចសាកម្ដងទៀត។','offline',function(){goLive()});return}
+  liveBusy=true;goBtn.disabled=true;goBtn.textContent='⏳ កំពុងភ្ជាប់ឡាយ…';var phase='server';
   try{
     var act=joinRoomId?'join':'create';
     var body={id:liveAuth.id,token:liveAuth.token};
@@ -502,11 +652,11 @@ async function goLive(){
     var r=await apiPost('/api/movchat/live-video/'+act,body);
     if(!r||!r.ok||!r.url||!r.token)throw new Error((r&&r.error)||'ភ្ជាប់ឡាយមិនបានទេ');
     liveRoom=r.room;isHost=!joinRoomId||(r.room&&r.room.hostId===liveAuth.id);
-    if(!await loadSdk())throw new Error('ទាញ LiveKit មិនបានទេ សូមពិនិត្យ Internet');
+    phase='sdk';if(!await loadSdk())throw new Error('ទាញ LiveKit មិនបានទេ សូមពិនិត្យ Internet');
     var LK=window.LivekitClient;
     var room=new LK.Room({adaptiveStream:false,dynacast:false,
       audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
-      publishDefaults:{audioBitrate:64000,videoCodec:'h264',simulcast:false,videoEncoding:{maxBitrate:900000,maxFramerate:30}}});
+      publishDefaults:{audioBitrate:96000,videoCodec:'h264',simulcast:false,videoEncoding:{maxBitrate:900000,maxFramerate:30}}});
     lkRoom=room;
     room.on(LK.RoomEvent.TrackSubscribed,function(track,pub,participant){
       if(track.kind==='video'){
@@ -527,8 +677,8 @@ async function goLive(){
     });
     room.on(LK.RoomEvent.ParticipantConnected,function(){viewerText()});
     room.on(LK.RoomEvent.ParticipantDisconnected,function(p){dropGuest(p.identity);viewerText()});
-    room.on(LK.RoomEvent.Disconnected,function(){if(lkRoom===room){lkRoom=null;published={}}});
-    await room.connect(r.url,r.token);
+    room.on(LK.RoomEvent.Disconnected,function(reason){if(lkRoom===room){lkRoom=null;published={};liveBar.classList.remove('on');if(!endingLive){showErrPopup('ឡាយដាច់ហើយ','ឡាយដាច់ពី Server ហើយ'+(reason?(' ('+reason+')'):'')+'។ មូលហេតុភាគច្រើនគឺ Internet ខ្សោយ ឬដាច់មួយភ្លែត។ សូមពិនិត្យ Internet រួចចុចសាកម្ដងទៀតដើម្បីឡាយវិញ។','sfu disconnected'+(reason?' · '+reason:''),function(){goLive()});showGoReady()}}});
+    phase='sfu-connect';await room.connect(r.url,r.token);
     /* attach anyone already in the room */
     try{room.remoteParticipants.forEach(function(part){
       part.trackPublications.forEach(function(pub){
@@ -540,7 +690,7 @@ async function goLive(){
         }
       });
     })}catch(e){}
-    await publishExact();
+    phase='sfu-publish';await publishExact();
     checkEl.style.display='none';
     goBtn.classList.remove('on');liveBar.classList.add('on');
     document.getElementById('endBtn').textContent=isHost?'⏹ បញ្ចប់ឡាយ':'⏹ ចាកចេញ';
@@ -557,13 +707,22 @@ async function goLive(){
   }catch(e){
     if(lkRoom){try{lkRoom.disconnect(false)}catch(e2){}lkRoom=null;published={}}
     liveRoom=null;
-    toast((e&&e.message)||'ភ្ជាប់ឡាយមិនបានទេ');
+    var msg=(e&&e.message)||'ភ្ជាប់ឡាយមិនបានទេ';
+    var title='ភ្ជាប់ឡាយមិនបានទេ',cause=msg+'។ សូមចុចសាកម្ដងទៀត។';
+    if(!navigator.onLine){title='គ្មាន Internet';cause='ទូរស័ព្ទគ្មាន Internet ទេ ដូច្នេះភ្ជាប់ឡាយមិនបានទេ។ សូមបើក WiFi ឬទិន្នន័យទូរស័ព្ទ រួចចុចសាកម្ដងទៀត។'}
+    else if(phase==='server'&&joinRoomId){title='ចូលឡាយមិនបានទេ';cause='ចូលឡាយនេះមិនបានទេ៖ '+msg+'។ ឡាយប្រហែលបញ្ចប់ហើយ ឬអ្នកមិនទាន់ត្រូវបានអញ្ជើញ។ សូមឲ្យម្ចាស់ឡាយអញ្ជើញម្ដងទៀត។'}
+    else if(phase==='server'){title='Server បង្កើតឡាយមិនបានទេ';cause='Server ឆ្លើយថា៖ '+msg+'។ សូមចុចសាកម្ដងទៀត បើនៅតែមិនបាន សូមថតអេក្រង់នេះផ្ញើមក។'}
+    else if(phase==='sdk'){title='ទាញកម្មវិធីឡាយមិនបានទេ';cause='ទាញ LiveKit មិនបានទេ។ Internet ប្រហែលខ្សោយ។ សូមពិនិត្យ Internet រួចចុចសាកម្ដងទៀត។'}
+    else if(phase==='sfu-connect'){title='ភ្ជាប់ទៅ Server ឡាយ (SFU) មិនបានទេ';cause='ភ្ជាប់ទៅ Server ឡាយមិនបានទេ៖ '+msg+'។ Internet ប្រហែលខ្សោយ ឬ Server ជាប់មួយភ្លែត។ សូមចុចសាកម្ដងទៀត។'}
+    else if(phase==='sfu-publish'){title='បញ្ជូនរូប/សំឡេងទៅឡាយមិនបានទេ';cause='ភ្ជាប់ Server ហើយ តែបញ្ជូនកាមេរ៉ា/មីក្រូទៅឡាយមិនបានទេ៖ '+msg+'។ សូមចុចសាកម្ដងទៀត។'}
+    showErrPopup(title,cause,phase+' · '+((e&&e.name)||'Error')+' · '+msg,function(){goLive()});
     setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
   }
-  liveBusy=false;goBtn.disabled=false;liveLabel();
-  if(!lkRoom&&stream)goBtn.classList.add('on');
+  liveBusy=false;
+  if(!lkRoom&&stream)showGoReady();else{goBtn.disabled=false;liveLabel()}
 }
 async function endLive(){
+  endingLive=true;setTimeout(function(){endingLive=false},3000);
   var room=liveRoom,host=isHost;
   clearInterval(heartT);heartT=null;
   if(lkRoom){try{lkRoom.disconnect(false)}catch(e){}lkRoom=null}
@@ -572,18 +731,18 @@ async function endLive(){
   if(room&&host&&liveAuth){
     try{await apiPost('/api/movchat/live-video/end',{id:liveAuth.id,token:liveAuth.token,roomId:room.id})}catch(e){}
   }
-  gen++;stopStream();bar.classList.remove('on');goBtn.classList.remove('on');
+  gen++;clearInterval(watchT);stopCheckPcs();stopStream();bar.classList.remove('on');goBtn.classList.remove('on');
   checkEl.style.display='';start.style.display='flex';
   setPill('📷 មិនទាន់បើក');diag.textContent='';
   toast(host?'បញ្ចប់ឡាយហើយ':'ចាកចេញពីឡាយហើយ');
 }
-goBtn.addEventListener('click',function(){goLive()});
+goBtn.addEventListener('click',function(){if(goMode==='retry'){checkDone=false;checkEl.textContent='';openCamera()}else goLive()});
 document.getElementById('endBtn').addEventListener('click',function(){endLive()});
 document.getElementById('copyBtn').addEventListener('click',async function(){
   if(!liveRoom)return;
   var link=CAM_URL+'?live='+encodeURIComponent(liveRoom.id);
   try{await navigator.clipboard.writeText(link);toast('ចម្លង Link ចូលឡាយហើយ ✓')}
-  catch(e){toast(link)}
+  catch(e){showErrPopup('ចម្លង Link មិនបានទេ','ទូរស័ព្ទមិនអនុញ្ញាតចម្លងដោយស្វ័យប្រវត្តិទេ។ សូមចម្លង Link នេះដោយដៃ៖ '+link,'clipboard',null)}
 });
 document.getElementById('inviteClose').addEventListener('click',function(){inviteSheet.classList.remove('on')});
 document.getElementById('inviteBtn').addEventListener('click',async function(){
@@ -608,11 +767,11 @@ document.getElementById('inviteBtn').addEventListener('click',async function(){
           var ir=await apiPost('/api/movchat/live-video/invite',{id:liveAuth.id,token:liveAuth.token,roomId:liveRoom.id,to:f.id});
           if(!ir||!ir.ok)throw new Error((ir&&ir.error)||'អញ្ជើញមិនបានទេ');
           btn.textContent='អញ្ជើញហើយ ✓';toast('អញ្ជើញ '+(f.name||'មិត្ត')+' ហើយ ✓');
-        }catch(e){btn.disabled=false;btn.textContent='អញ្ជើញ';toast((e&&e.message)||'អញ្ជើញមិនបានទេ')}
+        }catch(e){btn.disabled=false;btn.textContent='អញ្ជើញ';showErrPopup('អញ្ជើញមិត្តមិនបានទេ','អញ្ជើញ '+(f.name||'មិត្ត')+' មិនបានទេ៖ '+((e&&e.message)||'អញ្ជើញមិនបានទេ')+'។ សូមចុចអញ្ជើញម្ដងទៀត។','invite · '+((e&&e.message)||'Error'),null)}
       });
       row.appendChild(nm);row.appendChild(btn);list.appendChild(row);
     });
-  }catch(e){list.innerHTML='<p>'+String((e&&e.message)||'ទាញបញ្ជីមិត្តមិនបានទេ')+'</p>'}
+  }catch(e){list.innerHTML='<p>'+String((e&&e.message)||'ទាញបញ្ជីមិត្តមិនបានទេ')+'</p>';showErrPopup('ទាញបញ្ជីមិត្តមិនបានទេ','ទាញបញ្ជីមិត្តពី Server មិនបានទេ៖ '+((e&&e.message)||'')+'។ សូមពិនិត្យ Internet រួចបើកអញ្ជើញមិត្តម្ដងទៀត។','friends · '+((e&&e.message)||'Error'),null)}
 });
 if(joinRoomId){
   var sp=start.querySelector('p');
@@ -623,7 +782,7 @@ if(joinRoomId){
   if(sp2)sp2.textContent='🔴 ឡាយក្នុងឆាត'+(chatInvite.chatName?('ជាមួយ '+chatInvite.chatName):'')+' · ចុចបើកកាមេរ៉ា មុខចេញភ្លាម ឃើញមុខសិន រួចចុច Go LIVE កាតអញ្ជើញនឹងចូលក្នុងឆាត។';
 }
 
-function release(){gen++;clearInterval(heartT);
+function release(){gen++;clearInterval(heartT);clearInterval(watchT);stopCheckPcs();
   if(liveRoom&&isHost&&liveAuth){try{fetch(API+'/api/movchat/live-video/end',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:liveAuth.id,token:liveAuth.token,roomId:liveRoom.id}),keepalive:true})}catch(e){}}
   if(lkRoom){try{lkRoom.disconnect(false)}catch(e){}lkRoom=null}
   if(rec&&rec.state==='recording'){try{rec.stop()}catch(e){}}stopStream()}

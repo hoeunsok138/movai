@@ -1111,7 +1111,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v47</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v49</span></div>
         <button class="hbtn" id="plusBtn" aria-label="New group"><span data-ic="edit"></span></button><button class="hbtn" id="bellBtn" aria-label="Friend requests"></button><button id="myProfileBtn" aria-label="My profile" style="margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;background:#7c3aed;color:#fff;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -2180,7 +2180,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('ឡាយវីដេអូ','Live Video');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='v47-2026-12-24-live-in-chat';
+const APP_VER='v49-2026-12-24-live-error-popup';
 /* Update numbering (Oun 2026-12-24): every update gets the next number,
    shown in the header/About so a bad update can be rolled back by number.
    v1 = first Live Video (commit 0418f38, 2026-12-23); each later commit
@@ -2217,7 +2217,7 @@ const APP_VER='v47-2026-12-24-live-in-chat';
    nav button, lobby/room/camera engine, invite Join, ?live= link and
    update-defer hook removed. Do NOT rebuild Live until Oun orders it.
    Keep incrementing, never reuse a number. */
-const UPDATE_NO=47;
+const UPDATE_NO=49;
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -3243,7 +3243,11 @@ async function authSubmit(){
  window._authBusy=false;$('authBtn').disabled=false;
 }
 $('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup){e.preventDefault();authSubmit()}});
-/* v47: Live in chat (Oun 2026-12-24 «បង្កើតលាយក្នុងឆាត»): the
+/* v49: Live in old MovChat app + error popup everywhere on the
+   camera page (plain Khmer cause + retry, never silent black);
+   v48 camera black-picture auto-recovery;
+   handoff payload carries live:1 so Live entry always shows the
+   Go LIVE button there. v47: Live in chat (Oun 2026-12-24): the
    in-thread + menu Live row hands off visibly to the separate
    Cloudflare camera page (face immediately there) with this chat's
    friend/group members preselected; after Go LIVE there, the real
@@ -3251,18 +3255,19 @@ $('aPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!signup){e.prevent
    no hidden browser. Session+invite handoff by fragment, stripped
    on arrival, never logged/shown. */
 function openLiveSafari(roomId,invite){
+ if(!auth||!auth.id||!auth.token){toast(T('សូមចូលគណនី MovChat សិន ទើបឡាយបាន','Sign in to MovChat first to go live'));return}
  const base='https://movai.hoeunsok138.workers.dev/movchat-camera.html';
  let url=base+(roomId?('?live='+encodeURIComponent(roomId)):'');
  try{
   if(auth&&auth.id&&auth.token){
-   const payload={id:auth.id,token:auth.token,name:(S&&S.me&&S.me.name)||auth.name||''};
+   const payload={id:auth.id,token:auth.token,name:(S&&S.me&&S.me.name)||auth.name||'',live:1};
    if(invite&&Array.isArray(invite.ids)&&invite.ids.length)payload.invite={ids:invite.ids.slice(0,50).map(String),groupId:String(invite.groupId||''),chatName:String(invite.chatName||'').slice(0,80)};
    const b64=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    url+='#s='+b64;
   }
  }catch(e){}
- const w=window.open(url,'_blank');
- if(!w)location.href=url;
+ let w=null;try{w=window.open(url,'_blank')}catch(e){}
+ if(!w){toast(T('កំពុងបើក Live…','Opening Live…'));setTimeout(()=>{location.href=url},500)}
 }
 function openLiveInChat(){
  if(!openId||!S||!S.me)return;
