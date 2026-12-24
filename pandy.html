@@ -158,7 +158,7 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 <script>
 "use strict";
 /* PANDY Cloudflare API: set ?api=https://your-domain or localStorage pandy_api_base. Empty = local mode. */
-const PANDY_API_BASE=(new URLSearchParams(location.search).get('api')||localStorage.getItem('pandy_api_base')||'').replace(/\/$/,'');
+const PANDY_API_BASE=(new URLSearchParams(location.search).get('api')||localStorage.getItem('pandy_api_base')||'https://pandy-api.hoeunsok138.workers.dev').replace(/\/$/,'');
 const PANDY_MODE=PANDY_API_BASE?'cloudflare':'local';
 async function pandyApi(path,opts){if(!PANDY_API_BASE)throw new Error('local mode');const r=await fetch(PANDY_API_BASE+path,{headers:{'Content-Type':'application/json',...(localStorage.getItem('pandy_token')?{Authorization:'Bearer '+localStorage.getItem('pandy_token')}:{})},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
 window.PANDY={api:pandyApi,base:PANDY_API_BASE,mode:PANDY_MODE};
@@ -436,7 +436,7 @@ wiz.step=4;renderAuth()}
 function sendOTP(again){const ph=document.getElementById('w-phone');
 if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
 if(wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
-wiz.otp=String(Math.floor(100000+Math.random()*900000));wiz.otpSent=true;
+wiz.otp=String(Math.floor(100000+Math.random()*900000));wiz.otpSent=true;pandyApi('/otp/send',{method:'POST',body:JSON.stringify({phone:(COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]+wiz.phone})}).catch(()=>{});
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
 notify('កូដ OTP PANDY របស់អ្នកគឺ '+wiz.otp+' (កូដសាកល្បងក្នុង App)');
 renderAuth();
@@ -461,7 +461,7 @@ try{const st=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
 st.getTracks().forEach(t=>t.stop());
 if(b){b.textContent='អនុញ្ញាតហើយ';b.classList.add('done')}toast('កាមេរ៉ា និងមីក្រូអនុញ្ញាតហើយ')}
 catch(e){toast('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ អាចអនុញ្ញាតពេលក្រោយបាន')}}
-function finishSignup(){const c=COUNTRIES.find(x=>x[0]===wiz.country);
+async function finishSignup(){try{const r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:((COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]||'')+wiz.phone,password:wiz.pass,avatar:wiz.avatarData||'',location:wiz.location,dob:wiz.dob,interests:wiz.interests})});localStorage.setItem('pandy_token',r.token)}catch(e){}const c=COUNTRIES.find(x=>x[0]===wiz.country);
 const u={id:'u'+Date.now(),name:wiz.name,user:wiz.user,pass:hash(wiz.pass),color:'#16A34A',
 bio:'ខ្ញុំប្រើ PANDY',avatarIdx:wiz.avatarData?null:wiz.avatarIdx,avatarData:wiz.avatarData,
 location:wiz.location,dob:wiz.dob,interests:wiz.interests.slice(),
@@ -470,9 +470,9 @@ users.push(u);save('users',users);session=u.id;save('session',session);
 wiz.interests.forEach(k=>bump(k,6));
 notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! គណនី @'+u.user+' របស់អ្នករក្សាទុកហើយ។');
 wiz=null;view='home';render();toast('បង្កើតគណនីហើយ! សូមស្វាគមន៍ '+u.name)}
-function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
+async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
-if(!u){err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
+if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast('សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
 session=u.id;save('session',session);view='home';render();toast('សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
 
 function logout(){session=null;save('session',null);render()}
