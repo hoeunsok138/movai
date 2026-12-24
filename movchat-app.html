@@ -38,7 +38,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=v39-rollback-v36">
+<link rel="manifest" href="manifest-movchat-app.json?v=v40-camera">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-icon-precomposed" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
@@ -1111,7 +1111,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v39</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v40</span></div>
         <button class="hbtn" id="plusBtn" aria-label="New group"><span data-ic="edit"></span></button><button class="hbtn" id="bellBtn" aria-label="Friend requests"></button><button id="myProfileBtn" aria-label="My profile" style="margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;background:#7c3aed;color:#fff;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -2179,7 +2179,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='v39-2026-12-24-rollback-v36-exact';
+const APP_VER='v40-2026-12-24-bigo-camera-system';
 /* Update numbering (Oun 2026-12-24): every update gets the next number,
    shown in the header/About so a bad update can be rolled back by number.
    v1 = first Live Video (commit 0418f38, 2026-12-23); each later commit
@@ -2203,8 +2203,16 @@ const APP_VER='v39-2026-12-24-rollback-v36-exact';
    (2026-12-24, from his new Home Screen icon): camera PREVIEW FIRST
    inside the tap, face shows immediately, then GO LIVE publishes
    those exact tracks. No confirm/countdown/connect-first old code.
+   v37-v39 = heat change around Live broke Home Screen camera on his
+   phone, exact rollback to v36 (camera still hung: stuck iOS capture).
+   v40 = BIGO-STYLE CAMERA SYSTEM (Oun 2026-12-24): a dedicated camera
+   engine connects BEFORE live like Bigo's native lobby - one owner of
+   the stream, preview + real-frame check, then GO LIVE publishes the
+   same tracks. Timeout + generation guard so a hung/late camera can
+   never stack or leak. HARD RULE: never touch this camera path when
+   updating anything else; only change Live when Oun orders it.
    Keep incrementing, never reuse a number. */
-const UPDATE_NO=39;
+const UPDATE_NO=40;
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!(window._fx36Live||(typeof call!=='undefined'&&call)||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -4771,15 +4779,20 @@ nav button{font-size:11px!important;padding:6px 2px!important}
 #fx36Sheet.on{display:block}
 #fx36Sheet h3{margin:2px 4px 10px;font-size:16px}
 .fx36friend{display:flex;align-items:center;gap:11px;width:100%;border:0;background:rgba(255,255,255,.09);color:#fff;border-radius:16px;padding:10px 12px;margin-bottom:8px;font-weight:800;text-align:left;cursor:pointer}
+#fx36CamState{font-size:12px;font-weight:900;background:rgba(0,0,0,.45);border-radius:999px;padding:4px 10px;white-space:nowrap}
+#fx36CamState.ok{background:rgba(22,163,74,.85)}
+#fx36CamState.err{background:rgba(225,29,72,.9)}
+#fx36LobbyBtns{display:flex;justify-content:center;gap:12px;margin-bottom:14px}
+#fx36Diag{margin-top:8px;font-size:11px;font-weight:700;opacity:.85;text-shadow:0 1px 5px #000;word-break:break-word}
 .fx36friend .fx36inv{margin-left:auto;background:linear-gradient(135deg,#f43f5e,#a855f7);border-radius:999px;padding:6px 14px;font-size:12.5px}
 </style>
 <div id="fx36" aria-hidden="true">
  <video id="fx36Me" autoplay muted playsinline webkit-playsinline></video>
  <div id="fx36Guests"></div>
- <div id="fx36Top"><span id="fx36Title">ឡាយវីដេអូ · v39</span><span id="fx36Count"></span><button id="fx36Close" type="button" aria-label="Close">✕</button></div>
+ <div id="fx36Top"><span id="fx36Title">ឡាយវីដេអូ · v40</span><span id="fx36CamState"></span><span id="fx36Count"></span><button id="fx36Close" type="button" aria-label="Close">✕</button></div>
  <div id="fx36Status"></div>
  <div id="fx36Sheet"></div>
- <div id="fx36Lobby"><button id="fx36Go" type="button">🔴 ឡាយឥឡូវ</button><div id="fx36Hint"></div></div>
+ <div id="fx36Lobby"><div id="fx36LobbyBtns"><button class="fx36btn" id="fx36Flip" type="button"></button><button class="fx36btn" id="fx36LMic" type="button"></button><button class="fx36btn" id="fx36LCam" type="button"></button></div><button id="fx36Go" type="button">🔴 ឡាយឥឡូវ</button><div id="fx36Hint"></div><div id="fx36Diag"></div></div>
  <div id="fx36Bar">
   <button class="fx36btn" id="fx36Mic" type="button"></button>
   <button class="fx36btn" id="fx36Cam" type="button"></button>
@@ -4790,19 +4803,29 @@ nav button{font-size:11px!important;padding:6px 2px!important}
  <input type="file" id="fx36File" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" multiple hidden>
 </div>
 <script>
-/* ===== v36 FRESH Live (Oun 2026-12-24): completely new build.
-   Camera PREVIEW FIRST inside the tap -> face immediately -> GO LIVE
-   publishes those exact tracks to the SFU room. Nothing from the old
-   deleted Live (no confirm, no countdown, no connect-first). ===== */
+/* ===== v40 BIGO-STYLE CAMERA SYSTEM (Oun 2026-12-24).
+   How Bigo connects (native app): tap Live -> camera lobby opens and
+   the OS camera session starts FIRST -> host sees own face, flips
+   camera / checks mic -> tap GO LIVE -> only then the room/encoder
+   connects and publishes that SAME camera session, never re-acquired.
+   Web version of the same order: one camera engine owns the stream,
+   getUserMedia fires synchronously inside the tap, preview must show
+   REAL frames before GO LIVE enables, then those exact tracks publish
+   to the SFU. Strong guards Bigo gets from the OS, done here in code:
+   timeout (never hangs silently), generation guard (a late stream
+   after close/timeout is stopped at once, never held), sequential
+   requests only (never stack camera requests on iOS), track state
+   shown on screen so any screenshot tells the truth. ===== */
 (function(){
 var $=function(id){return document.getElementById(id)};
-var st={open:false,live:false,joinId:'',stream:null,room:null,roomId:'',host:false,hb:null,micOn:true,camOn:true,
+var st={open:false,live:false,joinId:'',stream:null,room:null,roomId:'',host:false,hb:null,micOn:true,camOn:true,gen:0,facing:'user',needCam:false,busy:false,
         queue:[],qi:-1,audio:null,actx:null,gain:null,musicPub:false,speaking:false};
 function T36(km,en){try{return T(km,en)}catch(e){return km}}
 function svg(p){return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'}
 var IC={mic:svg('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/>'),
  cam:svg('<rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-3v10l-7-3"/>'),
  mp3:svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+ flip:svg('<path d="M4 8a8 8 0 0 1 14-3l2 2M20 16a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v4h-4M4 21v-4h4"/>'),
  inv:svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M18 5v6M15 8h6"/>')};
 function paintBar(){
  $('fx36Mic').innerHTML=IC.mic+'<span>'+(st.micOn?T36('មីក្រូ','Mic'):T36('បិទមីក្រូ','Muted'))+'</span>';
@@ -4816,44 +4839,134 @@ function paintBar(){
 function status(m){$('fx36Status').textContent=m||''}
 function hint(m){$('fx36Hint').textContent=m||''}
 function count(n){$('fx36Count').textContent=n?('👁 '+n):''}
-async function acquire(){
- /* Inside the user's tap: camera+mic together, simplest constraints
-    first so the face appears immediately like Safari. */
- var tries=[{video:{facingMode:'user'},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
-            {video:true,audio:true},{video:{facingMode:'user'},audio:false},{video:true,audio:false}];
+function camPill(txt,cls){var el=$('fx36CamState');el.textContent=txt||'';el.className=cls||'';el.style.display=txt?'':'none'}
+function diag(extra){
+ var v=$('fx36Me'),t=st.stream&&st.stream.getVideoTracks()[0],a=st.stream&&st.stream.getAudioTracks()[0];
+ var d=[];
+ if(t)d.push('cam:'+t.readyState+(t.muted?'/muted':'')+(t.enabled?'':'/off'));
+ if(a)d.push('mic:'+a.readyState+(a.muted?'/muted':''));
+ if(v&&v.videoWidth)d.push(v.videoWidth+'x'+v.videoHeight);
+ d.push(st.facing==='user'?'front':'back');
+ if(extra)d.push(extra);
+ $('fx36Diag').textContent=d.join(' · ');
+}
+function stopStream(s){try{if(s)s.getTracks().forEach(function(t){t.stop()})}catch(e){}}
+function gumOnce(c,gen){
+ /* One camera request, never silent-hang: 9s timeout. If it settles
+    late (after timeout/close/retry) its tracks are stopped at once -
+    a held stream nobody stops is what poisoned iOS in v37-v39. */
+ return new Promise(function(res,rej){
+  var done=false;
+  var to=setTimeout(function(){if(done)return;done=true;var e=new Error('camera timeout');e.name='TimeoutError';rej(e)},9000);
+  var pr;
+  try{pr=navigator.mediaDevices.getUserMedia(c)}catch(e){done=true;clearTimeout(to);rej(e);return}
+  pr.then(function(s){
+   if(done||gen!==st.gen){stopStream(s);return}
+   done=true;clearTimeout(to);res(s);
+  },function(e){if(done)return;done=true;clearTimeout(to);rej(e)});
+ });
+}
+async function acquire(gen){
+ /* Bigo lobby order, web form: camera+mic together inside the tap,
+    simplest constraints first (the exact v36 first try that showed
+    his face). Sequential fallbacks ONLY on a real rejection - never
+    a second request while one is pending, never after a denial. */
+ var f=st.facing;
+ var tries=[{video:{facingMode:f},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
+            {video:{facingMode:f},audio:true},
+            {video:{facingMode:f},audio:false},
+            {video:true,audio:false}];
  var lastErr=null;
  for(var i=0;i<tries.length;i++){
-  try{var s=await navigator.mediaDevices.getUserMedia(tries[i]);
+  if(gen!==st.gen)throw new Error('closed');
+  try{var s=await gumOnce(tries[i],gen);
       if(s.getVideoTracks().length)return s;
-      s.getTracks().forEach(function(t){t.stop()});
-  }catch(e){lastErr=e}
+      stopStream(s);
+  }catch(e){
+   lastErr=e;
+   if(e&&(e.name==='TimeoutError'||e.name==='NotAllowedError'||e.name==='SecurityError'))throw e;
+  }
  }
  throw lastErr||new Error('camera');
+}
+function waitFrames(gen){
+ /* GO LIVE only after REAL frames, like Bigo's preview: a live track
+    with no picture (iOS black stream) must say so, not pretend. */
+ return new Promise(function(res){
+  var v=$('fx36Me'),t0=Date.now();
+  (function chk(){
+   if(gen!==st.gen)return res(false);
+   if(v.videoWidth>0&&v.readyState>=2&&(v.currentTime>0||v.readyState>=3))return res(true);
+   if(Date.now()-t0>3500)return res(v.videoWidth>0);
+   setTimeout(chk,120);
+  })();
+ });
+}
+function paintLobby(){
+ $('fx36Flip').innerHTML=IC.flip+'<span>'+T36('បង្វិល','Flip')+'</span>';
+ $('fx36LMic').innerHTML=IC.mic+'<span>'+(st.micOn?T36('មីក្រូ','Mic'):T36('បិទមីក្រូ','Muted'))+'</span>';
+ $('fx36LMic').classList.toggle('off',!st.micOn);
+ $('fx36LCam').innerHTML=IC.cam+'<span>'+(st.camOn?T36('កាមេរ៉ា','Camera'):T36('បិទកាមេរ៉ា','Cam off'))+'</span>';
+ $('fx36LCam').classList.toggle('off',!st.camOn);
+}
+async function connectCamera(){
+ /* The camera engine: connect camera BEFORE live (Bigo lobby). */
+ var gen=++st.gen;
+ st.busy=true;st.needCam=false;
+ camPill(T36('📷 កំពុងភ្ជាប់កាមេរ៉ា…','📷 Connecting camera…'),'');
+ hint(T36('កំពុងបើកកាមេរ៉ា…','Opening camera…'));status('');
+ $('fx36Go').disabled=true;
+ $('fx36Go').textContent=st.joinId?T36('🔴 ចូលឡាយ','🔴 Join live'):T36('🔴 ឡាយឥឡូវ','🔴 Go live now');
+ try{
+  var stream=await acquire(gen);
+  if(gen!==st.gen){stopStream(stream);return}
+  stopStream(st.stream);st.stream=stream;
+  var v=$('fx36Me');
+  v.style.transform=st.facing==='user'?'scaleX(-1)':'none';
+  v.style.visibility=st.camOn?'':'hidden';
+  v.srcObject=stream;v.muted=true;
+  try{await Promise.race([v.play(),new Promise(function(r){setTimeout(r,2000)})])}catch(e){}
+  if(gen!==st.gen)return;
+  var vt=stream.getVideoTracks()[0];
+  if(vt){vt.onended=function(){if(st.open&&!st.live&&gen===st.gen){camPill(T36('📷 កាមេរ៉ាឈប់','📷 Camera stopped'),'err');diag('ended');st.needCam=true;$('fx36Go').disabled=false;$('fx36Go').textContent=T36('បើកកាមេរ៉ាម្ដងទៀត','Open camera again')}}}
+  var frames=await waitFrames(gen);
+  if(gen!==st.gen)return;
+  st.busy=false;diag();
+  if(!frames){
+   camPill(T36('📷 គ្មានរូប','📷 No picture'),'err');
+   status(T36('កាមេរ៉ាភ្ជាប់ហើយ តែគ្មានរូបចេញទេ','Camera connected but no picture')+'\n'+
+          T36('សូមចុចប៊ូតុងខាងក្រោមដើម្បីភ្ជាប់ម្ដងទៀត','Tap the button below to connect again'));
+   hint('');st.needCam=true;$('fx36Go').disabled=false;
+   $('fx36Go').textContent=T36('បើកកាមេរ៉ាម្ដងទៀត','Open camera again');
+   return;
+  }
+  camPill(T36('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓','📷 Camera connected ✓'),'ok');
+  status('');hint(T36('មុខអ្នកចេញហើយ — ចុចប៊ូតុងខាងក្រោមដើម្បីចាប់ផ្ដើម','Your face is showing — tap the button below to start'));
+  $('fx36Go').disabled=false;
+  loadLK().catch(function(){}); /* warm the SFU SDK after preview, so GO LIVE connects fast like Bigo */
+ }catch(e){
+  if(gen!==st.gen)return;
+  st.busy=false;
+  var name=(e&&e.name)||'';
+  camPill(T36('📷 ភ្ជាប់មិនបាន','📷 Not connected'),'err');diag(name);
+  status((name==='TimeoutError'
+    ?T36('កាមេរ៉ាមិនឆ្លើយទេ (Timeout)','Camera did not answer (Timeout)')+'\n'+T36('សូមបិទ MovChat ឲ្យអស់ រួចបើកពីរូបតំណាងឡើងវិញ','Fully close MovChat, then reopen it from the icon')
+    :T36('បើកកាមេរ៉ាមិនបានទេ','Could not open the camera')+(name?' ('+name+')':'')+'\n'+
+     T36('សូមអនុញ្ញាតកាមេរ៉ា រួចចុចប៊ូតុងខាងក្រោមម្ដងទៀត','Please allow the camera, then tap the button below again')));
+  hint('');st.needCam=true;$('fx36Go').disabled=false;
+  $('fx36Go').textContent=T36('បើកកាមេរ៉ាម្ដងទៀត','Open camera again');
+ }
 }
 async function open36(joinId){
  if(st.open)return;
  if(!auth||!auth.id){toast(T36('សូម Sign In មុនសិន','Please sign in first'));return}
  st.open=true;st.live=false;st.joinId=joinId||'';st.host=!joinId;
+ st.micOn=true;st.camOn=true;
  window._fx36Live=true;
  $('fx36').classList.add('on');$('fx36').setAttribute('aria-hidden','false');
  $('fx36Lobby').style.display='';$('fx36Bar').classList.remove('on');$('fx36Sheet').classList.remove('on');
- $('fx36Guests').innerHTML='';count(0);
- $('fx36Go').disabled=true;
- $('fx36Go').textContent=joinId?T36('🔴 ចូលឡាយ','🔴 Join live'):T36('🔴 ឡាយឥឡូវ','🔴 Go live now');
- hint(T36('កំពុងបើកកាមេរ៉ា…','Opening camera…'));status('');
- try{
-  st.stream=await acquire();
-  var v=$('fx36Me');v.srcObject=st.stream;v.muted=true;
-  try{await v.play()}catch(e){}
-  status('');hint(T36('មុខអ្នកចេញហើយ — ចុចប៊ូតុងខាងក្រោមដើម្បីចាប់ផ្ដើម','Your face is showing — tap the button below to start'));
-  $('fx36Go').disabled=false;
- }catch(e){
-  var name=(e&&e.name)||'';
-  status(T36('បើកកាមេរ៉ាមិនបានទេ','Could not open the camera')+(name?' ('+name+')':'')+'\n'+
-         T36('សូមអនុញ្ញាតកាមេរ៉ា រួចចុចប៊ូតុងខាងក្រោមម្ដងទៀត','Please allow the camera, then tap the button below again'));
-  hint('');$('fx36Go').disabled=false;$('fx36Go').textContent=T36('បើកកាមេរ៉ាម្ដងទៀត','Open camera again');
-  st.needCam=true;
- }
+ $('fx36Guests').innerHTML='';count(0);paintLobby();
+ connectCamera(); /* synchronously inside the tap - no await before getUserMedia */
 }
 function loadLK(){
  return new Promise(function(res,rej){
@@ -4866,7 +4979,7 @@ function loadLK(){
  });
 }
 async function go36(){
- if(st.needCam){st.needCam=false;st.open=false;open36(st.joinId);return}
+ if(st.needCam){connectCamera();return}
  if(!st.stream)return;
  $('fx36Go').disabled=true;hint(T36('កំពុងភ្ជាប់បន្ទប់ឡាយ…','Connecting to the live room…'));
  try{
@@ -4887,7 +5000,7 @@ async function go36(){
   var vt=st.stream.getVideoTracks()[0],at=st.stream.getAudioTracks()[0];
   if(vt)await room.localParticipant.publishTrack(new LK.LocalVideoTrack(vt),{simulcast:false,source:LK.Track.Source.Camera});
   if(at)await room.localParticipant.publishTrack(new LK.LocalAudioTrack(at),{source:LK.Track.Source.Microphone});
-  st.live=true;st.micOn=true;st.camOn=true;
+  st.live=true;camPill(T36('🔴 កំពុងឡាយ','🔴 LIVE'),'err');diag();
   $('fx36Lobby').style.display='none';$('fx36Bar').classList.add('on');paintBar();refreshGuests();
   toast(T36('🔴 កំពុងឡាយហើយ','🔴 You are live'));
   clearInterval(st.hb);
@@ -4910,12 +5023,13 @@ function refreshGuests(){
  var seen={};document.querySelectorAll('.fx36tile').forEach(function(t){seen[t.dataset.pid]=1});
 }
 function close36(endRoom){
+ st.gen++; /* invalidate any pending camera request: late stream stops itself */
  clearInterval(st.hb);
  if(endRoom&&st.host&&st.roomId)api('/api/movchat/live-video/end',{id:auth.id,token:auth.token,roomId:st.roomId}).catch(function(){});
  try{if(st.room)st.room.disconnect()}catch(e){}
  try{if(st.stream)st.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
  try{if(st.audio){st.audio.pause();st.audio.removeAttribute('src')}}catch(e){}
- st.room=null;st.stream=null;st.live=false;st.open=false;st.roomId='';st.queue=[];st.qi=-1;st.musicPub=false;
+ st.room=null;st.stream=null;st.live=false;st.open=false;st.roomId='';st.queue=[];st.qi=-1;st.musicPub=false;st.needCam=false;st.busy=false;camPill('','');$('fx36Diag').textContent='';
  window._fx36Live=false;
  $('fx36Me').srcObject=null;$('fx36').classList.remove('on');$('fx36').setAttribute('aria-hidden','true');
 }
@@ -4964,6 +5078,17 @@ async function playQueue(){
 document.addEventListener('DOMContentLoaded',function(){
  var nav=$('navLive36');if(nav)nav.onclick=function(){open36('')};
  $('fx36Go').onclick=go36;
+ $('fx36LMic').onclick=function(){st.micOn=!st.micOn;var t=st.stream&&st.stream.getAudioTracks()[0];if(t)t.enabled=st.micOn;paintLobby();diag()};
+ $('fx36LCam').onclick=function(){st.camOn=!st.camOn;var t=st.stream&&st.stream.getVideoTracks()[0];if(t)t.enabled=st.camOn;$('fx36Me').style.visibility=st.camOn?'':'hidden';paintLobby();diag()};
+ $('fx36Flip').onclick=async function(){
+  if(st.live||st.busy)return;
+  var prev=st.facing;st.facing=prev==='user'?'environment':'user';
+  st.gen++;stopStream(st.stream);st.stream=null;$('fx36Me').srcObject=null;
+  await new Promise(function(r){setTimeout(r,350)}); /* let iOS release the old camera first */
+  await connectCamera();
+  if(st.needCam&&st.facing!==prev){st.facing=prev;await new Promise(function(r){setTimeout(r,350)});connectCamera()}
+ };
+ window.addEventListener('pagehide',function(){if(st.open){st.gen++;stopStream(st.stream)}});
  $('fx36Close').onclick=function(){close36(st.live)};
  $('fx36End').onclick=function(){close36(true)};
  $('fx36Mic').onclick=function(){st.micOn=!st.micOn;var t=st.stream&&st.stream.getAudioTracks()[0];if(t)t.enabled=st.micOn;paintBar()};
