@@ -140,9 +140,11 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 .gbtnwrap{display:flex;justify-content:center;margin-top:5px;min-height:40px}.gbtnwrap iframe{max-width:100%}
 .orline{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:14px 0 4px}
 .orline:before,.orline:after{content:"";flex:1;height:1px;background:var(--line)}
-.phonerow{display:flex;gap:8px}
-.phonerow select{width:46%;margin:2px 0 6px}
-.phonerow input{flex:1}
+.phonerow{display:flex;gap:8px;align-items:stretch;width:100%}
+.countrybox{flex:0 0 116px;display:flex;align-items:center;gap:6px;height:44px;margin:4px 0 2px;padding:0 7px;border:1.5px solid var(--line);border-radius:12px;background:#fff;box-sizing:border-box}
+.countrybox svg{width:26px;height:18px;flex:0 0 auto;border-radius:3px;border:1px solid var(--line)}
+.countrybox select{width:62px!important;min-width:0;height:40px!important;margin:0!important;padding:0!important;border:0!important;background:transparent;font-weight:800;font-size:14px}
+.phonerow input{flex:1 1 auto;min-width:0;width:auto}
 .flagwrap{display:flex;align-items:center;gap:6px;margin:1px 0 6px;font-weight:700;font-size:12px}
 .flagwrap svg{width:28px;height:19px;border-radius:4px;border:1px solid var(--line)}
 .otpboxes{display:flex;gap:4px;justify-content:center;margin:6px 0}
@@ -268,7 +270,7 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1])+'<span>'+i[2]+'</span></button>').join('')+'</nav>'}
 function go(v){view=v;render();window.scrollTo(0,0)}
-function render(){const m0=me();if(m0&&(!m0.otpVerified||!m0.permsDone)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function render(){const m0=me();if(m0&&(!m0.permsDone||(m0.phone&&!m0.otpVerified&&!m0.phoneSkipped))){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 let body='';
 if(view==='home')body=homeHTML();
@@ -299,10 +301,10 @@ return '<svg viewBox="0 0 60 40">'+cols.map((c,i)=>vertical?
 '<rect x="'+(i*60/cols.length)+'" width="'+(60/cols.length)+'" height="40" fill="'+c+'"/>':
 '<rect y="'+(i*40/cols.length)+'" width="60" height="'+(40/cols.length)+'" fill="'+c+'"/>').join('')+'</svg>'}
 function emptyPerms(){return{notif:'',location:'',camera:'',mic:'',home:''}}
-function newWiz(){return{step:1,name:'',user:'',pass:'',avatarIdx:0,avatarData:null,location:'',dob:'',interests:[],country:'KH',phone:'',otp:'',otpSent:false,otpVerified:false,provider:'',providerId:'',email:'',existingId:'',perms:emptyPerms(),permAuto:false}}
+function newWiz(){return{step:1,name:'',user:'',pass:'',avatarIdx:0,avatarData:null,location:'',dob:'',interests:[],country:'KH',phone:'',otp:'',otpSent:false,otpVerified:false,phoneSkipped:false,provider:'',providerId:'',email:'',existingId:'',perms:emptyPerms(),permAuto:false}}
 function wizFromUser(u){const country=u.country||'KH',c=COUNTRIES.find(x=>x[0]===country)||COUNTRIES[0];
 let phone=String(u.phone||'').trim();if(phone.startsWith(c[2]))phone=phone.slice(c[2].length).trim();phone=phone.replace(/^0+/,'');
-return{step:2,name:u.name||'',user:u.user||'',pass:'',avatarIdx:u.avatarIdx==null?0:u.avatarIdx,avatarData:u.avatarData||null,location:u.location||'',dob:u.dob||'',interests:(u.interests||[]).slice(),country,phone,otp:'',otpSent:false,otpVerified:false,provider:u.provider||'',providerId:u.providerId||'',email:u.email||'',existingId:u.id,perms:emptyPerms(),permAuto:false}}
+return{step:2,name:u.name||'',user:u.user||'',pass:'',avatarIdx:u.avatarIdx==null?0:u.avatarIdx,avatarData:u.avatarData||null,location:u.location||'',dob:u.dob||'',interests:(u.interests||[]).slice(),country,phone,otp:'',otpSent:false,otpVerified:!!u.otpVerified,phoneSkipped:!!u.phoneSkipped,provider:u.provider||'',providerId:u.providerId||'',email:u.email||'',existingId:u.id,perms:emptyPerms(),permAuto:false}}
 function permDone(v){return v==='granted'||v==='seen'||v==='unsupported'}
 function allPermsDone(){return !!(wiz&&wiz.perms&&['notif','location','camera','mic','home'].every(k=>permDone(wiz.perms[k])))}
 function permLabel(v){return permDone(v)?'អនុញ្ញាតហើយ':v==='denied'?'សាកម្ដងទៀត':'អនុញ្ញាត'}
@@ -383,19 +385,19 @@ else if(wiz.step===2){inner=wizHead(2,'រូបប្រូហ្វាល','')
 '<label class="filepick" style="margin:6px 0 14px"><span>អាប់ឡូតរូបខ្លួនឯង</span><input type="file" accept="image/*" onchange="pickAvatarPhoto(this)"></label>'+
 '<button class="btn" onclick="wiz.step=3;renderAuth()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=1;renderAuth()">ត្រឡប់</button>'}
 else if(wiz.step===3){inner=wizHead(3,'ទីតាំង និងចំណូលចិត្ត','')+
-'<label>ទីតាំង</label><input id="w-loc" value="'+esc(wiz.location)+'" placeholder="ឧទាហរណ៍ ភ្នំពេញ កម្ពុជា">'+
-'<button class="btn ghost" style="margin:0 0 14px" onclick="useGPS()">ប្រើទីតាំង GPS របស់ខ្ញុំ</button>'+
+'<label>ទីតាំង GPS (អាចរំលងបាន)</label><input id="w-loc" value="'+esc(wiz.location)+'" placeholder="ឧទាហរណ៍ ភ្នំពេញ កម្ពុជា ឬទុកទទេ">'+
+'<button class="btn ghost" style="margin:0 0 6px" onclick="useGPS()">ប្រើទីតាំង GPS របស់ខ្ញុំ</button>'+
+'<button class="btn ghost" style="margin:0 0 14px" onclick="skipGPS()">រំលងទីតាំង GPS</button>'+
 '<label>ថ្ងៃកំណើត</label><input id="w-dob" type="date" value="'+esc(wiz.dob)+'">'+
 '<label>ចំណូលចិត្ត (ជ្រើស 4–5) · បានជ្រើស '+wiz.interests.length+'</label><div class="chips">'+
 Object.keys(CATS).map(k=>'<button class="chip '+(wiz.interests.includes(k)?'on':'')+'" onclick="toggleInterest(\''+k+'\')">'+CATS[k][0]+'</button>').join('')+'</div>'+
 '<div class="err" id="w-err"></div><button class="btn" onclick="wizStep3()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=2;renderAuth()">ត្រឡប់</button>'}
 else if(wiz.step===4){const c=COUNTRIES.find(x=>x[0]===wiz.country)||COUNTRIES[0];
-inner=wizHead(4,'លេខទូរស័ព្ទ','')+
-'<div class="flagwrap">'+flagSVG(c[0])+'<span>'+c[1]+' '+c[2]+'</span></div>'+
-'<label>លេខទូរស័ព្ទ</label><div class="phonerow"><select id="w-country" onchange="wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;renderAuth()">'+
-COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+'>'+x[1]+' '+x[2]+'</option>').join('')+'</select>'+
-'<input id="w-phone" type="tel" inputmode="tel" value="'+esc(wiz.phone)+'" placeholder="012 345 678" onchange="wiz.phone=this.value;wiz.otpSent=false;wiz.otpVerified=false"></div>'+
-(!wiz.otpSent?'<div class="err" id="w-err"></div><button class="btn" onclick="sendOTP()">ផ្ញើកូដ 6 ខ្ទង់</button>'
+inner=wizHead(4,'លេខទូរស័ព្ទ (អាចរំលងបាន)','')+
+'<label>លេខទូរស័ព្ទ</label><div class="phonerow"><div class="countrybox">'+flagSVG(c[0])+'<select id="w-country" aria-label="ប្រទេស" onchange="wiz.phone=document.getElementById(\'w-phone\').value;wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=false;renderAuth()">'+
+COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+'>'+x[2]+'</option>').join('')+'</select></div>'+
+'<input id="w-phone" type="tel" inputmode="tel" autocomplete="tel-national" value="'+esc(wiz.phone)+'" placeholder="012 345 678" oninput="wiz.phone=this.value;wiz.phoneSkipped=false" onchange="wiz.phone=this.value;wiz.otpSent=false;wiz.otpVerified=false"></div>'+
+(!wiz.otpSent?'<div class="err" id="w-err"></div><button class="btn" onclick="sendOTP()">ផ្ញើកូដ 6 ខ្ទង់</button><button class="btn ghost" onclick="skipPhone()">រំលងលេខទូរស័ព្ទ</button>'
 :'<div class="bellnote">កូដ 6 ខ្ទង់បានផ្ញើទៅ <b>'+c[2]+' '+esc(wiz.phone)+'</b></div>'+
 '<label>ដាក់កូដ 6 ខ្ទង់</label><div class="otpboxes">'+[0,1,2,3,4,5].map(i=>'<input id="otp-'+i+'" inputmode="numeric" maxlength="1" oninput="otpInput(this,'+i+')">').join('')+'</div>'+
 '<div class="err" id="w-err"></div><button class="btn" onclick="verifyOTP()">ផ្ទៀងផ្ទាត់កូដ</button>'+
@@ -443,16 +445,19 @@ function toggleInterest(k){const i=wiz.interests.indexOf(k);
 if(i>=0)wiz.interests.splice(i,1);
 else{if(wiz.interests.length>=5)return toast('ជ្រើសបានច្រើនបំផុត 5');wiz.interests.push(k)}
 wiz.location=document.getElementById('w-loc').value;wiz.dob=document.getElementById('w-dob').value;renderAuth()}
+function skipGPS(){wiz.location='';const el=document.getElementById('w-loc');if(el)el.value='';toast('រំលងទីតាំង GPS ហើយ')}
 function wizStep3(){wiz.location=document.getElementById('w-loc').value.trim();
 wiz.dob=document.getElementById('w-dob').value;
-if(!wiz.location)return wizErr('សូមដាក់ទីតាំង ឬចុចប្រើទីតាំង GPS');
 if(!wiz.dob)return wizErr('សូមដាក់ថ្ងៃខែឆ្នាំកំណើត');
 if(new Date(wiz.dob)>new Date())return wizErr('ថ្ងៃកំណើតមិនត្រឹមត្រូវ');
 if(wiz.interests.length<4)return wizErr('សូមជ្រើសចំណូលចិត្តយ៉ាងតិច 4 (បានជ្រើស '+wiz.interests.length+')');
 wiz.step=4;renderAuth()}
+function skipPhone(){wiz.phone='';wiz.otp='';wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=true;wiz.step=5;renderAuth();toast('រំលងលេខទូរស័ព្ទហើយ')}
 function sendOTP(again){const ph=document.getElementById('w-phone');
 if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
+if(!wiz.phone.trim())return wizErr('សូមដាក់លេខទូរស័ព្ទ ឬចុចរំលងលេខទូរស័ព្ទ');
 if(wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
+wiz.phoneSkipped=false;
 wiz.otp=String(Math.floor(100000+Math.random()*900000));wiz.otpSent=true;wiz.otpVerified=false;pandyApi('/otp/send',{method:'POST',body:JSON.stringify({phone:(COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]+wiz.phone})}).catch(()=>{});
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
 notify('កូដ OTP PANDY របស់អ្នកគឺ '+wiz.otp+' (កូដសាកល្បងក្នុង App)');
@@ -464,7 +469,7 @@ function otpInput(el,i){el.value=el.value.replace(/\D/g,'').slice(0,1);
 if(el.value&&i<5)document.getElementById('otp-'+(i+1)).focus()}
 function verifyOTP(){const code=[0,1,2,3,4,5].map(i=>document.getElementById('otp-'+i).value).join('');
 if(code!==wiz.otp)return wizErr('កូដមិនត្រឹមត្រូវ សូមមើលកូដក្នុងកណ្ដឹង រួចដាក់ម្ដងទៀត');
-wiz.otpVerified=true;wiz.step=5;renderAuth()}
+wiz.otpVerified=true;wiz.phoneSkipped=false;wiz.step=5;renderAuth()}
 async function askNotif(auto){if(!wiz||permDone(wiz.perms.notif))return;
 if(!('Notification' in window)){wiz.perms.notif='unsupported';renderAuth();
 if(!auto)toast('បើកពី Home Screen ដើម្បីទទួលការជូនដំណឹង');return}
@@ -499,18 +504,18 @@ await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await ask
 if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){
-if(!wiz||!wiz.otpVerified){if(wiz){wiz.step=4;renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ OTP 6 ខ្ទង់សិន មិនអាចរំលងបានទេ');return}
+if(!wiz||(wiz.phone&&!wiz.otpVerified&&!wiz.phoneSkipped)){if(wiz){wiz.step=4;renderAuth()}toast('បើដាក់លេខទូរស័ព្ទ ត្រូវផ្ទៀងផ្ទាត់កូដ OTP 6 ខ្ទង់សិន ឬចុចរំលងលេខទូរស័ព្ទ');return}
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('ត្រូវអនុញ្ញាតទាំងអស់ មិនអាចរំលងបានទេ');return}
-if(!wiz.location||!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញទីតាំង ថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
+if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
-const phoneFull=((c||[])[2]||'')+wiz.phone;
+const phoneFull=wiz.phone?(((c||[])[2]||'')+wiz.phone):'';
 if(!wiz.existingId){try{const r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:phoneFull,password:wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId),avatar:wiz.avatarData||'',location:wiz.location,dob:wiz.dob,interests:wiz.interests})});localStorage.setItem('pandy_token',r.token)}catch(e){}}
 let u=wiz.existingId?users.find(x=>x.id===wiz.existingId):null;const isNew=!u;
 const fields={name:wiz.name,user:wiz.user,color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',
 avatarIdx:wiz.avatarData?null:wiz.avatarIdx,avatarData:wiz.avatarData,
 location:wiz.location,dob:wiz.dob,interests:wiz.interests.slice(),
-phone:(c?c[2]:'')+' '+wiz.phone,country:wiz.country,email:wiz.email||'',
-provider:wiz.provider||'',providerId:wiz.providerId||'',otpVerified:true,permsDone:true,perms:Object.assign({},wiz.perms)};
+phone:wiz.phone?((c?c[2]:'')+' '+wiz.phone):'',country:wiz.country,email:wiz.email||'',
+provider:wiz.provider||'',providerId:wiz.providerId||'',otpVerified:!!wiz.otpVerified,phoneSkipped:!!wiz.phoneSkipped,permsDone:true,perms:Object.assign({},wiz.perms)};
 if(u){Object.assign(u,fields);if(wiz.pass)u.pass=hash(wiz.pass)}
 else{u=Object.assign({id:'u'+Date.now(),pass:hash(wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId)),created:Date.now()},fields);users.push(u)}
 save('users',users);session=u.id;save('session',session);
@@ -519,8 +524,8 @@ notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! �
 wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}
 async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
-if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast((!nu.otpVerified||!nu.permsDone)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
-session=u.id;save('session',session);view='home';render();toast((!u.otpVerified||!u.permsDone)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
+if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast((!nu.permsDone||(nu.phone&&!nu.otpVerified&&!nu.phoneSkipped))?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
+session=u.id;save('session',session);view='home';render();toast((!u.permsDone||(u.phone&&!u.otpVerified&&!u.phoneSkipped))?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
 
 function logout(){session=null;save('session',null);wiz=null;authMode='signin';render()}
 function sortedFeed(){let posts=allPosts().slice();
