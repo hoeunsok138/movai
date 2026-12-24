@@ -234,6 +234,7 @@ input[type=range]{width:100%;accent-color:#ff4fa3}
       </div>
       <button class="menuRow glass" id="menuLive"><svg viewBox="0 0 24 24" fill="none" stroke="#ff4fa3" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>ទៅកន្លែង Live</button>
       <button class="menuRow glass" id="menuVer"><svg viewBox="0 0 24 24" fill="none" stroke="#7ee7ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>MovChat ថ្មី · Update v52</span></button>
+      <button class="menuRow glass" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#2ee66b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7.5 10.5 12 15l4.5-4.5M4 19h16"/></svg><span id="installTx">ដំឡើងជា App លើទូរស័ព្ទ</span></button>
       <button class="menuRow glass" id="logoutBtn" style="color:#ff8fab"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8fab" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>ចាកចេញពីគណនី</button>
     </section>
 
@@ -882,6 +883,28 @@ $('mp3Vol').oninput=()=>{
   if(mix.musicGain)mix.musicGain.gain.value=($('mp3Vol').value/100)*0.9;
 };
 
+/* ---------- installable app (PWA) ---------- */
+let installPrompt=null;
+const isStandalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+if(isStandalone)$('installTx').textContent='ដំឡើងជា App ហើយ ✓';
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+window.addEventListener('appinstalled',()=>{installPrompt=null;$('installTx').textContent='ដំឡើងជា App ហើយ ✓';toast('ដំឡើង MovChat ជា App ហើយ ✓')});
+$('installBtn').onclick=async()=>{
+  if(isStandalone){toast('អ្នកកំពុងប្រើ MovChat ជា App ហើយ ✓');return}
+  if(installPrompt){
+    installPrompt.prompt();
+    const r=await installPrompt.userChoice.catch(()=>null);
+    if(r&&r.outcome==='accepted')toast('កំពុងដំឡើង MovChat ជា App…');
+    installPrompt=null;return;
+  }
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  showErr('ដំឡើង MovChat ជា App',ios
+    ?'នៅ iPhone៖ ចុចប៊ូតុង Share (ប្រអប់មានព្រួញឡើងលើ) នៅខាងក្រោម Safari រួចជ្រើស «Add to Home Screen» ហើយចុច «Add»។ រូបតំណាង Logo ទន្សាយនឹងនៅលើ Home Screen បើកពេញអេក្រង់ដូច App គ្មានរបារ Website ទេ។'
+    :'នៅ Android៖ ចុចម៉ឺនុយ ⋮ របស់កម្មវិធីរុករក រួចជ្រើស «Install app» ឬ «Add to Home screen»។ រូបតំណាង Logo ទន្សាយនឹងនៅលើ Home Screen បើកពេញអេក្រង់ដូច App។');
+};
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('movchat2-sw.js',{scope:'/movchat2.html'}).catch(e=>diag('sw: '+e.message))});
+}
 /* ---------- boot: Live first ---------- */
 if(auth&&auth.id&&auth.token){enterApp()}else{show('authScr')}
 mp3Load();

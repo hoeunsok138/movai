@@ -76,6 +76,7 @@ const mc2=fs.readFileSync(path.join(root,'movchat2.html'),'utf8');
 [...mc2.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].forEach((m,i)=>{try{new Function(m[1]);ok('movchat2 inline script '+i+' syntax',true)}catch(e){ok('movchat2 inline script '+i+' syntax: '+e.message,false)}});
 ok('movchat2 live first nav order', mc2.indexOf('data-tab="live"')>-1 && mc2.indexOf('data-tab="live"')<mc2.indexOf('data-tab="chats"') && mc2.includes("goTab('live')") && mc2.includes('Update v52'));
 ok('movchat2 fresh live sfu mp3 indexeddb error popup', mc2.includes('/api/movchat/live-video/') && mc2.includes('livekit-client@2') && mc2.includes("indexedDB.open('movchat2-mp3'") && mc2.includes('errWrap') && mc2.includes('/api/movchat/verify/login') && mc2.includes('/api/movchat/message') && !mc2.includes('movchat-camera'));
+ok('movchat2 installable pwa sw install prompt standalone', mc2.includes('movchat2-sw.js') && mc2.includes('beforeinstallprompt') && mc2.includes('display-mode: standalone') && mc2.includes('Add to Home Screen') && fs.existsSync(path.join(root,'movchat2-sw.js')));
 ok('movchat2 manifest own identity', (()=>{const m=JSON.parse(fs.readFileSync(path.join(root,'manifest-movchat2.json'),'utf8'));return m.start_url==='/movchat2.html'&&m.scope==='/movchat2.html'&&m.icons.length===2})());
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
