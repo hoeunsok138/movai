@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MovChat ថ្មី · Live · v52</title>
+<title>MovChat ថ្មី · Live · v54</title>
 <meta name="theme-color" content="#2a0a5e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -150,7 +150,7 @@ input[type=range]{width:100%;accent-color:#ff4fa3}
     <img class="logo" src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png" alt="MovChat">
     <div class="nm">MovChat<small>ឆាតថ្មី · Live មុនគេ</small></div>
     <button id="bellBtn" class="glass" aria-label="កណ្ដឹង"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span id="bellDot"></span></button>
-    <button id="verBadge">v52</button>
+    <button id="verBadge">v54</button>
   </header>
 
   <main>
@@ -233,7 +233,7 @@ input[type=range]{width:100%;accent-color:#ff4fa3}
         <div id="myCode" style="color:#b7a8e8;font-weight:800;font-size:13px;margin-top:3px">—</div>
       </div>
       <button class="menuRow glass" id="menuLive"><svg viewBox="0 0 24 24" fill="none" stroke="#ff4fa3" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>ទៅកន្លែង Live</button>
-      <button class="menuRow glass" id="menuVer"><svg viewBox="0 0 24 24" fill="none" stroke="#7ee7ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>MovChat ថ្មី · Update v52</span></button>
+      <button class="menuRow glass" id="menuVer"><svg viewBox="0 0 24 24" fill="none" stroke="#7ee7ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>MovChat ថ្មី · Update v54</span></button>
       <button class="menuRow glass" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#2ee66b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7.5 10.5 12 15l4.5-4.5M4 19h16"/></svg><span id="installTx">ដំឡើងជា App លើទូរស័ព្ទ</span></button>
       <button class="menuRow glass" id="logoutBtn" style="color:#ff8fab"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8fab" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>ចាកចេញពីគណនី</button>
     </section>
@@ -317,14 +317,33 @@ $('errRetry').onclick=()=>{$('errWrap').classList.remove('on');if(errRetryFn)err
 function diag(t){const d=$('diag');d.textContent=(t+'\n'+d.textContent).split('\n').slice(0,8).join('\n')}
 $('verBadge').onclick=()=>{const d=$('diag');d.style.display=d.style.display==='block'?'none':'block'};
 
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(path,body){
   if(!navigator.onLine)throw new Error('offline');
-  let r;try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
-  catch(e){throw new Error('network:'+(e&&e.message||e))}
-  let j=null;try{j=await r.json()}catch(e){}
-  if(!j)throw new Error('server HTTP '+r.status);
-  return j;
+  let last=null;
+  for(let i=0;i<10;i++){
+    try{
+      const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+      let j=null;try{j=await r.json()}catch(e){}
+      if(j)return j;
+      last=new Error('server HTTP '+r.status);
+      if(![429,502,503,504].includes(r.status))throw last;
+    }catch(e){last=e;if(String(e&&e.message||'').startsWith('server HTTP')&&!/[429]|50[234]/.test(e.message))throw e}
+    if(i===0)toast('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…');
+    await sleep(Math.min(2000+i*1500,8000));
+  }
+  throw new Error('network:'+(last&&last.message||last));
 }
+async function apiGet(path){
+  let last=null;
+  for(let i=0;i<10;i++){
+    try{const r=await fetch(API+path);const j=await r.json().catch(()=>null);if(j)return j;last=new Error('server HTTP '+r.status)}
+    catch(e){last=e}
+    await sleep(Math.min(2000+i*1500,8000));
+  }
+  throw last||new Error('network');
+}
+document.querySelectorAll('img[src*="logo.png"]').forEach(img=>{let n=0;img.onerror=()=>{if(n++<8)setTimeout(()=>{img.src=img.src.split('&r=')[0]+'&r='+Date.now()},3000)}});
 function netErr(e,retry){
   const m=String(e&&e.message||e);
   if(m==='offline')showErr('គ្មានអ៊ីនធឺណិត','ទូរស័ព្ទមិនភ្ជាប់អ៊ីនធឺណិតទេ សូមបើក Wi-Fi ឬទិន្នន័យចល័ត រួចសាកម្ដងទៀត។',m,retry);
@@ -428,8 +447,7 @@ function enterApp(){goTab('live');refreshState()}
 async function refreshState(){
   if(!auth)return;
   try{
-    const r=await fetch(API+'/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
-    const j=await r.json();
+    const j=await apiGet('/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
     if(!j.ok){if(j.authInvalid){showErr('គណនីផុតកំណត់','សូមចូលគណនីម្ដងទៀត។',j.error||'',()=>$('logoutBtn').click())}return}
     S=j;auth.me=j.me;localStorage.setItem('movchat2-auth',JSON.stringify(auth));
     renderChats();renderPeople();renderMenu();
