@@ -5,7 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
-const APP_VER = 'v44-2026-12-24-camera-black-fix';
+const APP_VER = 'v45-2026-12-24-webrtc-check';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -23,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v44-2026-12-24-camera-black-fix')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v44-2026-12-24-camera-black-fix'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v45-2026-12-24-webrtc-check')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v45-2026-12-24-webrtc-check'}); } catch (err) {}
     }
   }
 })()); });

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MovChat Camera · v44</title>
+<title>MovChat Camera · v45</title>
 <meta name="theme-color" content="#030220">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Camera">
-<link rel="manifest" href="/manifest-movchat-camera.json?v=v44-camera">
+<link rel="manifest" href="/manifest-movchat-camera.json?v=v45-camera">
 <link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <meta property="og:title" content="MovChat Camera">
@@ -40,13 +40,15 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 #shot:active{background:#fff}
 #recBtn .ic{border-color:#f87171}
 #recBtn.rec .ic{background:#dc2626}
+#check{position:fixed;top:calc(env(safe-area-inset-top,0px) + 84px);left:14px;right:14px;z-index:5;font:11px/1.55 ui-monospace,Menlo,monospace;color:#a7f3d0;text-shadow:0 1px 6px #000;white-space:pre-wrap;word-break:break-all}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 130px);background:rgba(0,0,0,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:700;z-index:7;display:none;max-width:92vw;text-align:center}
 </style>
 </head>
 <body>
 <video id="cam" class="front" autoplay playsinline webkit-playsinline muted disablepictureinpicture></video>
-<div class="top"><div class="title">Camera<small>v44</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
+<div class="top"><div class="title">Camera<small>v45</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
 <div id="diag"></div>
+<div id="check"></div>
 
 <div id="start">
   <img src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512" alt="">
@@ -65,7 +67,15 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 <div id="toast"></div>
 
 <script>
-/* MovChat Camera v44 (Oun 2026-12-24): black-preview fix. v43 showed
+/* MovChat Camera v45 WebRTC check (Oun 2026-12-24): after the
+   camera opens, a short loopback RTCPeerConnection pair checks the
+   exact path an SFU uses: getUserMedia track settings, SDP offer/
+   answer + negotiated video codec (H264 preferred, matching the
+   SFU publish codec), ICE candidates + connection state, and
+   getStats resolution/fps. Results show on screen so a screenshot
+   tells the truth. The separate camera itself has no SFU/Live;
+   loopback proves client SDP/ICE/codec, SFU join is separate.
+   v44 base: (Oun 2026-12-24): black-preview fix. v43 showed
    "track live 720x1280" + connected pill but a black screen on his
    iPhone: the opaque start screen covered the <video> while play()
    started, and camera+mic were requested together. v44 hides the
@@ -85,7 +95,7 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 (function(){
 'use strict';
 var v=document.getElementById('cam'),pill=document.getElementById('pill'),diag=document.getElementById('diag'),
-start=document.getElementById('start'),bar=document.getElementById('bar'),toastEl=document.getElementById('toast');
+checkEl=document.getElementById('check'),start=document.getElementById('start'),bar=document.getElementById('bar'),toastEl=document.getElementById('toast');
 var stream=null,gen=0,facing='user',micOn=true,camOn=true,rec=null,chunks=[],toastT=null;
 function toast(m){toastEl.textContent=m;toastEl.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){toastEl.style.display='none'},2600)}
 function setPill(t){pill.textContent=t}
@@ -141,6 +151,52 @@ async function addMic(myGen){
     ms.getAudioTracks().forEach(function(t){t.enabled=micOn;stream.addTrack(t)});
   }catch(e){micOn=false;document.getElementById('micBtn').classList.add('off')}
 }
+
+var checkDone=false;
+function codecsFromSdp(sdp){var out=[];var lines=(sdp||'').split(/\r?\n/);var inVideo=false;for(var i=0;i<lines.length;i++){var L=lines[i];if(L.indexOf('m=')===0)inVideo=L.indexOf('m=video')===0;if(inVideo){var m=L.match(/^a=rtpmap:\d+ ([A-Za-z0-9-]+)\//);if(m&&out.indexOf(m[1])<0)out.push(m[1])}}return out}
+async function runWebrtcCheck(myGen){
+  if(checkDone||!stream)return;checkDone=true;
+  var lines=[];
+  function show(){checkEl.textContent=lines.join('\n')}
+  try{
+    var vt=stream.getVideoTracks()[0];
+    var st=vt&&vt.getSettings?vt.getSettings():{};
+    lines.push('getUserMedia: '+(vt?vt.readyState:'none')+' '+(st.width||v.videoWidth)+'x'+(st.height||v.videoHeight)+' '+(st.frameRate?Math.round(st.frameRate)+'fps ':'')+(st.facingMode||facing));show();
+    if(typeof RTCPeerConnection==='undefined'){lines.push('WebRTC: not supported');show();return}
+    var pc1=new RTCPeerConnection(),pc2=new RTCPeerConnection();
+    var ice1=0,ice2=0,types={};
+    pc1.onicecandidate=function(e){if(e.candidate){ice1++;var t=(e.candidate.candidate.match(/ typ (\w+)/)||[])[1];if(t)types[t]=1;pc2.addIceCandidate(e.candidate).catch(function(){})}};
+    pc2.onicecandidate=function(e){if(e.candidate){ice2++;pc1.addIceCandidate(e.candidate).catch(function(){})}};
+    stream.getTracks().forEach(function(t){pc1.addTrack(t,stream)});
+    try{
+      var tr=pc1.getTransceivers().filter(function(x){return x.sender&&x.sender.track&&x.sender.track.kind==='video'})[0];
+      if(tr&&tr.setCodecPreferences&&RTCRtpSender.getCapabilities){
+        var caps=RTCRtpSender.getCapabilities('video').codecs;
+        var pref=caps.filter(function(c){return /H264/i.test(c.mimeType)}).concat(caps.filter(function(c){return !/H264/i.test(c.mimeType)}));
+        if(pref.length)tr.setCodecPreferences(pref);
+      }
+    }catch(e){}
+    var offer=await pc1.createOffer();await pc1.setLocalDescription(offer);
+    lines.push('SDP offer codecs: '+codecsFromSdp(offer.sdp).join(', '));show();
+    await pc2.setRemoteDescription(offer);
+    var answer=await pc2.createAnswer();await pc2.setLocalDescription(answer);
+    await pc1.setRemoteDescription(answer);
+    lines.push('SDP answer codecs: '+codecsFromSdp(answer.sdp).join(', '));show();
+    await new Promise(function(r){setTimeout(r,2500)});
+    if(myGen!==gen){pc1.close();pc2.close();return}
+    lines.push('ICE: '+pc1.iceConnectionState+' / '+pc1.connectionState+' · candidates '+(ice1+ice2)+' ('+Object.keys(types).join(',')+')');show();
+    var stats=await pc1.getStats();var codecName='',fw=0,fh=0,fps=0;
+    var codecById={};stats.forEach(function(r){if(r.type==='codec')codecById[r.id]=r.mimeType});
+    stats.forEach(function(r){if(r.type==='outbound-rtp'&&r.kind==='video'){codecName=codecById[r.codecId]||codecName;fw=r.frameWidth||fw;fh=r.frameHeight||fh;fps=r.framesPerSecond||fps}});
+    lines.push('Sending: '+(codecName||'?')+' '+(fw?fw+'x'+fh:v.videoWidth+'x'+v.videoHeight)+(fps?' '+Math.round(fps)+'fps':''));
+    lines.push('SFU: camera ដាច់ គ្មាន Live/SFU · loopback ពិនិត្យ SDP/ICE/Codec');
+    show();
+    pc1.close();pc2.close();
+  }catch(e){
+    lines.push('WebRTC check error: '+((e&&e.name)||'Error'));show();
+  }
+}
+
 async function openCamera(){
   var myGen=++gen;
   /* v44: hide the opaque start screen BEFORE requesting, so the
@@ -177,9 +233,11 @@ async function openCamera(){
     if(state==='ok'){
       setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
       addMic(myGen);
+      setTimeout(function(){runWebrtcCheck(myGen)},600);
     }else{
       setPill('📷 ភ្ជាប់ហើយ តែរូបនៅខ្មៅ');
       toast('រូបនៅខ្មៅ សូមចុចលើអេក្រង់ដើម្បីសាកម្ដងទៀត ឬបិទបើកវិញ');
+      setTimeout(function(){runWebrtcCheck(myGen)},600);
     }
   }catch(e){
     if(myGen!==gen)return;
@@ -193,7 +251,7 @@ async function openCamera(){
 v.addEventListener('click',function(){if(stream&&isBlack()){setDiag();openCamera()}});
 document.getElementById('openBtn').addEventListener('click',function(){openCamera()});
 document.getElementById('flipBtn').addEventListener('click',async function(){
-  facing=facing==='user'?'environment':'user';gen++;stopStream();
+  facing=facing==='user'?'environment':'user';gen++;checkDone=false;checkEl.textContent='';stopStream();
   await new Promise(function(r){setTimeout(r,350)});
   openCamera();
 });
