@@ -5,7 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
-const APP_VER = 'v34-2026-12-24-live-0555-exact';
+const APP_VER = 'v35-2026-12-24-no-live-video';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -23,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v34-2026-12-24-live-0555-exact')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v34-2026-12-24-live-0555-exact'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v35-2026-12-24-no-live-video')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v35-2026-12-24-no-live-video'}); } catch (err) {}
     }
   }
 })()); });
@@ -83,13 +83,12 @@ self.addEventListener('push', (e) => {
   }
   const title = d.title || 'MovChat';
   const isCall = d.kind === 'call';
-  const isLive = d.kind === 'live';
   const baseUrl = d.url || '/movchat-app.html';
   const sep = baseUrl.includes('?') ? '&' : '?';
   const opts = {
     body: d.body || '',
-    icon: ((isCall||isLive) && d.icon) ? d.icon : 'https://movai-78r6.onrender.com/movchat-logo.svg',
-    image: ((isCall||isLive) && d.icon) ? d.icon : undefined,
+    icon: (isCall && d.icon) ? d.icon : 'https://movai-78r6.onrender.com/movchat-logo.svg',
+    image: (isCall && d.icon) ? d.icon : undefined,
     badge: 'https://movai-78r6.onrender.com/movchat-logo.svg',
     tag: d.tag || 'movchat',
     renotify: true,
@@ -98,8 +97,8 @@ self.addEventListener('push', (e) => {
     /* Call: stay on Home/Lock screen until answered/declined (Android),
        vibrate like a ringing phone. iPhone shows it on Lock Screen and
        tapping it opens MovChat straight into answering the call. */
-    requireInteraction: isCall || isLive,
-    vibrate: isCall ? [500, 200, 500, 200, 500, 200, 800] : isLive ? [300,120,300,120,500] : [160, 80, 160],
+    requireInteraction: isCall,
+    vibrate: isCall ? [500, 200, 500, 200, 500, 200, 800] : [160, 80, 160],
     actions: [],
     data: { url: baseUrl, kind: d.kind || 'message',
       answerUrl: baseUrl + sep + 'call=answer',
@@ -108,9 +107,6 @@ self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     const lang = await swLang();
     if (!opts.body) opts.body = lang === 'en' ? 'New notification 🔔' : 'មានដំណឹងថ្មី 🔔';
-    if (isLive) opts.actions = lang === 'en'
-      ? [{ action: 'join', title: '🔴 Join Live' }]
-      : [{ action: 'join', title: '🔴 ចូលមើលឡាយ' }];
     if (isCall) opts.actions = lang === 'en'
       ? [{ action: 'answer', title: '📞 Answer' }, { action: 'decline', title: 'Decline' }]
       : [{ action: 'answer', title: '📞 ទទួល' }, { action: 'decline', title: 'បដិសេធ' }];
