@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MovChat Camera · v43</title>
+<title>MovChat Camera · v44</title>
 <meta name="theme-color" content="#030220">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Camera">
-<link rel="manifest" href="/manifest-movchat-camera.json?v=v43-camera">
+<link rel="manifest" href="/manifest-movchat-camera.json?v=v44-camera">
 <link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <meta property="og:title" content="MovChat Camera">
@@ -17,7 +17,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:block;z-index:1}
 #cam.front{transform:scaleX(-1)}
 .top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 10px;display:flex;align-items:center;gap:10px;z-index:5}
 .title{font-weight:900;font-size:18px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
@@ -32,11 +32,11 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 #openBtn:active{transform:scale(.98)}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:14px 10px calc(env(safe-area-inset-bottom,0px) + 16px);display:none;align-items:flex-end;justify-content:space-around;z-index:5}
 .bar.on{display:flex}
-.ctl{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font-size:11px;font-weight:700;cursor:pointer;text-shadow:0 1px 6px #000}
+.ctl{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font-size:11px;font-weight:700;cursor:pointer;text-shadow:0 1px 6px #000}
 .ctl .ic{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center}
 .ctl.off .ic{background:rgba(220,38,38,.75)}
 .ctl svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#shot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
+#shot{flex:none;width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
 #shot:active{background:#fff}
 #recBtn .ic{border-color:#f87171}
 #recBtn.rec .ic{background:#dc2626}
@@ -44,8 +44,8 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 </style>
 </head>
 <body>
-<video id="cam" class="front" autoplay playsinline muted></video>
-<div class="top"><div class="title">Camera<small>v43</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
+<video id="cam" class="front" autoplay playsinline webkit-playsinline muted disablepictureinpicture></video>
+<div class="top"><div class="title">Camera<small>v44</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
 <div id="diag"></div>
 
 <div id="start">
@@ -65,7 +65,17 @@ html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-
 <div id="toast"></div>
 
 <script>
-/* MovChat Camera v43 (Oun 2026-12-24): a SEPARATE camera page, apart from
+/* MovChat Camera v44 (Oun 2026-12-24): black-preview fix. v43 showed
+   "track live 720x1280" + connected pill but a black screen on his
+   iPhone: the opaque start screen covered the <video> while play()
+   started, and camera+mic were requested together. v44 hides the
+   start screen BEFORE the request so the video is visible when it
+   plays, requests CAMERA ONLY first (mic added separately after the
+   picture is verified), samples real frame brightness, and if the
+   frames are pure black it auto-recovers (reattach, then reacquire
+   simplest) instead of pretending. Diag shows light value so any
+   screenshot tells the truth. Tap the black screen to retry.
+   v43 base:  a SEPARATE camera page, apart from
    the MovChat website app. Own manifest/icon/start_url so it can be added
    to the Home Screen as its own app. Camera opens synchronously inside
    the tap (iOS gesture), preview first, real-frame check, 9s timeout so
@@ -79,18 +89,19 @@ start=document.getElementById('start'),bar=document.getElementById('bar'),toastE
 var stream=null,gen=0,facing='user',micOn=true,camOn=true,rec=null,chunks=[],toastT=null;
 function toast(m){toastEl.textContent=m;toastEl.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){toastEl.style.display='none'},2600)}
 function setPill(t){pill.textContent=t}
-function setDiag(){if(!stream){diag.textContent='';return}var t=stream.getVideoTracks()[0];diag.textContent=t?('track '+t.readyState+(t.muted?' muted':'')+' · '+v.videoWidth+'x'+v.videoHeight+' · '+(facing==='user'?'front':'back')):''}
+var lastLight=null;
+function setDiag(){if(!stream){diag.textContent='';return}var t=stream.getVideoTracks()[0];diag.textContent=t?('track '+t.readyState+(t.muted?' muted':'')+' · '+v.videoWidth+'x'+v.videoHeight+' · '+(facing==='user'?'front':'back')+(lastLight===null?'':' · light '+lastLight)):''}
+function sampleLight(){try{if(!v.videoWidth)return null;var c=document.createElement('canvas');c.width=48;c.height=48;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,48,48);var d=x.getImageData(0,0,48,48).data,sum=0,mx=0,n=0;for(var i=0;i<d.length;i+=16){var l=(d[i]+d[i+1]+d[i+2])/3;sum+=l;if(l>mx)mx=l;n++}lastLight=Math.round(sum/n);return{avg:lastLight,max:Math.round(mx)}}catch(e){return null}}
+function isBlack(){var r=sampleLight();return !!(r&&r.avg<3&&r.max<14)}
 function stopStream(){if(stream){stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});stream=null}v.srcObject=null}
 function gum(c){return navigator.mediaDevices.getUserMedia(c)}
 function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){var e=new Error('Timeout');e.name='TimeoutError';rej(e)},ms)})])}
 function waitFrames(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(v.videoWidth>0&&v.readyState>=2&&v.currentTime>0)return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,120)})()})}
 async function acquire(myGen){
   var tries=[
-    {video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
-    {video:{facingMode:{ideal:facing}},audio:true},
-    {video:true,audio:true},
     {video:{facingMode:{ideal:facing}},audio:false},
-    {video:true,audio:false}
+    {video:true,audio:false},
+    {video:{facingMode:{ideal:facing},width:{ideal:720},height:{ideal:1280}},audio:false}
   ];
   var lastErr=null;
   for(var i=0;i<tries.length;i++){
@@ -107,23 +118,69 @@ async function acquire(myGen){
   }
   throw lastErr||new Error('CameraError');
 }
+async function attachAndCheck(myGen,s){
+  stopStream();stream=s;
+  var vt=s.getVideoTracks()[0];
+  if(vt)vt.enabled=camOn;
+  v.muted=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+  v.className=facing==='user'?'front':'';
+  v.srcObject=s;
+  try{await withTimeout(v.play(),4000)}catch(e){}
+  var frames=await waitFrames(4000);
+  if(myGen!==gen)return 'stale';
+  if(!frames)return 'noframes';
+  await new Promise(function(r){setTimeout(r,350)});
+  if(myGen!==gen)return 'stale';
+  return isBlack()?'black':'ok';
+}
+async function addMic(myGen){
+  if(!stream||stream.getAudioTracks().length)return;
+  try{
+    var ms=await withTimeout(gum({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false}),6000);
+    if(myGen!==gen||!stream){ms.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return}
+    ms.getAudioTracks().forEach(function(t){t.enabled=micOn;stream.addTrack(t)});
+  }catch(e){micOn=false;document.getElementById('micBtn').classList.add('off')}
+}
 async function openCamera(){
   var myGen=++gen;
-  setPill('📷 កំពុងភ្ជាប់កាមេរ៉ា…');
+  /* v44: hide the opaque start screen BEFORE requesting, so the
+     <video> is fully visible when play() starts (v43 black screen). */
+  start.style.display='none';bar.classList.add('on');
+  setPill('📷 កំពុងភ្ជាប់កាមេរ៉ា…');diag.textContent='';
   try{
     var s=await acquire(myGen);
     if(!s||myGen!==gen)return;
-    stopStream();stream=s;
-    var vt=s.getVideoTracks()[0],at=s.getAudioTracks()[0];
-    if(vt)vt.enabled=camOn;if(at)at.enabled=micOn;
-    v.srcObject=s;v.className=facing==='user'?'front':'';
-    try{await withTimeout(v.play(),4000)}catch(e){}
-    start.style.display='none';bar.classList.add('on');
-    var frames=await waitFrames(4000);
-    if(myGen!==gen)return;
+    var state=await attachAndCheck(myGen,s);
+    if(state==='stale')return;
+    if(state==='black'){
+      /* recovery 1: reattach same stream + repaint */
+      setPill('📷 រូបខ្មៅ កំពុងសាកម្ដងទៀត…');
+      try{v.pause()}catch(e){}
+      v.srcObject=null;
+      await new Promise(function(r){setTimeout(r,200)});
+      if(myGen!==gen)return;
+      state=await attachAndCheck(myGen,s);
+      if(state==='stale')return;
+    }
+    if(state==='black'||state==='noframes'){
+      /* recovery 2: stop, let iOS release, reacquire simplest */
+      setPill('📷 រូបខ្មៅ កំពុងបើកឡើងវិញ…');
+      stopStream();
+      await new Promise(function(r){setTimeout(r,400)});
+      if(myGen!==gen)return;
+      var s2=await withTimeout(gum({video:true,audio:false}),9000);
+      if(myGen!==gen){s2.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return}
+      state=await attachAndCheck(myGen,s2);
+      if(state==='stale')return;
+    }
     setDiag();
-    if(frames){setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓')}
-    else{setPill('📷 ភ្ជាប់ហើយ តែគ្មានរូបចេញ');toast('កាមេរ៉ាភ្ជាប់ហើយ តែគ្មានរូបចេញទេ សូមបិទបើកម្ដងទៀត')}
+    if(state==='ok'){
+      setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
+      addMic(myGen);
+    }else{
+      setPill('📷 ភ្ជាប់ហើយ តែរូបនៅខ្មៅ');
+      toast('រូបនៅខ្មៅ សូមចុចលើអេក្រង់ដើម្បីសាកម្ដងទៀត ឬបិទបើកវិញ');
+    }
   }catch(e){
     if(myGen!==gen)return;
     var name=(e&&e.name)||'Error';
@@ -133,6 +190,7 @@ async function openCamera(){
     toast(name==='NotAllowedError'?'ទូរស័ព្ទមិនអនុញ្ញាតកាមេរ៉ា សូមចុច Allow':(name==='TimeoutError'?'កាមេរ៉ាជាប់ សូមបិទកម្មវិធីឲ្យអស់ រួចបើកវិញ':'បើកកាមេរ៉ាមិនចេញ · '+name));
   }
 }
+v.addEventListener('click',function(){if(stream&&isBlack()){setDiag();openCamera()}});
 document.getElementById('openBtn').addEventListener('click',function(){openCamera()});
 document.getElementById('flipBtn').addEventListener('click',async function(){
   facing=facing==='user'?'environment':'user';gen++;stopStream();
