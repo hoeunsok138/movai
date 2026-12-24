@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MovChat ថ្មី · Live · v52</title>
+<meta name="theme-color" content="#2a0a5e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MovChat">
+<meta property="og:title" content="MovChat ថ្មី · Live">
+<meta property="og:image" content="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
+<link rel="manifest" href="manifest-movchat2.json">
+<link rel="icon" sizes="512x512" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
+<link rel="apple-touch-icon" sizes="180x180" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Khmer",sans-serif;color:#fff;
+background:radial-gradient(120% 70% at 85% -10%,#ff4fa3 0,transparent 55%),radial-gradient(120% 80% at 0% 0%,#00c2ff 0,transparent 50%),linear-gradient(165deg,#2a0a5e,#160636 60%,#0d0221)}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select{font-family:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.glass{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.grad{background:linear-gradient(92deg,#00d4ff,#8b5cf6 48%,#ff4fa3)}
+/* header */
+header{flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 8px;z-index:30}
+header img.logo{width:42px;height:42px;border-radius:13px;object-fit:cover;box-shadow:0 4px 16px rgba(255,79,163,.45)}
+header .nm{font-size:20px;font-weight:900;letter-spacing:.2px}
+header .nm small{display:block;font-size:11px;font-weight:700;color:#cdbffb}
+#verBadge{margin-left:auto;font-size:11px;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)}
+#bellBtn{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+#bellBtn svg{width:22px;height:22px}
+#bellDot{position:absolute;top:5px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff3355;display:none;border:2px solid #2a0a5e}
+main{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+/* bottom nav — Live first */
+nav{flex:none;display:flex;gap:4px;margin:0 12px calc(env(safe-area-inset-bottom,0px) + 10px);padding:8px;border-radius:26px;z-index:30}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:19px;font-size:11.5px;font-weight:800;color:#cdbffb}
+nav button svg{width:23px;height:23px}
+nav button.on{color:#fff;background:linear-gradient(92deg,rgba(0,212,255,.35),rgba(255,79,163,.4));box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+nav button .liveDot{width:7px;height:7px;border-radius:50%;background:#ff3355;box-shadow:0 0 8px #ff3355}
+/* auth */
+#authScr{align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.authCard{width:100%;max-width:400px;border-radius:30px;padding:26px 22px;text-align:center}
+.authCard img{width:104px;height:104px;border-radius:28px;object-fit:cover;box-shadow:0 10px 34px rgba(255,79,163,.5)}
+.authCard h1{margin:14px 0 2px;font-size:26px}
+.authCard p{margin:0 0 18px;color:#cdbffb;font-size:13.5px;font-weight:600}
+.fld{width:100%;padding:14px 16px;margin:7px 0;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(10,2,32,.45);color:#fff;font-size:16px;outline:none}
+.fld::placeholder{color:#9d8fd0}
+.bigBtn{width:100%;padding:15px;border-radius:17px;font-size:16.5px;font-weight:900;color:#fff;margin-top:12px;box-shadow:0 8px 26px rgba(139,92,246,.5)}
+.bigBtn:disabled{opacity:.55}
+.linkBtn{margin-top:14px;font-size:14px;font-weight:800;color:#7ee7ff}
+#codeBox{display:none;margin-top:6px}
+#bellCode{font-size:34px;font-weight:900;letter-spacing:8px;margin:8px 0 2px;color:#7ee7ff}
+#codeTimer{font-size:13px;font-weight:800;color:#ffb3cd}
+#codeTimer.exp{color:#ff5577}
+/* live */
+#liveScr{background:#000}
+#selfVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#12042e}
+#liveShade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,2,33,.55),transparent 26%,transparent 62%,rgba(13,2,33,.72));pointer-events:none}
+#liveTop{position:absolute;top:8px;left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:5}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:900}
+#livePill{background:rgba(13,2,33,.55);border:1px solid rgba(255,255,255,.3)}
+#livePill .dot{width:8px;height:8px;border-radius:50%;background:#ffd166}
+#livePill.live .dot{background:#ff3355;box-shadow:0 0 10px #ff3355;animation:pl 1.2s infinite}
+@keyframes pl{50%{opacity:.35}}
+#diag{display:none;position:absolute;top:52px;left:12px;right:12px;z-index:5;font:11px/1.5 ui-monospace,monospace;color:#8ff5c8;background:rgba(0,0,0,.55);border-radius:12px;padding:8px 10px;white-space:pre-wrap;word-break:break-all}
+#guestCol{position:absolute;top:56px;right:10px;width:104px;display:flex;flex-direction:column;gap:8px;z-index:4}
+.tile{position:relative;border-radius:16px;overflow:hidden;border:2px solid rgba(255,255,255,.45);background:#1d0745;aspect-ratio:3/4}
+.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile span{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:10.5px;font-weight:800;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+#liveCtl{position:absolute;left:0;right:0;bottom:14px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 14px}
+#goBtn{padding:16px 44px;border-radius:999px;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(92deg,#ff3355,#ff4fa3);box-shadow:0 10px 32px rgba(255,51,85,.55)}
+#goBtn:disabled{opacity:.55}
+#goBtn.join{background:linear-gradient(92deg,#00c2ff,#8b5cf6)}
+.ctlRow{display:flex;gap:14px;align-items:center}
+.ctl{width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:800;color:#e9e2ff}
+.ctl i{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:rgba(20,4,52,.62);border:1px solid rgba(255,255,255,.35);font-style:normal}
+.ctl svg{width:24px;height:24px}
+.ctl.off i{background:#ff3355}
+.ctl.mp3 i{background:linear-gradient(140deg,#00d4ff,#8b5cf6,#ff4fa3);font-size:12px;font-weight:900;color:#fff}
+.ctl.mp3.playing i{animation:spin 3.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#inviteBar{display:none;gap:10px}
+.chipBtn{padding:11px 18px;border-radius:999px;font-weight:900;font-size:13.5px;color:#fff}
+/* sheets */
+.sheetWrap{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:rgba(8,1,24,.55)}
+.sheetWrap.on{display:flex}
+.sheet{width:100%;max-height:76dvh;overflow-y:auto;border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px);background:linear-gradient(170deg,#34106e,#1b0644)}
+.sheet h2{margin:2px 0 14px;font-size:18px}
+.rowItem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 8px;border-radius:16px}
+.rowItem:active{background:rgba(255,255,255,.1)}
+.ava{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:linear-gradient(140deg,#00d4ff,#ff4fa3);display:grid;place-items:center;font-weight:900;font-size:18px;color:#fff;overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover}
+.rowItem .tx{flex:1;min-width:0}
+.rowItem .tx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rowItem .tx small{display:block;color:#b7a8e8;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.miniBtn{flex:none;padding:8px 14px;border-radius:999px;font-weight:900;font-size:12.5px;color:#fff}
+.songRow .miniBtn{background:rgba(255,255,255,.16)}
+.songRow.now .tx b{color:#7ee7ff}
+input[type=range]{width:100%;accent-color:#ff4fa3}
+/* lists */
+.listScr{padding:6px 14px 14px;overflow-y:auto}
+.listScr h2{margin:8px 2px 12px;font-size:21px}
+.search{width:100%;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.22);background:rgba(10,2,32,.4);color:#fff;font-size:15px;outline:none;margin-bottom:10px}
+.empty{text-align:center;color:#b7a8e8;font-weight:700;padding:44px 20px;line-height:1.7}
+.unread{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ff3355;font-size:11.5px;font-weight:900;display:grid;place-items:center}
+.onDot{flex:none;width:11px;height:11px;border-radius:50%;background:#2ee66b;box-shadow:0 0 8px #2ee66b}
+/* thread */
+#threadScr{background:rgba(10,2,32,.35)}
+#thHead{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px}
+#thHead .ava{width:42px;height:42px}
+#thName{font-weight:900;font-size:16px}
+.iconBtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.iconBtn svg{width:22px;height:22px}
+#msgBox{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.bub{max-width:78%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.bub.me{align-self:flex-end;background:linear-gradient(120deg,#7c3aed,#ff4fa3);border-bottom-right-radius:6px}
+.bub.them{align-self:flex-start;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-bottom-left-radius:6px}
+.bub .joinBtn{display:block;margin-top:9px;padding:10px 16px;border-radius:999px;background:#ff3355;color:#fff;font-weight:900;font-size:13.5px}
+#composer{flex:none;display:flex;gap:9px;align-items:center;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#msgIn{flex:1;padding:13px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,2,32,.5);color:#fff;font-size:15.5px;outline:none}
+#sendBtn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+#sendBtn svg{width:22px;height:22px}
+/* menu */
+.profCard{border-radius:26px;padding:22px;text-align:center;margin-bottom:14px}
+.profCard .ava{width:92px;height:92px;font-size:36px;margin:0 auto 10px;border:3px solid rgba(255,255,255,.5)}
+.menuRow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:16px;border-radius:18px;margin:8px 0;font-weight:800;font-size:15px}
+.menuRow svg{width:22px;height:22px}
+/* popup + toast */
+#errWrap{position:fixed;inset:0;z-index:90;display:none;place-items:center;background:rgba(8,1,24,.62);padding:22px}
+#errWrap.on{display:grid}
+.errCard{width:100%;max-width:380px;border-radius:26px;padding:24px 20px;text-align:center;background:linear-gradient(170deg,#3d1279,#1d0648);border:1px solid rgba(255,255,255,.3)}
+.errCard .warn{font-size:40px}
+.errCard h3{margin:8px 0 6px;font-size:18px}
+.errCard p{margin:0;color:#d9cfff;font-size:14px;line-height:1.65;font-weight:600}
+.errCard .tech{margin-top:10px;font:11px ui-monospace,monospace;color:#8f7fd0;word-break:break-all}
+.errBtns{display:flex;gap:10px;margin-top:18px}
+.errBtns button{flex:1;padding:13px;border-radius:15px;font-weight:900;font-size:14.5px;color:#fff}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%) translateY(16px);z-index:95;max-width:88vw;padding:12px 18px;border-radius:999px;background:rgba(16,3,44,.92);border:1px solid rgba(255,255,255,.35);font-weight:800;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topBar" style="display:none">
+    <img class="logo" src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png" alt="MovChat">
+    <div class="nm">MovChat<small>ឆាតថ្មី · Live មុនគេ</small></div>
+    <button id="bellBtn" class="glass" aria-label="កណ្ដឹង"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span id="bellDot"></span></button>
+    <button id="verBadge">v52</button>
+  </header>
+
+  <main>
+    <!-- AUTH -->
+    <section class="screen" id="authScr">
+      <div class="authCard glass">
+        <img src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512" alt="MovChat">
+        <h1 id="authTitle">សូមស្វាគមន៍</h1>
+        <p id="authSub">MovChat ថ្មី · ចូលហើយឃើញ Live មុនគេ</p>
+        <div id="authForm">
+          <input class="fld" id="inName" placeholder="ឈ្មោះ" autocomplete="username" maxlength="40">
+          <input class="fld" id="inPass" type="password" placeholder="ពាក្យសម្ងាត់" autocomplete="current-password">
+          <div id="signUpExtra" style="display:none">
+            <input class="fld" id="inPass2" type="password" placeholder="ពាក្យសម្ងាត់ម្ដងទៀត" autocomplete="new-password">
+            <input class="fld" id="inDob" type="date" aria-label="ថ្ងៃខែឆ្នាំកំណើត">
+            <select class="fld" id="inGender"><option value="other">ភេទ៖ មិនបញ្ជាក់</option><option value="male">ភេទ៖ ប្រុស</option><option value="female">ភេទ៖ ស្រី</option></select>
+          </div>
+          <button class="bigBtn grad" id="authBtn">ចូលគណនី</button>
+          <button class="linkBtn" id="authSwap">មិនទាន់មានគណនី? បង្កើតគណនីថ្មី</button>
+        </div>
+        <div id="codeBox">
+          <div style="font-size:30px">🔔</div>
+          <div style="font-weight:900">កូដកណ្ដឹង 6 ខ្ទង់</div>
+          <div id="bellCode">······</div>
+          <div id="codeTimer">កំពុងផ្ញើកូដ…</div>
+          <input class="fld" id="inCode" inputmode="numeric" maxlength="6" placeholder="ដាក់កូដ 6 ខ្ទង់" style="text-align:center;letter-spacing:6px;font-size:20px;font-weight:900">
+          <button class="bigBtn grad" id="verifyBtn">ផ្ទៀងផ្ទាត់ ហើយចូល</button>
+          <button class="linkBtn" id="resendBtn" style="display:none">ផ្ញើកូដម្ដងទៀត</button>
+          <button class="linkBtn" id="codeBack" style="display:block;margin:8px auto 0;color:#b7a8e8">ត្រឡប់ក្រោយ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE FIRST -->
+    <section class="screen" id="liveScr">
+      <video id="selfVid" autoplay muted playsinline></video>
+      <div id="liveShade"></div>
+      <div id="liveTop">
+        <span class="pill" id="livePill"><span class="dot"></span><span id="livePillTx">កំពុងបើកកាមេរ៉ា…</span></span>
+        <span class="pill glass" id="viewerPill" style="display:none">👁 <span id="viewerN">1</span></span>
+      </div>
+      <div id="diag"></div>
+      <div id="guestCol"></div>
+      <div id="liveCtl">
+        <div id="inviteBar">
+          <button class="chipBtn grad" id="inviteBtn">អញ្ជើញមិត្ត</button>
+          <button class="chipBtn glass" id="copyBtn">ចម្លង Link ឡាយ</button>
+        </div>
+        <button id="goBtn" disabled>⏳ កំពុងបើកកាមេរ៉ា…</button>
+        <div class="ctlRow">
+          <button class="ctl" id="flipBtn"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></i>បង្វិល</button>
+          <button class="ctl" id="micBtn"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>មីក្រូ</button>
+          <button class="ctl mp3" id="mp3Btn"><i>MP3</i>ចម្រៀង</button>
+          <button class="ctl" id="camBtn"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="13" height="10" rx="3"/><path d="M16 10.5 21 8v8l-5-2.5"/></svg></i>កាមេរ៉ា</button>
+          <button class="ctl" id="endBtn" style="display:none"><i style="background:#ff3355"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></i>បញ្ចប់</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="screen listScr" id="chatsScr">
+      <h2>ការជជែក</h2>
+      <input class="search" id="chatSearch" placeholder="ស្វែងរកមិត្ត…">
+      <div id="chatList"></div>
+    </section>
+
+    <!-- PEOPLE -->
+    <section class="screen listScr" id="peopleScr">
+      <h2>មនុស្ស</h2>
+      <input class="search" id="peopleSearch" placeholder="ស្វែងរកឈ្មោះ…">
+      <div id="peopleList"></div>
+    </section>
+
+    <!-- MENU -->
+    <section class="screen listScr" id="menuScr">
+      <h2>ម៉ឺនុយ</h2>
+      <div class="profCard glass">
+        <div class="ava" id="myAva">?</div>
+        <div id="myName" style="font-size:19px;font-weight:900">—</div>
+        <div id="myCode" style="color:#b7a8e8;font-weight:800;font-size:13px;margin-top:3px">—</div>
+      </div>
+      <button class="menuRow glass" id="menuLive"><svg viewBox="0 0 24 24" fill="none" stroke="#ff4fa3" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>ទៅកន្លែង Live</button>
+      <button class="menuRow glass" id="menuVer"><svg viewBox="0 0 24 24" fill="none" stroke="#7ee7ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>MovChat ថ្មី · Update v52</span></button>
+      <button class="menuRow glass" id="logoutBtn" style="color:#ff8fab"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8fab" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>ចាកចេញពីគណនី</button>
+    </section>
+
+    <!-- THREAD -->
+    <section class="screen" id="threadScr">
+      <div id="thHead">
+        <button class="iconBtn glass" id="thBack"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="ava" id="thAva">?</div>
+        <div><div id="thName">—</div><div id="thSub" style="font-size:12px;color:#b7a8e8;font-weight:700"></div></div>
+      </div>
+      <div id="msgBox"></div>
+      <div id="composer">
+        <input id="msgIn" placeholder="សរសេរសារ…" maxlength="4000">
+        <button id="sendBtn" class="grad"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3z"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <nav id="bottomNav" class="glass" style="display:none">
+    <button data-tab="live" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>Live<span class="liveDot"></span></button>
+    <button data-tab="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-3.1A8 8 0 1 1 21 12z"/></svg>ការជជែក</button>
+    <button data-tab="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 5.4a3.4 3.4 0 0 1 0 5.9M17.6 15.3c1.7.7 2.7 2.3 3 4.7"/></svg>មនុស្ស</button>
+    <button data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>ម៉ឺនុយ</button>
+  </nav>
+</div>
+
+<!-- invite sheet -->
+<div class="sheetWrap" id="inviteWrap"><div class="sheet">
+  <h2>អញ្ជើញមិត្តចូលឡាយ</h2><div id="inviteList"></div>
+  <button class="bigBtn glass" data-close="inviteWrap">បិទ</button>
+</div></div>
+
+<!-- mp3 sheet -->
+<div class="sheetWrap" id="mp3Wrap"><div class="sheet">
+  <h2>🎵 ចម្រៀង MP3 ក្នុងឡាយ</h2>
+  <button class="bigBtn grad" id="mp3Add" style="margin:0 0 12px">➕ បន្ថែមបទ MP3</button>
+  <input type="file" id="mp3File" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" multiple hidden>
+  <div id="songList"></div>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
+    <button class="miniBtn glass" id="mp3Prev">⏮ មុន</button>
+    <button class="miniBtn grad" id="mp3PlayPause" style="flex:1;padding:12px">▶ ចាក់ / ⏸ ផ្អាក</button>
+    <button class="miniBtn glass" id="mp3Next">បន្ទាប់ ⏭</button>
+  </div>
+  <label style="display:block;margin-top:14px;font-weight:800;font-size:13px;color:#cdbffb">កម្រិតសំឡេងចម្រៀង <span id="volN">90%</span></label>
+  <input type="range" id="mp3Vol" min="0" max="100" value="90">
+  <p style="color:#9d8fd0;font-size:12.5px;font-weight:700;line-height:1.6">បទដែលបន្ថែមហើយនៅជាប់លើទូរស័ព្ទនេះរហូត បន្ថែមថ្មីទៀតក៏នៅបន្តគ្នា ចប់បទមួយចាក់បទបន្ទាប់ដោយខ្លួនឯង។</p>
+  <button class="bigBtn glass" data-close="mp3Wrap">បិទ</button>
+</div></div>
+
+<div id="errWrap"><div class="errCard">
+  <div class="warn">⚠️</div><h3 id="errTitle">មានបញ្ហា</h3><p id="errBody"></p>
+  <div class="tech" id="errTech"></div>
+  <div class="errBtns"><button id="errRetry" class="grad">សាកម្ដងទៀត</button><button id="errClose" class="glass">បិទ</button></div>
+</div></div>
+<div id="toast"></div>
+<audio id="mp3Audio" preload="auto"></audio>
+<div id="remoteAudio" style="display:none"></div>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+<script>
+'use strict';
+const API='https://movai-proxy-wasr.onrender.com';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let auth=null; try{auth=JSON.parse(localStorage.getItem('movchat2-auth')||'null')}catch(e){}
+let S=null, tab='live', threadWith=null, signUpMode=false, verifyReq=null, codePoll=null, codeTick=null;
+const joinRoomId=new URLSearchParams(location.search).get('live')||'';
+let deviceId=localStorage.getItem('movchat2-device')||'';
+if(!deviceId){deviceId='d'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('movchat2-device',deviceId)}
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3400)}
+let errRetryFn=null;
+function showErr(title,body,tech,retry){
+  $('errTitle').textContent=title;$('errBody').textContent=body;
+  $('errTech').textContent=tech||'';errRetryFn=retry||null;
+  $('errRetry').style.display=retry?'':'none';$('errWrap').classList.add('on');
+  diag('⚠️ '+title+' '+(tech||''));
+}
+$('errClose').onclick=()=>$('errWrap').classList.remove('on');
+$('errRetry').onclick=()=>{$('errWrap').classList.remove('on');if(errRetryFn)errRetryFn()};
+function diag(t){const d=$('diag');d.textContent=(t+'\n'+d.textContent).split('\n').slice(0,8).join('\n')}
+$('verBadge').onclick=()=>{const d=$('diag');d.style.display=d.style.display==='block'?'none':'block'};
+
+async function api(path,body){
+  if(!navigator.onLine)throw new Error('offline');
+  let r;try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+  catch(e){throw new Error('network:'+(e&&e.message||e))}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!j)throw new Error('server HTTP '+r.status);
+  return j;
+}
+function netErr(e,retry){
+  const m=String(e&&e.message||e);
+  if(m==='offline')showErr('គ្មានអ៊ីនធឺណិត','ទូរស័ព្ទមិនភ្ជាប់អ៊ីនធឺណិតទេ សូមបើក Wi-Fi ឬទិន្នន័យចល័ត រួចសាកម្ដងទៀត។',m,retry);
+  else showErr('ភ្ជាប់ Server មិនបាន','Server មិនឆ្លើយតបទេ អាចដោយសារអ៊ីនធឺណិតខ្សោយ ឬ Server កំពុងភ្ញាក់។ សូមរង់ចាំបន្តិច រួចសាកម្ដងទៀត។',m,retry);
+}
+
+/* ---------- screens ---------- */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+  const inApp=id!=='authScr';
+  $('topBar').style.display=inApp?'flex':'none';
+  $('bottomNav').style.display=inApp&&id!=='threadScr'?'flex':'none';
+}
+function goTab(t){
+  tab=t;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  show(t+'Scr');
+  if(t==='live')startCamera();
+  if(t==='chats'||t==='people')refreshState();
+  if(t==='menu')renderMenu();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
+$('menuLive').onclick=()=>goTab('live');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.remove('on'));
+
+/* ---------- auth (bell code) ---------- */
+$('authSwap').onclick=()=>{
+  signUpMode=!signUpMode;
+  $('signUpExtra').style.display=signUpMode?'':'none';
+  $('authTitle').textContent=signUpMode?'បង្កើតគណនីថ្មី':'សូមស្វាគមន៍';
+  $('authBtn').textContent=signUpMode?'បង្កើតគណនី':'ចូលគណនី';
+  $('authSwap').textContent=signUpMode?'មានគណនីហើយ? ចូលគណនី':'មិនទាន់មានគណនី? បង្កើតគណនីថ្មី';
+};
+$('authBtn').onclick=async()=>{
+  const name=$('inName').value.trim(),pass=$('inPass').value;
+  if(!name||pass.length<4){showErr('បំពេញមិនទាន់គ្រប់','សូមដាក់ឈ្មោះ និងពាក្យសម្ងាត់យ៉ាងតិច 4 តួ។');return}
+  $('authBtn').disabled=true;
+  try{
+    let j;
+    if(signUpMode){
+      if(pass!==$('inPass2').value){showErr('ពាក្យសម្ងាត់មិនដូចគ្នា','ពាក្យសម្ងាត់ទាំងពីរត្រូវដូចគ្នា។');return}
+      if(!$('inDob').value){showErr('ខ្វះថ្ងៃកំណើត','សូមជ្រើសថ្ងៃខែឆ្នាំកំណើត។');return}
+      j=await api('/api/movchat/verify/register',{name,password:pass,password2:$('inPass2').value,dob:$('inDob').value,gender:$('inGender').value,country:'Cambodia',countryCode:'KH',deviceId});
+    }else j=await api('/api/movchat/verify/login',{name,password:pass,deviceId});
+    if(!j.ok){showErr('ចូលមិនបាន',j.error||'មានបញ្ហា សូមសាកម្ដងទៀត។');return}
+    verifyReq={requestId:j.requestId,secret:j.secret};
+    $('authForm').style.display='none';$('codeBox').style.display='block';
+    $('bellCode').textContent='······';$('inCode').value='';
+    $('resendBtn').style.display='none';
+    pollCode();
+  }catch(e){netErr(e,()=>$('authBtn').click())}
+  finally{$('authBtn').disabled=false}
+};
+function pollCode(){
+  clearInterval(codePoll);clearInterval(codeTick);
+  const tick=async()=>{
+    try{
+      const j=await api('/api/movchat/verify/status',verifyReq);
+      if(!j.ok)return;
+      if(j.verifyCode){$('bellCode').textContent=j.verifyCode;$('bellDot').style.display='block';if(!$('inCode').value)$('inCode').value=j.verifyCode}
+      const left=j.codeExpiresAt?Math.max(0,Math.round((j.codeExpiresAt-(j.serverNow||Date.now()))/1000)):0;
+      const t=$('codeTimer');
+      if(j.status==='CodeExpired'||(j.codeSent&&left<=0)){
+        t.textContent='កូដផុតកំណត់ហើយ សូមចុចផ្ញើកូដម្ដងទៀត';t.className='exp';$('resendBtn').style.display='';
+      }else if(j.codeSent){t.textContent='កូដនៅសល់ '+left+' វិនាទី';t.className=''}
+      else t.textContent='កូដកំពុងផ្ញើមកកណ្ដឹង… រង់ចាំបន្តិច';
+    }catch(e){}
+  };
+  tick();codePoll=setInterval(tick,2000);
+}
+$('resendBtn').onclick=async()=>{
+  try{const j=await api('/api/movchat/verify/resend',verifyReq);
+    if(!j.ok){showErr('ផ្ញើកូដមិនបាន',j.error||'');return}
+    $('bellCode').textContent='······';$('inCode').value='';$('resendBtn').style.display='none';pollCode();
+  }catch(e){netErr(e,()=>$('resendBtn').click())}
+};
+$('codeBack').onclick=()=>{clearInterval(codePoll);$('codeBox').style.display='none';$('authForm').style.display='';$('bellDot').style.display='none'};
+$('verifyBtn').onclick=async()=>{
+  const code=$('inCode').value.replace(/\D/g,'');
+  if(code.length!==6){showErr('កូដមិនគ្រប់','សូមដាក់កូដ 6 ខ្ទង់ពីកណ្ដឹង។');return}
+  $('verifyBtn').disabled=true;
+  try{
+    const j=await api('/api/movchat/verify/verify',Object.assign({code},verifyReq));
+    if(!j.ok){showErr('ផ្ទៀងផ្ទាត់មិនបាន',j.error||'កូដមិនត្រឹមត្រូវ។');if(j.expired)$('resendBtn').style.display='';return}
+    clearInterval(codePoll);$('bellDot').style.display='none';
+    auth={id:j.id,token:j.token,me:j.me};
+    localStorage.setItem('movchat2-auth',JSON.stringify(auth));
+    enterApp();
+  }catch(e){netErr(e,()=>$('verifyBtn').click())}
+  finally{$('verifyBtn').disabled=false}
+};
+$('logoutBtn').onclick=()=>{
+  if(live.room)endLive(true);
+  stopCamera();auth=null;S=null;localStorage.removeItem('movchat2-auth');
+  $('codeBox').style.display='none';$('authForm').style.display='';show('authScr');
+  toast('ចាកចេញពីគណនីហើយ');
+};
+function enterApp(){goTab('live');refreshState()}
+
+/* ---------- state / chats / people ---------- */
+async function refreshState(){
+  if(!auth)return;
+  try{
+    const r=await fetch(API+'/api/movchat/state?id='+encodeURIComponent(auth.id)+'&token='+encodeURIComponent(auth.token));
+    const j=await r.json();
+    if(!j.ok){if(j.authInvalid){showErr('គណនីផុតកំណត់','សូមចូលគណនីម្ដងទៀត។',j.error||'',()=>$('logoutBtn').click())}return}
+    S=j;auth.me=j.me;localStorage.setItem('movchat2-auth',JSON.stringify(auth));
+    renderChats();renderPeople();renderMenu();
+    if(threadWith)renderThread(false);
+    const req=(S.requestsIn||[]).length;
+    $('bellDot').style.display=req?'block':'none';
+  }catch(e){diag('state: '+(e&&e.message||e))}
+}
+setInterval(()=>{if(auth&&tab!=='live')refreshState()},9000);
+const userById=id=>(S&&S.users||[]).find(u=>u.id===id)||(auth&&auth.me&&auth.me.id===id?auth.me:null);
+function avaHTML(u){
+  if(u&&u.avatar)return '<span class="ava"><img src="'+esc(u.avatar)+'" alt=""></span>';
+  return '<span class="ava">'+esc(((u&&u.name)||'?').trim().charAt(0).toUpperCase())+'</span>';
+}
+function msgPreview(m){
+  if(!m)return 'ចុចដើម្បីឆាត';
+  if(m.kind==='liveinvite')return '🔴 អញ្ជើញចូលឡាយវីដេអូ';
+  if(m.kind==='text')return m.text||'';
+  return {voice:'🎤 សារសំឡេង',image:'🖼 រូបភាព',video:'🎬 វីដេអូ',music:'🎵 ចម្រៀង',file:'📎 ឯកសារ',sticker:'😀 Sticker'}[m.kind]||'សារ';
+}
+function renderChats(){
+  if(!S)return;
+  const q=($('chatSearch').value||'').trim().toLowerCase();
+  const conv=new Map();
+  for(const m of S.messages||[]){
+    if(m.groupId)continue;
+    const other=m.from===auth.id?m.to:m.from;
+    if(!conv.has(other)||m.at>conv.get(other).at)conv.set(other,m);
+  }
+  const rows=[...conv.entries()].map(([uid,m])=>({u:userById(uid),m}))
+    .filter(x=>x.u&&(!q||x.u.name.toLowerCase().includes(q)))
+    .sort((a,b)=>b.m.at-a.m.at);
+  const groups=(S.groups||[]).filter(g=>!q||(g.name||'').toLowerCase().includes(q));
+  let h=groups.map(g=>'<button class="rowItem" data-group="'+esc(g.id)+'"><span class="ava">👥</span><span class="tx"><b>'+esc(g.name)+'</b><small>ក្រុម · '+((g.members||[]).length)+' នាក់</small></span></button>').join('');
+  h+=rows.map(({u,m})=>{
+    const unread=(S.messages||[]).filter(x=>x.from===u.id&&x.to===auth.id&&!x.read).length;
+    return '<button class="rowItem" data-user="'+esc(u.id)+'">'+avaHTML(u)+'<span class="tx"><b>'+esc(u.name)+'</b><small>'+esc(msgPreview(m))+'</small></span>'+(u.online?'<span class="onDot"></span>':'')+(unread?'<span class="unread">'+unread+'</span>':'')+'</button>';
+  }).join('');
+  $('chatList').innerHTML=h||'<div class="empty">មិនទាន់មានការជជែកទេ<br>ទៅទំព័រ «មនុស្ស» រួចចុចឈ្មោះមិត្តដើម្បីឆាត</div>';
+  bindRows($('chatList'));
+}
+function renderPeople(){
+  if(!S)return;
+  const q=($('peopleSearch').value||'').trim().toLowerCase();
+  const friendIds=new Set(S.friends||[]);
+  const list=(S.users||[]).filter(u=>!q||u.name.toLowerCase().includes(q))
+    .sort((a,b)=>((friendIds.has(b.id)?1:0)-(friendIds.has(a.id)?1:0))||((b.online?1:0)-(a.online?1:0)));
+  $('peopleList').innerHTML=list.map(u=>
+    '<button class="rowItem" data-user="'+esc(u.id)+'">'+avaHTML(u)+'<span class="tx"><b>'+esc(u.name)+'</b><small>'+(friendIds.has(u.id)?'មិត្ត':'')+(u.online?' · កំពុងប្រើ':'')+(u.code?' · '+esc(u.code):'')+'</small></span>'+(u.online?'<span class="onDot"></span>':'')+'</button>'
+  ).join('')||'<div class="empty">រកមិនឃើញឈ្មោះនេះទេ</div>';
+  bindRows($('peopleList'));
+}
+function bindRows(box){
+  box.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>openThread({kind:'user',id:b.dataset.user}));
+  box.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>openThread({kind:'group',id:b.dataset.group}));
+}
+$('chatSearch').oninput=renderChats;$('peopleSearch').oninput=renderPeople;
+function openThread(t){threadWith=t;show('threadScr');renderThread(true);refreshState()}
+$('thBack').onclick=()=>{threadWith=null;goTab('chats')};
+function renderThread(scroll){
+  if(!S||!threadWith)return;
+  let name='',sub='',ava='';
+  if(threadWith.kind==='group'){
+    const g=(S.groups||[]).find(x=>x.id===threadWith.id);if(!g)return;
+    name=g.name;sub='ក្រុម · '+((g.members||[]).length)+' នាក់';ava='<span class="ava">👥</span>';
+  }else{
+    const u=userById(threadWith.id);if(!u)return;
+    name=u.name;sub=u.online?'កំពុងប្រើ':'មិនទាន់ប្រើ';ava=avaHTML(u);
+  }
+  $('thName').textContent=name;$('thSub').textContent=sub;$('thAva').outerHTML=ava.replace('class="ava"','class="ava" id="thAva"');
+  const msgs=(S.messages||[]).filter(m=>threadWith.kind==='group'?m.groupId===threadWith.id:(!m.groupId&&((m.from===auth.id&&m.to===threadWith.id)||(m.from===threadWith.id&&m.to===auth.id))));
+  $('msgBox').innerHTML=msgs.map(m=>{
+    const mine=m.from===auth.id;
+    let inner=esc(msgPreview(m));
+    if(m.kind==='liveinvite'&&m.roomId)inner+='<button class="joinBtn" data-join="'+esc(m.roomId)+'">🔴 ចូលនិយាយលេង</button>';
+    return '<div class="bub '+(mine?'me':'them')+'">'+inner+'</div>';
+  }).join('')||'<div class="empty">មិនទាន់មានសារទេ សរសេរសារដំបូងខាងក្រោម</div>';
+  $('msgBox').querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{joinLiveRoom(b.dataset.join)});
+  if(scroll)$('msgBox').scrollTop=$('msgBox').scrollHeight;
+}
+async function sendMsg(){
+  const text=$('msgIn').value.trim();if(!text||!threadWith)return;
+  $('msgIn').value='';
+  try{
+    const body={id:auth.id,token:auth.token,kind:'text',text,clientId:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
+    if(threadWith.kind==='group')body.groupId=threadWith.id;else body.to=threadWith.id;
+    const j=await api('/api/movchat/message',body);
+    if(!j.ok){showErr('ផ្ញើសារមិនបាន',j.error||'Server បដិសេធសារ។');$('msgIn').value=text;return}
+    await refreshState();renderThread(true);
+  }catch(e){$('msgIn').value=text;netErr(e,sendMsg)}
+}
+$('sendBtn').onclick=sendMsg;
+$('msgIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg()});
+function renderMenu(){
+  const me=(S&&S.me)||(auth&&auth.me);if(!me)return;
+  $('myName').textContent=me.name||'—';$('myCode').textContent=me.code||'';
+  $('myAva').outerHTML=avaHTML(me).replace('class="ava"','class="ava" id="myAva"');
+}
+$('bellBtn').onclick=()=>{
+  const n=(S&&S.requestsIn||[]).length;
+  toast(n?('មានសំណើជាមិត្ត '+n+' នាក់រង់ចាំ'):'គ្មានដំណឹងថ្មីទេ');
+};
+
+/* ---------- LIVE ---------- */
+const live={stream:null,micStream:null,room:null,roomId:'',host:false,facing:'user',camOn:true,micOn:true,gen:0,watch:null,hb:null,joinId:joinRoomId,bright:false};
+function setPill(tx,isLive){$('livePillTx').textContent=tx;$('livePill').classList.toggle('live',!!isLive)}
+function setGo(){
+  const b=$('goBtn');
+  if(live.room){b.style.display='none';$('inviteBar').style.display='flex';$('endBtn').style.display='';return}
+  b.style.display='';$('inviteBar').style.display='none';$('endBtn').style.display='none';
+  b.className=live.joinId?'join':'';
+  b.disabled=!live.bright;
+  b.textContent=!live.bright?'⏳ កំពុងបើកកាមេរ៉ា…':(live.joinId?'🔴 ចូលឡាយ':'🔴 Go LIVE');
+}
+function sampleLight(){
+  const v=$('selfVid');if(!v.videoWidth)return 0;
+  const c=document.createElement('canvas');c.width=32;c.height=32;
+  const x=c.getContext('2d');x.drawImage(v,0,0,32,32);
+  const d=x.getImageData(0,0,32,32).data;let s=0;
+  for(let i=0;i<d.length;i+=16)s+=d[i]+d[i+1]+d[i+2];
+  return Math.round(s/(d.length/16)/3);
+}
+const LADDER=[
+  f=>({video:{facingMode:f,width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30}},audio:false}),
+  ()=>({video:true,audio:false}),
+  f=>({video:{facingMode:{ideal:f},width:{ideal:640},height:{ideal:480}},audio:false}),
+  f=>({video:{facingMode:{ideal:f},width:{ideal:480},height:{ideal:640},frameRate:{ideal:24}},audio:false})
+];
+async function acquireCam(attempt){
+  const stream=await navigator.mediaDevices.getUserMedia(LADDER[Math.min(attempt,LADDER.length-1)](live.facing));
+  return stream;
+}
+async function attachCheck(stream,gen){
+  const v=$('selfVid');v.muted=true;v.playsInline=true;v.srcObject=stream;
+  try{await v.play()}catch(e){}
+  for(let i=0;i<24;i++){
+    if(gen!==live.gen)return 'stale';
+    await new Promise(r=>setTimeout(r,150));
+    const tr=stream.getVideoTracks()[0];
+    if(!tr||tr.readyState!=='live')return 'ended';
+    if(v.videoWidth&&sampleLight()>14)return 'ok';
+    if(tr.muted&&i>9)return 'muted';
+  }
+  const tr=stream.getVideoTracks()[0];
+  return tr&&tr.muted?'muted':'black';
+}
+async function startCamera(){
+  if(!auth||live.room||live.starting)return;
+  if(live.stream&&live.bright){setGo();return}
+  live.starting=true;live.bright=false;setPill('កំពុងបើកកាមេរ៉ា…');setGo();
+  const gen=++live.gen;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    live.starting=false;
+    showErr('កាមេរ៉ាបើកមិនបាន','កម្មវិធីរុករកនេះមិនអនុញ្ញាតកាមេរ៉ាទេ សូមបើក Link នេះក្នុង Safari។','mediaDevices unavailable',startCamera);
+    return;
+  }
+  let lastState='';
+  for(let attempt=0;attempt<4;attempt++){
+    try{
+      if(live.stream){live.stream.getTracks().forEach(t=>t.stop());live.stream=null}
+      if(attempt)await new Promise(r=>setTimeout(r,450+attempt*300));
+      const stream=await acquireCam(attempt);
+      if(gen!==live.gen){stream.getTracks().forEach(t=>t.stop());live.starting=false;return}
+      live.stream=stream;
+      const st=await attachCheck(stream,gen);
+      lastState=st;diag('cam try '+(attempt+1)+' '+st+' light '+sampleLight());
+      if(st==='ok'){
+        live.bright=true;live.camOn=true;$('camBtn').classList.remove('off');
+        setPill(live.joinId?'ឃើញមុខហើយ ចុចចូលឡាយ':'ឃើញមុខហើយ ចុច Go LIVE');
+        setGo();watchCam();live.starting=false;return;
+      }
+    }catch(e){
+      lastState=(e&&e.name)||'error';diag('cam try '+(attempt+1)+' '+lastState);
+      if(lastState==='NotAllowedError'||lastState==='SecurityError'){
+        live.starting=false;setPill('កាមេរ៉ាមិនទាន់អនុញ្ញាត');setGo();
+        showErr('កាមេរ៉ាមិនទាន់អនុញ្ញាត','ទូរស័ព្ទមិនទាន់ឲ្យ MovChat ប្រើកាមេរ៉ាទេ។ សូមចុច Allow ពេលវាសួរ ឬទៅ Settings → Safari → Camera → Allow រួចសាកម្ដងទៀត។',lastState,startCamera);
+        return;
+      }
+      if(lastState==='NotFoundError'||lastState==='OverconstrainedError'&&attempt>=2){
+        live.starting=false;setPill('រកកាមេរ៉ាមិនឃើញ');setGo();
+        showErr('រកកាមេរ៉ាមិនឃើញ','ទូរស័ព្ទរកកាមេរ៉ាមិនឃើញ ឬកាមេរ៉ាកំពុងជាប់កម្មវិធីផ្សេង។ សូមបិទកម្មវិធីដែលប្រើកាមេរ៉ា រួចសាកម្ដងទៀត។',lastState,startCamera);
+        return;
+      }
+    }
+  }
+  live.starting=false;live.bright=false;setPill('រូបនៅខ្មៅ');setGo();
+  showErr('រូបកាមេរ៉ានៅខ្មៅ','សាកបើកកាមេរ៉ា 4 លើកហើយ រូបនៅតែខ្មៅ (កាមេរ៉ាភ្ជាប់តែមិនបញ្ចេញរូប)។ សូមបិទបើកទំព័រនេះវិញ ឬចុចសាកម្ដងទៀត។','state='+lastState+' light='+sampleLight(),startCamera);
+}
+function watchCam(){
+  clearInterval(live.watch);let bad=0;
+  live.watch=setInterval(()=>{
+    if(tab!=='live'||!live.stream)return;
+    const tr=live.stream.getVideoTracks()[0];
+    if(!tr)return;
+    const badNow=live.camOn&&(tr.muted||tr.readyState!=='live'||sampleLight()<=8);
+    bad=badNow?bad+1:0;
+    if(bad>=3){bad=0;diag('watcher: black/muted -> recover');live.bright=false;recoverCam()}
+  },900);
+}
+async function recoverCam(){
+  const wasLive=!!live.room,gen=++live.gen;
+  for(let attempt=1;attempt<4;attempt++){
+    try{
+      if(live.stream)live.stream.getVideoTracks().forEach(t=>t.stop());
+      await new Promise(r=>setTimeout(r,500));
+      const stream=await acquireCam(attempt);
+      if(gen!==live.gen){stream.getTracks().forEach(t=>t.stop());return}
+      live.stream=stream;
+      const st=await attachCheck(stream,gen);
+      diag('recover try '+attempt+' '+st+' light '+sampleLight());
+      if(st==='ok'){
+        live.bright=true;setGo();
+        if(wasLive&&live.room){
+          try{
+            const pub=[...live.room.localParticipant.videoTrackPublications.values()][0];
+            if(pub&&pub.track)await pub.track.replaceTrack(stream.getVideoTracks()[0]);
+            else await publishVideo();
+          }catch(e){showErr('ប្ដូរកាមេរ៉ាក្នុងឡាយមិនបាន','មុខឃើញវិញហើយ តែផ្ញើទៅមិត្តមិនបាន។ សូមបញ្ចប់ឡាយ រួចឡាយម្ដងទៀត។',String(e&&e.message||e))}
+        }
+        return;
+      }
+    }catch(e){diag('recover '+(e&&e.name||e))}
+  }
+  showErr('រូបកាមេរ៉ានៅខ្មៅ','សាកបើកកាមេរ៉ាឡើងវិញហើយ រូបនៅតែខ្មៅ។ សូមចុចសាកម្ដងទៀត ឬបិទបើកទំព័រវិញ។','light='+sampleLight(),()=>{live.bright=false;startCamera()});
+}
+function stopCamera(){
+  live.gen++;clearInterval(live.watch);
+  if(live.stream){live.stream.getTracks().forEach(t=>t.stop());live.stream=null}
+  if(live.micStream){live.micStream.getTracks().forEach(t=>t.stop());live.micStream=null}
+  live.bright=false;
+}
+$('flipBtn').onclick=async()=>{
+  live.facing=live.facing==='user'?'environment':'user';
+  $('selfVid').style.transform=live.facing==='user'?'scaleX(-1)':'none';
+  live.bright=false;await recoverCam();setGo();
+};
+$('camBtn').onclick=()=>{
+  live.camOn=!live.camOn;$('camBtn').classList.toggle('off',!live.camOn);
+  if(live.stream)live.stream.getVideoTracks().forEach(t=>t.enabled=live.camOn);
+  if(live.room)live.room.localParticipant.setCameraEnabled(live.camOn).catch(()=>{});
+};
+$('micBtn').onclick=()=>{
+  live.micOn=!live.micOn;$('micBtn').classList.toggle('off',!live.micOn);
+  if(mix.micGain)mix.micGain.gain.value=live.micOn?1:0;
+  if(live.micStream)live.micStream.getAudioTracks().forEach(t=>t.enabled=live.micOn);
+};
+async function getMic(){
+  if(live.micStream&&live.micStream.getAudioTracks()[0]&&live.micStream.getAudioTracks()[0].readyState==='live')return live.micStream;
+  live.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+  return live.micStream;
+}
+/* audio mix: mic + mp3 -> one published track */
+const mix={ctx:null,dest:null,micGain:null,musicGain:null,src:null};
+function ensureMix(){
+  if(mix.ctx)return mix;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  mix.ctx=new AC();mix.dest=mix.ctx.createMediaStreamDestination();
+  mix.micGain=mix.ctx.createGain();mix.musicGain=mix.ctx.createGain();
+  const bass=mix.ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=180;bass.gain.value=5;
+  mix.micGain.connect(mix.dest);mix.musicGain.connect(bass);bass.connect(mix.dest);
+  mix.musicGain.gain.value=($('mp3Vol').value/100)*0.9;
+  try{mix.src=mix.ctx.createMediaElementSource($('mp3Audio'));mix.src.connect(mix.musicGain);mix.src.connect(mix.ctx.destination)}catch(e){diag('mp3 source: '+e.message)}
+  return mix;
+}
+async function publishVideo(){
+  const LK=window.LivekitClient;
+  const track=new LK.LocalVideoTrack(live.stream.getVideoTracks()[0]);
+  await live.room.localParticipant.publishTrack(track,{simulcast:false,videoEncoding:{maxBitrate:900000,maxFramerate:30},videoCodec:'h264',source:LK.Track.Source.Camera});
+}
+async function publishAudio(){
+  const LK=window.LivekitClient;
+  ensureMix();if(mix.ctx.state==='suspended')await mix.ctx.resume();
+  let micOk=true;
+  try{
+    const ms=await getMic();
+    if(!mix.micSrc){mix.micSrc=mix.ctx.createMediaStreamSource(ms);mix.micSrc.connect(mix.micGain)}
+    mix.micGain.gain.value=live.micOn?1:0;
+  }catch(e){
+    micOk=false;
+    showErr('មីក្រូបើកមិនបាន','ឡាយរូបបាន តែសំឡេងនិយាយមិនចេញទេ ព្រោះទូរស័ព្ទមិនអនុញ្ញាតមីក្រូ។ សូមចុច Allow ឬ Settings → Safari → Microphone → Allow។',String(e&&e.name||e));
+  }
+  const track=new LK.LocalAudioTrack(mix.dest.stream.getAudioTracks()[0]);
+  await live.room.localParticipant.publishTrack(track,{audioPreset:{maxBitrate:192000},dtx:false,red:true,source:LK.Track.Source.Microphone});
+  return micOk;
+}
+$('goBtn').onclick=async()=>{
+  if(!live.bright){startCamera();return}
+  const b=$('goBtn');b.disabled=true;b.textContent='⏳ កំពុងភ្ជាប់ឡាយ…';
+  try{
+    if(!window.LivekitClient)throw new Error('LiveKit SDK load failed');
+    const act=live.joinId?'join':'create';
+    const j=await api('/api/movchat/live-video/'+act,{id:auth.id,token:auth.token,roomId:live.joinId||undefined,title:''});
+    if(!j.ok){showErr('ចូលឡាយមិនបាន',j.error||'Server បដិសេធឡាយ។','configured='+j.configured,()=>$('goBtn').click());setGo();return}
+    live.roomId=j.room.id;live.host=j.room.hostId===auth.id;
+    const LK=window.LivekitClient;
+    const room=new LK.Room({adaptiveStream:false,dynacast:false});
+    live.room=room;
+    room.on(LK.RoomEvent.TrackSubscribed,(track,pub,participant)=>{
+      if(track.kind==='video'){
+        const d=document.createElement('div');d.className='tile';d.id='tile-'+participant.identity;
+        d.appendChild(track.attach());
+        const s=document.createElement('span');s.textContent=participant.name||'មិត្ត';d.appendChild(s);
+        $('guestCol').appendChild(d);
+      }else if(track.kind==='audio'){const el=track.attach();el.autoplay=true;$('remoteAudio').appendChild(el)}
+      updateViewers();
+    });
+    room.on(LK.RoomEvent.TrackUnsubscribed,track=>{track.detach().forEach(el=>el.remove());updateViewers()});
+    room.on(LK.RoomEvent.ParticipantDisconnected,p=>{const d=$('tile-'+p.identity);if(d)d.remove();updateViewers()});
+    room.on(LK.RoomEvent.Disconnected,()=>{if(live.room)showErr('ឡាយដាច់','ការភ្ជាប់ឡាយដាច់ហើយ អាចដោយសារអ៊ីនធឺណិត។ សូមចុច Go LIVE ម្ដងទៀត។','SFU disconnected',()=>{live.room=null;setGo();$('goBtn').click()});live.room=null;setPill('ឡាយដាច់');setGo()});
+    await room.connect(j.url,j.token);
+    await publishVideo();
+    await publishAudio();
+    setPill('កំពុងឡាយ · '+(j.room.hostName||''),true);
+    $('viewerPill').style.display='';updateViewers();setGo();
+    clearInterval(live.hb);
+    live.hb=setInterval(()=>{api('/api/movchat/live-video/heartbeat',{id:auth.id,token:auth.token,roomId:live.roomId,cam:live.camOn,mic:live.micOn}).catch(()=>{})},8000);
+    toast(live.host?'ឡាយហើយ! ចុចអញ្ជើញមិត្ត':'ចូលឡាយហើយ!');
+    refreshState();
+  }catch(e){
+    live.room=null;setGo();
+    if(String(e&&e.message||'').startsWith('network')||e.message==='offline')netErr(e,()=>$('goBtn').click());
+    else showErr('ភ្ជាប់ Server ឡាយមិនបាន','ភ្ជាប់ទៅ Server ឡាយ (SFU) មិនបានទេ។ សូមពិនិត្យអ៊ីនធឺណិត រួចសាកម្ដងទៀត។',String(e&&e.message||e),()=>$('goBtn').click());
+  }
+};
+function updateViewers(){
+  const n=live.room?live.room.remoteParticipants.size+1:1;
+  $('viewerN').textContent=n;
+}
+function joinLiveRoom(roomId){
+  live.joinId=roomId;goTab('live');setGo();
+  toast('ចុច «ចូលឡាយ» ពេលឃើញមុខ');
+}
+async function endLive(silent){
+  clearInterval(live.hb);
+  const roomId=live.roomId,wasHost=live.host;
+  if(live.room){try{await live.room.disconnect()}catch(e){}live.room=null}
+  if(wasHost&&roomId&&auth){try{await api('/api/movchat/live-video/end',{id:auth.id,token:auth.token,roomId})}catch(e){}}
+  live.roomId='';live.joinId='';$('guestCol').innerHTML='';$('viewerPill').style.display='none';
+  setPill(live.bright?'ឃើញមុខហើយ ចុច Go LIVE':'កំពុងបើកកាមេរ៉ា…');setGo();
+  if(!silent)toast('បញ្ចប់ឡាយហើយ');
+}
+$('endBtn').onclick=()=>endLive(false);
+$('inviteBtn').onclick=async()=>{
+  await refreshState();
+  const friendIds=new Set(S?S.friends||[]:[]);
+  const list=(S?S.users||[]:[]).filter(u=>friendIds.has(u.id));
+  $('inviteList').innerHTML=list.map(u=>'<button class="rowItem" data-invite="'+esc(u.id)+'">'+avaHTML(u)+'<span class="tx"><b>'+esc(u.name)+'</b><small>'+(u.online?'កំពុងប្រើ':'')+'</small></span><span class="miniBtn grad">អញ្ជើញ</span></button>').join('')
+    ||'<div class="empty">មិនទាន់មានមិត្តទេ<br>ប្រើប៊ូតុងចម្លង Link ឡាយផ្ញើឲ្យមិត្ត</div>';
+  $('inviteList').querySelectorAll('[data-invite]').forEach(b=>b.onclick=async()=>{
+    try{
+      const j=await api('/api/movchat/live-video/invite',{id:auth.id,token:auth.token,roomId:live.roomId,to:b.dataset.invite});
+      if(!j.ok){showErr('អញ្ជើញមិនបាន',j.error||'');return}
+      toast('ផ្ញើកាតអញ្ជើញក្នុងឆាតហើយ ✓');$('inviteWrap').classList.remove('on');
+    }catch(e){netErr(e)}
+  });
+  $('inviteWrap').classList.add('on');
+};
+$('copyBtn').onclick=async()=>{
+  const link=location.origin+location.pathname+'?live='+encodeURIComponent(live.roomId);
+  try{await navigator.clipboard.writeText(link);toast('ចម្លង Link ឡាយហើយ ✓')}
+  catch(e){showErr('ចម្លង Link មិនបាន','សូមចម្លង Link នេះដោយដៃ៖ '+link,String(e&&e.message||e))}
+};
+window.addEventListener('pagehide',()=>{
+  if(live.host&&live.roomId&&auth){
+    try{navigator.sendBeacon(API+'/api/movchat/live-video/end',new Blob([JSON.stringify({id:auth.id,token:auth.token,roomId:live.roomId})],{type:'application/json'}))}catch(e){}
+  }
+});
+
+/* ---------- MP3 permanent ---------- */
+const mp3={songs:[],idx:-1,db:null};
+function idb(){
+  return new Promise((res,rej)=>{
+    if(mp3.db)return res(mp3.db);
+    const r=indexedDB.open('movchat2-mp3',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('songs',{keyPath:'id'})};
+    r.onsuccess=()=>{mp3.db=r.result;res(mp3.db)};
+    r.onerror=()=>rej(r.error);
+  });
+}
+async function mp3Load(){
+  try{
+    const db=await idb();
+    mp3.songs=await new Promise((res,rej)=>{
+      const q=db.transaction('songs').objectStore('songs').getAll();
+      q.onsuccess=()=>res((q.result||[]).sort((a,b)=>a.at-b.at));q.onerror=()=>rej(q.error);
+    });
+  }catch(e){showErr('បើកបទចម្រៀងមិនបាន','ទូរស័ព្ទបើកកន្លែងរក្សាបទមិនបានទេ។',String(e&&e.message||e),mp3Load)}
+  renderSongs();
+}
+function renderSongs(){
+  $('songList').innerHTML=mp3.songs.map((s,i)=>
+    '<div class="rowItem songRow'+(i===mp3.idx?' now':'')+'"><span class="ava">🎵</span><span class="tx"><b>'+esc(s.name)+'</b><small>'+(i===mp3.idx?'កំពុងចាក់':'នៅជាប់រហូត')+'</small></span>'+
+    '<button class="miniBtn" data-play="'+i+'">▶ ចាក់</button><button class="miniBtn" data-del="'+esc(s.id)+'">លុប</button></div>'
+  ).join('')||'<div class="empty">មិនទាន់មានបទទេ<br>ចុច «បន្ថែមបទ MP3» ខាងលើ</div>';
+  $('songList').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playSong(Number(b.dataset.play)));
+  $('songList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delSong(b.dataset.del));
+}
+$('mp3Btn').onclick=()=>{mp3Load();$('mp3Wrap').classList.add('on')};
+$('mp3Add').onclick=()=>$('mp3File').click();
+$('mp3File').onchange=async()=>{
+  const files=[...$('mp3File').files];$('mp3File').value='';
+  if(!files.length)return;
+  let added=0,skipped=0;
+  try{
+    const db=await idb();
+    for(const f of files){
+      if(mp3.songs.some(s=>s.name===f.name&&s.size===f.size)){skipped++;continue}
+      const song={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:f.name.replace(/\.[^.]+$/,''),size:f.size,blob:f,at:Date.now()+added};
+      await new Promise((res,rej)=>{const q=db.transaction('songs','readwrite').objectStore('songs').put(song);q.onsuccess=res;q.onerror=()=>rej(q.error)});
+      mp3.songs.push(song);added++;
+    }
+    renderSongs();
+    toast('បន្ថែមបទ '+added+' បទហើយ នៅជាប់រហូត ✓'+(skipped?' (រំលងបទដដែល '+skipped+')':''));
+    if(added&&mp3.idx<0)playSong(mp3.songs.length-added);
+  }catch(e){
+    const quota=e&&(e.name==='QuotaExceededError');
+    showErr(quota?'កន្លែងរក្សាបទពេញ':'រក្សាបទមិនបាន',quota?'ទូរស័ព្ទគ្មានកន្លែងរក្សាបទទៀតទេ សូមលុបបទចាស់ខ្លះ ឬលុបឯកសារផ្សេង។':'រក្សាបទចូលទូរស័ព្ទមិនបានទេ សូមសាកម្ដងទៀត។',String(e&&e.name||e&&e.message||e));
+  }
+};
+async function delSong(id){
+  try{
+    const db=await idb();
+    await new Promise((res,rej)=>{const q=db.transaction('songs','readwrite').objectStore('songs').delete(id);q.onsuccess=res;q.onerror=()=>rej(q.error)});
+    const i=mp3.songs.findIndex(s=>s.id===id);
+    mp3.songs=mp3.songs.filter(s=>s.id!==id);
+    if(i===mp3.idx){$('mp3Audio').pause();mp3.idx=-1;$('mp3Btn').classList.remove('playing')}
+    renderSongs();toast('លុបបទហើយ');
+  }catch(e){showErr('លុបបទមិនបាន','លុបបទពីទូរស័ព្ទមិនបានទេ។',String(e&&e.message||e))}
+}
+function playSong(i){
+  if(!mp3.songs.length){toast('មិនទាន់មានបទទេ ចុចបន្ថែមបទ MP3');return}
+  mp3.idx=((i%mp3.songs.length)+mp3.songs.length)%mp3.songs.length;
+  const s=mp3.songs[mp3.idx],a=$('mp3Audio');
+  ensureMix();if(mix.ctx.state==='suspended')mix.ctx.resume();
+  if(a._url)URL.revokeObjectURL(a._url);
+  a._url=URL.createObjectURL(s.blob);a.src=a._url;
+  a.play().then(()=>{$('mp3Btn').classList.add('playing');renderSongs()})
+   .catch(e=>{showErr('ចាក់បទមិនបាន','បទនេះចាក់មិនបានទេ អាចជាឯកសារខូច។ វានឹងរំលងទៅបទបន្ទាប់។',String(e&&e.message||e));setTimeout(()=>playSong(mp3.idx+1),600)});
+}
+$('mp3Audio').addEventListener('ended',()=>{if(mp3.songs.length)playSong(mp3.idx+1)});
+$('mp3Next').onclick=()=>playSong(mp3.idx+1);
+$('mp3Prev').onclick=()=>playSong(mp3.idx-1);
+$('mp3PlayPause').onclick=()=>{
+  const a=$('mp3Audio');
+  if(mp3.idx<0){playSong(0);return}
+  if(a.paused){ensureMix();a.play();$('mp3Btn').classList.add('playing')}
+  else{a.pause();$('mp3Btn').classList.remove('playing')}
+};
+$('mp3Vol').oninput=()=>{
+  $('volN').textContent=$('mp3Vol').value+'%';
+  if(mix.musicGain)mix.musicGain.gain.value=($('mp3Vol').value/100)*0.9;
+};
+
+/* ---------- boot: Live first ---------- */
+if(auth&&auth.id&&auth.token){enterApp()}else{show('authScr')}
+mp3Load();
+</script>
+</body>
+</html>
