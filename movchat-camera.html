@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MovChat Camera · v43</title>
+<meta name="theme-color" content="#030220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camera">
+<link rel="manifest" href="/manifest-movchat-camera.json?v=v43-camera">
+<link rel="apple-touch-icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
+<link rel="icon" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
+<meta property="og:title" content="MovChat Camera">
+<meta property="og:image" content="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#030220;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cam.front{transform:scaleX(-1)}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 10px;display:flex;align-items:center;gap:10px;z-index:5}
+.title{font-weight:900;font-size:18px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.title small{font-size:11px;background:#7c3aed;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+#pill{margin-left:auto;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+#diag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 54px);left:14px;right:14px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 6px #000;z-index:5;word-break:break-all}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:6;background:radial-gradient(120% 90% at 50% 20%,#2b1065 0%,#030220 70%);padding:24px;text-align:center}
+#start img{width:110px;height:110px;border-radius:28px}
+#start h1{margin:0;font-size:26px}
+#start p{margin:0;color:rgba(255,255,255,.75);font-size:15px;line-height:1.6;max-width:320px}
+#openBtn{border:0;border-radius:999px;padding:18px 34px;font-size:19px;font-weight:900;color:#fff;background:linear-gradient(90deg,#14e0c8,#1e9bff);box-shadow:0 10px 30px rgba(20,224,200,.35);cursor:pointer}
+#openBtn:active{transform:scale(.98)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:14px 10px calc(env(safe-area-inset-bottom,0px) + 16px);display:none;align-items:flex-end;justify-content:space-around;z-index:5}
+.bar.on{display:flex}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font-size:11px;font-weight:700;cursor:pointer;text-shadow:0 1px 6px #000}
+.ctl .ic{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center}
+.ctl.off .ic{background:rgba(220,38,38,.75)}
+.ctl svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#shot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
+#shot:active{background:#fff}
+#recBtn .ic{border-color:#f87171}
+#recBtn.rec .ic{background:#dc2626}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 130px);background:rgba(0,0,0,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:700;z-index:7;display:none;max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<video id="cam" class="front" autoplay playsinline muted></video>
+<div class="top"><div class="title">Camera<small>v43</small></div><div id="pill">📷 មិនទាន់បើក</div></div>
+<div id="diag"></div>
+
+<div id="start">
+  <img src="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512" alt="">
+  <h1>MovChat Camera</h1>
+  <p>កាមេរ៉ាដាច់ដោយឡែកពី Website។ ចុចបើកកាមេរ៉ា មុខនឹងចេញភ្លាម។</p>
+  <button id="openBtn" type="button">📷 បើកកាមេរ៉ា</button>
+</div>
+
+<div class="bar" id="bar">
+  <button class="ctl" id="flipBtn" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 8a8 8 0 0 1 14-3l2 2M20 16a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v4h-4M4 21v-4h4"/></svg></span>បង្វិល</button>
+  <button class="ctl" id="micBtn" type="button"><span class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>មីក្រូ</button>
+  <button id="shot" type="button" aria-label="ថតរូប"></button>
+  <button class="ctl" id="recBtn" type="button"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f87171" stroke="none"/></svg></span>ថតវីដេអូ</button>
+  <button class="ctl" id="camBtn" type="button"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></span>កាមេរ៉ា</button>
+</div>
+<div id="toast"></div>
+
+<script>
+/* MovChat Camera v43 (Oun 2026-12-24): a SEPARATE camera page, apart from
+   the MovChat website app. Own manifest/icon/start_url so it can be added
+   to the Home Screen as its own app. Camera opens synchronously inside
+   the tap (iOS gesture), preview first, real-frame check, 9s timeout so
+   it never hangs silently, generation guard so a late stream is stopped
+   instead of held, sequential fallbacks only on real rejection, tracks
+   truly stop on close/pagehide. No Live, no chat, no website code. */
+(function(){
+'use strict';
+var v=document.getElementById('cam'),pill=document.getElementById('pill'),diag=document.getElementById('diag'),
+start=document.getElementById('start'),bar=document.getElementById('bar'),toastEl=document.getElementById('toast');
+var stream=null,gen=0,facing='user',micOn=true,camOn=true,rec=null,chunks=[],toastT=null;
+function toast(m){toastEl.textContent=m;toastEl.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){toastEl.style.display='none'},2600)}
+function setPill(t){pill.textContent=t}
+function setDiag(){if(!stream){diag.textContent='';return}var t=stream.getVideoTracks()[0];diag.textContent=t?('track '+t.readyState+(t.muted?' muted':'')+' · '+v.videoWidth+'x'+v.videoHeight+' · '+(facing==='user'?'front':'back')):''}
+function stopStream(){if(stream){stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});stream=null}v.srcObject=null}
+function gum(c){return navigator.mediaDevices.getUserMedia(c)}
+function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){var e=new Error('Timeout');e.name='TimeoutError';rej(e)},ms)})])}
+function waitFrames(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(v.videoWidth>0&&v.readyState>=2&&v.currentTime>0)return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,120)})()})}
+async function acquire(myGen){
+  var tries=[
+    {video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
+    {video:{facingMode:{ideal:facing}},audio:true},
+    {video:true,audio:true},
+    {video:{facingMode:{ideal:facing}},audio:false},
+    {video:true,audio:false}
+  ];
+  var lastErr=null;
+  for(var i=0;i<tries.length;i++){
+    if(myGen!==gen)return null;
+    try{
+      var s=await withTimeout(gum(tries[i]),9000);
+      if(myGen!==gen){s.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return null}
+      return s;
+    }catch(e){
+      lastErr=e;
+      if(e&&e.name==='NotAllowedError')break;
+      if(e&&e.name==='TimeoutError')break;
+    }
+  }
+  throw lastErr||new Error('CameraError');
+}
+async function openCamera(){
+  var myGen=++gen;
+  setPill('📷 កំពុងភ្ជាប់កាមេរ៉ា…');
+  try{
+    var s=await acquire(myGen);
+    if(!s||myGen!==gen)return;
+    stopStream();stream=s;
+    var vt=s.getVideoTracks()[0],at=s.getAudioTracks()[0];
+    if(vt)vt.enabled=camOn;if(at)at.enabled=micOn;
+    v.srcObject=s;v.className=facing==='user'?'front':'';
+    try{await withTimeout(v.play(),4000)}catch(e){}
+    start.style.display='none';bar.classList.add('on');
+    var frames=await waitFrames(4000);
+    if(myGen!==gen)return;
+    setDiag();
+    if(frames){setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓')}
+    else{setPill('📷 ភ្ជាប់ហើយ តែគ្មានរូបចេញ');toast('កាមេរ៉ាភ្ជាប់ហើយ តែគ្មានរូបចេញទេ សូមបិទបើកម្ដងទៀត')}
+  }catch(e){
+    if(myGen!==gen)return;
+    var name=(e&&e.name)||'Error';
+    setPill('📷 បើកមិនចេញ · '+name);
+    diag.textContent=name;
+    start.style.display='flex';bar.classList.remove('on');
+    toast(name==='NotAllowedError'?'ទូរស័ព្ទមិនអនុញ្ញាតកាមេរ៉ា សូមចុច Allow':(name==='TimeoutError'?'កាមេរ៉ាជាប់ សូមបិទកម្មវិធីឲ្យអស់ រួចបើកវិញ':'បើកកាមេរ៉ាមិនចេញ · '+name));
+  }
+}
+document.getElementById('openBtn').addEventListener('click',function(){openCamera()});
+document.getElementById('flipBtn').addEventListener('click',async function(){
+  facing=facing==='user'?'environment':'user';gen++;stopStream();
+  await new Promise(function(r){setTimeout(r,350)});
+  openCamera();
+});
+document.getElementById('micBtn').addEventListener('click',function(){
+  micOn=!micOn;this.classList.toggle('off',!micOn);
+  if(stream)stream.getAudioTracks().forEach(function(t){t.enabled=micOn});
+  toast(micOn?'មីក្រូបើក':'មីក្រូបិទ');
+});
+document.getElementById('camBtn').addEventListener('click',function(){
+  camOn=!camOn;this.classList.toggle('off',!camOn);
+  if(stream)stream.getVideoTracks().forEach(function(t){t.enabled=camOn});
+  setPill(camOn?'📷 កាមេរ៉ាភ្ជាប់ហើយ ✓':'📷 កាមេរ៉ាបិទ');
+});
+document.getElementById('shot').addEventListener('click',function(){
+  if(!v.videoWidth){toast('មិនទាន់មានរូបកាមេរ៉ាទេ');return}
+  var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  var x=c.getContext('2d');
+  if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}
+  x.drawImage(v,0,0);
+  c.toBlob(function(b){
+    if(!b){toast('ថតរូបមិនចេញ');return}
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download='movchat-camera-'+Date.now()+'.jpg';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+    toast('ថតរូបហើយ ✓');
+  },'image/jpeg',0.92);
+});
+document.getElementById('recBtn').addEventListener('click',function(){
+  var btn=this;
+  if(rec&&rec.state==='recording'){rec.stop();return}
+  if(!stream){toast('មិនទាន់មានកាមេរ៉ាទេ');return}
+  if(typeof MediaRecorder==='undefined'){toast('ទូរស័ព្ទនេះថតវីដេអូក្នុងកម្មវិធីមិនបានទេ');return}
+  chunks=[];
+  try{rec=new MediaRecorder(stream)}catch(e){toast('ថតវីដេអូមិនចេញ · '+((e&&e.name)||'Error'));return}
+  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=function(){
+    btn.classList.remove('rec');setPill('📷 កាមេរ៉ាភ្ជាប់ហើយ ✓');
+    var type=(rec&&rec.mimeType)||'video/mp4';
+    var ext=type.indexOf('mp4')>=0?'mp4':'webm';
+    var b=new Blob(chunks,{type:type});
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download='movchat-camera-'+Date.now()+'.'+ext;a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+    toast('ថតវីដេអូហើយ ✓');
+  };
+  rec.start();btn.classList.add('rec');setPill('🔴 កំពុងថតវីដេអូ…');
+});
+function release(){gen++;if(rec&&rec.state==='recording'){try{rec.stop()}catch(e){}}stopStream()}
+window.addEventListener('pagehide',release);
+document.addEventListener('visibilitychange',function(){if(document.hidden)setDiag()});
+})();
+</script>
+</body>
+</html>
