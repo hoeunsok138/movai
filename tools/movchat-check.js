@@ -13,7 +13,7 @@ ok('16 chat background themes', !!bgs && (bgs[1].match(/\{n:'/g) || []).length =
 ok('websocket primary sync', html.includes('/api/movchat/sync-ws') && html.includes('syncWsOpen()?180000'));
 ok('polling fallback kept + focus mode slows chat/call polling', html.includes('openId?30000') && html.includes('focus-mode-20261223') && html.includes("__focusMode==='voice'"));
 ok('settings rows single click handler panels open + wifi sim toggle', !html.includes("closest('[data-setgo]')") && html.includes("querySelectorAll('[data-setgo]')") && html.includes('wifiSimCard') && html.includes('netBoostOn') && html.includes('navigator.connection') && (html.match(/id="smoothCard"/g)||[]).length===1);
-ok('cool heat: no perpetual rAF, throttled update fetch', html.includes('measureFps') && !html.includes('setInterval(checkForceUpdate') && html.includes('❄ COOL'));
+ok('cool heat: no perpetual rAF, throttled update fetch', html.includes('measureFps') && !html.includes('setInterval(checkForceUpdate') && html.includes('Update v24'));
 ok('header hide on scroll', html.includes('hdr-hide') && html.includes('appname'));
 ok('popup window close X', html.includes('winX') && html.includes('addX'));
 ok('qr one frame + flags all countries', html.includes('qrframe') && html.includes('flagEmoji'));
@@ -82,5 +82,6 @@ ok('live restore smooth direct camera youtube only in more no overlaps', html.in
 ok('live video direct fallback music queue youtube ducking', html.includes('lvCamDirect') && html.includes('getUserMedia({video:{facingMode:\'user\'},audio:false})') && html.includes('simulcast:false') && html.includes('lvMp3Queue') && html.includes('multiple hidden') && !html.includes('Choose File') && html.includes('lvDuckStart') && html.includes('lvEffVol') && html.includes('translateX(-50%)') && html.includes('lvMusCtlX'));
 ok('live audio full quality music192k stereo no dtx voice96k single volume', html.includes('musicHighQualityStereo') && html.includes('forceStereo:true') && html.includes('audioBitrate:96000,dtx:false,red:true') && html.includes('sampleRate:48000') && html.includes('lvMus.duck?0.4:1') && !html.includes('audioBitrate:64000'));
 ok('live direct camera no beauty mp3 clear bass eq compressor vol100', !html.includes('lvBeauty') && !html.includes('captureStream') && html.includes('setCameraEnabled(true)') && html.includes("lvMus.bass.type='lowshelf'") && html.includes('lvMus.bass.gain.value=7') && html.includes("lvMus.clear.type='peaking'") && html.includes('createDynamicsCompressor') && html.includes('src.connect(lvMus.bass)') && html.includes('lvMus.gain.connect(lvMus.ctx.destination)') && html.includes('vol:100') && html.includes('id="lvVol" type="range" min="0" max="100" value="100"'));
+ok('update numbering v24 visible header about v1 live', html.includes('Update v24') && html.includes('UPDATE_NO=24') && html.includes('v1 = first Live Video (commit 0418f38'));
 console.log(fail ? fail + ' check(s) FAILED' : 'ALL CHECKS PASS');
 process.exit(fail ? 1 : 0);
