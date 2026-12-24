@@ -38,7 +38,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MovChat">
-<link rel="manifest" href="manifest-movchat-app.json?v=v32-home-camera">
+<link rel="manifest" href="manifest-movchat-app.json?v=v33-home-camera">
 <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-icon-precomposed" sizes="180x180" type="image/png" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="https://movai-proxy-wasr.onrender.com/api/movchat/logo.png?s=512">
@@ -1111,7 +1111,7 @@ html[data-smooth-on="1"] nav button,body nav button{color:rgba(255,255,255,.82)!
   <section id="shell">
     <div id="side">
       <header>
-        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v32</span></div>
+        <div class="logo" aria-label="MovChat"><span id="logoIc"></span></div><div class="appname" aria-hidden="true">MovChet<span style="font-size:10px;font-weight:800;color:#7c3aed;margin-left:6px;background:#f3efff;border-radius:999px;padding:2px 7px">Update v33</span></div>
         <button class="hbtn" id="plusBtn" aria-label="New group"><span data-ic="edit"></span></button><button class="hbtn" id="bellBtn" aria-label="Friend requests"></button><button id="myProfileBtn" aria-label="My profile" style="margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid #fff;overflow:hidden;padding:0;background:#7c3aed;color:#fff;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)"></button>
       </header>
       <div class="search"><span data-ic="search"></span><input id="q" placeholder="Search people, groups..."></div>
@@ -2179,7 +2179,7 @@ function preview(m){if(!m)return '';const pre=m.from===S.me.id?T('អ្នក�
  if(m.kind==='video')return pre+'🎬 '+T('វីដេអូ','Video');if(m.kind==='file')return pre+'📎 '+(m.name||'File');
  if(m.kind==='music')return pre+'🎵 '+(m.name||'Music');if(m.kind==='location'||m.kind==='liveloc')return pre+'📍 '+T('ទីតាំង','Location');
  if(m.kind==='liveinvite')return pre+'🔴 '+T('អញ្ជើញចូលឡាយវីដេអូ','Live Video invite');if(m.kind==='contact')return pre+'👤 '+(m.name||'Contact');if(m.kind==='call')return (m.callKind==='video'?'🎥':'📞')+' '+(m.callOutcome==='calling'?'កំពុងខល · Calling':m.callOutcome==='missed'?'ខលមិនបានទទួល · Missed call':m.callOutcome==='rejected'?'បដិសេធការខល · Declined':m.callOutcome==='busy'?'រវល់ · Busy':m.callOutcome==='cancelled'?'បោះបង់ការខល · Cancelled':'ខល · Call'+(m.dur?' '+vFmt(m.dur):''));return pre+(m.text||'')}
-const APP_VER='v32-2026-12-24-home-camera-landscape';
+const APP_VER='v33-2026-12-24-home-camera-separate';
 /* Update numbering (Oun 2026-12-24): every update gets the next number,
    shown in the header/About so a bad update can be rolled back by number.
    v1 = first Live Video (commit 0418f38, 2026-12-23); each later commit
@@ -2191,8 +2191,11 @@ const APP_VER='v32-2026-12-24-home-camera-landscape';
    v29 = old Live deleted completely, fresh simple Live rebuilt (live29);
    v30 = logo PNG apple-touch; v31 = Home Screen (standalone) camera
    preview like Safari: preview track never published, clones published.
+   v32 = landscape capture, originals published, no clones;
+   v33 = camera requested ALONE first, mic separately after (Home
+   Screen gave mic only, no camera, when asked together).
    Keep incrementing, never reuse a number. */
-const UPDATE_NO=32;
+const UPDATE_NO=33;
 let updBusy=false,_updLast=0,_updPending='',_updRetryT=null;
 function updUnsafe(){try{return !!((typeof call!=='undefined'&&call)||window.__live29On||window._authBusy||(window._authDirty&&window._authDirty()))}catch(e){return false}}
 async function updApply(v){
@@ -4811,7 +4814,7 @@ function l9Paint(){
  var nm=(typeof S!=='undefined'&&S&&S.me&&S.me.name)||'';
  l9El('l9Name').textContent=nm;
  l9El('l9Ava').textContent=(nm.trim().charAt(0)||'?').toUpperCase();
- l9El('l9Title').textContent=T('ឡាយវីដេអូ','Live Video')+' · v32';
+ l9El('l9Title').textContent=T('ឡាយវីដេអូ','Live Video')+' · v33';
  l9El('l9End').textContent=L.host?T('បិទឡាយ','End live'):T('ចាកចេញ','Leave');
 }
 function l9Open(){l9El('live29').hidden=false;window.__live29On=true;l9Paint()}
@@ -4852,22 +4855,49 @@ function l9Watch(){
  },1000);
 }
 async function l9Acquire(){
- if(L.stream)return true;
+ if(L.stream&&L.stream.getVideoTracks().length)return true;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
   toast(T('ទូរស័ព្ទនេះបើកកាមេរ៉ាមិនបានទេ','This phone cannot open the camera'));return false}
- var vid={facingMode:'user',width:{ideal:1280,max:1280},height:{ideal:720,max:720},frameRate:{ideal:30,max:30}}; /* v32: landscape capture like the 05:55 working Live + video call; portrait 720x1280 gave black preview in Home Screen app */
- var tries=[{video:vid,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
-            {video:vid,audio:false},
-            {video:{facingMode:'user'},audio:false},
-            {video:false,audio:true}];
- for(var i=0;i<tries.length;i++){
-  try{L.stream=await navigator.mediaDevices.getUserMedia(tries[i]);break}catch(e){L.stream=null}
+ var vid={facingMode:'user',width:{ideal:1280,max:1280},height:{ideal:720,max:720},frameRate:{ideal:30,max:30}}; /* landscape capture like the 05:55 working Live + video call; portrait 720x1280 gave black preview in Home Screen app */
+ /* v33 SEPARATE camera request: in the Home Screen (standalone) app
+    Oun's v32 screenshot showed the mic indicator only, no camera,
+    black screen -- asking camera+mic together there granted the mic
+    and the code then silently fell back to an audio-only stream.
+    So: ask for the CAMERA ALONE first, inside his tap, so iOS shows
+    its own camera Allow; show the face immediately; only then ask
+    for the mic alone and add it. No silent audio-only fallback:
+    if the camera is refused, say so with the real error name. */
+ var oldAudio=L.stream?L.stream.getAudioTracks():[];
+ var camStream=null,camErr=null;
+ var camTries=[{video:vid,audio:false},
+               {video:{facingMode:'user'},audio:false},
+               {video:true,audio:false}];
+ for(var i=0;i<camTries.length;i++){
+  try{camStream=await navigator.mediaDevices.getUserMedia(camTries[i]);
+   if(camStream.getVideoTracks().length)break;
+   camStream.getTracks().forEach(function(t){t.stop()});camStream=null;
+  }catch(e){camErr=e;camStream=null}
  }
- if(!L.stream){toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'));return false}
- L.cam=L.stream.getVideoTracks().length>0;
- L.mic=L.stream.getAudioTracks().length>0;
- l9Preview();l9Watch();
- l9Paint();return true;
+ if(!camStream){
+  L.cam=false;l9Paint();
+  var why=(camErr&&camErr.name)||'';
+  l9Status(T('កាមេរ៉ាមិនទាន់អនុញ្ញាតទេ សូមចុច Allow ពេលវាសួរ','Camera not allowed yet, tap Allow when asked')+(why?' ('+why+')':''));
+  toast(T('បើកកាមេរ៉ាមិនបានទេ សូមអនុញ្ញាតកាមេរ៉ា','Camera blocked, please allow it'));
+  return false}
+ L.stream=camStream;L.cam=true;L.mic=false;
+ l9Preview();l9Watch();l9Paint();
+ if(oldAudio.length){
+  oldAudio.forEach(function(t){try{L.stream.addTrack(t)}catch(e){}});
+  L.mic=L.stream.getAudioTracks().length>0;
+ }else{
+  try{
+   var micStream=await navigator.mediaDevices.getUserMedia(
+    {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+   micStream.getAudioTracks().forEach(function(t){L.stream.addTrack(t)});
+   L.mic=L.stream.getAudioTracks().length>0;
+  }catch(e){L.mic=false}
+ }
+ l9Preview();l9Paint();return true;
 }
 function l9Sdk(){if(window.LivekitClient)return Promise.resolve(true);
  return new Promise(function(res){var sc=document.createElement('script');
@@ -5054,6 +5084,8 @@ document.addEventListener('click',async function(e){
   L.pubTracks.forEach(function(tr){if(tr.kind==='audio')tr.enabled=L.mic});
   l9Paint();return}
  if(t.closest&&t.closest('#l9Cam')){
+  if(!L.cam&&(!L.stream||!L.stream.getVideoTracks().length)){
+   await l9Acquire();l9Paint();return}
   L.cam=!L.cam;
   if(L.stream)L.stream.getVideoTracks().forEach(function(tr){tr.enabled=L.cam});
   L.pubTracks.forEach(function(tr){if(tr.kind==='video')tr.enabled=L.cam});
