@@ -5,7 +5,7 @@
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 const STATIC_CACHE = 'movchat-static-v1';
 const APP_PAGE = '/movchat-app.html';
-const APP_VER = 'v41-2026-12-24-bigo-prelive-lobby';
+const APP_VER = 'v42-2026-12-24-no-live';
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   /* Bandwidth (Oun 2026-12-22): keep the long-lived static cache
      (background / ringtone / frames) across updates; drop only the
@@ -23,8 +23,8 @@ self.addEventListener('activate', (e) => { e.waitUntil((async () => {
      open MovChat pages once with cache-bust so they get the new version. */
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of list) {
-    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v41-2026-12-24-bigo-prelive-lobby')) {
-      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v41-2026-12-24-bigo-prelive-lobby'}); } catch (err) {}
+    if (c.url.includes('/movchat-app.html') && !c.url.includes('v=v42-2026-12-24-no-live')) {
+      try { c.postMessage({type:'movchat-force-update',url:'/movchat-app.html?v=v42-2026-12-24-no-live'}); } catch (err) {}
     }
   }
 })()); });
@@ -74,6 +74,7 @@ self.addEventListener('message',(e)=>{const d=e.data||{};if(d.type==='movchat-la
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  if (d.kind === 'live' || d.kind === 'liveinvite') return; /* v42: Live deleted completely */
   if (d.kind === 'call-end') { /* caller hung up / rejected: clear the ringing banner */
     e.waitUntil((async () => {
       try { (await self.registration.getNotifications({ tag: d.tag || 'movchat-call' })).forEach((n) => n.close()); } catch (err) {}
