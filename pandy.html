@@ -1161,6 +1161,71 @@ function musicAccessText(){if(musicOwnerOrSub())return T4('ស្ដាប់ព
  if(left>0){const h=Math.floor(left/3600000),mn=Math.floor(left%3600000/60000);
   return T4('គណនីថ្មី ស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ នៅសល់ '+h+' ម៉ោង '+mn+' នាទី (24 ម៉ោង)','New account: full listening free for '+h+'h '+mn+'m more (24 hours)','新账户免费完整收听，还剩 '+h+' 小时 '+mn+' 分钟（24 小时）','Tài khoản mới nghe trọn miễn phí còn '+h+' giờ '+mn+' phút (24 giờ)')}
  return T4('ស្ដាប់ពេញឥតគិតថ្លៃ 5 បទ បទផ្សេងសាក 30 វិនាទី ស្ដាប់ពេញទាំងអស់ $2.99/ខែ','5 songs free in full, others 30s preview, full listening $2.99/month','5 首免费完整收听，其余试听 30 秒，包月 $2.99 完整收听','Nghe miễn phí trọn 5 bài, bài khác nghe thử 30 giây, nghe trọn tất cả $2.99/tháng')}
+
+/* YouTube songs (Oun 2026-12-25): official embed ONLY, never downloaded
+   or re-uploaded. Songs stay on the owner's YouTube channel and play
+   through youtube-nocookie embed. All styles, Khmer songs. If a video
+   blocks embedding (error 101/150) the player skips to the next song.
+   Autoplay-next uses the YouTube IFrame API where the browser allows. */
+const YT_MUSIC=[
+ {yt:'3YyM-s4Qpok',genre:'sad',title:'ក្បែរបង តែអូននឹកគេ',artist:'Sophai Ven'},
+ {yt:'DxDeWLMOPxA',genre:'sad',title:'សន្យា (The Promise)',artist:'CBN Entertainment'},
+ {yt:'MxusKRok3FI',genre:'hiphop',title:'DO YOU',artist:'VANNDA'},
+ {yt:'rvje5oblrLw',genre:'hiphop',title:'Time To Rise',artist:'VannDa ft. Master Kong Nay'},
+ {yt:'WIpZzMRyHN8',genre:'pop',title:'តិកា តិកា (TIKA TIKA)',artist:'CBN Khmer Music'},
+ {yt:'LhXdFC_8Tuc',genre:'pop',title:"I'M HOT",artist:'TAEZ'},
+ {yt:'aiaFTlP3ux0',genre:'rock',title:'ស្រម៉ៃ',artist:'Suffer'},
+ {yt:'bqeWWOffkLM',genre:'rock',title:'Never Fall Down',artist:'The Cambodian Space Project'},
+ {yt:'mo76Yv9v9m4',genre:'edm',title:'កំលោះប្រពន្ធបួន',artist:'CBN Entertainment'},
+ {yt:'SpfgKVUnpzI',genre:'edm',title:'SABAY SABAY',artist:'YUHYE'},
+ {yt:'pOIMW9cwMNI',genre:'love',title:'សុបិនចម្លែក',artist:'Tony Leajin'},
+ {yt:'Nxzq4IibFSY',genre:'love',title:'បក្សីប (Baksip)',artist:'Ban ButNaVong'},
+ {yt:'CKc4eGA1krU',genre:'remix',title:'ឬមួយបងខឹង (DJ-Cam Remix)',artist:'Super Cam DJ'},
+ {yt:'R9N8gVoQyS0',genre:'remix',title:'Khmer Eurodance Megamix Vol 1',artist:'Super CAM DJ'},
+ {yt:'DC9uE1nXObI',genre:'traditional',title:'Ramvong & Saravann Collection',artist:'Sinn Sisamouth & Ros Sereysothea'},
+ {yt:'jJU7oDp1GPY',genre:'traditional',title:'Eternal Romvong',artist:'SONG Bridges'}
+];
+let ytQueue=[],ytPos=-1,ytPlayer=null,ytApiLoading=false;
+function ytGenreLabel(g){const r=MUSIC_GENRES.find(v=>v[0]===g);return r?T4(r[1],r[2],r[3],r[4]):g}
+function ytMusicList(){return (musicGenre==='all'||musicGenre==='other')?YT_MUSIC.slice():YT_MUSIC.filter(x=>x.genre===musicGenre)}
+function ytMusicHTML(){const list=ytMusicList();if(!list.length)return '';
+ return '<div style="margin-top:14px;text-align:left"><b>▶️ YouTube Official · '+T4('បទខ្មែរគ្រប់ស្ទាយ','Khmer songs, every style','高棉歌曲，各种风格','Nhạc Khmer mọi phong cách')+'</b>'
+ +'<div style="color:#6b7280;font-size:12px;margin-top:2px">'+T4('ចាក់តាម Official YouTube Embed តែប៉ុណ្ណោះ មិន Download មិនផុសឡើងវិញទេ បទនៅលើ Channel ម្ចាស់ដើម។ ចប់មួយចាក់បទបន្ទាប់អូតូ។','Official YouTube embed only - never downloaded or re-uploaded, songs stay on the owner channel. Autoplays the next song.','仅使用 YouTube 官方嵌入播放，不下载、不转载，歌曲保留在原作者频道。自动播放下一首。','Chỉ phát qua nhúng chính thức của YouTube, không tải xuống, không đăng lại, bài hát ở kênh của chủ sở hữu. Tự phát bài tiếp theo.')+'</div>'
+ +'<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 2px">'
+ +list.map(x=>{const gi=YT_MUSIC.indexOf(x);return '<button onclick="playYtMusic('+gi+')" style="flex:0 0 150px;border:1px solid var(--line);background:var(--card,#fff);border-radius:14px;padding:8px;text-align:left;cursor:pointer">'
+  +'<span style="position:relative;display:block"><img loading="lazy" src="https://i.ytimg.com/vi/'+x.yt+'/hqdefault.jpg" style="width:100%;height:84px;object-fit:cover;border-radius:10px;display:block" alt="YouTube">'
+  +'<span style="position:absolute;left:6px;bottom:6px;background:#ff0000;color:#fff;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:900">▶ YouTube</span></span>'
+  +'<b style="display:block;font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text,#111)">'+esc(x.title)+'</b>'
+  +'<small style="color:#16a34a;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.artist)+' · '+ytGenreLabel(x.genre)+'</small></button>'}).join('')
+ +'</div></div>'}
+function ytLoadApi(cb){if(window.YT&&window.YT.Player){cb();return}
+ const prev=window.onYouTubeIframeAPIReady;
+ window.onYouTubeIframeAPIReady=function(){if(prev)try{prev()}catch(e){}cb()};
+ if(ytApiLoading)return;ytApiLoading=true;
+ const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
+function playYtMusic(gi){const x=YT_MUSIC[gi];if(!x)return;
+ try{const a=ensureMusicAudio();if(a&&!a.paused)a.pause()}catch(e){}
+ const list=ytMusicList();ytQueue=(list.includes(x)?list:YT_MUSIC.slice());ytPos=ytQueue.indexOf(x);
+ openSheet('<div style="text-align:left"><b>▶️ YouTube Official</b>'
+  +'<div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000;margin-top:8px">'
+  +'<div id="ytMusicPlayer" style="position:absolute;inset:0"></div></div>'
+  +'<b style="display:block;margin-top:10px">'+esc(x.title)+'</b>'
+  +'<small style="color:#16a34a">'+esc(x.artist)+' · '+ytGenreLabel(x.genre)+' · YouTube</small>'
+  +'<div style="display:flex;gap:8px;margin-top:12px">'
+  +'<button onclick="ytMusicStep(-1)" style="flex:1;border:0;border-radius:999px;padding:11px;background:#e5e7eb;color:#111;font-weight:800;cursor:pointer">⏮ '+T4('បទមុន','Previous','上一首','Bài trước')+'</button>'
+  +'<button onclick="ytMusicStep(1)" style="flex:1;border:0;border-radius:999px;padding:11px;background:#ff0000;color:#fff;font-weight:800;cursor:pointer">'+T4('បទបន្ទាប់','Next','下一首','Bài tiếp')+' ⏭</button></div>'
+  +'<div style="color:#6b7280;font-size:12px;margin-top:8px">'+T4('ចប់បទនេះ ចាក់បទបន្ទាប់អូតូ។ បទនៅលើ Channel ម្ចាស់ដើម មិន Download ទេ។','When this ends, the next song autoplays. The song stays on the owner channel, never downloaded.','本首结束自动播放下一首。歌曲保留在原作者频道，不下载。','Hết bài này sẽ tự phát bài tiếp. Bài hát ở kênh của chủ sở hữu, không tải xuống.')+'</div></div>');
+ ytLoadApi(()=>{const el=document.getElementById('ytMusicPlayer');if(!el)return;
+  try{if(ytPlayer&&ytPlayer.destroy)ytPlayer.destroy()}catch(e){}
+  ytPlayer=new YT.Player('ytMusicPlayer',{host:'https://www.youtube-nocookie.com',videoId:x.yt,
+   playerVars:{autoplay:1,rel:0,playsinline:1},
+   events:{onReady:e=>{try{e.target.playVideo()}catch(_){}},
+    onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)ytMusicStep(1)},
+    onError:()=>{toast(T4('បទនេះបើក Embed មិនបាន រំលងទៅបទបន្ទាប់','This song cannot be embedded, skipping to next','此歌曲无法嵌入，跳到下一首','Bài này không nhúng được, chuyển bài tiếp'));setTimeout(()=>ytMusicStep(1),600)}}})})}
+function ytMusicStep(d){if(!ytQueue.length)ytQueue=YT_MUSIC.slice();
+ ytPos=(ytPos+d+ytQueue.length)%ytQueue.length;
+ playYtMusic(YT_MUSIC.indexOf(ytQueue[ytPos]))}
+
 function musicHTML(){
  return '<div class="cover" style="height:auto;background:#f9a8d4;overflow:hidden"><img src="'+MUSIC_BANNER+'" alt="PANDY Music $2.99/month" style="width:100%;height:auto;display:block"></div>'+
  '<div class="profilehead" style="margin-top:2px;position:relative;z-index:3"><h2 style="margin:2px 0 0">PANDY Music<span class="vbadge" title="Verified">✓</span></h2>'+
@@ -1168,7 +1233,7 @@ function musicHTML(){
  '<div style="margin-top:6px">'+T4('បទចម្រៀង AI ទាំងអស់របស់បងមូវ រៀបតាមស្ទាយ និងលាយបទដូចគ្នាមិនឲ្យជាប់គ្នា។ គណនីថ្មីស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ 24 ម៉ោង បន្ទាប់មកស្ដាប់ពេញ 5 បទ ស្ដាប់ពេញទាំងអស់ $2.99/ខែ។ ចាក់បន្តពេលបិទអេក្រង់ និងបញ្ជាពី Lock Screen បាន។ គ្មានប៊ូតុង Download ទេ។','All Bong Mov AI songs sorted by style, similar songs interleaved. New accounts listen in full free for 24 hours, then 5 songs free in full, full listening $2.99/month. Keeps playing with screen off, Lock Screen controls. No download button.','Bong Mov 全部 AI 歌曲按风格分类，相似歌曲交错排列。新账户 24 小时免费完整收听，之后 5 首免费完整收听，包月 $2.99。锁屏继续播放，可在锁屏控制。没有下载按钮。','Tất cả bài hát AI của Bong Mov xếp theo thể loại, bài giống nhau xếp xen kẽ. Tài khoản mới nghe trọn miễn phí 24 giờ, sau đó miễn phí trọn 5 bài, nghe trọn tất cả $2.99/tháng. Tắt màn hình vẫn phát, điều khiển từ màn hình khóa. Không có nút tải xuống.')+'</div>'+
  '<div id="musicCount" style="margin-top:8px;color:#16a34a;font-weight:800"></div><div style="margin-top:4px;color:#db2777;font-weight:700;font-size:13px">'+musicAccessText()+'</div>'+
  '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
- '<div id="musicList" style="text-align:left;margin-top:8px">'+T4('កំពុងទាញបទចម្រៀងពី MovAi Server…','Loading songs from the MovAi server…','正在从 MovAi 服务器加载歌曲…','Đang tải bài hát từ máy chủ MovAi…')+'</div>'+
+ ytMusicHTML()+'<div id="musicList" style="text-align:left;margin-top:8px">'+T4('កំពុងទាញបទចម្រៀងពី MovAi Server…','Loading songs from the MovAi server…','正在从 MovAi 服务器加载歌曲…','Đang tải bài hát từ máy chủ MovAi…')+'</div>'+
  '<div id="musicPlayer" style="position:sticky;bottom:86px;background:linear-gradient(160deg,#500724,#831843);color:#fff;border-radius:18px;padding:12px;margin-top:14px;display:none;text-align:left">'+musicStyle4Stage()+'<b id="musicNow" style="display:block;font-size:14px"></b><div style="font-size:12px;opacity:.92;margin-top:6px">🎧 '+T4('ចាក់បន្តពេលចេញពីទំព័រ បិទអេក្រង់ និង Lock Screen','Keeps playing when you leave, screen off and on Lock Screen','离开页面、锁屏后继续播放','Rời trang, tắt màn hình vẫn phát')+'</div><div style="display:flex;gap:8px;margin-top:8px"><button onclick="likeCurrentMusic(this)" style="flex:1;border:0;border-radius:999px;padding:9px;font-weight:800;cursor:pointer;background:#fdf2f8">💗 '+T4('ចូលចិត្ត','Like','喜欢','Thích')+'</button><button onclick="musicPrev()" style="flex:1;border:0;border-radius:999px;padding:9px;font-weight:800;cursor:pointer">⏮</button><button onclick="musicNext()" style="flex:1;border:0;border-radius:999px;padding:9px;font-weight:800;cursor:pointer">⏭ '+T4('បទបន្ទាប់','Next','下一首','Bài tiếp')+'</button></div></div>'+
  '</div>'}
 function loadMusic(){const box=document.getElementById('musicList');if(!box)return;
