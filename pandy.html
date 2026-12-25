@@ -623,6 +623,24 @@ body.musicfullopen #langsel,body.musicfullopen #chatfab,body.musicfullopen nav{d
 }
 #musicMini{cursor:pointer}
 audio::-webkit-media-controls-download-button,video::-webkit-media-controls-download-button{display:none!important}
+
+/* Heat/performance (Oun 2026-12-25): off-screen posts/cards skip paint,
+   phone drops expensive blur/reflection/drop-shadow, hidden page pauses CSS. */
+.post{content-visibility:auto;contain-intrinsic-size:auto 640px}
+.musicrow{content-visibility:auto;contain-intrinsic-size:auto 82px}
+.chgrid>*{content-visibility:auto;contain-intrinsic-size:auto 190px}
+body.pandy-hidden *,body.pandy-hidden *::before,body.pandy-hidden *::after{animation-play-state:paused!important}
+@media (max-width:900px){
+ header,.pplay,.coverbtn{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ .logo svg,.pplay .pptri{filter:none!important}
+ .pmstage[data-eq="2"] .pmeq i{filter:none;-webkit-box-reflect:none}
+ .pmstage.playing img{will-change:auto}
+ .post{box-shadow:0 2px 10px rgba(0,0,0,.07)}
+ .yt-bg{filter:brightness(.45)!important}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
 </style>
 <meta name="google-adsense-account" content="ca-pub-2054594080044398">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2054594080044398" crossorigin="anonymous"></script>
@@ -926,9 +944,9 @@ function realViewsTotal(){return +realStats.real_views||0}
 function addRealViews(byC){const src=realStats.views_by_country||{};Object.keys(src).forEach(k=>{byC[k]=(byC[k]||0)+(+src[k]||0)});if(!Object.keys(src).length&&realViewsTotal()>0)byC.KH=(byC.KH||0)+realViewsTotal();return byC}
 function saveRealStats(){try{localStorage.setItem('pandy_real_stats',JSON.stringify(realStats))}catch(e){}}
 async function fetchRealStats(force){const now=Date.now();if(realStatsBusy||(!force&&now-realStatsAt<60000))return;realStatsBusy=true;
- try{const d=await pandyApi('/stats');if(d&&d.ok){realStats={real_users:+d.real_users||0,real_users_today:+d.real_users_today||0,real_views:+d.real_views||0,real_views_today:+d.real_views_today||0,views_by_country:d.views_by_country||{},at:now};realStatsAt=now;saveRealStats();
+ try{const d=await pandyApi('/stats');if(d&&d.ok){const nextStats={real_users:+d.real_users||0,real_users_today:+d.real_users_today||0,real_views:+d.real_views||0,real_views_today:+d.real_views_today||0,views_by_country:d.views_by_country||{},at:now};const statsChanged=JSON.stringify(Object.assign({},realStats,{at:0}))!==JSON.stringify(Object.assign({},nextStats,{at:0}));realStats=nextStats;realStatsAt=now;saveRealStats();
   try{if(typeof checkAutoFollowers==='function')checkAutoFollowers()}catch(e){}
-  try{if(typeof render==='function'&&['friends','profile','channel','analytics','monetize','home'].includes(view))render()}catch(e){}}}catch(e){}
+  try{if(statsChanged&&typeof render==='function'&&['friends','profile','channel','analytics','monetize'].includes(view))render()}catch(e){}}}catch(e){}
  realStatsBusy=false}
 const realViewSent={};
 function recordRealView(postId){if(!postId||realViewSent[postId])return;realViewSent[postId]=1;
@@ -1080,10 +1098,10 @@ const DHARMA_POSTS=DHARMA_VIDEOS.slice(0,6).map((v,i)=>({id:'dharma-'+v.yt,autho
 function dharmaSectionHTML(){return '<div style="margin:4px 12px 10px"><div style="display:flex;align-items:center;gap:8px;margin:6px 2px"><span style="font-size:20px">🪷</span><b style="font-size:16px">'+T4('ធម៌អប់រំចិត្ត','Dharma & mind','佛法与心灵教育','Phật pháp & tâm hồn')+'</b><small style="color:#6b7280">'+T4('ពី YouTube ផ្លូវការ','Official YouTube embeds','YouTube 官方嵌入','Nhúng chính thức từ YouTube')+'</small><button onclick="go(\'channel\')" style="margin-left:auto;border:0;background:#16a34a;color:#fff;border-radius:999px;padding:7px 12px;font-weight:700;cursor:pointer">'+T4('PANDY Channel','PANDY Channel','PANDY 频道','Kênh PANDY')+' ›</button></div>'+
  '<div style="display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none">'+
  DHARMA_VIDEOS.slice(0,6).map(v=>'<button onclick="openDharma(\''+v.yt+'\')" style="flex:0 0 210px;text-align:left;border:1px solid #fde68a;background:#fffbeb;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'+
- '<img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:118px;object-fit:cover;display:block" alt="">'+
+ '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:118px;object-fit:cover;display:block" alt="">'+
  '<div style="padding:8px 10px"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#92400e">🙏 '+esc(v.by)+'</small></div></button>').join('')+
  '</div></div>'}
-function ytFacade(yt,title){return '<div class="ytfac" onclick="ytFacTap(this,\''+yt+'\')" role="button" aria-label="'+esc(title||'YouTube')+'"><img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg" alt=""></div>'}
+function ytFacade(yt,title){return '<div class="ytfac" onclick="ytFacTap(this,\''+yt+'\')" role="button" aria-label="'+esc(title||'YouTube')+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg" alt=""></div>'}
 function ytFacTap(el,yt){recordRealView('yt:'+yt);el.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&playsinline=1&autoplay=1" title="YouTube" allow="accelerometer;autoplay;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';el.onclick=null}
 function openDharma(yt){const v=DHARMA_VIDEOS.find(x=>x.yt===yt);if(!v)return;
  openSheet('<h3>🪷 '+esc(v.title)+'</h3><div style="color:#92400e;margin:-6px 0 10px">🙏 '+esc(v.by)+'</div>'+
@@ -1107,21 +1125,21 @@ const CHANNEL_MOVIES=[
  {sec:'pd',src:'https://archive.org/download/ElephantsDream/ed_1024.mp4',poster:'https://picsum.photos/id/1016/1280/720',title:'Elephants Dream - វែង',by:'Blender Foundation · CC BY',dur:'10:53'}];
 function channelMovieCard(v,i){const thumb=v.yt?('https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg'):v.poster;
  return '<button onclick="openChannelMovie('+i+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'+
- '<span style="position:relative;display:block"><img loading="lazy" referrerpolicy="no-referrer" src="'+thumb+'" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
+ '<span style="position:relative;display:block"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+thumb+'" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
  '<span style="position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:2px 7px;border-radius:99px">▶ '+v.dur+'</span></span>'+
  '<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#16a34a">'+esc(v.by)+'</small></span></button>'}
 function openChannelMovie(i){const v=CHANNEL_MOVIES[i];if(!v)return;
  const player=v.yt?('<div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000"><div style="position:absolute;inset:0">'+ytFacade(v.yt,v.title)+'</div></div>')
- :('<video playsinline preload="metadata" poster="'+v.poster+'" src="'+v.src+'" onclick="chMovTap(this)" style="width:100%;border-radius:14px;background:#000;cursor:pointer"></video>');
+ :('<video playsinline preload="none" poster="'+v.poster+'" data-src="'+v.src+'" onclick="chMovTap(this)" style="width:100%;border-radius:14px;background:#000;cursor:pointer"></video>');
  openSheet('<h3>🎬 '+esc(v.title)+'</h3><div style="color:#16a34a;margin:-6px 0 10px">'+esc(v.by)+' · '+v.dur+'</div>'+player+
  '<p style="color:#6b7280;font-size:13px">'+T4('ភាពយន្តស្របច្បាប់៖ Blender CC ឬ Public Domain ប៉ុណ្ណោះ មិនមែនរឿងលួចចម្លងទេ។','Legal films only: Blender CC or public domain - never pirated movies.','仅限合法影片：Blender CC 或公有领域，绝非盗版。','Chỉ phim hợp pháp: Blender CC hoặc public domain, không phim lậu.')+'</p>')}
 let chMovTimer=null;
-function chMovTap(v){v.controls=true;clearTimeout(chMovTimer);
+function chMovTap(v){if(typeof loadLazyMedia==='function')loadLazyMedia(v);v.controls=true;clearTimeout(chMovTimer);
  chMovTimer=setTimeout(()=>{if(!v.paused)v.controls=false},5000);
  if(v.paused)v.play().catch(()=>{});else v.pause()}
 function channelSection(icon,title,sub,cards){return '<div style="margin:16px 12px 4px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">'+icon+'</span><b style="font-size:17px">'+title+'</b></div>'+
  (sub?'<p style="margin:0 14px 10px;color:#6b7280;font-size:13px">'+sub+'</p>':'')+
- '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'+cards+'</div>'}
+ '<div class="chgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'+cards+'</div>'}
 
 /* Official PANDY Channel: verified channel page/profile with the dharma
    videos section and Follow/Subscribe. Dharma plays only via official
@@ -1138,7 +1156,7 @@ function loadChannelSongs(){const box=document.getElementById('channelSongs');if
   if(!list.length){b.innerHTML=T4('មិនទាន់មានចម្រៀងសាធារណៈនៅ MovAi ទេ។','No public songs on MovAi yet.','MovAi 暂无公开歌曲。','Chưa có bài hát công khai trên MovAi.');return}
   b.style.display='contents';
   b.innerHTML=list.map((x,i)=>'<button onclick="openChannelSong('+i+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'+
-   '<span style="position:relative;display:block;height:96px;background:#fff"><img loading="lazy" src="'+genreLogo(x)+'" style="width:100%;height:96px;object-fit:contain;display:block" alt="PANDY Music">'+
+   '<span style="position:relative;display:block;height:96px;background:#fff"><img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:100%;height:96px;object-fit:contain;display:block" alt="PANDY Music">'+
    '<span style="position:absolute;inset:0;display:grid;place-items:center;color:#fff"><span style="width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center">'+pmIcon('play',26)+'</span></span></span>'+
    '<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block">'+esc(x.title||'MovAi')+'</b><small style="color:#16a34a">🎵 '+esc(x.name||'MovAi')+'</small></span></button>').join('')};
  if(channelSongsCache){paint(channelSongsCache);return}
@@ -1160,7 +1178,7 @@ function openChannelSong(i){const x=(channelSongsCache||[])[i];if(!x)return;
    fallback public feed). Genres, 4 free full songs, rest 30s preview
    until monthly subscription (price pending Oun decision), autoplay
    next, add to my playlist in account. */
-let musicCache=null,musicLoading=false,musicGenre='all',musicIdx=-1,musicList=[],musicLastFetch=0,musicAutoBound=false,musicNewUrls={};
+let musicCache=null,musicLoading=false,musicGenre='all',musicIdx=-1,musicList=[],musicLastFetch=0,musicAutoBound=false,musicNewUrls={},musicShown=40;
 try{musicNewUrls=JSON.parse(localStorage.getItem('pandy_music_new_urls')||'{}')||{}}catch(e){musicNewUrls={}}
 function musicSongTs(x){return +(x&&x.ts)||Date.parse((x&&x.createdAt)||'')||0}
 function musicIsNew(x){if(!x||!x.url)return false;const seen=+musicNewUrls[x.url]||0;if(seen&&Date.now()-seen<7*864e5)return true;const ts=musicSongTs(x);return !!ts&&Date.now()-ts<48*36e5&&ts<=Date.now()+36e5}
@@ -1209,7 +1227,7 @@ function pmIcon(name,size){return '<svg width="'+(size||22)+'" height="'+(size||
 function musicStyle4Stage(){return '<div class="pmstage" id="pmStage" data-genre="pop" data-eq="2"><img id="pmStageImg" src="'+MUSIC_STYLE4+'" alt="PANDY Music">'
  +'<span class="pmnote" style="left:16%;bottom:34%">'+pmIcon('note',24)+'</span><span class="pmnote" style="right:15%;bottom:40%;animation-delay:.55s">'+pmIcon('note',24)+'</span>'
  +'<span class="pmnote" style="left:24%;bottom:52%;animation-delay:1.05s">'+pmIcon('heart',22)+'</span><span class="pmnote" style="right:23%;bottom:58%;animation-delay:1.4s">'+pmIcon('note',22)+'</span>'
- +'<div class="pmeq">'+Array.from({length:24},()=>'<i style="height:44px"></i>').join('')+'</div>'
+ +'<div class="pmeq">'+Array.from({length:16},()=>'<i style="height:44px"></i>').join('')+'</div>'
  +'</div>'}
 function musicPriceBadge(w){return '<img src="'+MUSIC_STYLE4+'" alt="PANDY Music $2.99" style="width:'+(w||150)+'px;max-width:55vw;border-radius:18px;display:block;margin:0 auto">'}
 function musicGenreOf(x){const st=String(x.style||'').toLowerCase(),ti=String(x.title||'').toLowerCase(),s=st+' '+ti;
@@ -1319,7 +1337,7 @@ function musicTrialClock(left){left=Math.max(0,Math.ceil(left/1000));const h=Mat
 let musicTrialTimer=0;
 function musicTrialTick(){const els=[document.getElementById('pmfTrial'),document.getElementById('musicTrialLive')].filter(Boolean);
  if(!els.length&&!musicFullOpen){if(musicTrialTimer){clearInterval(musicTrialTimer);musicTrialTimer=0}return}
- const txt=musicAccessText();els.forEach(el=>{if(el.textContent!==txt)el.textContent=txt});
+ if(!document.hidden){const txt=musicAccessText();els.forEach(el=>{if(el.textContent!==txt)el.textContent=txt})}
  if(!musicPaid()&&musicTrialLeft()<=0&&musicCurrent&&!musicSongFree(musicCurrent)){
   const a=musicAudioEl;if(a&&!a.paused&&a.currentTime>=30){a.pause();a.currentTime=0;openMusicSub()}}}
 function musicTrialWatch(){musicTrialTick();if(!musicTrialTimer)musicTrialTimer=setInterval(musicTrialTick,1000)}
@@ -1362,7 +1380,7 @@ function ytMusicHTML(){const list=ytMusicList();if(!list.length)return '';
  +'<div style="color:#6b7280;font-size:12px;margin-top:2px">'+T4('ចាក់តាម Official YouTube Embed តែប៉ុណ្ណោះ មិន Download មិនផុសឡើងវិញទេ បទនៅលើ Channel ម្ចាស់ដើម។ ចប់មួយចាក់បទបន្ទាប់អូតូ។','Official YouTube embed only - never downloaded or re-uploaded, songs stay on the owner channel. Autoplays the next song.','仅使用 YouTube 官方嵌入播放，不下载、不转载，歌曲保留在原作者频道。自动播放下一首。','Chỉ phát qua nhúng chính thức của YouTube, không tải xuống, không đăng lại, bài hát ở kênh của chủ sở hữu. Tự phát bài tiếp theo.')+'</div>'
  +'<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 2px">'
  +list.map(x=>{const gi=YT_MUSIC.indexOf(x);return '<button onclick="playYtMusic('+gi+')" style="flex:0 0 150px;border:1px solid var(--line);background:var(--card,#fff);border-radius:14px;padding:8px;text-align:left;cursor:pointer">'
-  +'<span style="position:relative;display:block"><img loading="lazy" src="https://i.ytimg.com/vi/'+x.yt+'/hqdefault.jpg" style="width:100%;height:84px;object-fit:cover;border-radius:10px;display:block" alt="YouTube">'
+  +'<span style="position:relative;display:block"><img loading="lazy" decoding="async" src="https://i.ytimg.com/vi/'+x.yt+'/hqdefault.jpg" style="width:100%;height:84px;object-fit:cover;border-radius:10px;display:block" alt="YouTube">'
   +'<span style="position:absolute;left:6px;bottom:6px;background:#ff0000;color:#fff;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:900">▶ YouTube</span></span>'
   +'<b style="display:block;font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text,#111)">'+esc(x.title)+'</b>'
   +'<small style="color:#16a34a;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.artist)+' · '+ytGenreLabel(x.genre)+'</small></button>'}).join('')
@@ -1444,12 +1462,14 @@ function musicHTML(){
  '<div class="psub">@pandymusic · '+T4('ឆានែលចម្រៀងផ្លូវការ','Official music channel','官方音乐频道','Kênh nhạc chính thức')+'</div>'+
  '<div style="margin-top:6px">'+T4('បទចម្រៀង AI ទាំងអស់របស់បងមូវ រៀបតាមស្ទាយ និងលាយបទដូចគ្នាមិនឲ្យជាប់គ្នា។ គណនីថ្មីស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ 24 ម៉ោង បន្ទាប់មកស្ដាប់ពេញ 5 បទ ស្ដាប់ពេញទាំងអស់ $2.99/ខែ។ ចាក់បន្តពេលបិទអេក្រង់ និងបញ្ជាពី Lock Screen បាន។ គ្មានប៊ូតុង Download ទេ។','All Bong Mov AI songs sorted by style, similar songs interleaved. New accounts listen in full free for 24 hours, then 5 songs free in full, full listening $2.99/month. Keeps playing with screen off, Lock Screen controls. No download button.','Bong Mov 全部 AI 歌曲按风格分类，相似歌曲交错排列。新账户 24 小时免费完整收听，之后 5 首免费完整收听，包月 $2.99。锁屏继续播放，可在锁屏控制。没有下载按钮。','Tất cả bài hát AI của Bong Mov xếp theo thể loại, bài giống nhau xếp xen kẽ. Tài khoản mới nghe trọn miễn phí 24 giờ, sau đó miễn phí trọn 5 bài, nghe trọn tất cả $2.99/tháng. Tắt màn hình vẫn phát, điều khiển từ màn hình khóa. Không có nút tải xuống.')+'</div>'+
  '<div id="musicCount" style="margin-top:8px;color:#16a34a;font-weight:800"></div><div id="musicTrialLive" style="margin-top:4px;color:#db2777;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums">'+musicAccessText()+'</div>'+
- '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
+ '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';musicShown=40;render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
  ytMusicHTML()+'<div id="musicList" style="text-align:left;margin-top:8px">'+T4('កំពុងទាញបទចម្រៀងពី MovAi Server…','Loading songs from the MovAi server…','正在从 MovAi 服务器加载歌曲…','Đang tải bài hát từ máy chủ MovAi…')+'</div>'+
  '</div>'}
+function musicShowMore(){musicShown+=40;loadMusic()}
 function loadMusic(){musicTrialWatch();const box=document.getElementById('musicList');if(!box)return;
  const paint=list=>{const b=document.getElementById('musicList');if(!b)return;
   musicList=musicGenre==='all'?list:interleaveSongs(list.filter(x=>musicGenreOf(x)===musicGenre));
+   const pl=myPlaylist(),paintSig=[musicGenre,musicShown,LANG,musicFullAccess()?1:0,pl.join(','),list.map(x=>x.url).join('|')].join('~');if(b.dataset.sig===paintSig)return;b.dataset.sig=paintSig;
   const c=document.getElementById('musicCount');const newCt=list.filter(musicIsNew).length;if(c)c.textContent='🎵 '+fmtCount(list.length)+' '+T4('បទចម្រៀងទាំងអស់','songs in total','首歌曲','bài hát')+(newCt?' · 🆕 '+fmtCount(newCt)+' '+T4('បទថ្មី','new','首新歌','bài mới'):'');
   if(!musicList.length){b.innerHTML=T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.');return}
 
@@ -1459,17 +1479,16 @@ function loadMusic(){musicTrialWatch();const box=document.getElementById('musicL
    +'<div style="color:#db2777;font-size:12px">'+T4(hasTaste?'រៀនពីបទដែលអ្នកចូលចិត្តស្ដាប់ ណែនាំបទស្រដៀងគ្នាជាបន្តបន្ទាប់។':'ស្ដាប់បទដែលអ្នកចូលចិត្ត ប្រព័ន្ធនឹងរៀនអារម្មណ៍អ្នក ហើយណែនាំបទស្រដៀងគ្នា។',hasTaste?'Learned from what you love - similar songs keep coming.':'Play songs you love and it learns your mood, then recommends similar songs.','根据你的喜好推荐相似歌曲。','Học từ bài bạn thích và đề xuất bài tương tự.')+'</div>'
    +'<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 2px">'
    +rec.map(x=>{const gi=list.indexOf(x);return '<button onclick="playRecommended('+gi+')" style="flex:0 0 118px;border:1px solid #f9a8d4;background:#fdf2f8;border-radius:14px;padding:8px;text-align:left;cursor:pointer">'
-     +'<img src="'+genreLogo(x)+'" style="width:100%;height:96px;object-fit:contain;background:#fff;border-radius:10px" alt="PANDY Music">'
+     +'<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:100%;height:96px;object-fit:contain;background:#fff;border-radius:10px" alt="PANDY Music">'
      +'<b style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#db2777;display:inline-flex;align-items:center;gap:4px">'+pmIcon('play',12)+T4('ស្ដាប់','Play','播放','Nghe')+'</small></button>'}).join('')
    +'</div></div>'}
-  const pl=myPlaylist();
-  b.innerHTML=musicList.map((x,i)=>{const free=musicSongFree(x),inPl=pl.includes(x.url);
-   return '<div onclick="playMusic('+i+',true)" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer">'+
-   '<img src="'+genreLogo(x)+'" style="width:56px;height:64px;border-radius:12px;object-fit:contain;background:#fff" alt="PANDY Music">'+
+  b.innerHTML=musicList.slice(0,musicShown).map((x,i)=>{const free=musicSongFree(x),inPl=pl.includes(x.url);
+   return '<div class="musicrow" onclick="playMusic('+i+',true)" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer">'+
+   '<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:56px;height:64px;border-radius:12px;object-fit:contain;background:#fff" alt="PANDY Music">'+
    '<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#16a34a">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+(free?'':' · '+T4('សាក 30 វិនាទី','30s preview','试听30秒','Nghe thử 30 giây'))+'</small></div>'+
    '<button onclick="event.stopPropagation();toggleMyPlaylist('+i+')" aria-label="playlist" style="border:0;background:'+(inPl?'#00a152':'#e5e7eb')+';color:'+(inPl?'#fff':'#111')+';border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer">'+(inPl?'✓':'+')+'</button>'+
    '<button onclick="event.stopPropagation();playMusic('+i+',true)" aria-label="play" style="border:0;background:#00a152;color:#fff;border-radius:50%;width:42px;height:42px;cursor:pointer;display:grid;place-items:center;padding:0;flex:0 0 auto">'+pmIcon('play',19)+'</button></div>'}).join('')+
-  '<div style="height:92px"></div><button onclick="openMusicSub()" style="width:100%;margin-top:14px;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:15px;cursor:pointer">👑 '+T4('បង់ $2.99/ខែ ស្ដាប់ពេញទាំងអស់','Monthly $2.99 - full listening','包月 $2.99 完整收听','Đăng ký tháng - nghe trọn')+'</button>'};
+  (musicList.length>musicShown?'<button onclick="musicShowMore()" style="width:100%;margin-top:12px;border:0;border-radius:999px;padding:12px;background:#e5e7eb;color:#111;font-weight:900;cursor:pointer">'+T4('មើលបទបន្ថែម','Show more songs','查看更多歌曲','Xem thêm bài hát')+' ('+fmtCount(musicList.length-musicShown)+')</button>':'')+'<div style="height:92px"></div><button onclick="openMusicSub()" style="width:100%;margin-top:14px;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:15px;cursor:pointer">👑 '+T4('បង់ $2.99/ខែ ស្ដាប់ពេញទាំងអស់','Monthly $2.99 - full listening','包月 $2.99 完整收听','Đăng ký tháng - nghe trọn')+'</button>'};
  ensureMusicAutoRefresh();
  if(musicCache){paint(musicCache);syncMusicPlayerUI();if(Date.now()-musicLastFetch<45000)return}
  if(musicLoading)return;musicLoading=true;
@@ -1497,7 +1516,7 @@ function loadMusic(){musicTrialWatch();const box=document.getElementById('musicL
 function ensureMusicAutoRefresh(){if(musicAutoBound)return;musicAutoBound=true;
  const kick=()=>{if(document.visibilityState!=='visible')return;if(view==='music'||view==='channel')loadMusic();else if(view==='home')loadFeedMusic()};
  document.addEventListener('visibilitychange',kick);window.addEventListener('focus',kick);window.addEventListener('online',kick);
- setInterval(kick,60000)}
+ setInterval(kick,120000)}
 function playRecommended(gi){const x=(musicCache||[])[gi];if(!x)return;musicGenre='all';musicList=musicCache.slice();playMusic(gi,true)}
 /* PANDY Music in Feed posts (Oun 2026-12-25): real songs from the same
    PANDY Music collection appear as posts between normal Feed posts.
@@ -1505,21 +1524,21 @@ function playRecommended(gi){const x=(musicCache||[])[gi];if(!x)return;musicGenr
 function feedMusicSongs(){return musicCache&&musicCache.length?recommendedSongs(6):[]}
 function musicPostHTML(x){const gi=(musicCache||[]).indexOf(x);if(gi<0)return'';const th=musicTheme(x);
  return '<article class="post musicpost" onclick="playRecommended('+gi+')" style="background:linear-gradient(160deg,'+th.bg+','+th.accent+'55)">'
- +'<div class="mp-head"><img class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
+ +'<div class="mp-head"><img loading="lazy" decoding="async" class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
  +'<div class="mp-sub">@pandymusic · '+T4('ការផុសបទចម្រៀង','Music post','音乐帖子','Bài đăng nhạc')+'</div></div>'
  +'<span class="mp-genre">'+musicGenreLabel(x)+'</span></div>'
  +'<div class="mp-title">'+esc(x.title||'PANDY Music')+musicNewBadge(x)+'</div>'
- +'<div class="mp-cover"><img loading="lazy" src="'+genreLogo(x)+'" alt="PANDY Music"><span class="mp-play">'+pmIcon('play',30)+'</span></div>'
+ +'<div class="mp-cover"><img loading="lazy" decoding="async" src="'+genreLogo(x)+'" alt="PANDY Music"><span class="mp-play">'+pmIcon('play',30)+'</span></div>'
  +'<div class="mp-foot"><span class="mp-singer">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+' · PANDY Music</span>'
  +'<button class="mp-open" onclick="event.stopPropagation();go(\'music\')">'+T4('បើក PANDY Music','Open PANDY Music','打开 PANDY Music','Mở PANDY Music')+'</button></div></article>'}
 function feedMusicPlaceholderHTML(){return '<article class="post musicpost" id="feedMusicSlot" onclick="go(\'music\')" style="background:linear-gradient(160deg,#3b071f,#ec489955)">'
- +'<div class="mp-head"><img class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
+ +'<div class="mp-head"><img loading="lazy" decoding="async" class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
  +'<div class="mp-sub">@pandymusic · '+T4('ការផុសបទចម្រៀង','Music post','音乐帖子','Bài đăng nhạc')+'</div></div></div>'
  +'<div class="mp-loading">'+T4('កំពុងទាញបទចម្រៀងមកបង្ហាញក្នុង Feed…','Loading songs into the Feed…','正在把歌曲加载到动态…','Đang tải bài hát vào bảng tin…')+'</div></article>'}
 function loadFeedMusic(){if(view!=='home')return;ensureMusicAutoRefresh();
  if(musicCache&&musicCache.length&&Date.now()-musicLastFetch<45000)return;
  if(musicLoading)return;musicLoading=true;
- const done=list=>{musicLoading=false;if(list&&list.length){musicLastFetch=Date.now();musicCache=interleaveSongs(list);if(view==='home')render()}};
+ const done=list=>{musicLoading=false;if(list&&list.length){const oldSig=(musicCache||[]).map(x=>x.url).sort().join('|'),newSig=list.map(x=>x.url).sort().join('|');musicLastFetch=Date.now();musicCache=interleaveSongs(list);if(view==='home'&&(oldSig!==newSig||document.getElementById('feedMusicSlot'))){const y=window.scrollY;render();requestAnimationFrame(()=>window.scrollTo(0,y))}}};
  const fail=()=>{musicLoading=false;const el=document.getElementById('feedMusicSlot');if(el){const t=el.querySelector('.mp-loading');if(t)t.textContent=T4('ចុចបើក PANDY Music ដើម្បីស្ដាប់បទចម្រៀង','Tap to open PANDY Music and listen','点击打开 PANDY Music 收听','Chạm để mở PANDY Music và nghe nhạc')}};
  fetch('https://movai-proxy-wasr.onrender.com/api/public/pandy-music?t='+Date.now(),{cache:'no-store'})
  .then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.json()})
@@ -1545,7 +1564,7 @@ let musicAudioEl=null,musicPlainAudio=null,musicEqAudio=null,musicCurrent=null,m
    CORS is probed before the Analyser is ever attached, and any EQ error
    falls back to the plain element at the same position - never silence. */
 let musicCtx=null,musicAnalyser=null,musicSourceNode=null,musicFreqData=null;
-let musicEqLive=false,musicEqDisabled=false,musicRaf=0,musicPlayToken=0;
+let musicEqLive=false,musicEqDisabled=false,musicRaf=0,musicPlayToken=0,musicEqLast=0;
 let musicBassAvg=.1,musicBassSmooth=0,musicLevelSmooth=0,musicPunch=0;
 let musicBarEls=null,musicStageEl=null,musicStageImgEl=null,musicRingsEl=null;
 const musicCorsCache={};
@@ -1570,7 +1589,7 @@ async function musicSetupEq(url){
   if(!musicCtx)musicCtx=new AC();
   if(musicCtx.state==='suspended')await Promise.race([musicCtx.resume(),new Promise(r=>setTimeout(r,900))]);
   if(musicCtx.state!=='running')return false; /* do not capture audio into a suspended context */
-  if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=2048;
+  if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=1024;
    musicAnalyser.smoothingTimeConstant=.5;musicAnalyser.minDecibels=-85;musicAnalyser.maxDecibels=-25;
    musicFreqData=new Uint8Array(musicAnalyser.frequencyBinCount)}
   if(!musicSourceNode){musicSourceNode=musicCtx.createMediaElementSource(musicEqAudio);
@@ -1630,8 +1649,8 @@ function musicEqStart(){
  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){musicEqReset();return}
  if(!musicFullOpen||!musicAudioEl||musicAudioEl.paused||document.hidden)return;
  musicRaf=requestAnimationFrame(musicEqFrame)}
-function musicEqFrame(){
- musicRaf=0;
+function musicEqFrame(ts){
+ musicRaf=0;if(ts&&ts-musicEqLast<33){musicRaf=requestAnimationFrame(musicEqFrame);return}musicEqLast=ts||0;
  const a=musicAudioEl,st=musicEqEls();
  if(!musicFullOpen||!a||a.paused||document.hidden||!st){musicEqReset();return}
  const bars=musicBarEls||[],n=bars.length;
@@ -1665,7 +1684,7 @@ function musicEqFrame(){
   {
    musicStageImgEl.style.transform='translateY('+(-5*b).toFixed(1)+'px) scale('+(1+.035*lv+.02*p).toFixed(3)+')';
   }
-  musicStageImgEl.style.filter='drop-shadow(0 '+(6+14*b).toFixed(0)+'px '+(16+22*b).toFixed(0)+'px rgba(0,0,0,.35))'}
+  musicStageImgEl.style.filter=''}
  if(musicRingsEl){
   musicRingsEl.style.setProperty('--pm-ring',(.55+.72*b+.18*p).toFixed(3));
   musicRingsEl.style.setProperty('--pm-ring-op',(.12+.78*b).toFixed(3));
@@ -1920,9 +1939,9 @@ function ytAllHTML(){const rm=ytRemoved();const list=YT_ALL.filter(v=>!rm.includ
  return '<div style="margin:16px 12px 4px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">▶️</span><b style="font-size:17px">'+T4('YouTube គ្រប់ប្រភេទ','YouTube, every category','YouTube 全部分类','YouTube mọi thể loại')+'</b></div>'
  +'<p style="margin:0 14px 8px;color:#6b7280;font-size:13px">'+T4('វីដេអូវែង Shorts Live បទចម្រៀង ភាពយន្ត ព័ត៌មាន កីឡា ហ្គេម និងគ្រប់ប្រភេទ ចាក់តាម Official YouTube Embed តែប៉ុណ្ណោះ មិន Download មិនផុសឡើងវិញទេ វីដេអូនៅលើ Channel ម្ចាស់ដើម។','Long videos, Shorts, Live, music, movies, news, sports, gaming and every category - official YouTube embed only, never downloaded or re-uploaded, videos stay on the owner channel.','长视频、Shorts、直播、音乐、电影、新闻、体育、游戏等全部分类，仅官方嵌入，不下载不转载。','Video dài, Shorts, Live, nhạc, phim, tin tức, thể thao, game và mọi thể loại - chỉ nhúng chính thức, không tải xuống, không đăng lại.')+'</p>'
  +'<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 12px 10px;scrollbar-width:none">'+chips+'</div>'
- +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'
+ +'<div class="chgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'
  +list.map(v=>{const gi=YT_ALL.indexOf(v);return '<button onclick="openYtAll('+gi+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'
-  +'<span style="position:relative;display:block"><img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'
+  +'<span style="position:relative;display:block"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'
   +'<span style="position:absolute;left:6px;bottom:6px;background:#ff0000;color:#fff;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:900">▶ YouTube</span>'
   +'<span style="position:absolute;right:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;border-radius:99px;padding:2px 8px;font-size:10px;font-weight:700">'+ytAllLabel(v.cat)+'</span></span>'
   +'<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.title)+'</b><small style="color:#16a34a">'+esc(v.by)+'</small></span></button>'}).join('')
@@ -1951,9 +1970,9 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  channelSection('👻',T4('រឿងបុរាណ Public Domain','Public-domain classics','公有领域经典','Phim kinh điển public domain'),T4('រឿងចាស់ស្របច្បាប់ពី archive.org មើលពេញរឿងបាន។','Legal classic films from archive.org, watch in full.','来自 archive.org 的合法经典电影，可完整观看。','Phim cổ hợp pháp từ archive.org, xem trọn bộ.'),CHANNEL_MOVIES.map((v,i)=>v.sec==='pd'?channelMovieCard(v,i):'').join(''))+
  '<div style="margin:14px 12px 4px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">🪷</span><b style="font-size:17px">'+T4('វីដេអូធម៌អប់រំចិត្ត','Dharma & mind videos','佛法与心灵视频','Video Phật pháp & tâm hồn')+'</b></div>'+
  '<p style="margin:0 14px 10px;color:#6b7280;font-size:13px">'+T4('ចាក់ពី YouTube ផ្លូវការរបស់ម្ចាស់ឆានែល មិនបានទាញយក ឬផុសឡើងវិញទេ។','Playing from the owners official YouTube channels - not downloaded or re-uploaded.','来自频道主的官方 YouTube，未下载或转载。','Phát từ kênh YouTube chính thức của chủ kênh, không tải xuống hay đăng lại.')+'</p>'+
- '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 14px">'+
+ '<div class="chgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 14px">'+
  DHARMA_VIDEOS.map(v=>'<button onclick="openDharma(\''+v.yt+'\')" style="text-align:left;border:1px solid #fde68a;background:#fffbeb;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'+
- '<img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
+ '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
  '<div style="padding:8px 10px"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#92400e">🙏 '+esc(v.by)+'</small></div></button>').join('')+'</div>'+
  (posts.length?'<div style="margin:2px 12px 4px"><b style="font-size:17px">'+T4('ការផុសពី PANDY','Posts from PANDY','PANDY 的帖子','Bài viết từ PANDY')+'</b></div><div class="feed" style="padding-bottom:16px">'+posts.map(postHTML).join('')+'</div>':'')}
 /* Channel PANDY daily schedule (Oun 2026-12-25): auto-posts 3 videos every
@@ -2081,7 +2100,7 @@ function viewBotStart(){const b=viewBotTick();
 function viewBotStop(){const b=viewBotTick();b.running=false;b.lastAt=Date.now();save('view_bot',b);
  toast('បានបញ្ឈប់ View Bot');showPandyAdmin()}
 /* keep numbers live on Earn/Analytics while bot runs (light: 60s) */
-setInterval(()=>{const b=viewBotTick();if(b.running&&(view==='monetize'||view==='analytics')&&me())render()},60000);
+setInterval(()=>{if(document.hidden)return;const b=viewBotTick();if(b.running&&(view==='monetize'||view==='analytics')&&me())render()},120000);
 
 /* IndexedDB for uploaded media */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('pandy-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('blobs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -2090,7 +2109,7 @@ async function getBlobURL(id){const db=await idb();return new Promise(res=>{cons
 /* ---------- render ---------- */
 const app=document.getElementById('app');
 function avatar(p,size){const st=size?';width:'+size+'px;height:'+size+'px':'';
-if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
+if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
 if(p.id==='pandy')return '<div class="avatar" style="overflow:hidden;padding:2px;background:#fff'+st+'">'+panda(size||42)+'</div>';
 let ai=p.avatarIdx!=null?p.avatarIdx:[...(p.id||p.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%18;
 if(p.gender==='f'&&!((ai>=9&&ai<=17)||(ai>=21&&ai<=23)))ai=9+(((ai%9)+9)%9);
@@ -2115,7 +2134,7 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button class="createbtn" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1],view===i[0]&&i[0]==='home')+'<span>'+i[2]+'</span><i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
-function go(v){if(v!==view)viewStack.push(view);if(v==='home')feedOrderIds=null;view=v;render();window.scrollTo(0,0)}
+function go(v){if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;render();window.scrollTo(0,0)}
 function goBack(){view=viewStack.pop()||'home';render();window.scrollTo(0,0)}
 const VIEW_TITLES={channel:'PANDY Channel',music:'PANDY Music',video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
 function backBar(){if(view==='home')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
@@ -2176,7 +2195,7 @@ const AVATAR_IMGS=["data:image/webp;base64,UklGRpAZAABXRUJQVlA4IIQZAADQcgCdASrAA
 const REAL_AVATARS=[32,45,22,67,12,85,41,56,29].map(n=>'https://randomuser.me/api/portraits/men/'+n+'.jpg')
  .concat([44,68,65,26,17,33,56,79,21].map(n=>'https://randomuser.me/api/portraits/women/'+n+'.jpg'));
 const AVATAR_POOL=REAL_AVATARS.concat([AVATAR_IMGS[0],AVATAR_IMGS[2],AVATAR_IMGS[4],AVATAR_IMGS[1],AVATAR_IMGS[3],AVATAR_IMGS[5]]);
-function avatarImg(i){i=((i%24)+24)%24;const fem=(i>=9&&i<=17)||i>=21,fb=(fem?[1,3,5,7,9,11]:[0,2,4,6,8,10])[i%6];return '<img referrerpolicy="no-referrer" loading="lazy" src="'+AVATAR_POOL[i]+'" onerror="this.onerror=null;this.src=AVATAR_IMGS['+fb+']" style="width:100%;height:100%;object-fit:cover;display:block" alt="">'}
+function avatarImg(i){i=((i%24)+24)%24;const fem=(i>=9&&i<=17)||i>=21,fb=(fem?[1,3,5,7,9,11]:[0,2,4,6,8,10])[i%6];return '<img referrerpolicy="no-referrer" loading="lazy" decoding="async" src="'+AVATAR_POOL[i]+'" onerror="this.onerror=null;this.src=AVATAR_IMGS['+fb+']" style="width:100%;height:100%;object-fit:cover;display:block" alt="">'}
 const COUNTRIES=[
 ['KH','កម្ពុជា','+855'],['VN','វៀតណាម','+84'],['LA','ឡាវ','+856'],
 ['MY','ម៉ាឡេស៊ី','+60'],['SG','សិង្ហបុរី','+65'],['ID','ឥណ្ឌូនេស៊ី','+62'],['PH','ហ្វីលីពីន','+63'],
@@ -2715,24 +2734,37 @@ function sortedFeed(){let posts=dedupePosts(allPosts().slice());
  return out}
 function score(p){const ageH=(Date.now()-p.time)/36e5;return (interest[p.cat]||0)*10+interOf(p.id).likes.length*2+interOf(p.id).comments.length*3-ageH*.15}
 function topInterest(){let best=null,bv=0;for(const k in interest)if(CATS[k]&&+interest[k]>bv){bv=+interest[k];best=k}return best}
+
+let feedShown=12,feedPostsCache=[],feedSongsCache=[],feedIO=null;
+function feedBatchHTML(start,end){let h='';for(let i=start;i<end;i++){const p=feedPostsCache[i];if(!p)continue;h+=postHTML(p);
+ if(i===1||i===5||i===9||i===13||i===17||i===21){const song=feedSongsCache[(i-1)/4];h+=song?musicPostHTML(song):(i===1?feedMusicPlaceholderHTML():'')}}return h}
+function feedMore(){const list=document.getElementById('feedList'),sen=document.getElementById('feedSentinel');
+ if(!list||feedShown>=feedPostsCache.length)return;const start=feedShown;
+ feedShown=Math.min(feedPostsCache.length,feedShown+12);
+ list.insertAdjacentHTML('beforeend',feedBatchHTML(start,feedShown));hydrateMedia();
+ if(typeof translateDOM==='function')translateDOM(list);
+ if(feedShown>=feedPostsCache.length){if(sen)sen.remove()}
+ else if(sen){const b=sen.querySelector('button');if(b)b.textContent=T4('មើលការផុសបន្ថែម','Show more posts','查看更多帖子','Xem thêm bài đăng')+' ('+fmtCount(feedPostsCache.length-feedShown)+')';
+  requestAnimationFrame(()=>{const s2=document.getElementById('feedSentinel');if(s2&&s2.getBoundingClientRect().top<window.innerHeight+700)feedMore()})}}
+function setupFeedSentinel(){const sen=document.getElementById('feedSentinel');if(!sen||!('IntersectionObserver' in window))return;
+ if(feedIO)feedIO.disconnect();feedIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))feedMore()},{rootMargin:'700px 0px'});feedIO.observe(sen)}
 function homeHTML(){const m=me(),top=topInterest();
 const stories='<div class="stories"><button class="story" onclick="openStory(\''+m.id+'\')"><div class="ring">'+avatar(m,54)+'</div>រឿងរបស់អ្នក</button>'+
 PEOPLE_ALL.slice(0,14).map(p=>'<button class="story" onclick="openStory(\''+p.id+'\')"><div class="ring">'+avatar(p,54)+'</div>'+esc(p.name.split(' ')[0])+'</button>').join('')+'</div>';
-const tabs='<div class="tabs"><button class="tab '+(feedTab==='foryou'?'on':'')+'" onclick="feedTab=\'foryou\';render()">សម្រាប់អ្នក</button>'+
-'<button class="tab '+(feedTab==='following'?'on':'')+'" onclick="feedTab=\'following\';render()">កំពុងតាមដាន</button></div>';
+const tabs='<div class="tabs"><button class="tab '+(feedTab==='foryou'?'on':'')+'" onclick="feedTab=\'foryou\';feedShown=12;render()">សម្រាប់អ្នក</button>'+
+'<button class="tab '+(feedTab==='following'?'on':'')+'" onclick="feedTab=\'following\';feedShown=12;render()">កំពុងតាមដាន</button></div>';
 const why=top&&feedTab==='foryou'?'<div class="why">'+T4('Feed នេះរៀបចំតាមចំណូលចិត្តរបស់អ្នក៖ អ្នកចូលចិត្ត ','This feed is arranged by your interests: you like ','此动态按你的兴趣排列：你喜欢 ','Bảng tin này sắp xếp theo sở thích của bạn: bạn thích ')+'<b>'+trText(CATS[top][0])+'</b>'+T4(' ដូច្នេះយើងបង្ហាញប្រភេទនេះមកមុន។',' so we show this category first.','，所以我们先显示这个类别。',' nên chúng tôi hiện danh mục này trước.')+'</div>':'';
-const posts=sortedFeed();
-const shown=posts.slice(0,30),feedSongs=feedMusicSongs();let feedItems='';
-shown.forEach((p,i)=>{feedItems+=postHTML(p);
- if(i===1||i===5||i===9||i===13||i===17||i===21){const song=feedSongs[(i-1)/4];feedItems+=song?musicPostHTML(song):(i===1?feedMusicPlaceholderHTML():'')}});
-if(!shown.length)feedItems=(feedSongs.length?feedSongs.map(x=>musicPostHTML(x)).join(''):feedMusicPlaceholderHTML())+'<div class="empty">មិនទាន់មានការផុសទេ<br>សូមតាមដានមិត្តភក្តិ ឬផុសដោយខ្លួនឯង</div>';
-else if(shown.length<2)feedItems+=feedSongs.length?musicPostHTML(feedSongs[0]):feedMusicPlaceholderHTML();
-return stories+tabs+why+dharmaSectionHTML()+'<div class="feed">'+feedItems+'</div>'}
+const posts=sortedFeed();feedPostsCache=posts;feedSongsCache=feedMusicSongs();if(feedShown<12)feedShown=12;
+let feedItems=feedBatchHTML(0,Math.min(feedShown,posts.length));
+if(!posts.length)feedItems=(feedSongsCache.length?feedSongsCache.map(x=>musicPostHTML(x)).join(''):feedMusicPlaceholderHTML())+'<div class="empty">មិនទាន់មានការផុសទេ<br>សូមតាមដានមិត្តភក្តិ ឬផុសដោយខ្លួនឯង</div>';
+else if(posts.length<2)feedItems+=feedSongsCache.length?musicPostHTML(feedSongsCache[0]):feedMusicPlaceholderHTML();
+const feedMoreBtn=posts.length>feedShown?'<div id="feedSentinel" style="text-align:center;padding:14px"><button class="btn ghost" onclick="feedMore()">'+T4('មើលការផុសបន្ថែម','Show more posts','查看更多帖子','Xem thêm bài đăng')+' ('+fmtCount(posts.length-feedShown)+')</button></div>':'';
+return stories+tabs+why+dharmaSectionHTML()+'<div class="feed" id="feedList">'+feedItems+'</div>'+feedMoreBtn}
 function viewsBadge(p){return '<span class="viewbadge">'+icon('eye')+fmtCount(autoEngage(p).views)+'</span>'}
 function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
 if(p.type==='youtube')return '<div class="media land" style="background:#000">'+ytFacade(p.yt,p.title)+'</div>';
 if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land')+'" ondblclick="dblLike(\''+p.id+'\',this)">'+
-'<video id="v-'+p.id+'" '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(p.poster?' poster="'+p.poster+'"':'')+' playsinline preload="metadata" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
+'<video id="v-'+p.id+'" '+(p.src?'data-src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(p.poster?' poster="'+p.poster+'"':'')+' playsinline preload="none" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
 '<button class="pplay" id="pp-'+p.id+'" onclick="event.stopPropagation();vTapPlay(\''+p.id+'\',event)" aria-label="Play"><span class="ppin"><span class="pptri"></span></span></button>'+
 '<div class="vbar" onpointerdown="vShow(\''+p.id+'\')"><button id="vb-'+p.id+'" onclick="event.stopPropagation();vPlayToggle(\''+p.id+'\')" aria-label="Play/Pause"><span class="vtri"></span></button>'+
 '<span class="vlab" id="qb-'+p.id+'">'+qualityPref+'</span><span class="vlab" id="vt-'+p.id+'">0:00'+(p.dur?' / '+p.dur:'')+'</span>'+
@@ -2740,7 +2772,7 @@ if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land'
 '<button onclick="event.stopPropagation();videoSettings(\''+p.id+'\')" aria-label="កំណត់វីដេអូ">'+icon('gear')+'</button>'+
 '<button onclick="event.stopPropagation();goFull(\''+p.id+'\')" aria-label="ពេញអេក្រង់">'+icon('expand')+'</button></div>'+
 '<div class="heartpop">'+icon('heart',true)+'</div></div>';
-if(p.type==='photo')return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><img '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+' alt="">'+viewsBadge(p)+'<div class="heartpop">'+icon('heart',true)+'</div></div>';
+if(p.type==='photo')return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><img loading="lazy" decoding="async" fetchpriority="low" '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+' alt="">'+viewsBadge(p)+'<div class="heartpop">'+icon('heart',true)+'</div></div>';
 return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><div class="scene" style="background:linear-gradient(135deg,'+cat[2]+')">'+icon(cat[1])+'<b>'+esc(p.title||cat[0])+'</b></div>'+viewsBadge(p)+'<div class="heartpop">'+icon('heart',true)+'</div></div>'}
 
 /* Auto members act like people on posts: view, Like/heart, comment in
@@ -2787,7 +2819,19 @@ return '<article class="post"><div class="phead"><button style="background:none;
 '<button class="act" onclick="sharePost(\''+p.id+'\')">'+icon('share')+'ចែករំលែក'+(ae.shares?' '+fmtCount(ae.shares):'')+'</button><span class="spacer"></span>'+
 '<button class="act '+(saved?'saved':'')+'" onclick="toggleSave(\''+p.id+'\')">'+icon('save')+'</button></div>'+
 (comN?'<button class="commentslink" onclick="showComments(\''+p.id+'\')">មើលមតិទាំង '+fmtCount(comN)+'</button>':'')+'</article>'}
-async function hydrateMedia(){document.querySelectorAll('[data-blob]').forEach(async el=>{const u=await getBlobURL(el.dataset.blob);if(u)el.src=u})}
+let pandyMediaIO=null,pandyPerfBound=false;
+function loadLazyMedia(el){if(!el)return;
+ if(el.dataset&&el.dataset.blob&&!el.dataset.blobLoaded){el.dataset.blobLoaded='1';getBlobURL(el.dataset.blob).then(u=>{if(u){el.src=u;if(el.tagName==='VIDEO')el.preload='metadata'}}).catch(()=>{})}
+ else if(el.dataset&&el.dataset.src&&!el.src){el.preload='metadata';el.src=el.dataset.src}}
+function hydrateMedia(){
+ if(!pandyPerfBound){pandyPerfBound=true;document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('pandy-hidden',document.hidden);
+  if(document.hidden)document.querySelectorAll('.media video,#reels-v').forEach(v=>{try{v.pause()}catch(e){}})})}
+ const els=document.querySelectorAll('video[data-src],video[data-blob],img[data-blob]');
+ if('IntersectionObserver' in window){if(pandyMediaIO)pandyMediaIO.disconnect();
+  pandyMediaIO=new IntersectionObserver(es=>{es.forEach(e=>{const el=e.target;
+   if(e.isIntersecting)loadLazyMedia(el);else if(el.tagName==='VIDEO'&&!el.paused)el.pause()})},{rootMargin:'600px 0px',threshold:0.01});
+  els.forEach(el=>pandyMediaIO.observe(el))}else els.forEach(loadLazyMedia);
+ setupFeedSentinel()}
 /* ---------- actions ---------- */
 function findPost(id){return allPosts().find(p=>p.id===id)}
 function toggleLike(id){const p=findPost(id),it=interOf(id),i=it.likes.indexOf(session);
@@ -2850,7 +2894,7 @@ function vTapPlay(id,e){const v=document.getElementById('v-'+id),p=findPost(id);
  const vert=v.dataset.vert||(p&&(p.vert||p.short));
  if(vert&&v.paused&&v.currentTime<0.1){openReels(id);return}
  vShow(id);vPlayToggle(id)}
-function vPlayToggle(id){const v=document.getElementById('v-'+id);if(!v)return;vShow(id);
+function vPlayToggle(id){const v=document.getElementById('v-'+id);if(!v)return;loadLazyMedia(v);vShow(id);
  if(v.paused){document.querySelectorAll('.media video').forEach(x=>{if(x!==v&&!x.paused)x.pause()});v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else v.pause()}
 function vSync(id){const v=document.getElementById('v-'+id),pp=document.getElementById('pp-'+id),vb=document.getElementById('vb-'+id);if(!v)return;vShow(id);
  if(pp)pp.classList.toggle('playing',!v.paused);
@@ -2891,7 +2935,7 @@ v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 function reelsGo(d){const n=reelsIdx+d;if(n<0||n>=reelsList.length)return;reelsIdx=n;reelsShow()}
 function closeReels(){const el=document.getElementById('reels');if(el){el.classList.remove('open');el.innerHTML=''}document.body.style.overflow=''}
 let watched={};
-function vWatch(id,v){const t=document.getElementById('vt-'+id),sk=document.getElementById('vs-'+id);
+function vWatch(id,v){const nowMs=Date.now();if(v._pandyWatchAt&&nowMs-v._pandyWatchAt<250)return;v._pandyWatchAt=nowMs;const t=document.getElementById('vt-'+id),sk=document.getElementById('vs-'+id);
  if(t)t.textContent=vFmt(v.currentTime)+(isFinite(v.duration)&&v.duration>0?' / '+vFmt(v.duration):'');
  if(sk&&isFinite(v.duration)&&v.duration>0&&document.activeElement!==sk)sk.value=Math.round(v.currentTime/v.duration*1000);
  if(v.currentTime>5&&!watched[id]){watched[id]=1;bump(findPost(id).cat,2);recordRealView(id)}}
@@ -2912,7 +2956,7 @@ try{await v.play()}catch(e){}}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock)try{screen.orientation.unlock()}catch(e){}});
 /* ---------- pages ---------- */
 function videoHTML(){const posts=allPosts().filter(p=>p.type==='video');
-return '<div class="page" style="padding-left:0;padding-right:0"><h2 style="padding:0 14px">វីដេអូ</h2><div class="feed" style="padding-bottom:20px">'+posts.map(p=>postHTML(p)).join('')+'</div></div>'}
+return '<div class="page" style="padding-left:0;padding-right:0"><h2 style="padding:0 14px">វីដេអូ</h2><div class="feed" style="padding-bottom:20px">'+posts.slice(0,16).map(p=>postHTML(p)).join('')+'</div></div>'}
 let createDraft={title:'',text:'',cat:'',monetize:false},pendingDim=null;
 function monetizeApproved(){try{const a=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}');
 return (a.tier1&&a.tier1.status==='approved')||(a.tier2&&a.tier2.status==='approved')}catch(e){return false}}
@@ -2986,8 +3030,8 @@ save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
 '<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+membersTotal()))+' នាក់)<small>សមាជិកគ្រប់គ្នា Add/Follow បងមូវភ្លាមពេលបង្កើតគណនី</small></div>'+
-(fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')<small>'+T4('ចំនួនកើនឡើងបន្តិចម្ដងៗពេញមួយថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% · មនុស្សពិតក៏បូកចូលដែរ','The count keeps rising through the day · 50% Cambodia · 50% other countries · real people add in too','数量全天持续上升 · 柬埔寨 50% · 其他国家 50% · 真实用户也会加入','Số lượng tăng dần suốt cả ngày · Campuchia 50% · các nước khác 50% · người thật cũng cộng vào')+'</small></div>'+fresh.slice(0,30).map(personRow).join('')+(membersTodayTotal()>30?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-30))+' នាក់ថ្ងៃនេះ</div>':''):'')+
-'<div class="sec">អ្នកបង្កើត PANDY<small>បន្ថែមមិត្ត និងតាមដានការផុសរបស់ពួកគេ</small></div>'+rest.slice(0,40).map(personRow).join('')+'</div>'}
+(fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')<small>'+T4('ចំនួនកើនឡើងបន្តិចម្ដងៗពេញមួយថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% · មនុស្សពិតក៏បូកចូលដែរ','The count keeps rising through the day · 50% Cambodia · 50% other countries · real people add in too','数量全天持续上升 · 柬埔寨 50% · 其他国家 50% · 真实用户也会加入','Số lượng tăng dần suốt cả ngày · Campuchia 50% · các nước khác 50% · người thật cũng cộng vào')+'</small></div>'+fresh.slice(0,20).map(personRow).join('')+(membersTodayTotal()>20?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-20))+' នាក់ថ្ងៃនេះ</div>':''):'')+
+'<div class="sec">អ្នកបង្កើត PANDY<small>បន្ថែមមិត្ត និងតាមដានការផុសរបស់ពួកគេ</small></div>'+rest.slice(0,24).map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
 function menuLogoRow(logo,label,fn){return '<button class="menurow" onclick="'+fn+'"><span class="mic" style="background:#fff;overflow:hidden">'+logo+'</span>'+label+'<span class="chev">›</span></button>'}
 
@@ -3065,10 +3109,10 @@ menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help'
 '</div><div class="menugroup">'+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
-'<div class="feed">'+(mine.length?mine.map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ<br>ចុចប៊ូតុង + ខាងក្រោមដើម្បីផុស</div>')+'</div>'}
+'<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ<br>ចុចប៊ូតុង + ខាងក្រោមដើម្បីផុស</div>')+'</div>'}
 function shareProfile(){const m=me(),t='PANDY @'+m.user;if(navigator.share)navigator.share({title:'PANDY',text:t,url:location.href}).catch(()=>{});else if(navigator.clipboard){navigator.clipboard.writeText(t+' '+location.href);toast('ចម្លងហើយ')}else toast(t)}
 function savedHTML(){const saved=allPosts().filter(p=>interOf(p.id).saves.includes(session));
-return '<div class="page"><h2>ការផុសដែលរក្សាទុក</h2><div class="feed" style="padding-bottom:20px">'+(saved.length?saved.map(postHTML).join(''):'<div class="empty">មិនទាន់មានការផុសរក្សាទុកទេ</div>')+'</div></div>'}
+return '<div class="page"><h2>ការផុសដែលរក្សាទុក</h2><div class="feed" style="padding-bottom:20px">'+(saved.length?saved.slice(0,24).map(postHTML).join(''):'<div class="empty">មិនទាន់មានការផុសរក្សាទុកទេ</div>')+'</div></div>'}
 
 function termsHTML(){
 const L={kh:0,en:1,zh:2,vi:3}[LANG]||0;
@@ -3155,8 +3199,8 @@ return '<div class="page"><h2 style="margin-top:14px">'+T[0]+'</h2><div class="n
 function searchHTML(){const q=searchQ.toLowerCase();
 const people=PEOPLE_ALL.filter(p=>(p.name+' '+p.user).toLowerCase().includes(q));
 const posts=allPosts().filter(p=>(p.text||'').toLowerCase().includes(q)||CATS[p.cat][0].includes(searchQ));
-return '<div class="page"><h2>ស្វែងរក</h2><input class="searchbox" id="q" placeholder="ស្វែងរកមនុស្ស ការផុស ប្រភេទ..." value="'+esc(searchQ)+'" oninput="searchQ=this.value;render();const q=document.getElementById(\'q\');q.focus();q.setSelectionRange(q.value.length,q.value.length)">'+
-people.slice(0,30).map(personRow).join('')+'<div class="feed" style="padding-bottom:20px">'+posts.map(postHTML).join('')+'</div></div>'}
+return '<div class="page"><h2>ស្វែងរក</h2><input class="searchbox" id="q" placeholder="ស្វែងរកមនុស្ស ការផុស ប្រភេទ..." value="'+esc(searchQ)+'" oninput="searchQ=this.value;clearTimeout(window._pandySearchTimer);window._pandySearchTimer=setTimeout(()=>{render();const q=document.getElementById(\'q\');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},250)">'+
+people.slice(0,20).map(personRow).join('')+'<div class="feed" style="padding-bottom:20px">'+posts.slice(0,20).map(postHTML).join('')+'</div></div>'}
 
 /* ---------- i18n: KH EN ZH VI only ---------- */
 const LANGS=[['kh','KH','ខ្មែរ'],['en','EN','English'],['zh','ZH','中文'],['vi','VI','Tiếng Việt']];
