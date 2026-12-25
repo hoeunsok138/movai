@@ -503,8 +503,7 @@ if(!code)return wizErr('ផ្ញើកូដមិនបាន សូមពិ�
 wiz.otp=code;wiz.otpSent=true;wiz.otpVerified=false;
 notify('កូដពី Admin PANDY របស់អ្នកគឺ '+code);
 renderAuth();bellSlide(code);
-if('Notification' in window&&Notification.permission==='granted'){
-try{new Notification('PANDY',{body:'កូដពី Admin PANDY របស់អ្នកគឺ '+code})}catch(e){}}}
+}
 
 /* PANDY sounds: 4 bell variants + distinct sound per event + OTP voice in selected language */
 const BELL_SOUNDS=[
@@ -574,8 +573,34 @@ function playOtpSound(){
  speakPandy('PANDY','en-US',v.pitch,v.rate,delay+2600);
  if(navigator.vibrate)try{navigator.vibrate([60,40,60])}catch(e){}
 }
+/* Voice announcement per event in selected language + phone system notification.
+   Bell = phone's own notification (Notification API / service worker showNotification),
+   sound/voice = PANDY app sound inserted by us. */
+const EVENT_VOICE={
+ like:{kh:['គេ Like អ្នក','km-KH'],en:['Someone liked you','en-US'],zh:['有人给你点赞了','zh-CN'],vi:['Có người đã thích bạn','vi-VN']},
+ comment:{kh:['គេ Comment អ្នក','km-KH'],en:['Someone commented on you','en-US'],zh:['有人评论了你','zh-CN'],vi:['Có người đã bình luận bạn','vi-VN']},
+ share:{kh:['គេ Share អ្នក','km-KH'],en:['Someone shared you','en-US'],zh:['有人分享了你','zh-CN'],vi:['Có người đã chia sẻ bạn','vi-VN']},
+ post:{kh:['មានការផុសថ្មី','km-KH'],en:['There is a new post','en-US'],zh:['有新帖子了','zh-CN'],vi:['Có bài đăng mới','vi-VN']},
+ friend:{kh:['គេបន្ថែមអ្នកជាមិត្ត','km-KH'],en:['Someone added you as a friend','en-US'],zh:['有人加你为好友了','zh-CN'],vi:['Có người đã kết bạn với bạn','vi-VN']},
+ save:{kh:['រក្សាទុកហើយ','km-KH'],en:['Saved','en-US'],zh:['已保存','zh-CN'],vi:['Đã lưu','vi-VN']}};
+async function systemNotif(title,body){
+ try{
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const opts={body:body||'',icon:'pandy-icon.svg',badge:'pandy-icon.svg',tag:'pandy-'+Date.now(),vibrate:[60,40,60]};
+  if('serviceWorker' in navigator){
+   const reg=await navigator.serviceWorker.getRegistration();
+   if(reg&&reg.showNotification){await reg.showNotification(title||'PANDY',opts);return}}
+  new Notification(title||'PANDY',opts);
+ }catch(e){}}
+function announceEvent(kind){
+ playEventSound(kind);
+ const lang=(typeof LANG!=='undefined'&&EVENT_VOICE[kind]&&EVENT_VOICE[kind][LANG])?LANG:'kh';
+ const ph=EVENT_VOICE[kind]&&EVENT_VOICE[kind][lang];
+ if(ph)speakPandy(ph[0],ph[1],1,.95,420);
+ if(ph)systemNotif('PANDY',ph[0]);
+}
 function setBellSound(id){bellSound=id;localStorage.setItem('pandy_bell_sound',id);playBellSound(id);render()}
-function bellSlide(code){playOtpSound();let d=document.getElementById('bellslide');if(d)d.remove();
+function bellSlide(code){playOtpSound();systemNotif('PANDY','កូដពី Admin PANDY របស់អ្នកគឺ '+code);let d=document.getElementById('bellslide');if(d)d.remove();
 d=document.createElement('div');d.id='bellslide';d.className='bellslide';
 d.innerHTML='<div style="font-size:30px">🔔</div><div style="flex:1"><div style="font-size:13px;opacity:.85">កូដពី Admin PANDY</div><div class="bcode">'+code+'</div></div>';
 d.onclick=()=>{d.classList.remove('on');showNotifs()};
@@ -681,18 +706,18 @@ async function hydrateMedia(){document.querySelectorAll('[data-blob]').forEach(a
 /* ---------- actions ---------- */
 function findPost(id){return allPosts().find(p=>p.id===id)}
 function toggleLike(id){const p=findPost(id),it=interOf(id),i=it.likes.indexOf(session);
-if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3);playEventSound('like')}
+if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3);announceEvent('like')}
 save('inter',inter);render()}
 function dblLike(id,el){const p=findPost(id),it=interOf(id);
 const hp=el.querySelector('.heartpop');if(hp){hp.classList.remove('go');void hp.offsetWidth;hp.classList.add('go')}
-if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter);playEventSound('like')}
+if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter);announceEvent('like')}
 bump(p.cat,5);setTimeout(render,650)}
 function toggleSave(id){const it=interOf(id),i=it.saves.indexOf(session);
-if(i>=0)it.saves.splice(i,1);else{it.saves.push(session);playEventSound('save')}save('inter',inter);toast(i>=0?'ដកចេញពីការរក្សាទុក':'រក្សាទុកហើយ');render()}
+if(i>=0)it.saves.splice(i,1);else{it.saves.push(session);announceEvent('save')}save('inter',inter);toast(i>=0?'ដកចេញពីការរក្សាទុក':'រក្សាទុកហើយ');render()}
 async function sharePost(id){const p=findPost(id),url=location.href.split('#')[0]+'#'+id;
 const data={title:'PANDY',text:p.text||'PANDY',url};
-try{if(navigator.share){await navigator.share(data);playEventSound('share')}else throw 0}
-catch(e){try{await navigator.clipboard.writeText(url);playEventSound('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
+try{if(navigator.share){await navigator.share(data);announceEvent('share')}else throw 0}
+catch(e){try{await navigator.clipboard.writeText(url);announceEvent('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
 function openSheet(html){document.getElementById('sheet').innerHTML=html;document.getElementById('sheetwrap').classList.add('open')}
 function closeSheet(){document.getElementById('sheetwrap').classList.remove('open')}
 function showComments(id){const it=interOf(id);
@@ -700,7 +725,7 @@ openSheet('<h3>មតិយោបល់</h3>'+(it.comments.length?it.comments.ma
 return '<div class="comment">'+avatar(a,36)+'<div><b>'+esc(a.name)+'</b> <span style="color:#6b7280;font-size:12px">'+ago(c.time)+'</span><div>'+esc(c.text)+'</div></div></div>'}).join(''):'<div class="empty">មិនទាន់មានមតិទេ</div>')+
 '<div class="cbox"><input id="c-input" placeholder="សរសេរមតិ..." onkeydown="if(event.key===\'Enter\')addComment(\''+id+'\')"><button onclick="addComment(\''+id+'\')">ផ្ញើ</button></div>')}
 function addComment(id){const inp=document.getElementById('c-input'),text=inp.value.trim();if(!text)return;
-interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);playEventSound('comment');bump(findPost(id).cat,2);showComments(id)}
+interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);announceEvent('comment');bump(findPost(id).cat,2);showComments(id)}
 function showNotifs(){notifs.forEach(n=>n.read=true);save('notifs',notifs);
 openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif">'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove())}
 async function showPandyAdmin(){openSheet('<h3>PANDY Admin</h3><div class="empty">កំពុងផ្ទុក...</div>');
@@ -766,12 +791,12 @@ if(pendingFile.type.startsWith('video')){post.type='video';
 const dur=await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.onerror=()=>r(0);v.src=pendingURL});
 post.short=dur>0&&dur<=60}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;
-notify('ការផុសរបស់អ្នកបានចេញហើយ');playEventSound('post');toast('ផុសហើយ!');go('home')}
+notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
 function personRow(p){const on=follows.includes(p.id);
 return '<div class="person">'+avatar(p)+'<div class="grow"><div class="pname">'+esc(p.name)+'</div><div class="psub">@'+esc(p.user)+' · '+esc(p.bio||'')+'</div></div>'+
 '<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
-if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');playEventSound('friend')}
+if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');announceEvent('friend')}
 save('follows',follows);render()}
 function friendsHTML(){return '<div class="page"><h2>មិត្តភក្តិ</h2>'+PEOPLE.map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
