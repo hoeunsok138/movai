@@ -304,7 +304,7 @@ function go(v){view=v;render();window.scrollTo(0,0)}
 
 function firstOpenPerms(){if(localStorage.getItem('pandy_perms_locked'))return;const d=document.createElement('div');d.id='firstperms';d.style.cssText='position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';d.innerHTML='<div style="background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px;text-align:center"><div style="font-size:18px;font-weight:900;margin-bottom:6px">អនុញ្ញាត PANDY</div><div style="color:#6b7280;font-size:14px;line-height:1.6">កណ្ដឹងដំណឹង · ទីតាំង · កាមេរ៉ា · មីក្រូ<br>ចុចម្ដង វាសុំម្ដងមួយៗ ហើយចងចាំជម្រើសរបស់អ្នក</div><button id="fp-go" style="margin-top:14px;width:100%;height:48px;border-radius:14px;background:#22C55E;color:#fff;font-weight:900;font-size:16px">អនុញ្ញាតទាំងអស់</button></div>';document.body.appendChild(d);document.getElementById('fp-go').onclick=async()=>{const out={};try{out.notif=('Notification' in window)?await Notification.requestPermission():'unsupported'}catch(e){out.notif='denied'}await new Promise(r=>{if(!navigator.geolocation){out.location='unsupported';r()}else navigator.geolocation.getCurrentPosition(()=>{out.location='granted';r()},()=>{out.location='denied';r()},{timeout:10000})});for(const k of['camera','mic']){try{const st=await navigator.mediaDevices.getUserMedia(k==='camera'?{video:true}:{audio:true});st.getTracks().forEach(t=>t.stop());out[k]='granted'}catch(e){out[k]='denied'}}localStorage.setItem('pandy_perms_locked',JSON.stringify(out));d.remove()}}
 setTimeout(firstOpenPerms,1900);
-function render(){const m0=me();if(m0&&(!m0.permsDone||(m0.phone&&!m0.otpVerified&&!m0.phoneSkipped))){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function render(){const m0=me();if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 let body='';
 if(view==='home')body=homeHTML();
@@ -432,15 +432,15 @@ else if(wiz.step===3){inner=wizHead(3,'ទីតាំង និងចំណូ�
 Object.keys(CATS).map(k=>'<button class="chip '+(wiz.interests.includes(k)?'on':'')+'" onclick="toggleInterest(\''+k+'\')">'+CATS[k][0]+'</button>').join('')+'</div>'+
 '<div class="err" id="w-err"></div><button class="btn" onclick="wizStep3()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=2;renderAuth()">ត្រឡប់</button>'}
 else if(wiz.step===4){const c=COUNTRIES.find(x=>x[0]===wiz.country)||COUNTRIES[0];
-inner=wizHead(4,'លេខទូរស័ព្ទ (អាចរំលងបាន)','')+
+inner=wizHead(4,'កូដពី Admin PANDY','')+
 '<label>លេខទូរស័ព្ទ</label><div class="phonerow"><div class="countrybox">'+flagSVG(c[0])+'<select id="w-country" aria-label="ប្រទេស" onchange="wiz.phone=document.getElementById(\'w-phone\').value;wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=false;renderAuth()">'+
 COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+'>'+x[2]+'</option>').join('')+'</select></div>'+
 '<input id="w-phone" type="tel" inputmode="tel" autocomplete="tel-national" value="'+esc(wiz.phone)+'" placeholder="012 345 678" oninput="wiz.phone=this.value;wiz.phoneSkipped=false" onchange="wiz.phone=this.value;wiz.otpSent=false;wiz.otpVerified=false"></div>'+
-(!wiz.otpSent?'<div class="err" id="w-err"></div><button class="btn" onclick="sendOTP()">ផ្ញើកូដ 6 ខ្ទង់</button><button class="btn ghost" onclick="skipPhone()">រំលងលេខទូរស័ព្ទ</button>'
-:'<div class="bellnote">🔔 កូដ 6 ខ្ទង់បានផ្ញើទៅកណ្ដឹងរបស់អ្នកហើយ <b>'+c[2]+' '+esc(wiz.phone)+'</b><br>ចុចកណ្ដឹងខាងលើខាងឆ្វេងដើម្បីមើលកូដ<br>SMS មិនទាន់ភ្ជាប់ទេ កូដមកតាមកណ្ដឹងក្នុង PANDY</div>'+
+(!wiz.otpSent?'<div class="bellnote">កូដ 6 ខ្ទង់ផ្ញើពី Admin PANDY មកកណ្ដឹងរបស់អ្នក មិនមែនផ្ញើពីលេខទូរស័ព្ទទេ។ គ្មានកូដពី Admin ចូលមិនបានទេ។</div><div class="err" id="w-err"></div><button class="btn" onclick="sendOTP()">ផ្ញើកូដ 6 ខ្ទង់ពី Admin</button>'
+:'<div class="bellnote">🔔 កូដ 6 ខ្ទង់ផ្ញើពី Admin PANDY មកកណ្ដឹងរបស់អ្នកហើយ មិនមែនផ្ញើពីលេខទូរស័ព្ទទេ។<br>ចុចកណ្ដឹងខាងលើខាងឆ្វេងដើម្បីមើលកូដ</div>'+
 '<label>ដាក់កូដ 6 ខ្ទង់</label><div class="otpboxes">'+[0,1,2,3,4,5].map(i=>'<input id="otp-'+i+'" inputmode="numeric" maxlength="1" oninput="otpInput(this,'+i+')">').join('')+'</div>'+
 '<div class="err" id="w-err"></div><button class="btn" onclick="verifyOTP()">ផ្ទៀងផ្ទាត់កូដ</button>'+
-'<button class="btn ghost" onclick="sendOTP(true)">ផ្ញើកូដម្ដងទៀត</button>')+
+'<button class="btn ghost" onclick="sendOTP(true)">ផ្ញើកូដពី Admin ម្ដងទៀត</button>')+
 '<button class="btn ghost" onclick="wiz.step=3;wiz.otpSent=false;renderAuth()">ត្រឡប់</button>'}
 else{const pr=wiz.perms;
 const prow=(key,title,sub,fn)=>'<div class="permrow"><div class="grow"><b>'+title+'</b><span>'+sub+(pr[key]==='denied'?' · បើកក្នុង Settings រួចសាកម្ដងទៀត':'')+'</span></div><button class="'+(permDone(pr[key])?'done':'')+'" onclick="'+fn+'">'+permLabel(pr[key])+'</button></div>';
@@ -458,6 +458,7 @@ app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" ari
 (wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+
 ((wiz.provider||wiz.existingId)?'<button class="btn ghost" onclick="cancelWizard()">បោះបង់ / ចាកចេញ</button>':'')+
 '</div></div>';mountGoogle();
+if(wiz.step===4&&!wiz.otpSent&&!wiz.otpVerified&&!wiz.otpAuto){wiz.otpAuto=true;setTimeout(()=>sendOTP(),350)}
 if(wiz.step===5&&!wiz.permAuto){wiz.permAuto=true;setTimeout(()=>askAllPerms(true),400)}}
 function wizErr(m){const e=document.getElementById('w-err');if(e)e.textContent=m}
 function wizStep1(){wiz.name=document.getElementById('w-name').value.trim();
@@ -491,24 +492,22 @@ if(!wiz.dob)return wizErr('សូមដាក់ថ្ងៃខែឆ្នា�
 if(new Date(wiz.dob)>new Date())return wizErr('ថ្ងៃកំណើតមិនត្រឹមត្រូវ');
 if(wiz.interests.length<4)return wizErr('សូមជ្រើសចំណូលចិត្តយ៉ាងតិច 4 (បានជ្រើស '+wiz.interests.length+')');
 wiz.step=4;renderAuth()}
-function skipPhone(){wiz.phone='';wiz.otp='';wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=true;wiz.step=5;renderAuth();toast('រំលងលេខទូរស័ព្ទហើយ')}
+function otpIdentity(){const ph=(wiz.phone||'').replace(/\D/g,'');if(ph)return 'phone:'+((COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]||'')+ph;if(wiz.email)return wiz.provider+':'+wiz.email.toLowerCase();if(wiz.providerId)return wiz.provider+':'+wiz.providerId;return 'user:'+wiz.user}
 async function sendOTP(again){const ph=document.getElementById('w-phone');
 if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
-if(!wiz.phone.trim())return wizErr('សូមដាក់លេខទូរស័ព្ទ ឬចុចរំលងលេខទូរស័ព្ទ');
-if(wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
+if(wiz.phone.trim()&&wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
 wiz.phoneSkipped=false;
-const full=(COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]+wiz.phone.replace(/\D/g,'');
 let code='';
-try{const r=await pandyApi('/otp/send',{method:'POST',body:JSON.stringify({phone:full})});code=r.bell_code||''}catch(e){}
+try{const r=await pandyApi('/otp/send',{method:'POST',body:JSON.stringify({identity:otpIdentity()})});code=r.bell_code||''}catch(e){}
 if(!code)return wizErr('ផ្ញើកូដមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
 wiz.otp=code;wiz.otpSent=true;wiz.otpVerified=false;
-notify('កូដ OTP PANDY របស់អ្នកគឺ '+code);
+notify('កូដពី Admin PANDY របស់អ្នកគឺ '+code);
 renderAuth();bellSlide(code);
 if('Notification' in window&&Notification.permission==='granted'){
-try{new Notification('PANDY',{body:'កូដ OTP របស់អ្នកគឺ '+code})}catch(e){}}}
+try{new Notification('PANDY',{body:'កូដពី Admin PANDY របស់អ្នកគឺ '+code})}catch(e){}}}
 function bellSlide(code){let d=document.getElementById('bellslide');if(d)d.remove();
 d=document.createElement('div');d.id='bellslide';d.className='bellslide';
-d.innerHTML='<div style="font-size:30px">🔔</div><div style="flex:1"><div style="font-size:13px;opacity:.85">កូដ OTP PANDY របស់អ្នក</div><div class="bcode">'+code+'</div></div>';
+d.innerHTML='<div style="font-size:30px">🔔</div><div style="flex:1"><div style="font-size:13px;opacity:.85">កូដពី Admin PANDY</div><div class="bcode">'+code+'</div></div>';
 d.onclick=()=>{d.classList.remove('on');showNotifs()};
 document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'));
 setTimeout(()=>{d.classList.remove('on');setTimeout(()=>d.remove(),500)},9000)}
@@ -516,8 +515,7 @@ function otpInput(el,i){el.value=el.value.replace(/\D/g,'').slice(0,1);
 if(el.value&&i<5)document.getElementById('otp-'+(i+1)).focus()}
 async function verifyOTP(){const code=[0,1,2,3,4,5].map(i=>document.getElementById('otp-'+i).value).join('');
 if(code.length<6)return wizErr('សូមដាក់កូដ 6 ខ្ទង់ពីកណ្ដឹង');
-const full=(COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]+wiz.phone.replace(/\D/g,'');
-try{await pandyApi('/otp/verify',{method:'POST',body:JSON.stringify({phone:full,code})})}
+try{await pandyApi('/otp/verify',{method:'POST',body:JSON.stringify({identity:otpIdentity(),code})})}
 catch(e){return wizErr('កូដមិនត្រឹមត្រូវ ឬផុតកំណត់ សូមមើលកូដក្នុងកណ្ដឹង ឬផ្ញើកូដម្ដងទៀត')}
 wiz.otpVerified=true;wiz.phoneSkipped=false;wiz.step=5;renderAuth()}
 async function askNotif(auto){if(!wiz||permDone(wiz.perms.notif))return;
@@ -554,7 +552,7 @@ await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await ask
 if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){
-if(!wiz||(wiz.phone&&!wiz.otpVerified&&!wiz.phoneSkipped)){if(wiz){wiz.step=4;renderAuth()}toast('បើដាក់លេខទូរស័ព្ទ ត្រូវផ្ទៀងផ្ទាត់កូដ OTP 6 ខ្ទង់សិន ឬចុចរំលងលេខទូរស័ព្ទ');return}
+if(!wiz||!wiz.otpVerified){if(wiz){wiz.step=4;renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('ត្រូវអនុញ្ញាតទាំងអស់ មិនអាចរំលងបានទេ');return}
 if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
@@ -574,8 +572,8 @@ notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! �
 wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}
 async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
-if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast((!nu.permsDone||(nu.phone&&!nu.otpVerified&&!nu.phoneSkipped))?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
-session=u.id;save('session',session);view='home';render();toast((!u.permsDone||(u.phone&&!u.otpVerified&&!u.phoneSkipped))?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
+if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast((!nu.permsDone||!nu.otpVerified)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
+session=u.id;save('session',session);view='home';render();toast((!u.permsDone||!u.otpVerified)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
 
 function logout(){session=null;save('session',null);wiz=null;authMode='signin';render()}
 function sortedFeed(){let posts=allPosts().slice();
@@ -793,11 +791,17 @@ const DICT=[
 ['លក្ខខណ្ឌប្រើប្រាស់','Terms of use','使用条款','Điều khoản sử dụng'],['ជំនួយ','Help','帮助','Trợ giúp'],['អំពី','About','关于','Giới thiệu'],['អ្នកតាមដាន','Followers','粉丝','Người theo dõi'],['ផ្ញើសារ','Message','发消息','Nhắn tin'],['ចម្លងហើយ','Copied','已复制','Đã sao chép'],
 ['កូដ 6 ខ្ទង់បានផ្ញើទៅកណ្ដឹងរបស់អ្នកហើយ','The 6-digit code was sent to your bell','6 位验证码已发送到你的通知铃','Mã 6 số đã được gửi đến chuông của bạn'],
 ['ចុចកណ្ដឹងខាងលើខាងឆ្វេងដើម្បីមើលកូដ','Tap the bell at the top left to see the code','点击左上角的铃查看验证码','Nhấn chuông ở góc trên bên trái để xem mã'],
-['SMS មិនទាន់ភ្ជាប់ទេ កូដមកតាមកណ្ដឹងក្នុង PANDY','SMS is not connected yet. The code comes through the PANDY bell','短信尚未连接，验证码通过 PANDY 通知铃发送','SMS chưa được kết nối. Mã được gửi qua chuông PANDY'],
 ['ដាក់កូដ 6 ខ្ទង់','Enter the 6-digit code','输入 6 位验证码','Nhập mã 6 số'],
 ['កូដ OTP PANDY របស់អ្នកគឺ','Your PANDY OTP code is','你的 PANDY 验证码是','Mã OTP PANDY của bạn là'],
 ['កូដ OTP PANDY របស់អ្នក','Your PANDY OTP code','你的 PANDY 验证码','Mã OTP PANDY của bạn'],
-['សំណើកូដ OTP','OTP code requests','验证码请求','Yêu cầu mã OTP'],['អ្នកប្រើទាំងអស់','All users','所有用户','Tất cả người dùng']];
+['សំណើកូដ OTP','OTP code requests','验证码请求','Yêu cầu mã OTP'],['អ្នកប្រើទាំងអស់','All users','所有用户','Tất cả người dùng'],
+['កូដពី Admin PANDY','Code from PANDY Admin','PANDY 管理员验证码','Mã từ Admin PANDY'],
+['កូដ 6 ខ្ទង់ផ្ញើពី Admin PANDY មកកណ្ដឹងរបស់អ្នក មិនមែនផ្ញើពីលេខទូរស័ព្ទទេ។ គ្មានកូដពី Admin ចូលមិនបានទេ។','The 6-digit code is sent from PANDY Admin to your bell, not from a phone number. Without the Admin code you cannot enter.','6 位验证码由 PANDY 管理员发送到你的通知铃，不是从电话号码发送。没有管理员验证码无法进入。','Mã 6 số được gửi từ Admin PANDY đến chuông của bạn, không phải từ số điện thoại. Không có mã Admin thì không thể vào.'],
+['កូដ 6 ខ្ទង់ផ្ញើពី Admin PANDY មកកណ្ដឹងរបស់អ្នកហើយ មិនមែនផ្ញើពីលេខទូរស័ព្ទទេ។','The 6-digit code was sent from PANDY Admin to your bell, not from a phone number.','6 位验证码已由 PANDY 管理员发送到你的通知铃，不是从电话号码发送。','Mã 6 số đã được gửi từ Admin PANDY đến chuông của bạn, không phải từ số điện thoại.'],
+['ផ្ញើកូដ 6 ខ្ទង់ពី Admin','Send 6-digit code from Admin','发送管理员 6 位验证码','Gửi mã 6 số từ Admin'],
+['ផ្ញើកូដពី Admin ម្ដងទៀត','Resend code from Admin','重新发送管理员验证码','Gửi lại mã từ Admin'],
+['ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ','Verify the 6-digit code from PANDY Admin first. It cannot be skipped.','请先验证 PANDY 管理员的 6 位验证码，无法跳过。','Hãy xác minh mã 6 số từ Admin PANDY trước. Không thể bỏ qua.'],
+['កូដពី Admin PANDY របស់អ្នកគឺ','Your code from PANDY Admin is','你的 PANDY 管理员验证码是','Mã từ Admin PANDY của bạn là']];
 function trText(t){if(LANG==='kh'||!t)return t;const i={en:1,zh:2,vi:3}[LANG];
 const sorted=DICT.slice().sort((a,b)=>b[0].length-a[0].length);
 for(const d of sorted)if(t.includes(d[0]))t=t.split(d[0]).join(d[i]);return t}
