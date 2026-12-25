@@ -80,6 +80,14 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 .musicpost .mp-stats{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px 0;font-size:12.5px;font-weight:800}
 .musicpost .mp-stat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .musicpost .mp-stat svg{width:17px;height:17px}
+.song-stats{display:flex;align-items:center;gap:11px;flex-wrap:wrap;font-size:11.5px;font-weight:800;opacity:.92;margin-top:3px}
+.song-stats .mp-stat{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.song-stats .mp-stat svg{width:14px;height:14px}
+.song-stats.compact{gap:7px;font-size:10px}
+.song-stats.compact .mp-stat svg{width:11px;height:11px}
+#musicFull .pmf-stats{display:flex;justify-content:center;align-items:center;gap:15px;flex-wrap:wrap;margin-top:7px;font-size:13px;font-weight:900;color:var(--pm-fg)}
+#musicFull .pmf-stats .mp-stat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#musicFull .pmf-stats .mp-stat svg{width:17px;height:17px;color:var(--pm-accent)}
 .musicpost .mp-followers{margin-left:auto;background:rgba(255,255,255,.16);border-radius:999px;padding:5px 10px}
 
 .phead{display:flex;align-items:center;gap:10px;padding:0 14px 10px}
@@ -1384,11 +1392,16 @@ function musicSongStats(x,now){now=now||Date.now();const fol=musicFollowersTotal
     (not 4.2K), differing a little per song and rising continuously. */
  const risingMin=Math.max(0,(now-Date.UTC(2026,11,25,16,33))/6e4);
  const views=Math.floor(698600*(0.90+r*0.20)+risingMin*(3+r2*9)+realShare);
- const likes=Math.floor(engagementViews*(0.06+r*0.10));
+ const likes=Math.floor(views*(0.06+r*0.10));
  const comments=Math.floor(likes*(0.08+r2*0.16));
  const shares=Math.floor(likes*(0.03+r*0.08));
  return {views,likes,comments,shares,followers:fol}}
 function musicFollowersText(){return fmtCount(musicFollowersTotal())+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+' · +'+fmtCount(followersToday())+' '+T4('ថ្ងៃនេះ','today','今天','hôm nay')}
+function musicSongStatsLine(x,cls){const st=musicSongStats(x);
+ return '<div class="'+(cls||'song-stats')+'"><span class="mp-stat">'+icon('eye')+fmtCount(st.views)+' '+T4('ការមើល','views','观看','lượt xem')+'</span>'
+ +'<span class="mp-stat">'+icon('heart')+fmtCount(st.likes)+'</span>'
+ +'<span class="mp-stat">'+icon('comment')+fmtCount(st.comments)+'</span>'
+ +'<span class="mp-stat">'+icon('share')+fmtCount(st.shares)+'</span></div>'}
 function musicStatsHTML(x){const st=musicSongStats(x);
  return '<div class="mp-stats"><span class="mp-stat">'+icon('eye')+fmtCount(st.views)+' '+T4('ការមើល','views','观看','lượt xem')+'</span>'
  +'<span class="mp-stat">'+icon('heart')+fmtCount(st.likes)+'</span>'
@@ -1853,12 +1866,12 @@ function loadMusic(){musicTrialWatch();const box=document.getElementById('musicL
    +'<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 2px">'
    +rec.map(x=>{const gi=list.indexOf(x);return '<button onclick="playRecommended('+gi+')" style="flex:0 0 118px;border:1px solid #f9a8d4;background:#fdf2f8;border-radius:14px;padding:8px;text-align:left;cursor:pointer">'
      +'<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:100%;height:96px;object-fit:contain;background:#fff;border-radius:10px" alt="PANDY Music">'
-     +'<b style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#db2777;display:inline-flex;align-items:center;gap:4px">'+pmIcon('play',12)+T4('ស្ដាប់','Play','播放','Nghe')+'</small></button>'}).join('')
+     +'<b style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b>'+musicSongStatsLine(x,'song-stats compact')+'<small style="color:#db2777;display:inline-flex;align-items:center;gap:4px">'+pmIcon('play',12)+T4('ស្ដាប់','Play','播放','Nghe')+'</small></button>'}).join('')
    +'</div></div>'}
   b.innerHTML=musicList.slice(0,musicShown).map((x,i)=>{const free=musicSongFree(x),inPl=pl.includes(x.url);
    return '<div class="musicrow" onclick="playMusic('+i+',true)" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer">'+
    '<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:56px;height:64px;border-radius:12px;object-fit:contain;background:#fff" alt="PANDY Music">'+
-   '<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#16a34a">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+(free?'':' · '+T4('សាក 30 វិនាទី','30s preview','试听30秒','Nghe thử 30 giây'))+'</small></div>'+
+   '<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#16a34a">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+(free?'':' · '+T4('សាក 30 វិនាទី','30s preview','试听30秒','Nghe thử 30 giây'))+'</small>'+musicSongStatsLine(x)+'</div>'+
    '<button onclick="event.stopPropagation();toggleMyPlaylist('+i+')" aria-label="playlist" style="border:0;background:'+(inPl?'#00a152':'#e5e7eb')+';color:'+(inPl?'#fff':'#111')+';border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer">'+(inPl?'✓':'+')+'</button>'+
    '<button onclick="event.stopPropagation();playMusic('+i+',true)" aria-label="play" style="border:0;background:#00a152;color:#fff;border-radius:50%;width:42px;height:42px;cursor:pointer;display:grid;place-items:center;padding:0;flex:0 0 auto">'+pmIcon('play',19)+'</button></div>'}).join('')+
   (musicList.length>musicShown?'<button onclick="musicShowMore()" style="width:100%;margin-top:12px;border:0;border-radius:999px;padding:12px;background:#e5e7eb;color:#111;font-weight:900;cursor:pointer">'+T4('មើលបទបន្ថែម','Show more songs','查看更多歌曲','Xem thêm bài hát')+' ('+fmtCount(musicList.length-musicShown)+')</button>':'')+'<div style="height:92px"></div><button onclick="openMusicSub()" style="width:100%;margin-top:14px;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:15px;cursor:pointer">👑 '+T4('បង់ $2.99/ខែ ស្ដាប់ពេញទាំងអស់','Monthly $2.99 - full listening','包月 $2.99 完整收听','Đăng ký tháng - nghe trọn')+'</button>'};
@@ -2144,6 +2157,7 @@ function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio(
   const gl=document.getElementById('pmfGenre');if(gl)gl.textContent=musicGenreLabel(x);
   const ft=document.getElementById('pmfTitle');if(ft)ft.textContent=x.title||'MovAi';
   const fs=document.getElementById('pmfSub');if(fs)fs.textContent=(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+' · PANDY Music';
+  const fst=document.getElementById('pmfStats');if(fst)fst.innerHTML=musicSongStatsLine(x,'pmf-stats');
   const gg=document.getElementById('pmfGenres');
   if(gg){gg.innerHTML=MUSIC_GENRES.map(v=>'<button class="pmf-genre'+(musicGenre===v[0]?' on':'')+'" onclick="musicFullGenre(\''+v[0]+'\')">'+T4(v[1],v[2],v[3],v[4])+'</button>').join('');
    const on=gg.querySelector('.pmf-genre.on');if(on)gg.scrollLeft=Math.max(0,on.offsetLeft-(gg.clientWidth-on.offsetWidth)/2)}
@@ -2159,7 +2173,7 @@ function ensureMusicFull(){let el=document.getElementById('musicFull');if(el)ret
   +'<button class="pmf-like" onclick="likeCurrentMusic(this)" aria-label="like">'+pmIcon('heart',22)+'</button></div>'
   +'<div class="pmf-genres" id="pmfGenres"></div>'
   +musicStyle4Stage()
-  +'<div class="pmf-title" id="pmfTitle"></div><div class="pmf-sub" id="pmfSub"></div><div class="pmf-trial" id="pmfTrial"></div>'
+  +'<div class="pmf-title" id="pmfTitle"></div><div class="pmf-sub" id="pmfSub"></div><div id="pmfStats"></div><div class="pmf-trial" id="pmfTrial"></div>'
   +'<div class="pmf-seek"><span id="pmfCur">0:00</span><input id="pmfSeek" type="range" min="0" max="1000" value="0" aria-label="seek"><span id="pmfDur">0:00</span></div>'
   +'<div class="pmf-controls">'
   +'<button class="pmf-btn" id="pmfShuffle" onclick="toggleMusicShuffle()" aria-label="shuffle">'+pmIcon('shuffle',23)+'</button>'
