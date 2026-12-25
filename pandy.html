@@ -1970,6 +1970,8 @@ async function musicSetupEq(url){
    musicSourceNode.connect(musicAnalyser);musicAnalyser.connect(musicCtx.destination)}
   musicEqLive=true;return true;
  }catch(e){return false}}
+function applyMusicRepeatLoop(){const x=musicCurrent,on=!!(musicRepeatOne&&(!x||musicSongFree(x)));
+ [musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=on});return on}
 function bindMusicAudio(a,isEq){
  a.addEventListener('ended',()=>{if(a===musicAudioEl)musicEnded()});
  a.addEventListener('timeupdate',()=>{if(a===musicAudioEl)musicPreviewGuard(a)});
@@ -2090,7 +2092,7 @@ function ensureMusicAudio(){if(musicAudioEl&&document.body.contains(musicAudioEl
  musicPlainAudio=bar.querySelector('#musicAudio');
  musicEqAudio=bar.querySelector('#musicAudioEq');
  musicAudioEl=musicPlainAudio;
- bindMusicAudio(musicPlainAudio,false);bindMusicAudio(musicEqAudio,true);
+ bindMusicAudio(musicPlainAudio,false);bindMusicAudio(musicEqAudio,true);applyMusicRepeatLoop();
  document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
    if(musicCurrent)setMusicMediaSession();
@@ -2198,7 +2200,7 @@ function toggleMusicShuffle(){musicShuffle=!musicShuffle;
  toast(musicShuffle?T4('ចាក់ចម្រុះ បើក','Shuffle on','随机播放已开','Đã bật phát trộn'):T4('ចាក់តាមលំដាប់','Playing in order','按顺序播放','Phát theo thứ tự'))}
 function toggleMusicRepeat(){musicRepeatOne=!musicRepeatOne;
  try{localStorage.setItem('pandy_music_repeat_one',musicRepeatOne?'1':'0')}catch(e){}
- syncMusicPlayerUI();
+ ensureMusicAudio();applyMusicRepeatLoop();syncMusicPlayerUI();
  toast(musicRepeatOne?T4('ចាក់តែមួយបទនេះ បើក','Repeat this song on','单曲循环已开','Đã bật lặp một bài'):T4('ចាក់បន្តបទបន្ទាប់អូតូ','Autoplay next song','自动播放下一首','Tự phát bài tiếp'))}
 function musicTogglePlay(){const a=ensureMusicAudio();if(!musicCurrent)return;
  if(a.paused)musicResumePlay();else a.pause();syncMusicPlayIcons()}
@@ -2213,13 +2215,13 @@ function updateMusicSeekUI(){const a=musicAudioEl;if(!a)return;
 function stopMusic(){musicPlayToken++;musicEqStop();
  [musicPlainAudio,musicEqAudio].forEach(a=>{if(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}}});
  if(musicPlainAudio)musicAudioEl=musicPlainAudio;
- musicCurrent=null;musicIdx=-1;musicQueue=[];musicHistory=[];
+ musicCurrent=null;musicIdx=-1;musicQueue=[];musicHistory=[];[musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=false});
  const bar=document.getElementById('musicMini');if(bar)bar.style.display='none';
  if(musicFullOpen)closeMusicFull();
  setMusicPlaybackState('none');try{document.title='PANDY · Panda Social'}catch(e){}}
 function likeCurrentMusic(btn){const x=musicCurrent||musicList[musicIdx];if(!x)return;tasteLearn(x,5);if(btn){btn.classList.add('liked');btn.innerHTML=pmIcon('heart',22)}toast(T4('ចូលចិត្តបទនេះហើយ','Liked this song','已喜欢这首歌','Đã thích bài này'))}
 function musicEnded(){const x=musicCurrent||musicList[musicIdx];if(x){tasteLearn(x,3);const t=musicTaste();t.played[x.url]=(t.played[x.url]||0)+1;saveTaste(t)}
- if(musicRepeatOne&&x&&musicSongFree(x)){const a=ensureMusicAudio();a.currentTime=0;musicStartedAt=Date.now();musicLearned30=false;musicResumePlay();syncMusicPlayerUI();return}
+ if(musicRepeatOne&&x&&musicSongFree(x)){const a=ensureMusicAudio();applyMusicRepeatLoop();try{a.currentTime=0}catch(e){}musicStartedAt=Date.now();musicLearned30=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>musicResumePlay());syncMusicPlayerUI();updateMusicSeekUI();return}
  musicNext()}
 async function playMusic(i,openFull){const x=musicList[i];if(!x)return;
  if(musicCurrent&&musicCurrent!==x&&musicStartedAt&&Date.now()-musicStartedAt<15000)tasteLearn(musicCurrent,-2);
@@ -2228,7 +2230,7 @@ async function playMusic(i,openFull){const x=musicList[i];if(!x)return;
  musicIdx=i;musicCurrent=x;musicStartedAt=Date.now();musicLearned30=false;recordRealView('music:'+String(x.url||x.title||i).slice(0,100));
  buildMusicQueue(x);
  const t=musicTaste();t.recent=[x.url].concat((t.recent||[]).filter(u=>u!==x.url)).slice(0,12);saveTaste(t);
- ensureMusicAudio();
+ ensureMusicAudio();applyMusicRepeatLoop();
  syncMusicPlayerUI();setMusicMediaSession(x);
  if(openFull)openMusicFull();
  const token=++musicPlayToken,url=musicCleanUrl(x);
