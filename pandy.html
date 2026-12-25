@@ -505,7 +505,49 @@ notify('កូដពី Admin PANDY របស់អ្នកគឺ '+code);
 renderAuth();bellSlide(code);
 if('Notification' in window&&Notification.permission==='granted'){
 try{new Notification('PANDY',{body:'កូដពី Admin PANDY របស់អ្នកគឺ '+code})}catch(e){}}}
-function bellSlide(code){let d=document.getElementById('bellslide');if(d)d.remove();
+
+/* PANDY bell sounds: 4 variants, bell tone + voice says PANDY */
+const BELL_SOUNDS=[
+ {id:'classic',name:'កណ្ដឹងបុរាណ',notes:[1318.5,1760],pitch:1,rate:.95},
+ {id:'cute',name:'កណ្ដឹងគួរឲ្យស្រឡាញ់',notes:[1568,2093,2637],pitch:1.6,rate:1.05},
+ {id:'deep',name:'កណ្ដឹងសំឡេងធំ',notes:[880,1174.7],pitch:.7,rate:.85},
+ {id:'sparkle',name:'កណ្ដឹងភ្លឺចាំង',notes:[2093,2637,3136,2637],pitch:1.3,rate:1.15}];
+let bellSound=localStorage.getItem('pandy_bell_sound')||'classic';
+let bellAudioCtx=null;
+function playBellSound(id){
+ const v=BELL_SOUNDS.find(b=>b.id===(id||bellSound))||BELL_SOUNDS[0];
+ try{
+  bellAudioCtx=bellAudioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(bellAudioCtx.state==='suspended')bellAudioCtx.resume();
+  const t0=bellAudioCtx.currentTime;
+  v.notes.forEach((f,i)=>{
+   const o=bellAudioCtx.createOscillator(),g=bellAudioCtx.createGain();
+   o.type='sine';o.frequency.value=f;
+   const t=t0+i*.16;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.015);
+   g.gain.exponentialRampToValueAtTime(.0001,t+.7);
+   o.connect(g).connect(bellAudioCtx.destination);o.start(t);o.stop(t+.75);
+   const o2=bellAudioCtx.createOscillator(),g2=bellAudioCtx.createGain();
+   o2.type='sine';o2.frequency.value=f*2.76;
+   g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.08,t+.01);
+   g2.gain.exponentialRampToValueAtTime(.0001,t+.35);
+   o2.connect(g2).connect(bellAudioCtx.destination);o2.start(t);o2.stop(t+.4);
+  });
+ }catch(e){}
+ try{
+  if('speechSynthesis' in window){
+   speechSynthesis.cancel();
+   const u=new SpeechSynthesisUtterance('PANDY');
+   u.lang='en-US';u.pitch=v.pitch;u.rate=v.rate;u.volume=1;
+   const vs=speechSynthesis.getVoices();
+   const en=vs.find(x=>/^en/i.test(x.lang));if(en)u.voice=en;
+   setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},v.notes.length*160);
+  }
+ }catch(e){}
+ if(navigator.vibrate)try{navigator.vibrate([60,40,60])}catch(e){}
+}
+function setBellSound(id){bellSound=id;localStorage.setItem('pandy_bell_sound',id);playBellSound(id);render()}
+function bellSlide(code){playBellSound();let d=document.getElementById('bellslide');if(d)d.remove();
 d=document.createElement('div');d.id='bellslide';d.className='bellslide';
 d.innerHTML='<div style="font-size:30px">🔔</div><div style="flex:1"><div style="font-size:13px;opacity:.85">កូដពី Admin PANDY</div><div class="bcode">'+code+'</div></div>';
 d.onclick=()=>{d.classList.remove('on');showNotifs()};
@@ -758,6 +800,7 @@ const DICT=[
 ['ផ្ញើ','Send','发送','Gửi'],['មិនទាន់មានមតិទេ','No comments yet','暂无评论','Chưa có bình luận'],['មើលមតិទាំង','View all comments','查看全部评论','Xem tất cả bình luận'],
 ['មិនទាន់មានការជូនដំណឹងទេ','No notifications yet','暂无通知','Chưa có thông báo'],['រក្សាទុកហើយ','Saved','已保存','Đã lưu'],
 ['ដកចេញពីការរក្សាទុក','Removed from saved','已取消保存','Đã bỏ lưu'],['រក្សាទុក','Saved','已保存','Đã lưu'],['ការផុស','Posts','帖子','Bài viết'],
+['សំឡេងកណ្ដឹង PANDY','PANDY bell sound','PANDY 通知铃声','Âm thanh chuông PANDY'],['កណ្ដឹងបុរាណ','Classic bell','经典铃声','Chuông cổ điển'],['កណ្ដឹងគួរឲ្យស្រឡាញ់','Cute bell','可爱铃声','Chuông dễ thương'],['កណ្ដឹងសំឡេងធំ','Deep bell','低沉铃声','Chuông trầm'],['កណ្ដឹងភ្លឺចាំង','Sparkle bell','闪亮铃声','Chuông lấp lánh'],['▶ សាកសំឡេងកណ្ដឹង','▶ Preview bell sound','▶ 试听铃声','▶ Nghe thử chuông'],
 ['ចាកចេញពីគណនី','Log out','退出登录','Đăng xuất'],['កែប្រូហ្វាល','Edit profile','编辑资料','Chỉnh sửa hồ sơ'],['ការកំណត់','Settings','设置','Cài đặt'],
 ['ឈ្មោះ','Name','姓名','Tên'],['ពាក្យសម្ងាត់','Password','密码','Mật khẩu'],['ចូលគណនី','Log in','登录','Đăng nhập'],['បង្កើតគណនី','Create account','创建账号','Tạo tài khoản'],
 ['មិនទាន់មានគណនី បង្កើតថ្មី','No account yet? Create one','还没有账号？创建一个','Chưa có tài khoản? Tạo mới'],
@@ -828,6 +871,7 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);closeSheet();render();toast('រក្សាទុកហើយ')}
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
 '<div class="notif"><b>ភាសា</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
+'<div class="notif"><b>សំឡេងកណ្ដឹង PANDY</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+BELL_SOUNDS.map(b=>'<button class="btn '+(b.id===bellSound?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setBellSound(\''+b.id+'\')">🔔 '+b.name+'</button>').join('')+'</div><button class="btn ghost" style="margin-top:8px" onclick="playBellSound()">▶ សាកសំឡេងកណ្ដឹង</button></div>'+
 '<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+
 '<button class="btn ghost" onclick="editProfile()">កែប្រូហ្វាល</button><button class="btn ghost" onclick="showNotifs()">ការជូនដំណឹង</button><button class="btn ghost" onclick="logout()">ចាកចេញពីគណនី</button></div>'}
 
