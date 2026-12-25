@@ -897,14 +897,36 @@ function autoTotalCreated(){const now=Date.now();
  return AUTO_PRE_BIG+Math.floor((now-AUTO_BIG_START)/DAY_MS*AUTO_PER_DAY)}
 function autoCumulativeToDay(day){if(day<AUTO_BIG_DAY){let t=0;for(let d=0;d<=day;d++)t+=autoCountForDay(d);return t}
  return AUTO_PRE_BIG+(day-AUTO_BIG_DAY)*AUTO_PER_DAY+(day===autoDayIndex()?autoJoinedToday():AUTO_PER_DAY)}
+/* Oun 2026-12-25: the member count keeps rising and the UI shows only
+   the rising number (no "/1K", no ceiling shown). The internal ceiling
+   is hidden; real registered people and real views from the server add
+   on top of the auto count. */
+const AUTO_ACCOUNT_CAP=1000000000;
+let realStats=(()=>{try{return JSON.parse(localStorage.getItem('pandy_real_stats')||'{}')}catch(e){return{}}})();
+let realStatsAt=+realStats.at||0,realStatsBusy=false;
+function membersTodayTotal(){return Math.min(AUTO_ACCOUNT_CAP,autoJoinedToday()+(+realStats.real_users_today||0))}
+function membersTotal(){return Math.min(AUTO_ACCOUNT_CAP,autoTotalCreated()+(+realStats.real_users||0))}
+function realViewsTotal(){return +realStats.real_views||0}
+function addRealViews(byC){const src=realStats.views_by_country||{};Object.keys(src).forEach(k=>{byC[k]=(byC[k]||0)+(+src[k]||0)});if(!Object.keys(src).length&&realViewsTotal()>0)byC.KH=(byC.KH||0)+realViewsTotal();return byC}
+function saveRealStats(){try{localStorage.setItem('pandy_real_stats',JSON.stringify(realStats))}catch(e){}}
+async function fetchRealStats(force){const now=Date.now();if(realStatsBusy||(!force&&now-realStatsAt<60000))return;realStatsBusy=true;
+ try{const d=await pandyApi('/stats');if(d&&d.ok){realStats={real_users:+d.real_users||0,real_users_today:+d.real_users_today||0,real_views:+d.real_views||0,real_views_today:+d.real_views_today||0,views_by_country:d.views_by_country||{},at:now};realStatsAt=now;saveRealStats();
+  try{if(typeof checkAutoFollowers==='function')checkAutoFollowers()}catch(e){}
+  try{if(typeof render==='function'&&['friends','profile','channel','analytics','monetize','home'].includes(view))render()}catch(e){}}}catch(e){}
+ realStatsBusy=false}
+const realViewSent={};
+function recordRealView(postId){if(!postId||realViewSent[postId])return;realViewSent[postId]=1;
+ realStats.real_views=(+realStats.real_views||0)+1;realStats.real_views_today=(+realStats.real_views_today||0)+1;
+ realStats.views_by_country=realStats.views_by_country||{};realStats.views_by_country.KH=(+realStats.views_by_country.KH||0)+1;saveRealStats();
+ pandyApi('/views',{method:'POST',body:JSON.stringify({post_id:String(postId).slice(0,120)})}).then(d=>{if(d&&d.ok){realStats.real_views=+d.real_views||realStats.real_views;realStats.real_views_today=+d.real_views_today||realStats.real_views_today;saveRealStats()}}).catch(()=>{})}
 /* Daily follower growth (Oun 2026-12-25): every auto member joining
    through the day Follows BOTH owner «បងមូវ» AND Channel PANDY, so both
    counts rise every day by formula (light, no timers/loops). Channel base
    calibrated so its count continues from ~1,987 on 2026-12-25. */
 const CHANNEL_FOLLOWERS_BASE=1305;
-function followersToday(){return autoJoinedToday()}
-function channelFollowersTotal(){return CHANNEL_FOLLOWERS_BASE+autoTotalCreated()}
-function ownerFollowersTotal(m){if(!m)return autoTotalCreated();const base=m.followersBase!=null?m.followersBase:Math.max(0,(m.followers||0)-autoTotalCreated());return base+autoTotalCreated()}
+function followersToday(){return membersTodayTotal()}
+function channelFollowersTotal(){return Math.min(AUTO_ACCOUNT_CAP,CHANNEL_FOLLOWERS_BASE+membersTotal())}
+function ownerFollowersTotal(m){if(!m)return membersTotal();const base=m.followersBase!=null?m.followersBase:Math.max(0,(m.followers||0)-membersTotal());return Math.min(AUTO_ACCOUNT_CAP,base+membersTotal())}
 function growthTodayHTML(){return '<small style="display:block;color:#16a34a;font-weight:800;font-size:11px">+'+fmtCount(followersToday())+' '+T4('ថ្ងៃនេះ','today','今天','hôm nay')+'</small>'}
 const PEOPLE_ALL=PEOPLE.concat(AUTO_PEOPLE);
 function autoPosts(){
@@ -985,7 +1007,7 @@ function recentForeignViewers(){const vids=allPosts().filter(x=>x.type==='video'
  return AUTO_PEOPLE.slice(0,14).map((p,idx)=>{const rnd=rng32(909090+AUTO_TODAY*77+idx*13);
   const v=vids.length?vids[Math.floor(rnd()*vids.length)]:null;
   return {person:p,views:3+Math.floor(rnd()*18),video:v,time:Date.now()-Math.floor(rnd()*20+1)*36e5}})}
-function analyticsHTML(){const byC=addViewBotViews(foreignViewsByCountry());
+function analyticsHTML(){fetchRealStats();const byC=addRealViews(addViewBotViews(foreignViewsByCountry()));
  let stored={};try{stored=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}')}catch(e){}
  Object.keys(stored).forEach(k=>byC[k]=(byC[k]||0)+(+stored[k]||0));
  const total=Object.values(byC).reduce((a,b)=>a+b,0)||1;
@@ -994,7 +1016,7 @@ function analyticsHTML(){const byC=addViewBotViews(foreignViewsByCountry());
   return '<div class="notif"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:8px"><span style="width:34px;display:inline-block">'+flagSVG(code)+'</span><b>'+countryName(code)+'</b> <small>'+code+'</small></span><span style="text-align:right"><b>'+fmtCount(v)+'</b> ការមើល<br><small>'+pc+'%</small></span></div><div style="height:8px;background:#e5e7eb;border-radius:99px;margin-top:8px"><div style="height:8px;width:'+pc+'%;background:#22C55E;border-radius:99px"></div></div></div>'}).join('');
  const recent=recentForeignViewers().map(r=>'<div class="person">'+avatar(r.person)+'<div class="grow"><div class="pname">'+esc(r.person.name)+' <span style="display:inline-block;width:24px;vertical-align:middle">'+flagSVG(r.person.country)+'</span></div><div class="psub">'+esc(r.person.countryName)+' · មើល '+fmtCount(r.views)+' វីដេអូ'+(r.video?' · '+esc(r.video.title||'វីដេអូ'):'')+' · '+ago(r.time)+'</div></div></div>').join('');
  return '<div class="page"><h2>អ្នកមើលតាមប្រទេស</h2>'+
- '<div class="notif" style="background:#111827;color:#fff"><small>ការមើលវីដេអូសរុប</small><div style="font-size:32px;font-weight:900">'+fmtCount(total)+'</div><small>សមាជិកថ្មី 1K នាក់រាល់ថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% ពួកគេ Add/Follow បងមូវ មើល Like និង Comment រាល់ថ្ងៃ</small></div>'+
+ '<div class="notif" style="background:#111827;color:#fff"><small>ការមើលវីដេអូសរុប</small><div style="font-size:32px;font-weight:900">'+fmtCount(total)+'</div><small>'+T4('សមាជិកកើនឡើងរាល់ថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% · មនុស្សពិតក៏បូកចូល Views ដែរ','Members keep rising every day · 50% Cambodia · 50% other countries · real people add to Views too','成员每天持续增加 · 柬埔寨 50% · 其他国家 50% · 真实用户的观看也会加入','Thành viên tăng mỗi ngày · Campuchia 50% · các nước khác 50% · người thật cũng cộng vào lượt xem')+'</small></div>'+
  '<h3>ការមើលតាមប្រទេសអ្នកមើល</h3>'+rows+
  '<h3>អ្នកមើលថ្មីៗ</h3>'+recent+'</div>'}
 
@@ -1046,7 +1068,7 @@ function dharmaSectionHTML(){return '<div style="margin:4px 12px 10px"><div styl
  '<div style="padding:8px 10px"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#92400e">🙏 '+esc(v.by)+'</small></div></button>').join('')+
  '</div></div>'}
 function ytFacade(yt,title){return '<div class="ytfac" onclick="ytFacTap(this,\''+yt+'\')" role="button" aria-label="'+esc(title||'YouTube')+'"><img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg" alt=""></div>'}
-function ytFacTap(el,yt){el.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&playsinline=1&autoplay=1" title="YouTube" allow="accelerometer;autoplay;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';el.onclick=null}
+function ytFacTap(el,yt){recordRealView('yt:'+yt);el.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&playsinline=1&autoplay=1" title="YouTube" allow="accelerometer;autoplay;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';el.onclick=null}
 function openDharma(yt){const v=DHARMA_VIDEOS.find(x=>x.yt===yt);if(!v)return;
  openSheet('<h3>🪷 '+esc(v.title)+'</h3><div style="color:#92400e;margin:-6px 0 10px">🙏 '+esc(v.by)+'</div>'+
  '<div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000"><div style="position:absolute;inset:0">'+ytFacade(v.yt,v.title)+'</div></div>'+
@@ -1936,7 +1958,7 @@ let autoGrowthChecked=false;
    (50-100/day from 2026-12-25). One summary bell per open for the new
    batch, never 50 separate bells. */
 function checkAutoFollowers(){const m=me();if(!m)return;
- const totalAuto=autoTotalCreated();
+ const totalAuto=membersTotal();
  let st=load('auto_followers',null);
  const seenBefore=st&&st.seenTotal!=null?st.seenTotal:null;
  if(m.followersBase==null)m.followersBase=Math.max(0,(m.followers||0)-totalAuto);
@@ -1949,11 +1971,11 @@ function checkAutoFollowers(){const m=me();if(!m)return;
   if(typeof announceEvent==='function')announceEvent('follow');
   if(typeof render==='function'&&view==='profile')render();
  }}
-function checkAutoGrowth(){if(autoGrowthChecked||!me())return;autoGrowthChecked=true;checkAutoFollowers();
+function checkAutoGrowth(){fetchRealStats();if(autoGrowthChecked||!me())return;autoGrowthChecked=true;checkAutoFollowers();
  const key='pandy_auto_seen_day',seen=localStorage.getItem(key);
  if(seen!==String(AUTO_TODAY)){localStorage.setItem(key,String(AUTO_TODAY));
   const fresh=autoNewToday();
-  if(fresh.length&&seen!==null){const msg='ថ្ងៃនេះមានសមាជិកថ្មី '+fmtCount(autoJoinedToday())+' នាក់ចូល PANDY (កម្ពុជា 50%) បាន Add/Follow បងមូវ និង Channel PANDY មើល Like និង Comment';notify(msg,true);if(typeof playEventSound==='function')playEventSound('friend')}}}
+  if(fresh.length&&seen!==null){const msg='ថ្ងៃនេះមានសមាជិកថ្មី '+fmtCount(membersTodayTotal())+' នាក់ចូល PANDY (កម្ពុជា 50%) បាន Add/Follow បងមូវ និង Channel PANDY មើល Like និង Comment';notify(msg,true);if(typeof playEventSound==='function')playEventSound('friend')}}}
 
 /* ---------- View Bot (Admin) ----------
    In-app starter/simulated views only: numbers accumulate inside PANDY
@@ -1986,7 +2008,7 @@ function addViewBotViews(byC){const b=viewBotTick();if(!viewBotForMe(b))return b
  const rnd=rng32(777+AUTO_TODAY),weights=AUTO_FOREIGN.map(()=>0.4+rnd()*1.6),ws=weights.reduce((x,y)=>x+y,0);
  AUTO_FOREIGN.forEach((fc,i)=>{byC[fc[0]]=(byC[fc[0]]||0)+Math.round(total*(1-AUTO_KH_SHARE)*weights[i]/ws)});return byC}
 function viewBotHTML(){const b=viewBotTick();
- const created=autoJoinedToday();
+ const created=membersTodayTotal();
  return '<div class="notif" style="display:block"><b>View Bot</b>'+
  '<div style="color:#6b7280;font-size:13px;margin:6px 0">កំណត់ឈ្មោះគណនី និងចំនួន View ក្នុងមួយថ្ងៃ (100–1.2K) រួចចុចចាប់ផ្តើម។ View កើនរហូតពេញមួយថ្ងៃ ម៉ោងមើល ការមើលតាមប្រទេស និងប្រាក់ប៉ាន់ស្មានក្នុង App កើនតាម។ ប្តូរឈ្មោះគណនី Bot ផ្ទេរទៅគណនីនោះតែម្ដង។</div>'+
  '<label>ឈ្មោះគណនី</label><input id="vb-account" value="'+esc(b.account)+'" placeholder="បងមូវ">'+
@@ -1999,7 +2021,7 @@ function viewBotHTML(){const b=viewBotTick();
  'View ថ្ងៃនេះ៖ <b>'+fmtCount(Math.floor(b.todayViews))+'</b> / '+fmtCount(b.perDay)+
  ' · View សរុបពី Bot៖ <b>'+fmtCount(Math.floor(b.accrued))+'</b></div></div>'+
  '<div class="notif" style="display:block"><b>បញ្ជាក់ថ្ងៃនេះ</b><div style="margin-top:6px;font-size:14px">'+
- 'បង្កើតគណនីថ្ងៃនេះ៖ <b>'+fmtCount(created)+'</b> / 1K នាក់ (កម្ពុជា '+fmtCount(autoJoinedTodayKH())+' នាក់ = 50% · ប្រទេសផ្សេងៗ '+fmtCount((created-autoJoinedTodayKH()))+' នាក់)<br>'+
+ 'បង្កើតគណនីថ្ងៃនេះ៖ <b>'+fmtCount(created)+'</b> នាក់ (កម្ពុជា '+fmtCount(autoJoinedTodayKH())+' នាក់ · ប្រទេសផ្សេងៗ '+fmtCount((autoJoinedToday()-autoJoinedTodayKH()))+' នាក់ · មនុស្សពិតថ្ងៃនេះ '+fmtCount((+realStats.real_users_today||0))+' នាក់)<br>'+
  'បាន Add/Follow បងមូវថ្ងៃនេះ៖ <b>'+fmtCount(created)+'</b> នាក់<br>'+
  'អ្នកតាមដាន <b>បងមូវ</b> សរុប៖ <b>'+fmtCount(ownerFollowersTotal(me()))+'</b> (+'+fmtCount(created)+' ថ្ងៃនេះ)<br>'+
  'អ្នកតាមដាន <b>Channel PANDY</b> សរុប៖ <b>'+fmtCount(channelFollowersTotal())+'</b> (+'+fmtCount(created)+' ថ្ងៃនេះ)<br>'+
@@ -2676,7 +2698,7 @@ return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><div class="s
 function autoSeedNum(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
 function authorFollowers(p){const a=person(p.author);
  if(p.author===session||a.isOwner||a.is_owner||a.name==='\u1794\u1784\u1798\u17bc\u179c')
-  return Math.max(+a.followers||0,(+a.followersBase||0)+autoTotalCreated());
+  return Math.max(+a.followers||0,(+a.followersBase||0)+membersTotal());
  if(+a.followers>0)return +a.followers;
  const r=autoSeedNum('fol|'+p.author);
  return a.auto?Math.round(80+r*900):Math.round(400+Math.pow(r,2)*6000)}
@@ -2802,7 +2824,7 @@ el.classList.add('open');document.body.style.overflow='hidden';reelsShow()}
 let reelsTimer=null;
 function reelsShowUI(){const el=document.getElementById('reels');if(!el)return;el.classList.add('vshow');
  clearTimeout(reelsTimer);reelsTimer=setTimeout(()=>{const v=document.getElementById('reels-v');if(v&&!v.paused)el.classList.remove('vshow')},5000)}
-async function reelsShow(){const p=reelsList[reelsIdx],el=document.getElementById('reels');if(!p||!el)return;
+async function reelsShow(){const p=reelsList[reelsIdx],el=document.getElementById('reels');if(!p||!el)return;recordRealView(p.id);
 const a=person(p.author),it=interOf(p.id),liked=it.likes.includes(session),ae=autoEngage(p);
 const rt=p.seed?trText(p.title||''):p.title,rx=p.seed?trText(p.text||''):p.text;
 el.innerHTML='<video id="reels-v" loop playsinline autoplay '+(p.poster?'poster="'+p.poster+'"':'')+'></video>'+
@@ -2821,7 +2843,7 @@ let watched={};
 function vWatch(id,v){const t=document.getElementById('vt-'+id),sk=document.getElementById('vs-'+id);
  if(t)t.textContent=vFmt(v.currentTime)+(isFinite(v.duration)&&v.duration>0?' / '+vFmt(v.duration):'');
  if(sk&&isFinite(v.duration)&&v.duration>0&&document.activeElement!==sk)sk.value=Math.round(v.currentTime/v.duration*1000);
- if(v.currentTime>5&&!watched[id]){watched[id]=1;bump(findPost(id).cat,2)}}
+ if(v.currentTime>5&&!watched[id]){watched[id]=1;bump(findPost(id).cat,2);recordRealView(id)}}
 function videoSettings(id){const v=document.getElementById('v-'+id),q=v?effQuality(v):{srcH:0};
 openSheet('<h3>កំណត់វីដេអូ</h3><div style="color:#6b7280;font-size:13px;margin-bottom:8px">គុណភាពវីដេអូ'+(q.srcH?' · វីដេអូដើម '+q.srcH+'p':'')+'<br>គុណភាពខ្ពស់បំផុតអាស្រ័យលើវីដេអូដើម៖ 4K មានតែពេលវីដេអូដើមជា 4K</div>'+
 QUALS.map(x=>'<button class="opt" onclick="setQuality(\''+id+'\',\''+x+'\')">'+(x==='Auto'?'Auto <small>ជ្រើសតាមអ៊ីនធឺណិត និងអេក្រង់ ('+autoQuality()+')</small>':x)+(qualityPref===x?'<span class="tick">✓</span>':'')+'</button>').join('')+
@@ -2912,8 +2934,8 @@ if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបាន�
 save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
-'<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+autoTotalCreated()))+' នាក់)<small>សមាជិកអូតូគ្រប់គ្នា Add/Follow បងមូវភ្លាមពេលបង្កើតគណនី</small></div>'+
-(fresh.length?'<div class="sec">សមាជិកថ្មីថ្ងៃនេះ ('+fmtCount(autoJoinedToday())+' / 1K នាក់)<small>សមាជិកថ្មី 1K នាក់រាល់ថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% ចូលបន្តិចម្ដងៗពេញមួយថ្ងៃ</small></div>'+fresh.slice(0,30).map(personRow).join('')+(autoJoinedToday()>30?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((autoJoinedToday()-30))+' នាក់ថ្ងៃនេះ</div>':''):'')+
+'<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+membersTotal()))+' នាក់)<small>សមាជិកគ្រប់គ្នា Add/Follow បងមូវភ្លាមពេលបង្កើតគណនី</small></div>'+
+(fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')<small>'+T4('ចំនួនកើនឡើងបន្តិចម្ដងៗពេញមួយថ្ងៃ · កម្ពុជា 50% · ប្រទេសផ្សេងៗ 50% · មនុស្សពិតក៏បូកចូលដែរ','The count keeps rising through the day · 50% Cambodia · 50% other countries · real people add in too','数量全天持续上升 · 柬埔寨 50% · 其他国家 50% · 真实用户也会加入','Số lượng tăng dần suốt cả ngày · Campuchia 50% · các nước khác 50% · người thật cũng cộng vào')+'</small></div>'+fresh.slice(0,30).map(personRow).join('')+(membersTodayTotal()>30?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-30))+' នាក់ថ្ងៃនេះ</div>':''):'')+
 '<div class="sec">អ្នកបង្កើត PANDY<small>បន្ថែមមិត្ត និងតាមដានការផុសរបស់ពួកគេ</small></div>'+rest.slice(0,40).map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
 function menuLogoRow(logo,label,fn){return '<button class="menurow" onclick="'+fn+'"><span class="mic" style="background:#fff;overflow:hidden">'+logo+'</span>'+label+'<span class="chev">›</span></button>'}
@@ -2974,7 +2996,7 @@ function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.au
 saved=allPosts().filter(p=>interOf(p.id).saves.includes(session));
 return '<div class="cover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(m,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(m,92)+'</button><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
-'<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+autoTotalCreated()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
+'<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
 '<div class="menu"><div class="menugroup">'+
 menuRow('user','កែប្រូហ្វាល','editProfile()')+
@@ -3360,7 +3382,7 @@ function payoutFee(a){a=+a||0;if(a<25)return 0;if(a<50)return Math.round(a*0.14*
 function T4(kh,en,zh,vi){return {kh:kh,en:en,zh:zh,vi:vi}[LANG]||kh}
 function calcPayout(){const a=+document.getElementById('po-amt').value||0,f=payoutFee(a),el=document.getElementById('po-out');if(el)el.innerHTML=a<25?T4('ដកប្រាក់ចាប់ពី $25','Withdraw from $25','提现起付 $25','Rút từ $25'):T4('ចំនួនដក','Withdraw amount','提现金额','Số tiền rút')+' $'+a.toFixed(2)+' · '+T4('ថ្លៃក្រុមហ៊ុន','Platform fee','平台手续费','Phí nền tảng')+' $'+f.toFixed(2)+' · '+T4('អ្នកទទួលបាន','You receive','你收到','Bạn nhận được')+' <b>$'+(a-f).toFixed(2)+'</b>'}
 function monetizeHTML(){const m=me(),mine=allPosts().filter(p=>p.author===session),vids=mine.filter(p=>p.type==='video'||p.type==='short');
-let byC=addViewBotViews(foreignViewsByCountry());try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
+fetchRealStats();let byC=addRealViews(addViewBotViews(foreignViewsByCountry()));try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
 let watchMin=0;try{watchMin=+localStorage.getItem('pandy_watch_minutes')||0}catch(e){}
 let apply={};try{apply=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
 const fol=ownerFollowersTotal(m),totalViews=Object.values(byC).reduce((a,b)=>a+(+b||0),0);watchMin=watchMin+totalViews*2;const watchHrs=Math.floor(watchMin/60);
