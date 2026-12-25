@@ -279,6 +279,27 @@ const SEED=[
    Same for every visitor on same day; grows over time without messy duplicates. */
 function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const AUTO_NAMES=[['Sophea','សុភា'],['Kosal','កុសល'],['Malis','ម៉ាលីស'],['Virak','វីរៈ'],['Chanthy','ចន្ធី'],['Ratanak','រតនា'],['Sreyleak','ស្រីល័ក្ខ'],['Piseth','ពិសិដ្ឋ'],['Kunthea','គន្ធា'],['Sokun','សុគន្ធ'],['Bopha','បុប្ផា'],['Chamroeun','ចម្រើន'],['Sreyneang','ស្រីនាង'],['Veasna','វាសនា'],['Kanha','កញ្ញា'],['Dalin','ដាលីន'],['Sambath','សម្បត្តិ'],['Rachana','រចនា'],['Thida','ធីតា'],['Narith','នរិទ្ធ'],['Sokheng','សុខេង'],['Leakhena','លក្ខិណា'],['Chantha','ចន្ថា'],['Sovann','សុវណ្ណ'],['Mony','មុនី'],['Kolab','កុលាប'],['Panha','បញ្ញា'],['Sreymey','ស្រីម៉ី'],['Vannak','វណ្ណៈ'],['Chariya','ចរិយា'],['Sokchea','សុខជា'],['Phalla','ផល្លា'],['Rina','រីណា'],['Khemra','ខេមរា'],['Sina','ស៊ីណា'],['Minea','មីនា'],['Tola','តុលា'],['Vicheka','វិច្កា'],['Sreypich','ស្រីពេជ្រ'],['Nakry','ណាក្រី']];
+
+/* Auto daily accounts are ALL foreign (no Cambodia, no Thai): 3-4/day from
+   other countries, with flag + country, and they view videos (analytics). */
+const AUTO_FOREIGN=[
+['US','អាមេរិក',['Emma','Liam','Olivia','Noah','Ava','Mason']],
+['GB','អង់គ្លេស',['Amelia','Oliver','Isla','George','Freya','Harry']],
+['CA','កាណាដា',['Sophia','Lucas','Mia','Ethan','Chloe','Logan']],
+['AU','អូស្ត្រាលី',['Charlotte','Jack','Ruby','Leo','Ivy','Henry']],
+['DE','អាល្លឺម៉ង់',['Mia','Paul','Hannah','Jonas','Emilia','Finn']],
+['FR','បារាំង',['Jade','Louis','Louise','Hugo','Alice','Jules']],
+['JP','ជប៉ុន',['Yuki','Haruto','Sakura','Ren','Hina','Sota']],
+['KR','កូរ៉េខាងត្បូង',['Seoyeon','Minjun','Jia','Jiho','Haeun','Doyun']],
+['SG','សិង្ហបុរី',['Aiden','Emma','Ethan','Olivia','Lucas','Mia']],
+['CN','ចិន',['Wei','Fang','Lei','Na','Chao','Jing']],
+['VN','វៀតណាម',['Linh','Minh','Trang','Hung','Thao','Khoa']],
+['PH','ហ្វីលីពីន',['Maria','Jose','Ana','Juan','Rosa','Marco']],
+['ID','ឥណ្ឌូនេស៊ី',['Putri','Budi','Sari','Agus','Dewi','Rizky']],
+['IN','ឥណ្ឌា',['Aarav','Priya','Arjun','Ananya','Rohan','Kavya']],
+['BR','ប្រេស៊ីល',['Maria','Lucas','Ana','Gabriel','Julia','Rafael']],
+['MX','ម៉ិកស៊ិក',['Sofia','Santiago','Valentina','Mateo','Camila','Diego']]];
+function countryName(code){const f=AUTO_FOREIGN.find(x=>x[0]===code);if(f)return f[1];const c=(typeof COUNTRIES!=='undefined')&&COUNTRIES.find(x=>x[0]===code);return c?c[1]:code}
 const AUTO_COLORS=['#16A34A','#EC4899','#F59E0B','#0EA5E9','#8B5CF6','#14B8A6','#F97316','#0284C7'];
 const AUTO_VIDEOS=[
  {src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',poster:'https://picsum.photos/id/1018/1280/720',dur:'0:15'},
@@ -293,9 +314,10 @@ function autoDayIndex(t){return Math.max(0,Math.floor(((t||Date.now())-AUTO_EPOC
 function autoPeopleForDay(day){
  const rnd=rng32(20261220+day*7919),count=3+Math.floor(rnd()*2),out=[],cats=Object.keys(CATS);
  for(let i=0;i<count;i++){
-  const n=AUTO_NAMES[Math.floor(rnd()*AUTO_NAMES.length)],cat=cats[Math.floor(rnd()*cats.length)];
+  const fc=AUTO_FOREIGN[Math.floor(rnd()*AUTO_FOREIGN.length)],names=fc[2];
+  const nm=names[Math.floor(rnd()*names.length)],cat=cats[Math.floor(rnd()*cats.length)];
   const joined=AUTO_EPOCH+day*DAY_MS+Math.floor((7+rnd()*13)*36e5);
-  out.push({id:'auto'+day+'_'+i,name:n[0]+' '+n[1],user:n[0].toLowerCase()+'.'+(day*4+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:'ចូលចិត្ត'+CATS[cat][0],avatarIdx:Math.floor(rnd()*12),cat,joined,auto:true});
+  out.push({id:'auto'+day+'_'+i,name:nm,user:nm.toLowerCase()+'.'+fc[0].toLowerCase()+(day*4+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:fc[1]+' · ចូលចិត្ត'+CATS[cat][0],avatarIdx:Math.floor(rnd()*12),cat,joined,auto:true,country:fc[0],countryName:fc[1],location:fc[1],foreign:true});
  }
  return out;
 }
@@ -323,6 +345,30 @@ function autoPosts(){
 }
 const AUTO_POSTS=autoPosts();
 function autoNewToday(){return AUTO_PEOPLE.filter(p=>autoDayIndex(p.joined)===AUTO_TODAY)}
+/* Foreign auto members view videos every day: deterministic views by viewer
+   country + recent viewers, so analytics/monetization show real breakdown. */
+function foreignViewsByCountry(){const by={};
+ for(let d=Math.max(0,AUTO_TODAY-29);d<=AUTO_TODAY;d++){
+  const members=AUTO_PEOPLE.filter(p=>autoDayIndex(p.joined)<=d);
+  members.forEach((p,idx)=>{const rnd=rng32(424242+d*131+idx*17+p.country.charCodeAt(0));
+   const v=2+Math.floor(rnd()*11);by[p.country]=(by[p.country]||0)+v})}
+ return by}
+function recentForeignViewers(){const vids=allPosts().filter(x=>x.type==='video'||x.type==='short');
+ return AUTO_PEOPLE.slice(0,14).map((p,idx)=>{const rnd=rng32(909090+AUTO_TODAY*77+idx*13);
+  const v=vids.length?vids[Math.floor(rnd()*vids.length)]:null;
+  return {person:p,views:3+Math.floor(rnd()*18),video:v,time:Date.now()-Math.floor(rnd()*20+1)*36e5}})}
+function analyticsHTML(){const byC=foreignViewsByCountry();
+ let stored={};try{stored=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}')}catch(e){}
+ Object.keys(stored).forEach(k=>byC[k]=(byC[k]||0)+(+stored[k]||0));
+ const total=Object.values(byC).reduce((a,b)=>a+b,0)||1;
+ const rows=Object.keys(byC).sort((a,b)=>byC[b]-byC[a]).map(code=>{
+  const v=byC[code],pc=Math.round(v/total*100);
+  return '<div class="notif"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:8px"><span style="width:34px;display:inline-block">'+flagSVG(code)+'</span><b>'+countryName(code)+'</b> <small>'+code+'</small></span><span style="text-align:right"><b>'+v.toLocaleString()+'</b> ការមើល<br><small>'+pc+'%</small></span></div><div style="height:8px;background:#e5e7eb;border-radius:99px;margin-top:8px"><div style="height:8px;width:'+pc+'%;background:#22C55E;border-radius:99px"></div></div></div>'}).join('');
+ const recent=recentForeignViewers().map(r=>'<div class="person">'+avatar(r.person)+'<div class="grow"><div class="pname">'+esc(r.person.name)+' <span style="display:inline-block;width:24px;vertical-align:middle">'+flagSVG(r.person.country)+'</span></div><div class="psub">'+esc(r.person.countryName)+' · មើល '+r.views+' វីដេអូ'+(r.video?' · '+esc(r.video.title||'វីដេអូ'):'')+' · '+ago(r.time)+'</div></div></div>').join('');
+ return '<div class="page"><h2>អ្នកមើលតាមប្រទេស</h2>'+
+ '<div class="notif" style="background:#111827;color:#fff"><small>ការមើលវីដេអូសរុបពីប្រទេសក្រៅ</small><div style="font-size:32px;font-weight:900">'+total.toLocaleString()+'</div><small>សមាជិកថ្មី 3–4 នាក់រាល់ថ្ងៃ សុទ្ធតែពីប្រទេសក្រៅ ពួកគេចូលមើលវីដេអូរាល់ថ្ងៃ</small></div>'+
+ '<h3>ការមើលតាមប្រទេសអ្នកមើល</h3>'+rows+
+ '<h3>អ្នកមើលថ្មីៗពីប្រទេសក្រៅ</h3>'+recent+'</div>'}
 
 function load(k,d){try{const v=localStorage.getItem('pandy_'+k);return v?JSON.parse(v):d}catch(e){return d}}
 function save(k,v){try{localStorage.setItem('pandy_'+k,JSON.stringify(v))}catch(e){toast('ទូរស័ព្ទពេញអង្គចងចាំ សូមលុបអ្វីខ្លះសិន')}}
@@ -393,7 +439,7 @@ return '<nav>'+items.map(i=>i[0]==='create'
 let viewStack=[];
 function go(v){if(v!==view)viewStack.push(view);view=v;render();window.scrollTo(0,0)}
 function goBack(){view=viewStack.pop()||'home';render();window.scrollTo(0,0)}
-const VIEW_TITLES={video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'រកលុយពីការមើល',saved:'ការផុសដែលរក្សាទុក',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
+const VIEW_TITLES={video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'រកលុយពីការមើល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
 function backBar(){if(view==='home')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'ថយក្រោយ</button><b>'+(VIEW_TITLES[view]||'PANDY')+'</b></div>'}
 
 let fpSkipGPS=false;let fpState={notif:'',location:'',camera:'',mic:'',home:''};let fpAsked=false;
@@ -430,6 +476,7 @@ else if(view==='profile')body=profileHTML();
 else if(view==='search')body=searchHTML();
 else if(view==='settings')body=settingsHTML();
 else if(view==='monetize')body=monetizeHTML();
+else if(view==='analytics')body=analyticsHTML();
 else if(view==='saved')body=savedHTML();
 else if(view==='privacy')body=infoHTML('privacy');
 else if(view==='terms')body=infoHTML('terms');
@@ -446,9 +493,9 @@ const COUNTRIES=[
 ['AU','អូស្ត្រាលី','+61'],['GB','អង់គ្លេស','+44'],['FR','បារាំង','+33'],['US','អាមេរិក','+1']];
 function flagSVG(code){
 if(code==='KH')return '<svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#032EA1"/><rect y="10" width="60" height="20" fill="#E00025"/><path d="M22 27V17l4-5 4 7 4-7 4 5v10z" fill="#fff"/><rect x="20" y="27" width="20" height="2.4" fill="#fff"/></svg>';
-const cols={TH:['#A51931','#fff','#2D2A4A','#fff','#A51931'],VN:['#DA251D'],LA:['#CE1126','#002868','#fff','#002868','#CE1126'],
+const cols={VN:['#DA251D'],LA:['#CE1126','#002868','#fff','#002868','#CE1126'],
 MY:['#CC0001','#fff','#010066'],SG:['#EF3340','#fff'],ID:['#E70011','#fff'],PH:['#0038A8','#CE1126'],
-CN:['#DE2910'],JP:['#fff'],KR:['#fff'],IN:['#FF9933','#fff','#138808'],AU:['#00247D'],GB:['#012169'],FR:['#0055A4','#fff','#EF4135'],US:['#B22234','#fff','#3C3B6E']}[code]||['#22C55E'];
+CN:['#DE2910'],JP:['#fff'],KR:['#fff'],IN:['#FF9933','#fff','#138808'],AU:['#00247D'],GB:['#012169'],FR:['#0055A4','#fff','#EF4135'],US:['#B22234','#fff','#3C3B6E'],DE:['#000','#DD0000','#FFCE00'],CA:['#FF0000','#fff','#FF0000'],BR:['#009C3B','#FFDF00','#002776'],MX:['#006847','#fff','#CE1126']}[code]||['#22C55E'];
 if(code==='JP')return '<svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#fff"/><circle cx="30" cy="20" r="8" fill="#BC002D"/></svg>';
 if(code==='CN')return '<svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#DE2910"/><path d="m12 7 2 5h5l-4 3 1.5 5L12 17l-4.5 3L9 15 5 12h5z" fill="#FFDE00"/></svg>';
 const vertical=(code==='FR');
@@ -931,14 +978,14 @@ post.short=dur>0&&dur<=60}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;
 notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
 function personRow(p){const on=follows.includes(p.id);
-return '<div class="person">'+avatar(p)+'<div class="grow"><div class="pname">'+esc(p.name)+'</div><div class="psub">@'+esc(p.user)+' · '+esc(p.bio||'')+'</div></div>'+
+return '<div class="person">'+avatar(p)+'<div class="grow"><div class="pname">'+esc(p.name)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
 '<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');announceEvent('friend')}
 save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
-(fresh.length?'<div class="sec">សមាជិកថ្មីថ្ងៃនេះ ('+fresh.length+' នាក់)<small>អ្នកបង្កើតថ្មីចូល PANDY រាល់ថ្ងៃ</small></div>'+fresh.map(personRow).join(''):'')+
+(fresh.length?'<div class="sec">សមាជិកថ្មីថ្ងៃនេះ ('+fresh.length+' នាក់)<small>សមាជិកថ្មី 3–4 នាក់រាល់ថ្ងៃ សុទ្ធតែពីប្រទេសក្រៅ</small></div>'+fresh.map(personRow).join(''):'')+
 '<div class="sec">អ្នកបង្កើត PANDY<small>បន្ថែមមិត្ត និងតាមដានការផុសរបស់ពួកគេ</small></div>'+rest.map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
 function profileHTML(){const m=me(),mine=allPosts().filter(p=>p.author===session),
@@ -952,7 +999,7 @@ menuRow('user','កែប្រូហ្វាល','editProfile()')+
 menuRow('friends','មិត្តភក្តិ',"go('friends')")+
 menuRow('save','ការផុសដែលរក្សាទុក',"go('saved')")+
 menuRow('search','ស្វែងរក',"go('search')")+
-menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','រកលុយពីការមើល',"go('monetize')")+(m.isOwner?menuRow('shield','PANDY Admin','showPandyAdmin()'):'')+
+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','រកលុយពីការមើល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+(m.isOwner?menuRow('shield','PANDY Admin','showPandyAdmin()'):'')+
 '</div><div class="menugroup">'+
 menuRow('gear','ការកំណត់',"go('settings')")+
 menuRow('globe','ភាសា',"go('settings')")+
@@ -986,7 +1033,7 @@ en:'<rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" 
 zh:'<rect width="30" height="20" fill="#DE2910"/><path d="M6 3l1 3h3L7.5 8l1 3L6 9 3.5 11l1-3L2 6h3z" fill="#FFDE00"/>',
 vi:'<rect width="30" height="20" fill="#DA251D"/><path d="M15 5l1.2 3.6H20l-3 2.2 1.1 3.6L15 12.2l-3.1 2.2L13 10.8 10 8.6h3.8z" fill="#FF0"/>'};
 return '<svg width="26" height="18" viewBox="0 0 30 20" style="border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.15)">'+f[c]+'</svg>'}
-const DICT=[
+const DICT=[['អ្នកមើលតាមប្រទេស','Viewers by country','按国家统计观看者','Người xem theo quốc gia'],['ការមើលវីដេអូសរុបពីប្រទេសក្រៅ','Total video views from abroad','来自国外的视频总观看','Tổng lượt xem video từ nước ngoài'],['សមាជិកថ្មី 3–4 នាក់រាល់ថ្ងៃ សុទ្ធតែពីប្រទេសក្រៅ ពួកគេចូលមើលវីដេអូរាល់ថ្ងៃ','3–4 new members daily, all from abroad, they watch videos every day','每天 3–4 名新成员，全部来自国外，他们每天观看视频','Mỗi ngày 3–4 thành viên mới, tất cả từ nước ngoài, họ xem video mỗi ngày'],['សមាជិកថ្មី 3–4 នាក់រាល់ថ្ងៃ សុទ្ធតែពីប្រទេសក្រៅ','3–4 new members daily, all from abroad','每天 3–4 名新成员，全部来自国外','Mỗi ngày 3–4 thành viên mới, tất cả từ nước ngoài'],['អ្នកមើលថ្មីៗពីប្រទេសក្រៅ','Recent viewers from abroad','最近的国外观看者','Người xem gần đây từ nước ngoài'],
 ['តម្លៃគិតតាមប្រទេសអ្នកមើលពិត មិនកំណត់ខ្លួនឯងទេ។ RPM = ប្រាក់អ្នកបង្កើតបានក្នុង 1,000 ការមើលមានគុណភាព។ កម្ពុជា 1,000 ការមើល ≈ $0.30។ អាមេរិក 1,000 ការមើល ≈ $3.50។','Rates follow the real viewer country, not set by us. RPM = creator earnings per 1,000 qualified views. Cambodia 1,000 views ≈ $0.30. United States 1,000 views ≈ $3.50.','费率按观看者真实国家计算，不是我们自己定的。RPM = 每 1,000 次合格观看创作者收入。柬埔寨 1,000 次 ≈ $0.30。美国 1,000 次 ≈ $3.50。','Giá theo quốc gia thật của người xem, không tự đặt. RPM = tiền người sáng tạo nhận trên 1.000 lượt xem đủ điều kiện. Campuchia 1.000 lượt ≈ $0.30. Hoa Kỳ 1.000 lượt ≈ $3.50.'],['មាតិកាដើមផ្ទាល់ខ្លួន មិនចម្លងគេ','Your own original content, no copying','自己的原创内容，不得抄袭','Nội dung gốc của bạn, không sao chép'],['ការមើលមានគុណភាព៖ មើលលើស 5 វិនាទី វីដេអូខ្លីយ៉ាងតិច 10 វិនាទី','Qualified views: watched over 5 seconds, short videos at least 10 seconds','合格观看：观看超过 5 秒，短视频至少 10 秒','Lượt xem đủ điều kiện: xem trên 5 giây, video ngắn ít nhất 10 giây'],['វីដេអូវែងបាន RPM ខ្ពស់ជាងវីដេអូខ្លី','Long videos earn higher RPM than short videos','长视频 RPM 高于短视频','Video dài có RPM cao hơn video ngắn'],['តម្លៃទាំងនេះជាការប៉ាន់ស្មានតាមទីផ្សារផ្សាយពាណិជ្ជកម្ម មិនធានាទេ ប្រាក់ពិតអាស្រ័យអ្នកផ្សាយពាណិជ្ជកម្ម ប្រទេសអ្នកមើល និងប្រភេទមាតិកា','These rates are ad-market estimates, not guaranteed. Real earnings depend on advertisers, viewer country and content type','这些费率是广告市场估算，不保证。实际收入取决于广告主、观看者国家和内容类型','Các giá này là ước tính thị trường quảng cáo, không đảm bảo. Thu nhập thật phụ thuộc nhà quảng cáo, quốc gia người xem và loại nội dung'],['គណនីត្រូវមានអាយុយ៉ាងតិច 30 ថ្ងៃ និងមិនបំពានច្បាប់ PANDY','Account must be at least 30 days old and follow PANDY rules','账号至少 30 天并遵守 PANDY 规则','Tài khoản ít nhất 30 ngày và tuân thủ quy định PANDY'],
 ['រកលុយពីការមើល','Earn from views','观看赚钱','Kiếm tiền từ lượt xem'],['កាបូបប្រាក់ PANDY','PANDY Wallet','PANDY 钱包','Ví PANDY'],['កម្រិតទី 1 · ចាប់ផ្តើមរកលុយ','Tier 1 · Start earning','第 1 级 · 开始赚钱','Cấp 1 · Bắt đầu kiếm tiền'],['កម្រិតទី 2 · រកលុយពេញ','Tier 2 · Full earning','第 2 级 · 完整赚钱','Cấp 2 · Kiếm tiền đầy đủ'],['ដាក់ស្នើរកលុយ','Apply to earn','申请赚钱','Đăng ký kiếm tiền'],['បានដាក់ស្នើហើយ កំពុងពិនិត្យ','Applied, under review','已申请，审核中','Đã đăng ký, đang xét duyệt'],['បានអនុម័តរកលុយហើយ','Approved to earn','已批准赚钱','Đã được duyệt kiếm tiền'],['ដកប្រាក់','Withdraw','提现','Rút tiền'],['ម៉ោងមើល','Watch hours','观看小时','Giờ xem'],['ចែកប្រាក់ពាណិជ្ជកម្ម','Ad revenue share','广告收入分成','Chia doanh thu quảng cáo'],['អ្នកគ្រប់លក្ខខណ្ឌរកលុយហើយ','You meet the earning requirements','你已满足赚钱条件','Bạn đã đủ điều kiện kiếm tiền'],['នៅមិនទាន់គ្រប់លក្ខខណ្ឌរកលុយទេ','You do not meet the earning requirements yet','你尚未满足赚钱条件','Bạn chưa đủ điều kiện kiếm tiền'],['ដូច Facebook៖ ត្រូវមានអ្នកតាមដាន 10,000 · មើល 600,000 នាទីក្នុង 60 ថ្ងៃ · វីដេអូសកម្ម 5','Like Facebook: 10,000 followers · 600,000 minutes viewed in 60 days · 5 active videos','像 Facebook 一样：10,000 粉丝 · 60 天内观看 600,000 分钟 · 5 个活跃视频','Như Facebook: 10.000 người theo dõi · 600.000 phút xem trong 60 ngày · 5 video đang hoạt động'],['នាទីមើល (60 ថ្ងៃ)','Minutes viewed (60 days)','观看分钟数（60 天）','Phút xem (60 ngày)'],['វីដេអូសកម្ម','Active videos','活跃视频','Video đang hoạt động'],['នាក់','people','人','người'],['នាទី','minutes','分钟','phút'],['វីដេអូ','videos','视频','video'],['ប្រាក់ប៉ាន់ស្មានសរុប','Estimated total earnings','预计总收入','Tổng thu nhập ước tính'],['ការមើលមានគុណភាព · ដកប្រាក់ចាប់ពី $25 ($100 តាមធនាគារអន្តរជាតិ) · ទូទាត់រាល់ខែប្រហែលថ្ងៃទី 21','qualified views · payout from $25 ($100 by international wire) · paid monthly around the 21st','合格观看 · 提现起付 $25（国际电汇 $100）· 每月约 21 日付款','lượt xem đủ điều kiện · rút từ $25 ($100 qua chuyển khoản quốc tế) · trả hàng tháng khoảng ngày 21'],['ការមើលតាមប្រទេសអ្នកមើល (ផ្ទាល់)','Views by viewer country (live)','按观看者国家统计（实时）','Lượt xem theo quốc gia người xem (trực tiếp)'],['ការមើល','views','观看','lượt xem'],['កម្ពុជា','Cambodia','柬埔寨','Campuchia'],['វៀតណាម','Vietnam','越南','Việt Nam'],['ហ្វីលីពីន','Philippines','菲律宾','Philippines'],['ឥណ្ឌូនេស៊ី','Indonesia','印度尼西亚','Indonesia'],['ឥណ្ឌា','India','印度','Ấn Độ'],['ចិន','China','中国','Trung Quốc'],['សិង្ហបុរី','Singapore','新加坡','Singapore'],['ជប៉ុន','Japan','日本','Nhật Bản'],['កូរ៉េខាងត្បូង','South Korea','韩国','Hàn Quốc'],['អាមេរិក','United States','美国','Hoa Kỳ'],['អង់គ្លេស','United Kingdom','英国','Anh'],['កាណាដា','Canada','加拿大','Canada'],['អូស្ត្រាលី','Australia','澳大利亚','Úc'],['អាល្លឺម៉ង់','Germany','德国','Đức'],['បារាំង','France','法国','Pháp'],['ប្រេស៊ីល','Brazil','巴西','Brazil'],['ម៉ិកស៊ិក','Mexico','墨西哥','Mexico'],['ប្រទេសផ្សេងៗ','Other countries','其他国家','Quốc gia khác'],['ច្បាប់រកលុយ','Earning rules','赚钱规则','Quy định kiếm tiền'],['ថ្លៃដកប្រាក់ក្រុមហ៊ុន PANDY','PANDY payout fee','PANDY 提现手续费','Phí rút tiền PANDY'],['ចំនួនដក','Withdraw amount','提现金额','Số tiền rút'],['ថ្លៃក្រុមហ៊ុន','Platform fee','平台手续费','Phí nền tảng'],['អ្នកទទួលបាន','You receive','你收到','Bạn nhận được'],['ដក $25 ថ្លៃ $3–$4 · ដក $50 ថ្លៃ $5 · ដក $100 ថ្លៃ $10','Withdraw $25 fee $3–$4 · $50 fee $5 · $100 fee $10','提现 $25 手续费 $3–$4 · $50 手续费 $5 · $100 手续费 $10','Rút $25 phí $3–$4 · $50 phí $5 · $100 phí $10'],['អ្នកមើលប្រើ VPN បាន តម្លៃ CPM តាមប្រទេសពាណិជ្ជកម្មដែលលោត','VPN viewers are allowed; CPM follows the country of the ads shown','允许 VPN 观看者；CPM 按所展示广告的国家计算','Người xem dùng VPN được phép; CPM theo quốc gia của quảng cáo hiển thị'],['ហាមចុចពាណិជ្ជកម្មខ្លួនឯង ឬឲ្យគេចុចក្លែងក្លាយ Google អាចកាត់ប្រាក់ និងបិទគណនី AdSense ព្រោះ invalid traffic','Never click your own ads or ask for fake clicks; Google may deduct earnings and disable AdSense for invalid traffic','切勿点击自己的广告或要求虚假点击；Google 可能因无效流量扣除收入并停用 AdSense','Không tự bấm quảng cáo hoặc nhờ bấm giả; Google có thể trừ tiền và khóa AdSense vì lưu lượng không hợp lệ'],
 ['ទំព័រដើម','Home','首页','Trang chủ'],['វីដេអូ','Video','视频','Video'],['មិត្តភក្តិ','Friends','好友','Bạn bè'],['ប្រូហ្វាល','Profile','个人资料','Hồ sơ'],
@@ -1171,7 +1218,7 @@ a[tier]={status:'pending',at:Date.now()};localStorage.setItem('pandy_monetize_ap
 function payoutFee(a){a=+a||0;if(a<25)return 0;if(a<50)return Math.round(a*0.14*100)/100;return Math.round(a*0.10*100)/100}
 function calcPayout(){const a=+document.getElementById('po-amt').value||0,f=payoutFee(a),el=document.getElementById('po-out');if(el)el.innerHTML=a<25?'ដកប្រាក់ចាប់ពី $25':'ចំនួនដក $'+a.toFixed(2)+' · ថ្លៃក្រុមហ៊ុន $'+f.toFixed(2)+' · អ្នកទទួលបាន <b>$'+(a-f).toFixed(2)+'</b>';translateDOM()}
 function monetizeHTML(){const m=me(),mine=allPosts().filter(p=>p.author===session),vids=mine.filter(p=>p.type==='video'||p.type==='short');
-let byC={};try{byC=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}')}catch(e){}
+let byC=foreignViewsByCountry();try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
 let watchMin=0;try{watchMin=+localStorage.getItem('pandy_watch_minutes')||0}catch(e){}
 let apply={};try{apply=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
 const fol=m.followers||0,totalViews=Object.values(byC).reduce((a,b)=>a+(+b||0),0),watchHrs=Math.floor(watchMin/60);
