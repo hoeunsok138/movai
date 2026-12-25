@@ -558,11 +558,31 @@ html[data-theme="dark"] #splash h1 span:nth-child(n+4){color:#22C55E}
 .pmstage[data-genre="edm"] img{box-shadow:0 10px 30px rgba(168,85,247,.6)}.pmstage[data-genre="love"] img{box-shadow:0 10px 30px rgba(244,114,182,.6)}
 .pmnote{position:absolute;font-size:22px;opacity:0;pointer-events:none}
 .pmstage.playing .pmnote{animation:pmNote 1.9s ease-out infinite}
-.pmeq{display:none;justify-content:center;gap:4px;height:24px;align-items:flex-end;margin-top:4px}
+/* Equalizer 4 styles (Oun chose sheet 2026-12-25): 1 Classic Bars jumping,
+   2 Pulse Bars rounded glow reflection, 3 Wave Mirror symmetric,
+   4 Speaker Bass Pulse rings. Colour follows genre logo. */
+@keyframes pmEqJump{0%,100%{transform:scaleY(.22)}35%{transform:scaleY(1)}55%{transform:scaleY(.45)}75%{transform:scaleY(.85)}}
+@keyframes pmEqPulse{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes pmEqWave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes pmRing{0%{transform:scale(.45);opacity:.95}100%{transform:scale(1.25);opacity:0}}
+@keyframes pmBass{0%,100%{transform:scale(1)}30%{transform:scale(1.22)}55%{transform:scale(.96)}75%{transform:scale(1.12)}}
+.pmeq{display:none;justify-content:center;gap:3px;height:44px;align-items:flex-end;margin-top:8px;padding:0 10px}
 .pmstage.playing .pmeq{display:flex}
-.pmeq i{width:6px;height:22px;border-radius:3px;background:var(--pm-accent,#ec4899);transform-origin:bottom;animation:pmEq .55s ease-in-out infinite}
-.pmeq i:nth-child(2){animation-delay:.12s}.pmeq i:nth-child(3){animation-delay:.24s}.pmeq i:nth-child(4){animation-delay:.06s}.pmeq i:nth-child(5){animation-delay:.3s}.pmeq i:nth-child(6){animation-delay:.18s}.pmeq i:nth-child(7){animation-delay:.36s}
-@media (prefers-reduced-motion:reduce){.pmstage.playing img,.pmstage.playing .pmnote,.pmeq i{animation:none}}
+.pmeq i{width:5px;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--pm-accent,#ec4899),var(--pm-accent,#ec4899));transform-origin:bottom;animation:pmEqJump .5s cubic-bezier(.34,1.56,.64,1) infinite}
+.pmstage[data-eq="2"] .pmeq i{width:7px;border-radius:999px;filter:drop-shadow(0 0 6px var(--pm-accent,#ec4899));animation:pmEqPulse .9s ease-in-out infinite;-webkit-box-reflect:below 2px linear-gradient(transparent 55%,rgba(255,255,255,.35))}
+.pmstage[data-eq="3"] .pmeq{align-items:center}
+.pmstage[data-eq="3"] .pmeq i{width:5px;border-radius:999px;transform-origin:center;animation:pmEqWave 1.1s ease-in-out infinite}
+.pmstage[data-eq="4"] .pmeq{display:none!important}
+.pmrings{display:none;position:relative;width:104px;height:104px;margin:6px auto 0;place-items:center}
+.pmstage.playing[data-eq="4"] .pmrings{display:grid}
+.pmrings::before,.pmrings::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--pm-accent,#ec4899);animation:pmRing 1s ease-out infinite}
+.pmrings::after{animation-delay:.5s}
+.pmrings i{position:absolute;inset:16px;border-radius:50%;border:2px solid var(--pm-accent,#ec4899);opacity:.65;animation:pmRing 1s ease-out infinite;animation-delay:.25s}
+.pmrings span{font-size:34px;animation:pmBass .5s ease-in-out infinite;filter:drop-shadow(0 0 10px var(--pm-accent,#ec4899))}
+#musicFull .pmf-eqsel{display:flex;justify-content:center;gap:7px;margin-top:10px;flex-wrap:wrap}
+#musicFull .pmf-eqbtn{border:1px solid var(--pm-accent);background:transparent;color:var(--pm-fg);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+#musicFull .pmf-eqbtn.on{background:var(--pm-accent);color:var(--pm-on)}
+@media (prefers-reduced-motion:reduce){.pmstage.playing img,.pmstage.playing .pmnote,.pmeq i,.pmrings::before,.pmrings::after,.pmrings i,.pmrings span{animation:none}}
 /* MP3 fullscreen player (Oun 2026-12-25): whole screen + top/status colour
    + every control follows the current genre-logo colour, no mixed colours.
    Exit returns to Home/feed with the mini logo player still playing. */
@@ -1147,11 +1167,14 @@ function musicTheme(x){return MUSIC_THEMES[musicGenreOf(x)]||MUSIC_THEMES.pop}
 let musicShuffle=localStorage.getItem('pandy_music_shuffle')!=='0';
 let musicRepeatOne=localStorage.getItem('pandy_music_repeat_one')==='1';
 let musicFullOpen=false,musicHistory=[],musicNavBack=false,musicSeekDrag=false;
+let musicEqStyle=Math.min(4,Math.max(1,parseInt(localStorage.getItem('pandy_music_eq_style')||'1',10)||1));
+function setMusicEqStyle(n){musicEqStyle=Math.min(4,Math.max(1,n|0));try{localStorage.setItem('pandy_music_eq_style',String(musicEqStyle))}catch(e){}syncMusicPlayerUI()}
 function musicFmtTime(sec){sec=Math.max(0,Math.floor(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 function musicStyle4Stage(){return '<div class="pmstage" id="pmStage" data-genre="pop"><img id="pmStageImg" src="'+MUSIC_STYLE4+'" alt="PANDY Music">'
  +'<span class="pmnote" style="left:16%;bottom:34%">🎵</span><span class="pmnote" style="right:15%;bottom:40%;animation-delay:.55s">🎶</span>'
  +'<span class="pmnote" style="left:24%;bottom:52%;animation-delay:1.05s">💗</span><span class="pmnote" style="right:23%;bottom:58%;animation-delay:1.4s">♪</span>'
- +'<div class="pmeq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>'}
+ +'<div class="pmeq">'+[18,30,42,26,38,20,34,44,28,40,22,36,36,22,40,28,44,34,20,38,26,42,30,18].map((h,i)=>'<i style="height:'+h+'px;animation-delay:'+(i*0.055).toFixed(3)+'s"></i>').join('')+'</div>'
+ +'<div class="pmrings"><i></i><span>🔊</span></div></div>'}
 function musicPriceBadge(w){return '<img src="'+MUSIC_STYLE4+'" alt="PANDY Music $2.99" style="width:'+(w||150)+'px;max-width:55vw;border-radius:18px;display:block;margin:0 auto">'}
 function musicGenreOf(x){const st=String(x.style||'').toLowerCase(),ti=String(x.title||'').toLowerCase(),s=st+' '+ti;
  if(/remix|nightcore|sped up|slowed|club mix|dj\b/.test(s))return 'remix';
@@ -1488,7 +1511,8 @@ function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio(
   el.style.setProperty('--pm-fg',th.fg);el.style.setProperty('--pm-on',th.on);el.style.setProperty('--pm-soft',th.soft);
   const si=document.getElementById('pmStageImg'),st=document.getElementById('pmStage');
   if(si){si.src=genreLogo(x);si.style.boxShadow='0 12px 36px '+th.soft}
-  if(st){st.dataset.genre=g;st.style.setProperty('--pm-accent',th.accent)}
+  if(st){st.dataset.genre=g;st.dataset.eq=String(musicEqStyle);st.style.setProperty('--pm-accent',th.accent)}
+  document.querySelectorAll('#musicFull .pmf-eqbtn').forEach(b=>b.classList.toggle('on',+b.dataset.eq===musicEqStyle));
   const gl=document.getElementById('pmfGenre');if(gl)gl.textContent=musicGenreLabel(x);
   const ft=document.getElementById('pmfTitle');if(ft)ft.textContent=x.title||'MovAi';
   const fs=document.getElementById('pmfSub');if(fs)fs.textContent=(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+' · PANDY Music';
@@ -1518,6 +1542,11 @@ function ensureMusicFull(){let el=document.getElementById('musicFull');if(el)ret
   +'<button class="pmf-btn" onclick="musicNext()" aria-label="next">⏭</button>'
   +'<button class="pmf-btn" id="pmfRepeat" onclick="toggleMusicRepeat()" aria-label="repeat one">🔁</button></div>'
   +'<div class="pmf-mode" id="pmfMode"></div>'
+  +'<div class="pmf-eqsel" aria-label="equalizer style">'
+  +'<button class="pmf-eqbtn" data-eq="1" onclick="setMusicEqStyle(1)">1 '+T4('របារលោត','Classic Bars','经典柱','Cột cổ điển')+'</button>'
+  +'<button class="pmf-eqbtn" data-eq="2" onclick="setMusicEqStyle(2)">2 '+T4('របារភ្លឺ','Pulse Bars','脉冲柱','Cột phát sáng')+'</button>'
+  +'<button class="pmf-eqbtn" data-eq="3" onclick="setMusicEqStyle(3)">3 '+T4('រលកកញ្ចក់','Wave Mirror','波形镜像','Sóng gương')+'</button>'
+  +'<button class="pmf-eqbtn" data-eq="4" onclick="setMusicEqStyle(4)">4 '+T4('បាសធុង','Speaker Bass','低音喇叭','Bass loa')+'</button></div>'
   +'<div style="text-align:center;font-size:11px;opacity:.75;margin-top:6px">'+T4('iPhone៖ បើកពីរូប PANDY នៅ Home Screen ចុចចាក់ រួចបិទអេក្រង់ បញ្ជាពី Lock Screen បាន។','iPhone: open from the PANDY Home Screen icon, tap play, then lock the screen to control from Lock Screen.','iPhone：从主屏幕 PANDY 图标打开，点播放后锁屏即可在锁屏控制。','iPhone: mở từ biểu tượng PANDY ở màn hình chính, bấm phát rồi khóa màn hình để điều khiển.')+'</div>';
  document.body.appendChild(el);
  const sk=el.querySelector('#pmfSeek');
