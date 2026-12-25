@@ -809,6 +809,37 @@ function channelSection(icon,title,sub,cards){return '<div style="margin:16px 12
 /* Official PANDY Channel: verified channel page/profile with the dharma
    videos section and Follow/Subscribe. Dharma plays only via official
    YouTube embeds from the owners' channels. */
+
+/* Channel PANDY songs: Oun's own MovAi public songs, live from the MovAi
+   public feed (only songs their owners shared publicly on MovAi). */
+let channelSongsCache=null,channelSongsLoading=false;
+function channelSongsHTML(){return channelSection('🎵',T4('ចម្រៀង MovAi','MovAi songs','MovAi 歌曲','Bài hát MovAi'),
+ T4('ចម្រៀងដែលម្ចាស់បានផុសជាសាធារណៈនៅលើ MovAi ចាក់ស្ដាប់បានតែម្ដង។','Songs shared publicly by their owners on MovAi - tap to listen.','MovAi 上公开分享的歌曲，点击收听。','Bài hát được chủ sở hữu chia sẻ công khai trên MovAi, chạm để nghe.'),
+ '<div id="channelSongs" style="grid-column:1/-1;color:#6b7280;font-size:14px;padding:6px 2px">'+T4('កំពុងទាញចម្រៀងពី MovAi…','Loading songs from MovAi…','正在从 MovAi 加载歌曲…','Đang tải bài hát từ MovAi…')+'</div>')}
+function loadChannelSongs(){const box=document.getElementById('channelSongs');if(!box)return;
+ const paint=list=>{const b=document.getElementById('channelSongs');if(!b)return;
+  if(!list.length){b.innerHTML=T4('មិនទាន់មានចម្រៀងសាធារណៈនៅ MovAi ទេ។','No public songs on MovAi yet.','MovAi 暂无公开歌曲。','Chưa có bài hát công khai trên MovAi.');return}
+  b.style.display='contents';
+  b.innerHTML=list.map((x,i)=>'<button onclick="openChannelSong('+i+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'+
+   '<span style="position:relative;display:block;height:96px;background:linear-gradient(135deg,#14532d,#22c55e 60%,#86efac)">'+(x.cover?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.cover)+'" style="width:100%;height:96px;object-fit:cover;display:block" alt="" onerror="this.remove()">':'')+
+   '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.4)">▶</span></span>'+
+   '<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block">'+esc(x.title||'MovAi')+'</b><small style="color:#16a34a">🎵 '+esc(x.name||'MovAi')+'</small></span></button>').join('')};
+ if(channelSongsCache){paint(channelSongsCache);return}
+ if(channelSongsLoading)return;channelSongsLoading=true;
+ fetch('https://movai-proxy-wasr.onrender.com/api/public/feed',{cache:'no-store'})
+ .then(r=>r.json()).then(d=>{channelSongsLoading=false;
+  let list=(d&&d.ok&&Array.isArray(d.posts)?d.posts:[]).filter(x=>x&&x.mode==='song'&&x.url);
+  const own=x=>/បងមូវ|movai|oun/i.test(String(x.name||''));
+  list.sort((a,b)=>(own(b)?1:0)-(own(a)?1:0));
+  channelSongsCache=list.slice(0,20);paint(channelSongsCache)})
+ .catch(()=>{channelSongsLoading=false;const b=document.getElementById('channelSongs');if(b)b.innerHTML=T4('ទាញចម្រៀងពី MovAi មិនបានទេ សូមបើក Channel ម្ដងទៀត។','Could not load MovAi songs - reopen the channel to retry.','无法加载 MovAi 歌曲，请重新打开频道重试。','Không tải được bài hát MovAi, mở lại kênh để thử lại.')})}
+function openChannelSong(i){const x=(channelSongsCache||[])[i];if(!x)return;
+ const url=String(x.url).replace(/,fl_attachment(?::[^,\/]*)?/g,'').replace(/\/fl_attachment(?::[^\/]*)?\//g,'/');
+ openSheet('<h3>🎵 '+esc(x.title||'MovAi')+'</h3><div style="color:#16a34a;margin:-6px 0 10px">'+esc(x.name||'MovAi')+' · MovAi</div>'+
+ (x.cover?'<img referrerpolicy="no-referrer" src="'+esc(x.cover)+'" style="width:100%;max-height:260px;object-fit:cover;border-radius:14px" alt="" onerror="this.remove()">':'')+
+ '<audio controls autoplay playsinline preload="auto" src="'+esc(url)+'" style="width:100%;margin-top:12px"></audio>'+
+ '<p style="color:#6b7280;font-size:13px">'+T4('ចម្រៀងនេះម្ចាស់បានផុសជាសាធារណៈនៅលើ MovAi។','This song was shared publicly by its owner on MovAi.','此歌曲由其所有者在 MovAi 公开分享。','Bài hát này được chủ sở hữu chia sẻ công khai trên MovAi.')+'</p>')}
+
 function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  const posts=allPosts().filter(x=>x.author==='pandy'&&!x.dharma);
  const subs=personFollowers(p)+(on?1:0);
@@ -820,6 +851,7 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  '<div class="stats"><div><b>'+(CHANNEL_MOVIES.length+DHARMA_VIDEOS.length)+'</b><span>'+T4('ភាពយន្ត + ធម៌','Movies + Dharma','电影 + 佛法','Phim + Phật pháp')+'</span></div><div><b>'+subs.toLocaleString()+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span></div><div><b>'+posts.length+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div></div>'+
  '<div class="pactions"><button class="primary" onclick="toggleFollow(\'pandy\')">'+(on?'✓ '+T4('បានតាមដាន','Subscribed','已订阅','Đã đăng ký'):T4('តាមដានឆានែល','Subscribe','订阅频道','Đăng ký kênh'))+'</button>'+
  '<button onclick="sharePerson(\'pandy\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
+ channelSongsHTML()+
  channelSection('🎬',T4('ភាពយន្តល្អៗ','Good movies','优质电影','Phim hay'),T4('ភាពយន្ត Blender CC BY ចាក់ពី YouTube ផ្លូវការរបស់ Blender Studio។','Blender CC BY films playing from Blender Studio official YouTube.','Blender CC BY 电影，来自 Blender Studio 官方 YouTube。','Phim Blender CC BY phát từ YouTube chính thức của Blender Studio.'),CHANNEL_MOVIES.map((v,i)=>v.sec==='cc'?channelMovieCard(v,i):'').join(''))+
  channelSection('👻',T4('រឿងបុរាណ Public Domain','Public-domain classics','公有领域经典','Phim kinh điển public domain'),T4('រឿងចាស់ស្របច្បាប់ពី archive.org មើលពេញរឿងបាន។','Legal classic films from archive.org, watch in full.','来自 archive.org 的合法经典电影，可完整观看。','Phim cổ hợp pháp từ archive.org, xem trọn bộ.'),CHANNEL_MOVIES.map((v,i)=>v.sec==='pd'?channelMovieCard(v,i):'').join(''))+
  '<div style="margin:14px 12px 4px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">🪷</span><b style="font-size:17px">'+T4('វីដេអូធម៌អប់រំចិត្ត','Dharma & mind videos','佛法与心灵视频','Video Phật pháp & tâm hồn')+'</b></div>'+
@@ -971,7 +1003,7 @@ if(!m0){renderAuth();return}
 setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):'#22C55E');
 let body='';
 if(view==='home')body=homeHTML();
-else if(view==='channel')body=channelHTML();
+else if(view==='channel'){body=channelHTML();setTimeout(loadChannelSongs,60)}
  else if(view==='video')body=videoHTML();
 else if(view==='create')body=createHTML();
 else if(view==='friends')body=friendsHTML();
