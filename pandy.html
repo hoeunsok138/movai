@@ -859,6 +859,7 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  '<h2 style="margin:2px 0 0">'+esc(p.name)+vbadge(p)+'</h2>'+
  '<div class="psub">@pandy · '+T4('ឆានែលផ្លូវការ','Official Channel','官方频道','Kênh chính thức')+' · '+fmtCount(subs)+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+'</div>'+
  '<div style="margin-top:6px">'+T4('ឆានែលផ្លូវការរបស់ PANDY · ធម៌អប់រំចិត្ត និងវីដេអូល្អៗ','The official PANDY channel · dharma, mind education and good videos','PANDY 官方频道 · 佛法、心灵教育与优质视频','Kênh chính thức của PANDY · Phật pháp, giáo dục tâm hồn và video hay')+'</div>'+
+ '<div style="margin-top:6px;color:#16a34a;font-weight:700">🕔 '+channelNextPostText()+'</div>'+
  '<div class="stats"><div><b>'+fmtCount(CHANNEL_MOVIES.length+DHARMA_VIDEOS.length)+'</b><span>'+T4('ភាពយន្ត + ធម៌','Movies + Dharma','电影 + 佛法','Phim + Phật pháp')+'</span></div><div><b>'+fmtCount(subs)+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount(posts.length)+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div></div>'+
  '<div class="pactions"><button class="primary" onclick="toggleFollow(\'pandy\')">'+(on?'✓ '+T4('បានតាមដាន','Subscribed','已订阅','Đã đăng ký'):T4('តាមដានឆានែល','Subscribe','订阅频道','Đăng ký kênh'))+'</button>'+
  '<button onclick="sharePerson(\'pandy\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
@@ -872,7 +873,41 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  '<img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
  '<div style="padding:8px 10px"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#92400e">🙏 '+esc(v.by)+'</small></div></button>').join('')+'</div>'+
  (posts.length?'<div style="margin:2px 12px 4px"><b style="font-size:17px">'+T4('ការផុសពី PANDY','Posts from PANDY','PANDY 的帖子','Bài viết từ PANDY')+'</b></div><div class="feed" style="padding-bottom:16px">'+posts.map(postHTML).join('')+'</div>':'')}
-function allPosts(){return myPosts.concat(DHARMA_POSTS,MOVIE_POSTS,AUTO_POSTS,SEED)}
+/* Channel PANDY daily schedule (Oun 2026-12-25): auto-posts 3 videos every
+   day at 17:00 Cambodia time, rotating automatically through the large
+   legal pool (movies + dharma + music videos) - no manual posting.
+   Today's 3 appear only from 17:00; earlier days stay in feed/channel. */
+const CHANNEL_POOL=[]
+ .concat(CHANNEL_MOVIES.map(v=>({kind:'film',label:'🎬',cat:'film',yt:v.yt,src:v.src,poster:v.poster,dur:v.dur,title:v.title,by:v.by})))
+ .concat(DHARMA_VIDEOS.map(v=>({kind:'dharma',label:'🪷',cat:'dharma',yt:v.yt,title:v.title,by:v.by})))
+ .concat(AUTO_VIDEOS.map((v,i)=>({kind:'music',label:'🎵',cat:'music',src:v.src,poster:v.poster,dur:v.dur,title:AUTO_TITLES.music[i%AUTO_TITLES.music.length],by:'PANDY'})));
+function channelDailyPosts(){
+ const out=[];
+ for(let back=6;back>=0;back--){
+  const day=AUTO_TODAY-back;if(day<0)continue;
+  const time=AUTO_EPOCH+day*DAY_MS+17*36e5; /* 17:00 Cambodia */
+  if(time>Date.now())continue; /* today's 3 appear automatically at 17:00 */
+  for(let k=0;k<3;k++){
+   const v=CHANNEL_POOL[(day*3+k)%CHANNEL_POOL.length];
+   const base={id:'channel-daily-'+day+'-'+k,author:'pandy',cat:v.cat,
+    title:v.label+' '+v.title,
+    text:v.label+' Channel PANDY · '+v.by+' · ផុសអូតូម៉ោង 17:00 រាល់ថ្ងៃ',
+    time:time+k*6e4,seed:true,auto:true,scheduled:true,channelDaily:true};
+   if(v.yt)out.push(Object.assign(base,{type:'youtube',yt:v.yt}));
+   else out.push(Object.assign(base,{type:'video',src:v.src,poster:v.poster,dur:v.dur}));
+  }
+ }
+ return out.sort((a,b)=>b.time-a.time);
+}
+const CHANNEL_DAILY_POSTS=channelDailyPosts();
+function channelNextPostText(){
+ const today17=AUTO_EPOCH+AUTO_TODAY*DAY_MS+17*36e5;
+ return Date.now()<today17
+  ?T4('ផុសអូតូថ្ងៃនេះម៉ោង 17:00 · 3 វីដេអូ','Auto-posts today at 17:00 · 3 videos','今天 17:00 自动发布 · 3 个视频','Tự động đăng hôm nay lúc 17:00 · 3 video')
+  :T4('ផុសអូតូរាល់ថ្ងៃម៉ោង 17:00 · 3 វីដេអូ','Auto-posts daily at 17:00 · 3 videos','每天 17:00 自动发布 · 3 个视频','Tự động đăng mỗi ngày lúc 17:00 · 3 video');
+}
+function allPosts(){return myPosts.concat(CHANNEL_DAILY_POSTS,DHARMA_POSTS,MOVIE_POSTS,AUTO_POSTS,SEED)}
+
 function interOf(id){let v=inter[id];if(!v||typeof v!=='object')v=inter[id]={likes:[],comments:[],saves:[]};['likes','comments','saves'].forEach(f=>{if(!Array.isArray(v[f]))v[f]=[]});return v}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ago(t){const s=(Date.now()-t)/1e3;if(s<60)return'ឥឡូវនេះ';if(s<3600)return Math.floor(s/60)+' នាទីមុន';if(s<86400)return Math.floor(s/3600)+' ម៉ោងមុន';return Math.floor(s/86400)+' ថ្ងៃមុន'}
