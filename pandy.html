@@ -454,18 +454,18 @@ fpRow('camera','កាមេរ៉ា','ថតរូប និងវីដេអ
 fpRow('mic','មីក្រូ','ថតសំឡេង និងវីដេអូ')+
 fpRow('home','Home Screen','Share → Add to Home Screen → Add')+
 '<button class="btn" id="fp-go" onclick="askFirstPerms()">អនុញ្ញាតទាំងអស់ម្ដងមួយៗ</button>'+
-'<button class="btn" id="fp-continue" '+(can?'':'disabled')+' onclick="finishFirstPerms()">បន្តទៅ Login</button></div></div>'}
+'</div></div>'}
 function fpSet(k,v){fpState[k]=v;const e=document.getElementById('fp-'+k);if(e)e.textContent=fpStatus(v);
-const c=document.getElementById('fp-continue');if(c)c.disabled=!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home)}
+}
 async function askFirstPerms(){fpAsked=true;const b=document.getElementById('fp-go');if(b){b.disabled=true;b.textContent='កំពុងសុំអនុញ្ញាតម្ដងមួយៗ…'}
 fpSet('notif','asking');try{fpSet('notif',('Notification' in window)?await Notification.requestPermission():'unsupported')}catch(e){fpSet('notif','denied')}
 if(fpSkipGPS||fpState.location==='skipped')fpSet('location','skipped');else{fpSet('location','asking');await new Promise(r=>{if(!navigator.geolocation){fpSet('location','unsupported');r()}else navigator.geolocation.getCurrentPosition(()=>{fpSet('location','granted');r()},()=>{fpSet('location','denied');r()},{timeout:15000})})}
 for(const k of['camera','mic']){fpSet(k,'asking');try{const st=await navigator.mediaDevices.getUserMedia(k==='camera'?{video:true}:{audio:true});st.getTracks().forEach(t=>t.stop());fpSet(k,'granted')}catch(e){fpSet(k,'denied')}}
 fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();const c=await deferredInstall.userChoice;fpSet('home',c&&c.outcome==='accepted'?'granted':'seen')}catch(e){fpSet('home','seen')}}else fpSet('home','seen');
-if(b){b.disabled=false;b.textContent='អនុញ្ញាតទាំងអស់ម្ដងមួយៗ'}fpSet('home',fpState.home)}
+finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function render(){if(!permsGateDone()){renderFirstPerms();return}const m0=me();if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function render(){const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 let body='';
 if(view==='home')body=homeHTML();
@@ -1153,7 +1153,7 @@ const DICT=[['អ្នកមើលតាមប្រទេស','Viewers by coun
 ['ថតរូប និងវីដេអូ','Take photos and videos','拍摄照片和视频','Chụp ảnh và quay video'],
 ['ថតសំឡេង និងវីដេអូ','Record sound and video','录制声音和视频','Ghi âm thanh và video'],
 ['សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន','Please allow notifications, camera, microphone and Home Screen. GPS location can be skipped.','请允许通知、相机、麦克风和主屏幕。GPS 位置可以跳过。','Hãy cho phép thông báo, máy ảnh, micro và Màn hình chính. Vị trí GPS có thể bỏ qua.'],
-['បន្តទៅ Login','Continue to Login','继续登录','Tiếp tục đăng nhập'],['មិនទាន់សុំ','Not asked yet','尚未询问','Chưa hỏi'],['កំពុងសុំ…','Asking…','正在询问…','Đang hỏi…'],['មិនអនុញ្ញាត','Denied','已拒绝','Đã từ chối'],['អនុញ្ញាតទាំងអស់ម្ដងមួយៗ','Allow all one by one','逐个全部允许','Cho phép tất cả từng mục'],
+['បន្តទៅ Login','Continue to Login','继续登录','Tiếp tục đăng nhập'],['អនុញ្ញាតហើយ','Allowed','已允许','Đã cho phép'],['បានមើលហើយ','Seen','已查看','Đã xem'],['រំលងហើយ','Skipped','已跳过','Đã bỏ qua'],['មិនគាំទ្រ','Unsupported','不支持','Không hỗ trợ'],['មិនទាន់សុំ','Not asked yet','尚未询问','Chưa hỏi'],['កំពុងសុំ…','Asking…','正在询问…','Đang hỏi…'],['មិនអនុញ្ញាត','Denied','已拒绝','Đã từ chối'],['អនុញ្ញាតទាំងអស់ម្ដងមួយៗ','Allow all one by one','逐个全部允许','Cho phép tất cả từng mục'],
 ['ចូល PANDY','Enter PANDY','进入 PANDY','Vào PANDY'],
 ['កំពុងរង់ចាំទទួលកូដ…','Waiting to receive your code…','正在等待接收验证码…','Đang chờ nhận mã…'],
 ['សូមរង់ចាំបន្តិច កូដនឹងលោតមកកណ្ដឹងរបស់អ្នក','Please wait a moment, the code will arrive at your bell','请稍等，验证码会到达你的铃铛','Vui lòng chờ một chút, mã sẽ đến chuông của bạn'],
