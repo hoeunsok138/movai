@@ -3120,9 +3120,9 @@ const AI_SONG_STYLES=[
  ['edm','EDM','EDM','电子','EDM','EDM dance song, synth lead, big drop, festival energy']];
 let aiSong={title:'',idea:'',lyrics:'',style:'sad',custom:'',voice:'male',model:'v6_1',max:false,busy:false,status:'',credits:null,email:'',results:[],lyricsMode:'write',mood:'romantic',theme:'love',structure:'verse-chorus',creativity:70,hq:true,showLyrics:false,tab:1,showEmail:false};
 try{aiSong.results=JSON.parse(localStorage.getItem('pandy_ai_songs')||'[]')||[]}catch(e){aiSong.results=[]}
-function aiSongEmail(){const m=me();let em=(aiSong.email||(m&&(m.movaiEmail||m.email))||'').trim();
- if(!em){try{em=(localStorage.getItem('movai-session')||'').trim()}catch(e){}}
- if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))em='';return em.toLowerCase()}
+function aiSongEmail(){const m=me();const seed=String((m&&(m.id||m.user||m.name))||session||'guest');
+ let h1=0x811c9dc5,h2=0x01000193;for(let i=0;i<seed.length;i++){h1=Math.imul(h1^seed.charCodeAt(i),0x01000193)>>>0;h2=Math.imul(h2+seed.charCodeAt(i),0x85ebca6b)>>>0}
+ return 'pandy.'+h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0')+'@pandy.music'}
 async function movaiApi(path,body,ms){const ctl=('AbortController' in window)?new AbortController():null;
  const to=ctl?setTimeout(()=>ctl.abort(),ms||60000):null;
  try{const r=await fetch(MOVAI_API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{}),signal:ctl?ctl.signal:undefined});
@@ -3130,19 +3130,17 @@ async function movaiApi(path,body,ms){const ctl=('AbortController' in window)?ne
  catch(e){if(to)clearTimeout(to);throw e}}
 function aiSongSetStatus(t){aiSong.status=t||'';document.querySelectorAll('.aisong-status-live').forEach(b=>{b.style.display=t?'block':'none';b.textContent=t||''})}
 function aiSongSaveDraft(){const t=document.getElementById('ai-title'),i=document.getElementById('ai-idea'),
- l=document.getElementById('ai-lyrics'),c=document.getElementById('ai-custom'),e=document.getElementById('ai-email');
+ l=document.getElementById('ai-lyrics'),c=document.getElementById('ai-custom');
  if(t)aiSong.title=t.value;if(i)aiSong.idea=i.value;if(l)aiSong.lyrics=l.value;
- if(c)aiSong.custom=c.value;if(e)aiSong.email=e.value.trim()}
+ if(c)aiSong.custom=c.value}
 async function aiSongSyncCredits(show){aiSongSaveDraft();const em=aiSongEmail();
  const box=document.getElementById('aisong-credits');
- if(!em){if(box)box.textContent=T4('ដាក់ Gmail គណនី MovAi របស់អ្នក ដើម្បីប្រើ Diamonds','Enter your MovAi account Gmail to use Diamonds','输入你的 MovAi 账户 Gmail 以使用钻石','Nhập Gmail tài khoản MovAi để dùng Diamonds');return false}
- try{const d=await movaiApi('/api/admin/sync',{email:em},45000);
-  if(d&&d.ok&&d.user){aiSong.credits=Math.floor(Number(d.user.songCredits)||0);aiSong.email=em;
-   const m=me();if(m){m.movaiEmail=em;save('users',users)}
-   try{localStorage.setItem('movai-session',em);localStorage.setItem('movai-user',JSON.stringify(d.user))}catch(e){}
-   if(box)box.innerHTML='💎 <b>'+fmtCount(aiSong.credits)+'</b> Diamonds · '+esc(em);
-   if(show)toast(T4('ភ្ជាប់គណនី MovAi ហើយ','MovAi account linked','MovAi 账户已连接','Đã liên kết tài khoản MovAi'));return true}
-  aiSong.credits=null;if(box)box.textContent=T4('រកគណនី MovAi នេះមិនឃើញទេ សូមពិនិត្យ Gmail','MovAi account not found, check the Gmail','找不到此 MovAi 账户，请检查 Gmail','Không tìm thấy tài khoản MovAi, kiểm tra Gmail');return false}
+ if(!em)return false
+ try{const d=await movaiApi('/api/admin/sync',{email:em,name:(me()||{}).name||'PANDY',plan:'pandy-music-ai'},45000);
+  if(d&&d.ok&&d.user){aiSong.credits=Math.floor(Number(d.user.songCredits)||0);
+   if(box)box.innerHTML='💎 <b>'+fmtCount(aiSong.credits)+'</b> Diamonds';
+   return true}
+  aiSong.credits=null;if(box)box.textContent=T4('ពិនិត្យ Diamonds មិនបាន សូមសាកម្ដងទៀត','Could not check Diamonds, try again','无法检查钻石，请重试','Không kiểm tra được Diamonds, thử lại');return false}
  catch(e){if(box)box.textContent=T4('ភ្ជាប់ Server មិនបាន Server កំពុងភ្ញាក់ សូមសាកម្ដងទៀត','Could not reach the server, it may be waking up. Try again','无法连接服务器，可能正在唤醒，请重试','Không kết nối được máy chủ, có thể đang khởi động, thử lại');return false}}
 function aiSongStyleText(){const st=AI_SONG_STYLES.find(x=>x[0]===aiSong.style);
  return [aiSong.custom.trim()||(st?st[5]:''),aiSong.mood+' mood',aiSong.theme+' theme',aiSong.structure.replace('-',' + ')+' structure','creativity '+aiSong.creativity+'%',aiSong.hq?'high quality audio':'',aiSong.voice==='male'?'male vocals':aiSong.voice==='female'?'female vocals':''].filter(Boolean).join(', ')}
@@ -3213,7 +3211,7 @@ async function aiSongCreate(){aiSongSaveDraft();if(aiSong.busy)return;
   if(!d||d.ok!==true){aiSong.busy=false;if(b)b.disabled=false;
    aiSongSetStatus('⚠️ '+((d&&d.error)||T4('បង្កើតបទមិនបានទេ','Song creation failed','歌曲创作失败','Tạo bài hát thất bại')));aiSongSyncCredits(false);return}
   if(typeof d.songCredits==='number'){aiSong.credits=d.songCredits;
-   const box=document.getElementById('aisong-credits');if(box)box.innerHTML='💎 <b>'+fmtCount(aiSong.credits)+'</b> Diamonds · '+esc(aiSongEmail())}
+   const box=document.getElementById('aisong-credits');if(box)box.innerHTML='💎 <b>'+fmtCount(aiSong.credits)+'</b> Diamonds'}
   const jobId=d.jobId||d.job_id||d.task_id||'';
   const early=aiSongNormSongs(d);
   if(!jobId&&early.length){await aiSongFinish(early,'direct_'+Date.now().toString(36));aiSong.busy=false;if(b)b.disabled=false;return}
@@ -3262,9 +3260,7 @@ function aiSongHTML(){const em=aiSongEmail();const tab=aiSong.tab||1;const sec=n
  return '<div class="page aisong-page"><div class="aisong-hero"><button class="coverback aisong-back" onclick="goBack()" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button><div class="row"><img src="'+PANDY_AI_LOGO+'" alt="PANDY Music AI"><div><h2>Create Song<br><span>with AI</span></h2><p>PANDY Music AI · '+T4('ប្ដូរពាក្យរបស់អ្នកទៅជាបទចម្រៀង បាន 2 បទក្នុងម្ដង។','Turn your words into music. Two songs each time.','把你的文字变成音乐。每次两首。','Biến lời của bạn thành nhạc. Mỗi lần hai bài.')+'</p><span class="aisong-diamond">💎 '+(aiSong.credits!=null?fmtCount(aiSong.credits):'—')+' Diamonds</span></div></div></div>'+
  '<div class="aisong-steps">'+[[1,T4('បង្កើត','Create','创作','Tạo')],[2,T4('អត្ថបទ','Lyrics','歌词','Lời')],[3,T4('ស្ទាយ','Style','风格','Thể loại')],[4,T4('ម៉ូដែល','Model','模型','Mô hình')],[5,T4('កំពុងធ្វើ','Creating','创作中','Đang tạo')],[6,T4('បទរបស់អ្នក','Your Song','你的歌曲','Bài của bạn')]].map(x=>'<button class="'+(tab===x[0]?'on':'')+'" onclick="aiSongGoStep('+x[0]+')"><b>'+x[0]+'</b>'+x[1]+'</button>').join('')+'<button class="buy'+(tab===7?' on':'')+'" onclick="aiSongGoStep(7)">💎 '+T4('ទិញ Diamonds','Buy Diamonds','购买钻石','Mua Diamonds')+'</button></div>'+
  '<div class="aisong-card" id="ai-step1"'+sec(1)+'><h3><b>01</b> '+T4('បង្កើតបទចម្រៀង','Home — Create Song','首页 — 创作歌曲','Trang chủ — Tạo bài hát')+'</h3><p class="aisong-sub">'+T4('ពិពណ៌នាបទរបស់អ្នក រួចជ្រើសស្ទាយរហ័ស។','Describe your song, then pick a quick style.','描述你的歌曲，然后选择快速风格。','Mô tả bài hát, rồi chọn thể loại nhanh.')+'</p>'+
- (em&&!aiSong.showEmail
- ?'<div class="aisong-mailrow"><span>💎</span><b id="aisong-credits">'+(aiSong.credits!=null?fmtCount(aiSong.credits)+' Diamonds':'Diamonds')+'</b><span style="color:var(--ai-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(em)+'</span><button onclick="aiSong.showEmail=true;render()">'+T4('ប្ដូរ','Change','更改','Đổi')+'</button></div>'
- :'<div class="aisong-mailrow"><input type="email" id="ai-email" value="'+esc(em)+'" placeholder="Gmail MovAi" autocomplete="email"><button onclick="aiSongSyncCredits(true).then(ok=>{if(ok){aiSong.showEmail=false;render()}})">'+T4('ភ្ជាប់','Link','连接','Liên kết')+'</button></div><div id="aisong-credits" style="margin-top:6px;font-size:12.5px;color:var(--ai-mut)">'+(aiSong.credits!=null?'💎 '+fmtCount(aiSong.credits)+' Diamonds':'')+'</div>')+
+ '<div class="aisong-mailrow"><span>💎</span><b id="aisong-credits">'+(aiSong.credits!=null?fmtCount(aiSong.credits)+' Diamonds':T4('កំពុងពិនិត្យ Diamonds…','Checking Diamonds…','正在检查钻石…','Đang kiểm tra Diamonds…'))+'</b><span style="color:var(--ai-mut)">'+T4('បង្កើតម្ដង 12 Diamonds','12 Diamonds per creation','创作一次 12 钻石','12 Diamonds mỗi lần tạo')+'</span><button onclick="aiSongGoStep(7)">'+T4('ទិញ','Buy','购买','Mua')+'</button></div>'+
 '<label>'+T4('ចំណងជើងបទ','Song title','歌名','Tên bài hát')+'</label>'+
  '<input type="text" id="ai-title" value="'+esc(aiSong.title)+'" placeholder="'+T4('ឧទាហរណ៍៖ នឹកអូនរាល់យប់','Example: Missing you every night','例如：每晚想你','Ví dụ: Nhớ em mỗi đêm')+'">'+
  '<label>'+T4('ពិពណ៌នាបទរបស់អ្នក','Describe your song','描述你的歌曲','Mô tả bài hát của bạn')+'</label>'+
