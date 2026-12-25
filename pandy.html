@@ -154,6 +154,13 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 .vbar .vpause{position:absolute;display:flex;gap:3px}.vbar .vpause i{width:4px;height:12px;background:#111;border-radius:2px}
 .vbar input[type=range]{flex:1;min-width:50px;accent-color:#22C55E;height:4px}
 .vbar .vlab{color:#fff;font-size:11px;font-weight:800;flex:0 0 auto}
+.vbar{opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .35s ease,transform .35s ease}
+.media.vshow .vbar{opacity:1;pointer-events:auto;transform:none}
+.pplay .ppin{opacity:0;transform:scale(.85);transition:.25s}
+.media.vshow .pplay:not(.playing) .ppin{opacity:1;transform:none}
+.reels-ui{transition:opacity .35s ease}
+#reels:not(.vshow) .reels-ui{opacity:0}
+#reels:not(.vshow) .reels-ui button{pointer-events:none}
 
 .media.land video{aspect-ratio:16/9;object-fit:contain;background:#000}
 .mtoggle{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;background:#fff;cursor:pointer;text-align:left;width:100%}
@@ -1016,9 +1023,13 @@ function channelMovieCard(v,i){const thumb=v.yt?('https://i.ytimg.com/vi/'+v.yt+
  '<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#16a34a">'+esc(v.by)+'</small></span></button>'}
 function openChannelMovie(i){const v=CHANNEL_MOVIES[i];if(!v)return;
  const player=v.yt?('<div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+v.yt+'?rel=0&playsinline=1" title="'+esc(v.title)+'" loading="lazy" allow="accelerometer;autoplay;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>')
- :('<video controls playsinline preload="metadata" poster="'+v.poster+'" src="'+v.src+'" style="width:100%;border-radius:14px;background:#000"></video>');
+ :('<video playsinline preload="metadata" poster="'+v.poster+'" src="'+v.src+'" onclick="chMovTap(this)" style="width:100%;border-radius:14px;background:#000;cursor:pointer"></video>');
  openSheet('<h3>🎬 '+esc(v.title)+'</h3><div style="color:#16a34a;margin:-6px 0 10px">'+esc(v.by)+' · '+v.dur+'</div>'+player+
  '<p style="color:#6b7280;font-size:13px">'+T4('ភាពយន្តស្របច្បាប់៖ Blender CC ឬ Public Domain ប៉ុណ្ណោះ មិនមែនរឿងលួចចម្លងទេ។','Legal films only: Blender CC or public domain - never pirated movies.','仅限合法影片：Blender CC 或公有领域，绝非盗版。','Chỉ phim hợp pháp: Blender CC hoặc public domain, không phim lậu.')+'</p>')}
+let chMovTimer=null;
+function chMovTap(v){v.controls=true;clearTimeout(chMovTimer);
+ chMovTimer=setTimeout(()=>{if(!v.paused)v.controls=false},5000);
+ if(v.paused)v.play().catch(()=>{});else v.pause()}
 function channelSection(icon,title,sub,cards){return '<div style="margin:16px 12px 4px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">'+icon+'</span><b style="font-size:17px">'+title+'</b></div>'+
  (sub?'<p style="margin:0 14px 10px;color:#6b7280;font-size:13px">'+sub+'</p>':'')+
  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'+cards+'</div>'}
@@ -2225,10 +2236,10 @@ function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
 if(p.type==='youtube')return '<div class="media land" style="background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+p.yt+'?rel=0&playsinline=1" title="'+esc(p.title||'YouTube')+'" loading="lazy" allow="accelerometer;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;display:block"></iframe></div>';
 if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land')+'" ondblclick="dblLike(\''+p.id+'\',this)">'+
 '<video id="v-'+p.id+'" '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(p.poster?' poster="'+p.poster+'"':'')+' playsinline preload="metadata" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
-'<button class="pplay" id="pp-'+p.id+'" onclick="event.stopPropagation();vPlayToggle(\''+p.id+'\')" aria-label="Play"><span class="ppin"><span class="pptri"></span></span></button>'+
-'<div class="vbar"><button id="vb-'+p.id+'" onclick="event.stopPropagation();vPlayToggle(\''+p.id+'\')" aria-label="Play/Pause"><span class="vtri"></span></button>'+
-'<span class="vlab" id="qb-'+p.id+'">'+qualityPref+'</span>'+(p.dur?'<span class="vlab">'+p.dur+'</span>':'')+
-'<input type="range" min="0" max="100" value="100" aria-label="Volume" onclick="event.stopPropagation()" oninput="vVolume(\''+p.id+'\',this.value)">'+
+'<button class="pplay" id="pp-'+p.id+'" onclick="event.stopPropagation();vTapPlay(\''+p.id+'\',event)" aria-label="Play"><span class="ppin"><span class="pptri"></span></span></button>'+
+'<div class="vbar" onpointerdown="vShow(\''+p.id+'\')"><button id="vb-'+p.id+'" onclick="event.stopPropagation();vPlayToggle(\''+p.id+'\')" aria-label="Play/Pause"><span class="vtri"></span></button>'+
+'<span class="vlab" id="qb-'+p.id+'">'+qualityPref+'</span><span class="vlab" id="vt-'+p.id+'">0:00'+(p.dur?' / '+p.dur:'')+'</span>'+
+'<input type="range" id="vs-'+p.id+'" min="0" max="1000" value="0" aria-label="Seek" onclick="event.stopPropagation()" oninput="vSeek(\''+p.id+'\',this.value)">'+
 '<button onclick="event.stopPropagation();videoSettings(\''+p.id+'\')" aria-label="កំណត់វីដេអូ">'+icon('gear')+'</button>'+
 '<button onclick="event.stopPropagation();goFull(\''+p.id+'\')" aria-label="ពេញអេក្រង់">'+icon('expand')+'</button></div>'+
 '<div class="heartpop">'+icon('heart',true)+'</div></div>';
@@ -2333,16 +2344,25 @@ function vMeta(id){const v=document.getElementById('v-'+id),b=document.getElemen
 const vert=v.videoHeight>v.videoWidth;v.dataset.vert=vert?'1':'';
 const wrap=v.closest('.media');if(wrap){wrap.classList.toggle('vert',vert);wrap.classList.toggle('land',!vert)}
 if(b){const q=effQuality(v);b.textContent=(qualityPref==='Auto'?'Auto · ':'')+q.eff}}
-function vPlayToggle(id){const v=document.getElementById('v-'+id);if(!v)return;
+let vTimers={};
+function vFmt(t){if(!isFinite(t)||t<0)t=0;t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function vShow(id){const v=document.getElementById('v-'+id);if(!v)return;const w=v.closest('.media');if(w)w.classList.add('vshow');
+ clearTimeout(vTimers[id]);vTimers[id]=setTimeout(()=>{const vv=document.getElementById('v-'+id);if(vv&&!vv.paused&&!vv.ended){const ww=vv.closest('.media');if(ww)ww.classList.remove('vshow')}},5000)}
+function vSeek(id,val){const v=document.getElementById('v-'+id);if(v&&isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration*val/1000;vShow(id)}
+function vTapPlay(id,e){const v=document.getElementById('v-'+id),p=findPost(id);if(!v)return;
+ const vert=v.dataset.vert||(p&&(p.vert||p.short));
+ if(vert&&v.paused&&v.currentTime<0.1){openReels(id);return}
+ vShow(id);vPlayToggle(id)}
+function vPlayToggle(id){const v=document.getElementById('v-'+id);if(!v)return;vShow(id);
  if(v.paused){document.querySelectorAll('.media video').forEach(x=>{if(x!==v&&!x.paused)x.pause()});v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else v.pause()}
-function vSync(id){const v=document.getElementById('v-'+id),pp=document.getElementById('pp-'+id),vb=document.getElementById('vb-'+id);if(!v)return;
+function vSync(id){const v=document.getElementById('v-'+id),pp=document.getElementById('pp-'+id),vb=document.getElementById('vb-'+id);if(!v)return;vShow(id);
  if(pp)pp.classList.toggle('playing',!v.paused);
  if(vb)vb.innerHTML=(v.paused?'<span class="vtri"></span>':'<span class="vpause"><i></i><i></i></span>')}
 function vVolume(id,val){const v=document.getElementById('v-'+id);if(v){v.volume=val/100;v.muted=+val===0}}
 function vTap(id,e){const v=document.getElementById('v-'+id),p=findPost(id);if(!v)return;
-const vert=v.dataset.vert||(p&&(p.vert||p.short));if(!vert)return;
+const vert=v.dataset.vert||(p&&(p.vert||p.short));
 const r=v.getBoundingClientRect(),y=(e.clientY-r.top)/r.height;if(y>0.82)return;
-e.preventDefault();openReels(id)}
+e.preventDefault();if(vert&&v.paused&&v.currentTime<0.1)openReels(id);else{vShow(id);vPlayToggle(id)}}
 /* ---------- Reels: vertical video full-screen, swipe up/down next like Facebook Reels ---------- */
 let reelsList=[],reelsIdx=0,reelsTouchY=null;
 function openReels(id){reelsList=allPosts().filter(p=>p.type==='video'&&(p.vert||p.short));
@@ -2355,6 +2375,9 @@ el.addEventListener('touchend',e=>{if(reelsTouchY==null)return;const dy=e.change
 if(dy<-55)reelsGo(1);else if(dy>55)reelsGo(-1)},{passive:true});
 el.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>40)reelsGo(e.deltaY>0?1:-1)},{passive:true})}
 el.classList.add('open');document.body.style.overflow='hidden';reelsShow()}
+let reelsTimer=null;
+function reelsShowUI(){const el=document.getElementById('reels');if(!el)return;el.classList.add('vshow');
+ clearTimeout(reelsTimer);reelsTimer=setTimeout(()=>{const v=document.getElementById('reels-v');if(v&&!v.paused)el.classList.remove('vshow')},5000)}
 async function reelsShow(){const p=reelsList[reelsIdx],el=document.getElementById('reels');if(!p||!el)return;
 const a=person(p.author),it=interOf(p.id),liked=it.likes.includes(session),ae=autoEngage(p);
 const rt=p.seed?trText(p.title||''):p.title,rx=p.seed?trText(p.text||''):p.text;
@@ -2364,18 +2387,22 @@ el.innerHTML='<video id="reels-v" loop playsinline autoplay '+(p.poster?'poster=
 '<div class="reels-rail"><button onclick="toggleLike(\''+p.id+'\');reelsShow()" aria-label="Like">'+icon('heart',liked)+'</button><span>'+fmtCount((it.likes.length+ae.likes))+'</span>'+
 '<button onclick="showComments(\''+p.id+'\')" aria-label="Comment">'+icon('comment')+'</button><span>'+fmtCount((it.comments.length+ae.comments))+'</span>'+
 '<button onclick="sharePost(\''+p.id+'\')" aria-label="Share">'+icon('share')+'</button><span>'+fmtCount(ae.shares)+'</span>'+icon('eye')+'<span>'+fmtCount(ae.views)+'</span></div></div>';
-const v=document.getElementById('reels-v');
-v.onclick=()=>{if(v.paused)v.play().catch(()=>{});else v.pause()};
+const v=document.getElementById('reels-v');reelsShowUI();
+v.onclick=()=>{reelsShowUI();if(v.paused)v.play().catch(()=>{});else v.pause()};
 if(p.src)v.src=p.src;else if(p.mediaId){const u=await getBlobURL(p.mediaId);if(u)v.src=u}
 v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 function reelsGo(d){const n=reelsIdx+d;if(n<0||n>=reelsList.length)return;reelsIdx=n;reelsShow()}
 function closeReels(){const el=document.getElementById('reels');if(el){el.classList.remove('open');el.innerHTML=''}document.body.style.overflow=''}
 let watched={};
-function vWatch(id,v){if(v.currentTime>5&&!watched[id]){watched[id]=1;bump(findPost(id).cat,2)}}
+function vWatch(id,v){const t=document.getElementById('vt-'+id),sk=document.getElementById('vs-'+id);
+ if(t)t.textContent=vFmt(v.currentTime)+(isFinite(v.duration)&&v.duration>0?' / '+vFmt(v.duration):'');
+ if(sk&&isFinite(v.duration)&&v.duration>0&&document.activeElement!==sk)sk.value=Math.round(v.currentTime/v.duration*1000);
+ if(v.currentTime>5&&!watched[id]){watched[id]=1;bump(findPost(id).cat,2)}}
 function videoSettings(id){const v=document.getElementById('v-'+id),q=v?effQuality(v):{srcH:0};
 openSheet('<h3>កំណត់វីដេអូ</h3><div style="color:#6b7280;font-size:13px;margin-bottom:8px">គុណភាពវីដេអូ'+(q.srcH?' · វីដេអូដើម '+q.srcH+'p':'')+'<br>គុណភាពខ្ពស់បំផុតអាស្រ័យលើវីដេអូដើម៖ 4K មានតែពេលវីដេអូដើមជា 4K</div>'+
 QUALS.map(x=>'<button class="opt" onclick="setQuality(\''+id+'\',\''+x+'\')">'+(x==='Auto'?'Auto <small>ជ្រើសតាមអ៊ីនធឺណិត និងអេក្រង់ ('+autoQuality()+')</small>':x)+(qualityPref===x?'<span class="tick">✓</span>':'')+'</button>').join('')+
 '<h3 style="margin-top:18px">ល្បឿនចាក់</h3>'+[0.5,1,1.25,1.5,2].map(s=>'<button class="opt" onclick="setSpeed(\''+id+'\','+s+')">'+s+'x</button>').join('')+
+'<h3 style="margin-top:18px">សំឡេង</h3><input type="range" min="0" max="100" value="'+Math.round((v?v.volume:1)*100)+'" style="width:100%;accent-color:#22C55E" oninput="vVolume(\''+id+'\',this.value)">'+
 '<button class="opt" onclick="goFull(\''+id+'\')"><b>ពេញអេក្រង់</b></button>')}
 function setQuality(id,x){qualityPref=x;save('quality',x);closeSheet();vMeta(id);
 toast('គុណភាពវីដេអូ៖ '+x+(x==='Auto'?' ('+autoQuality()+')':''))}
