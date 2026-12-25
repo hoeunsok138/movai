@@ -30,7 +30,7 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 /* auth */
 #auth{padding:calc(env(safe-area-inset-top) + 18px) 14px 20px;text-align:center;max-width:352px;margin:0 auto}
 #auth .biglogo{display:flex;justify-content:center}
-#auth h1{margin:4px 0 14px;font-size:26px;letter-spacing:2.5px;line-height:1.1;font-weight:900}
+.brandrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 10px}.brandrow h1{margin:0!important}.belltop{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:90;width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.14);display:grid;place-items:center}.belltop svg{width:23px;height:23px}#auth h1{margin:4px 0 14px;font-size:26px;letter-spacing:2.5px;line-height:1.1;font-weight:900}
 #auth p{color:var(--mut);margin:1px 0 6px;font-size:11px;line-height:1.35}
 .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;text-align:left;box-shadow:0 14px 36px rgba(34,197,94,.12)}
 .card label{display:block;font-size:12px;font-weight:700;color:#374151;margin-top:8px}.card label:first-child{margin-top:0}
@@ -291,14 +291,16 @@ if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st
 if(p.avatarIdx!=null)return '<div class="avatar" style="overflow:hidden;padding:0;background:#fff'+st+'">'+avatarImg(p.avatarIdx)+'</div>';
 return '<div class="avatar" style="background:'+p.color+st+'">'+esc((p.name||'?').trim()[0].toUpperCase())+'</div>'}
 function header(){const unread=notifs.filter(n=>!n.read).length;
-return '<header><div class="logo">'+panda(42)+'<div>PANDY<small>PANDA SOCIAL</small></div></div><div class="hbtn">'+
-'<button class="iconbtn" onclick="go(\'search\')" aria-label="ស្វែងរក">'+icon('search')+'</button>'+
-'<button class="iconbtn" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(unread?'<span class="badge">'+unread+'</span>':'')+'</button></div></header>'}
+return '<header><button class="iconbtn" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(unread?'<span class="badge">'+unread+'</span>':'')+'</button><div class="logo">'+panda(42)+'<div>PANDY<small>PANDA SOCIAL</small></div></div><div class="hbtn">'+
+'<button class="iconbtn" onclick="go(\'search\')" aria-label="ស្វែងរក">'+icon('search')+'</button></div></header>'}
 function nav(){const items=[['home','home','ទំព័រដើម'],['video','video','វីដេអូ'],['create','plus',''],['friends','friends','មិត្តភក្តិ'],['profile','user','ប្រូហ្វាល']];
 return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1])+'<span>'+i[2]+'</span></button>').join('')+'</nav>'}
 function go(v){view=v;render();window.scrollTo(0,0)}
+
+function firstOpenPerms(){if(localStorage.getItem('pandy_perms_locked'))return;const d=document.createElement('div');d.id='firstperms';d.style.cssText='position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';d.innerHTML='<div style="background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px;text-align:center"><div style="font-size:18px;font-weight:900;margin-bottom:6px">អនុញ្ញាត PANDY</div><div style="color:#6b7280;font-size:14px;line-height:1.6">កណ្ដឹងដំណឹង · ទីតាំង · កាមេរ៉ា · មីក្រូ<br>ចុចម្ដង វាសុំម្ដងមួយៗ ហើយចងចាំជម្រើសរបស់អ្នក</div><button id="fp-go" style="margin-top:14px;width:100%;height:48px;border-radius:14px;background:#22C55E;color:#fff;font-weight:900;font-size:16px">អនុញ្ញាតទាំងអស់</button></div>';document.body.appendChild(d);document.getElementById('fp-go').onclick=async()=>{const out={};try{out.notif=('Notification' in window)?await Notification.requestPermission():'unsupported'}catch(e){out.notif='denied'}await new Promise(r=>{if(!navigator.geolocation){out.location='unsupported';r()}else navigator.geolocation.getCurrentPosition(()=>{out.location='granted';r()},()=>{out.location='denied';r()},{timeout:10000})});for(const k of['camera','mic']){try{const st=await navigator.mediaDevices.getUserMedia(k==='camera'?{video:true}:{audio:true});st.getTracks().forEach(t=>t.stop());out[k]='granted'}catch(e){out[k]='denied'}}localStorage.setItem('pandy_perms_locked',JSON.stringify(out));d.remove()}}
+setTimeout(firstOpenPerms,1900);
 function render(){const m0=me();if(m0&&(!m0.permsDone||(m0.phone&&!m0.otpVerified&&!m0.phoneSkipped))){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 let body='';
@@ -400,7 +402,7 @@ else toast('ចូលដោយ Facebook មិនបាន')});
 else toast('អ្នកមិនបានអនុញ្ញាត Facebook ទេ')},{scope:'public_profile,email'});
 }catch(e){toast('ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}}
 function renderAuth(){
-if(authMode==='signin'){app.innerHTML='<div id="auth"><div class="biglogo">'+panda(64)+'</div><h1>PANDY</h1>'+
+if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+'</button><div class="brandrow">'+panda(56)+'<h1>PANDY</h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
 '<label>ពាក្យសម្ងាត់</label><input id="a-pass" type="password" autocomplete="current-password" placeholder="••••••••">'+
 '<div class="err" id="a-err"></div><button class="btn" onclick="doSignin()">ចូលគណនី</button>'+socialButtons()+
@@ -448,7 +450,7 @@ prow('home','Home Screen','Share → Add to Home Screen → Add','installPandy()
 '<div class="err" id="w-err">'+(allPermsDone()?'':'ត្រូវអនុញ្ញាតទាំងអស់ មិនអាចរំលងបានទេ')+'</div>'+
 '<button class="btn ghost" onclick="askAllPerms()">អនុញ្ញាតទាំងអស់ម្ដងមួយៗ</button>'+
 '<button class="btn" '+(allPermsDone()?'':'disabled')+' onclick="finishSignup()">ចូល PANDY</button>'}
-app.innerHTML='<div id="auth"><div class="biglogo">'+panda(64)+'</div><h1>PANDY</h1>'+
+app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+'</button><div class="brandrow">'+panda(56)+'<h1>PANDY</h1></div>'+
 '<div class="card">'+inner+
 (wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+
 ((wiz.provider||wiz.existingId)?'<button class="btn ghost" onclick="cancelWizard()">បោះបង់ / ចាកចេញ</button>':'')+
