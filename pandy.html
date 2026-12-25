@@ -845,7 +845,7 @@ fpRow('home','Home Screen','Share → Add to Home Screen → Add')+
 function fpSet(k,v){fpState[k]=v;const e=document.getElementById('fp-'+k);if(e)e.textContent=fpStatus(v);
 }
 async function askFirstPerms(){fpAsked=true;const b=document.getElementById('fp-go');if(b){b.disabled=true;b.textContent='កំពុងសុំអនុញ្ញាតម្ដងមួយៗ…'}
-fpSet('notif','asking');try{fpSet('notif',('Notification' in window)?await Notification.requestPermission():'unsupported')}catch(e){fpSet('notif','denied')}
+fpSet('notif','asking');try{fpSet('notif',('Notification' in window)?await Notification.requestPermission():'unsupported');if('Notification' in window&&Notification.permission==='granted')ensurePushSubscription()}catch(e){fpSet('notif','denied')}
 if(fpSkipGPS||fpState.location==='skipped')fpSet('location','skipped');else{fpSet('location','asking');await new Promise(r=>{if(!navigator.geolocation){fpSet('location','unsupported');r()}else navigator.geolocation.getCurrentPosition(()=>{fpSet('location','granted');r()},()=>{fpSet('location','denied');r()},{timeout:15000})})}
 for(const k of['camera','mic']){fpSet(k,'asking');try{const st=await navigator.mediaDevices.getUserMedia(k==='camera'?{video:true}:{audio:true});st.getTracks().forEach(t=>t.stop());fpSet(k,'granted')}catch(e){fpSet(k,'denied')}}
 fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();const c=await deferredInstall.userChoice;fpSet('home',c&&c.outcome==='accepted'?'granted':'seen')}catch(e){fpSet('home','seen')}}else fpSet('home','seen');
@@ -1134,6 +1134,7 @@ function playOtpSound(){
    Bell = phone's own notification (Notification API / service worker showNotification),
    sound/voice = PANDY app sound inserted by us. */
 const EVENT_VOICE={
+ like:{kh:['គេ Like អ្នក','km-KH'],en:['Someone liked you','en-US'],zh:['有人点赞了你','zh-CN'],vi:['Có người đã thích bạn','vi-VN']},
  comment:{kh:['គេ Comment អ្នក','km-KH'],en:['Someone commented on you','en-US'],zh:['有人评论了你','zh-CN'],vi:['Có người đã bình luận bạn','vi-VN']},
  share:{kh:['គេ Share អ្នក','km-KH'],en:['Someone shared you','en-US'],zh:['有人分享了你','zh-CN'],vi:['Có người đã chia sẻ bạn','vi-VN']},
  post:{kh:['មានការផុសថ្មី','km-KH'],en:['There is a new post','en-US'],zh:['有新帖子了','zh-CN'],vi:['Có bài đăng mới','vi-VN']},
@@ -1143,6 +1144,38 @@ const EVENT_VOICE={
 let pandySW=null;
 async function registerPandySW(){try{if('serviceWorker' in navigator){pandySW=await navigator.serviceWorker.register('pandy-sw.js');await navigator.serviceWorker.ready}}catch(e){}}
 registerPandySW();
+/* Real Web Push: server sends to phone even when PANDY is closed / lock screen.
+   iPhone: works only from Home Screen icon (iOS 16.4+) after Allow. Safari tab cannot subscribe. */
+function urlB64ToU8(t){t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const r=atob(t),u=new Uint8Array(r.length);for(let i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u}
+let pushSubscribing=null;
+async function ensurePushSubscription(){
+ if(pushSubscribing)return pushSubscribing;
+ pushSubscribing=(async()=>{
+  try{
+   if(!('serviceWorker' in navigator)||!('PushManager' in window))return {ok:false,reason:'no-push-manager'};
+   if(!('Notification' in window)||Notification.permission!=='granted')return {ok:false,reason:'not-granted'};
+   await registerPandySW();
+   const reg=pandySW||await navigator.serviceWorker.ready;
+   let sub=await reg.pushManager.getSubscription();
+   if(!sub){const v=await pandyApi('/push/vapid');
+     sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(v.publicKey)})}
+   const m=(typeof me==='function')?me():null;
+   await pandyApi('/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON(),username:m?(m.user||''):'' ,name:m?(m.name||''):'' ,phone:m?(m.phone||''):'' ,lang:(typeof LANG!=='undefined'?LANG:'kh')})});
+   localStorage.setItem('pandy_push_endpoint',sub.endpoint);
+   return {ok:true,endpoint:sub.endpoint};
+  }catch(e){return {ok:false,reason:String(e&&e.message||e)}}
+ })();
+ try{return await pushSubscribing}finally{pushSubscribing=null}
+}
+async function notifyOwnerPush(kind,personObj){
+ try{ if(!personObj)return;
+  const m=(typeof me==='function')?me():null;
+  if(m&&(personObj.id===m.id||personObj.name===m.name))return;
+  await pandyApi('/push/notify',{method:'POST',body:JSON.stringify({kind:kind,to_name:personObj.name||'',to_username:personObj.user||''})});
+ }catch(e){}
+}
+if('Notification' in window&&Notification.permission==='granted')setTimeout(()=>{ensurePushSubscription()},2500);
+
 async function systemNotif(title,body){
  try{
   if(!('Notification' in window)||Notification.permission!=='granted')return false;
@@ -1157,11 +1190,12 @@ async function testSystemNotif(){
  let perm=Notification.permission;
  if(perm==='default')perm=await Notification.requestPermission();
  if(perm!=='granted'){toast('សូមចុច Allow ការជូនដំណឹងក្នុង Settings ទូរស័ព្ទ');return}
- await registerPandySW();
+ const sub=await ensurePushSubscription();
+ if(sub.ok){try{const r=await pandyApi('/push/test',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});
+   toast(r.ok?'ផ្ញើដំណឹងពី Server ហើយ បិទ App ក៏លោតលើ Lock Screen ដែរ':'Server ផ្ញើមិនបាន ('+(r.push_status||'')+') សាកម្ដងទៀត');return}catch(e){}}
  const ok=await systemNotif('PANDY','ដំណឹងទូរស័ព្ទ PANDY ភ្ជាប់ហើយ');
- toast(ok?'ផ្ញើដំណឹងទៅទូរស័ព្ទហើយ':'ផ្ញើដំណឹងមិនបាន សូមបើកពី Home Screen')}
+ toast(ok?'ផ្ញើដំណឹងក្នុង App ហើយ បើកពី Home Screen ដើម្បីលោតក្រៅ App':'ផ្ញើដំណឹងមិនបាន សូមបើកពី Home Screen')}
 function announceEvent(kind){
- if(kind==='like')return; /* Like never pops the bell: no badge, sound, voice or phone notification */
  playEventSound(kind);
  const lang=(typeof LANG!=='undefined'&&EVENT_VOICE[kind]&&EVENT_VOICE[kind][LANG])?LANG:'kh';
  const ph=EVENT_VOICE[kind]&&EVENT_VOICE[kind][lang];
@@ -1189,7 +1223,7 @@ async function askNotif(auto){if(!wiz||permDone(wiz.perms.notif))return;
 if(!('Notification' in window)){wiz.perms.notif='unsupported';renderAuth();
 if(!auto)toast('បើកពី Home Screen ដើម្បីទទួលការជូនដំណឹង');return}
 try{const r=await Notification.requestPermission();
-wiz.perms.notif=r==='granted'?'granted':(auto?'':'denied')}catch(e){wiz.perms.notif=auto?'':'denied'}
+wiz.perms.notif=r==='granted'?'granted':(auto?'':'denied');if(r==='granted')ensurePushSubscription()}catch(e){wiz.perms.notif=auto?'':'denied'}
 renderAuth();if(!auto)toast(wiz.perms.notif==='granted'?'ការជូនដំណឹងកណ្ដឹងបើកហើយ':'សូមចុច Allow ការជូនដំណឹង')}
 function askLocationPerm(auto){return new Promise(resolve=>{
 if(!wiz||permDone(wiz.perms.location))return resolve();
@@ -1319,17 +1353,17 @@ async function hydrateMedia(){document.querySelectorAll('[data-blob]').forEach(a
 /* ---------- actions ---------- */
 function findPost(id){return allPosts().find(p=>p.id===id)}
 function toggleLike(id){const p=findPost(id),it=interOf(id),i=it.likes.indexOf(session);
-if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3)} /* Like: no bell notification */
+if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3);notifyOwnerPush('like',person(p.by))}
 save('inter',inter);render()}
 function dblLike(id,el){const p=findPost(id),it=interOf(id);
 const hp=el.querySelector('.heartpop');if(hp){hp.classList.remove('go');void hp.offsetWidth;hp.classList.add('go')}
-if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter)} /* Like: no bell notification */
+if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter);notifyOwnerPush('like',person(p.by))}
 bump(p.cat,5);setTimeout(render,650)}
 function toggleSave(id){const it=interOf(id),i=it.saves.indexOf(session);
 if(i>=0)it.saves.splice(i,1);else{it.saves.push(session);announceEvent('save')}save('inter',inter);toast(i>=0?'ដកចេញពីការរក្សាទុក':'រក្សាទុកហើយ');render()}
 async function sharePost(id){const p=findPost(id),url=location.href.split('#')[0]+'#'+id;
 const data={title:'PANDY',text:p.text||'PANDY',url};
-try{if(navigator.share){await navigator.share(data);announceEvent('share')}else throw 0}
+try{if(navigator.share){await navigator.share(data);announceEvent('share');notifyOwnerPush('share',person(p.by))}else throw 0}
 catch(e){try{await navigator.clipboard.writeText(url);announceEvent('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
 function openSheet(html){document.getElementById('sheet').innerHTML='<button class="backbtn sheetback" onclick="closeSheet()" aria-label="ថយក្រោយ">'+icon('back')+'ថយក្រោយ</button>'+html;document.getElementById('sheetwrap').classList.add('open')}
 function closeSheet(){document.getElementById('sheetwrap').classList.remove('open')}
@@ -1338,7 +1372,7 @@ openSheet('<h3>មតិយោបល់</h3>'+(allC.length?allC.map(c=>{const a=
 return '<div class="comment"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+a.id+'\')">'+avatar(a,36)+'</button><div><b style="cursor:pointer" onclick="viewPersonProfile(\''+a.id+'\')">'+esc(a.name)+vbadge(a)+'</b>'+(a.country?' <span style="display:inline-block;width:20px;vertical-align:middle">'+flagSVG(a.country)+'</span>':'')+' <span style="color:#6b7280;font-size:12px">'+ago(c.time)+'</span><div>'+esc(c.text)+'</div></div></div>'}).join('')+(ae.comments>ac.length?'<div class="empty">និងមតិទៀត '+(ae.comments-ac.length).toLocaleString()+'</div>':''):'<div class="empty">មិនទាន់មានមតិទេ</div>')+
 '<div class="cbox"><input id="c-input" placeholder="សរសេរមតិ..." onkeydown="if(event.key===\'Enter\')addComment(\''+id+'\')"><button onclick="addComment(\''+id+'\')">ផ្ញើ</button></div>')}
 function addComment(id){const inp=document.getElementById('c-input'),text=inp.value.trim();if(!text)return;
-interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);announceEvent('comment');bump(findPost(id).cat,2);showComments(id)}
+interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);announceEvent('comment');notifyOwnerPush('comment',person(findPost(id).by));bump(findPost(id).cat,2);showComments(id)}
 function showNotifs(){notifs.forEach(n=>n.read=true);save('notifs',notifs);
 openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif">'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove())}
 async function adminDecide(kind,id,action){try{await pandyApi('/admin/'+kind,{method:'POST',body:JSON.stringify({id:id,action:action})});
@@ -1486,7 +1520,7 @@ function personRow(p){const on=follows.includes(p.id);
 return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
 '<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button><button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
-if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');announceEvent('friend')}
+if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');announceEvent('friend');notifyOwnerPush('follow',person(id))}
 save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
@@ -1944,7 +1978,7 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);closeSheet();render();toast('រក្សាទុកហើយ')}
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
 '<div class="notif"><b>ភាសា</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
-'<div class="notif"><b>ដំណឹងទូរស័ព្ទ</b><div style="color:#6b7280;font-size:13px;margin:6px 0">កណ្ដឹងលោតលើទូរស័ព្ទផ្ទាល់ ពេលអនុញ្ញាត និងបើកពី Home Screen</div><button class="btn ghost" onclick="testSystemNotif()">សាកដំណឹងទូរស័ព្ទ</button></div>'+
+'<div class="notif"><b>ដំណឹងទូរស័ព្ទ</b><div style="color:#6b7280;font-size:13px;margin:6px 0">កណ្ដឹងលោតក្រៅ App និងលើ Lock Screen ពេលបើកពី Home Screen ហើយចុច Allow</div><button class="btn ghost" onclick="testSystemNotif()">សាកដំណឹងទូរស័ព្ទ</button></div>'+
 '<div class="notif"><b>សំឡេងកណ្ដឹង PANDY</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+BELL_SOUNDS.map(b=>'<button class="btn '+(b.id===bellSound?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setBellSound(\''+b.id+'\')">🔔 '+b.name+'</button>').join('')+'</div><button class="btn ghost" style="margin-top:8px" onclick="playBellSound()">▶ សាកសំឡេងកណ្ដឹង</button></div>'+
 '<div class="notif"><b>សំឡេងតាមព្រឹត្តិការណ៍</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+EVENT_SOUNDS.map(e=>'<button class="btn ghost" style="width:auto;padding:8px 12px" onclick="playEventSound(\''+e.id+'\')">▶ '+e.name+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+

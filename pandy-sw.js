@@ -1,20 +1,28 @@
-/* PANDY service worker: phone system notifications */
+/* PANDY service worker v2: real Web Push from PANDY server.
+   Shows on lock screen / outside app even when PANDY is closed
+   (iPhone: Home Screen icon + Allow, iOS 16.4+). */
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'PANDY', {
-    body: d.body || '',
-    icon: 'pandy-icon.svg',
-    badge: 'pandy-icon.svg',
-    tag: d.tag || 'pandy',
-    vibrate: [60, 40, 60],
-    data: { url: d.url || 'pandy.html' }
-  }));
+  const title = d.title || 'PANDY';
+  e.waitUntil((async () => {
+    await self.registration.showNotification(title, {
+      body: d.body || 'មានដំណឹងថ្មីក្នុង PANDY',
+      icon: 'pandy-icon.svg',
+      badge: 'pandy-icon.svg',
+      tag: d.tag || 'pandy',
+      renotify: true,
+      vibrate: [60, 40, 60],
+      data: { url: d.url || 'pandy.html' }
+    });
+    if (navigator.setAppBadge) { try { await navigator.setAppBadge(1); } catch (err) {} }
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  if (navigator.clearAppBadge) { navigator.clearAppBadge().catch(() => {}); }
   const url = (e.notification.data && e.notification.data.url) || 'pandy.html';
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
