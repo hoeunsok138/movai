@@ -633,6 +633,15 @@ function autoTotalCreated(){const now=Date.now();
  return AUTO_PRE_BIG+Math.floor((now-AUTO_BIG_START)/DAY_MS*AUTO_PER_DAY)}
 function autoCumulativeToDay(day){if(day<AUTO_BIG_DAY){let t=0;for(let d=0;d<=day;d++)t+=autoCountForDay(d);return t}
  return AUTO_PRE_BIG+(day-AUTO_BIG_DAY)*AUTO_PER_DAY+(day===autoDayIndex()?autoJoinedToday():AUTO_PER_DAY)}
+/* Daily follower growth (Oun 2026-12-25): every auto member joining
+   through the day Follows BOTH owner «បងមូវ» AND Channel PANDY, so both
+   counts rise every day by formula (light, no timers/loops). Channel base
+   calibrated so its count continues from ~1,987 on 2026-12-25. */
+const CHANNEL_FOLLOWERS_BASE=1305;
+function followersToday(){return autoJoinedToday()}
+function channelFollowersTotal(){return CHANNEL_FOLLOWERS_BASE+autoTotalCreated()}
+function ownerFollowersTotal(m){if(!m)return autoTotalCreated();const base=m.followersBase!=null?m.followersBase:Math.max(0,(m.followers||0)-autoTotalCreated());return base+autoTotalCreated()}
+function growthTodayHTML(){return '<small style="display:block;color:#16a34a;font-weight:800;font-size:11px">+'+followersToday().toLocaleString()+' '+T4('ថ្ងៃនេះ','today','今天','hôm nay')+'</small>'}
 const PEOPLE_ALL=PEOPLE.concat(AUTO_PEOPLE);
 function autoPosts(){
  const out=[],cats=Object.keys(CATS);
@@ -848,7 +857,7 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  '<h2 style="margin:2px 0 0">'+esc(p.name)+vbadge(p)+'</h2>'+
  '<div class="psub">@pandy · '+T4('ឆានែលផ្លូវការ','Official Channel','官方频道','Kênh chính thức')+' · '+subs.toLocaleString()+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+'</div>'+
  '<div style="margin-top:6px">'+T4('ឆានែលផ្លូវការរបស់ PANDY · ធម៌អប់រំចិត្ត និងវីដេអូល្អៗ','The official PANDY channel · dharma, mind education and good videos','PANDY 官方频道 · 佛法、心灵教育与优质视频','Kênh chính thức của PANDY · Phật pháp, giáo dục tâm hồn và video hay')+'</div>'+
- '<div class="stats"><div><b>'+(CHANNEL_MOVIES.length+DHARMA_VIDEOS.length)+'</b><span>'+T4('ភាពយន្ត + ធម៌','Movies + Dharma','电影 + 佛法','Phim + Phật pháp')+'</span></div><div><b>'+subs.toLocaleString()+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span></div><div><b>'+posts.length+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div></div>'+
+ '<div class="stats"><div><b>'+(CHANNEL_MOVIES.length+DHARMA_VIDEOS.length)+'</b><span>'+T4('ភាពយន្ត + ធម៌','Movies + Dharma','电影 + 佛法','Phim + Phật pháp')+'</span></div><div><b>'+subs.toLocaleString()+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span>'+growthTodayHTML()+'</div><div><b>'+posts.length+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div></div>'+
  '<div class="pactions"><button class="primary" onclick="toggleFollow(\'pandy\')">'+(on?'✓ '+T4('បានតាមដាន','Subscribed','已订阅','Đã đăng ký'):T4('តាមដានឆានែល','Subscribe','订阅频道','Đăng ký kênh'))+'</button>'+
  '<button onclick="sharePerson(\'pandy\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
  channelSongsHTML()+
@@ -884,7 +893,7 @@ function checkAutoFollowers(){const m=me();if(!m)return;
  save('auto_followers',{seenTotal:totalAuto});
  if(seenBefore!==null&&totalAuto>seenBefore){
   const fresh=totalAuto-seenBefore;
-  notify('សមាជិកថ្មី '+fresh+' នាក់ បាន Add/Follow បងមូវ');
+  notify('សមាជិកថ្មី '+fresh+' នាក់ បាន Add/Follow បងមូវ និង Channel PANDY');
   if(typeof announceEvent==='function')announceEvent('follow');
   if(typeof render==='function'&&view==='profile')render();
  }}
@@ -892,7 +901,7 @@ function checkAutoGrowth(){if(autoGrowthChecked||!me())return;autoGrowthChecked=
  const key='pandy_auto_seen_day',seen=localStorage.getItem(key);
  if(seen!==String(AUTO_TODAY)){localStorage.setItem(key,String(AUTO_TODAY));
   const fresh=autoNewToday();
-  if(fresh.length&&seen!==null){const msg='ថ្ងៃនេះមានសមាជិកថ្មី '+autoJoinedToday().toLocaleString()+' នាក់ចូល PANDY (កម្ពុជា 50%) បាន Add/Follow បងមូវ មើល Like និង Comment';notify(msg,true);if(typeof playEventSound==='function')playEventSound('friend')}}}
+  if(fresh.length&&seen!==null){const msg='ថ្ងៃនេះមានសមាជិកថ្មី '+autoJoinedToday().toLocaleString()+' នាក់ចូល PANDY (កម្ពុជា 50%) បាន Add/Follow បងមូវ និង Channel PANDY មើល Like និង Comment';notify(msg,true);if(typeof playEventSound==='function')playEventSound('friend')}}}
 
 /* ---------- View Bot (Admin) ----------
    In-app starter/simulated views only: numbers accumulate inside PANDY
@@ -939,7 +948,10 @@ function viewBotHTML(){const b=viewBotTick();
  ' · View សរុបពី Bot៖ <b>'+Math.floor(b.accrued).toLocaleString()+'</b></div></div>'+
  '<div class="notif" style="display:block"><b>បញ្ជាក់ថ្ងៃនេះ</b><div style="margin-top:6px;font-size:14px">'+
  'បង្កើតគណនីថ្ងៃនេះ៖ <b>'+created.toLocaleString()+'</b> / 1,000 នាក់ (កម្ពុជា '+autoJoinedTodayKH().toLocaleString()+' នាក់ = 50% · ប្រទេសផ្សេងៗ '+(created-autoJoinedTodayKH()).toLocaleString()+' នាក់)<br>'+
- 'បាន Add/Follow បងមូវថ្ងៃនេះ៖ <b>'+created.toLocaleString()+'</b> នាក់</div></div>'}
+ 'បាន Add/Follow បងមូវថ្ងៃនេះ៖ <b>'+created.toLocaleString()+'</b> នាក់<br>'+
+ 'អ្នកតាមដាន <b>បងមូវ</b> សរុប៖ <b>'+ownerFollowersTotal(me()).toLocaleString()+'</b> (+'+created.toLocaleString()+' ថ្ងៃនេះ)<br>'+
+ 'អ្នកតាមដាន <b>Channel PANDY</b> សរុប៖ <b>'+channelFollowersTotal().toLocaleString()+'</b> (+'+created.toLocaleString()+' ថ្ងៃនេះ)<br>'+
+ 'ទាំងពីរកើនរាល់ថ្ងៃ ព្រោះសមាជិកថ្មីគ្រប់គ្នា Follow បងមូវ និង Channel PANDY</div></div>'}
 function viewBotStart(){const b=viewBotTick();
  const acc=(document.getElementById('vb-account').value||'').trim()||'បងមូវ';
  const per=Math.min(1200,Math.max(100,parseInt(document.getElementById('vb-perday').value,10)||600));
@@ -1781,7 +1793,7 @@ post.short=dur>0&&dur<=60;if(post.vert)post.short=true}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;pendingDim=null;
 createDraft={title:'',text:'',cat:'',monetize:false};
 notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
-function personFollowers(p){if(p.followers!=null)return p.followers;const h=[...(p.id||'')].reduce((a,c)=>a*31+c.charCodeAt(0),7);return 120+(h%9600)}
+function personFollowers(p){if(p.id==='pandy'||p.channel)return channelFollowersTotal();if(p.followers!=null)return p.followers;const h=[...(p.id||'')].reduce((a,c)=>a*31+c.charCodeAt(0),7);return 120+(h%9600)}
 function openStory(id){if(id==='pandy'){go('channel');return}if(id===session){go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id);
 openSheet('<div style="text-align:center;padding:6px 0 2px"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><div style="width:118px;height:118px;margin:0 auto;border-radius:50%;padding:4px;background:conic-gradient(var(--green),#86efac,var(--green))">'+avatar(p,110)+'</div></button>'+
 '<h3 style="margin:10px 0 2px">'+esc(p.name)+vbadge(p)+'</h3><div class="psub">@'+esc(p.user)+' · '+personFollowers(p).toLocaleString()+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+'</div>'+
@@ -1832,7 +1844,7 @@ function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.au
 saved=allPosts().filter(p=>interOf(p.id).saves.includes(session));
 return '<div class="cover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(m,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(m,92)+'</button><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
-'<div class="stats"><div><b>'+mine.length+'</b><span>ការផុស</span></div><div><b>'+(m.followers||0).toLocaleString()+'</b><span>អ្នកតាមដាន</span></div><div><b>'+(follows.length+autoTotalCreated()).toLocaleString()+'</b><span>មិត្តភក្តិ</span></div><div><b>'+saved.length+'</b><span>រក្សាទុក</span></div></div>'+
+'<div class="stats"><div><b>'+mine.length+'</b><span>ការផុស</span></div><div><b>'+ownerFollowersTotal(m).toLocaleString()+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+(follows.length+autoTotalCreated()).toLocaleString()+'</b><span>មិត្តភក្តិ</span></div><div><b>'+saved.length+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
 '<div class="menu"><div class="menugroup">'+
 menuRow('user','កែប្រូហ្វាល','editProfile()')+
@@ -2197,7 +2209,7 @@ function monetizeHTML(){const m=me(),mine=allPosts().filter(p=>p.author===sessio
 let byC=addViewBotViews(foreignViewsByCountry());try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
 let watchMin=0;try{watchMin=+localStorage.getItem('pandy_watch_minutes')||0}catch(e){}
 let apply={};try{apply=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
-const fol=m.followers||0,totalViews=Object.values(byC).reduce((a,b)=>a+(+b||0),0);watchMin=watchMin+totalViews*2;const watchHrs=Math.floor(watchMin/60);
+const fol=ownerFollowersTotal(m),totalViews=Object.values(byC).reduce((a,b)=>a+(+b||0),0);watchMin=watchMin+totalViews*2;const watchHrs=Math.floor(watchMin/60);
 let gross=0;const rows=RPM_RATES.map(r=>{const v=+byC[r[1]]||0,cpm=r[2]/0.55,e=v/1000*cpm;gross+=e;
 return '<div class="erow"><span><b>'+trText(r[0])+'</b><br><small>CPM ~$'+cpm.toFixed(2)+' · RPM $'+r[2].toFixed(2)+' ($'+r[3].toFixed(2)+'–$'+r[4].toFixed(2)+') / 1,000 '+T4('ការមើល','views','观看','lượt xem')+'</small></span><span>'+v.toLocaleString()+'<br><small>$'+e.toFixed(2)+'</small></span></div>'}).join('');
 const bar=(label,val,goal,unit)=>{const pc=Math.min(100,Math.round(val/goal*100));return '<div class="eprog"><div class="lab"><b>'+label+'</b><span>'+val.toLocaleString()+' / '+goal.toLocaleString()+' '+unit+' ('+pc+'%)</span></div><div class="track"><div class="fill" style="width:'+pc+'%"></div></div></div>'};
