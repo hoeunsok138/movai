@@ -78,8 +78,8 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 .ptitle{font-weight:800;font-size:16px;padding:10px 14px 0}.durbadge{position:absolute;right:56px;bottom:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:5px 9px;border-radius:999px}.media img{width:100%;display:block;object-fit:cover;max-height:560px}.vbadge{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:5px 9px;border-radius:999px}
 .gear{position:absolute;right:10px;bottom:10px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.62);display:grid;place-items:center}
 .gear svg{width:20px;height:20px;stroke:#fff}
-.actions{display:flex;align-items:center;gap:4px;padding:8px 10px 2px}
-.act{display:flex;align-items:center;gap:5px;padding:8px 9px;border-radius:12px;font-weight:700;font-size:13px;color:#374151}
+.actions{display:flex;align-items:center;gap:2px;padding:8px 8px 2px;overflow-x:auto;scrollbar-width:none}.actions::-webkit-scrollbar{display:none}
+.viewbadge{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;display:flex;align-items:center;gap:5px;z-index:2}.viewbadge svg{width:16px;height:16px;stroke:#fff}.act{display:flex;align-items:center;gap:5px;padding:8px 9px;flex:0 0 auto;white-space:nowrap;border-radius:12px;font-weight:700;font-size:13px;color:#374151}
 .act svg{width:23px;height:23px}
 .act.liked{color:var(--red)} .act.liked svg{fill:var(--red);stroke:var(--red)}
 .act.saved{color:var(--green2)} .act.saved svg{fill:var(--green);stroke:var(--green2)}
@@ -1589,6 +1589,7 @@ const tabs='<div class="tabs"><button class="tab '+(feedTab==='foryou'?'on':'')+
 const why=top&&feedTab==='foryou'?'<div class="why">'+T4('Feed នេះរៀបចំតាមចំណូលចិត្តរបស់អ្នក៖ អ្នកចូលចិត្ត ','This feed is arranged by your interests: you like ','此动态按你的兴趣排列：你喜欢 ','Bảng tin này sắp xếp theo sở thích của bạn: bạn thích ')+'<b>'+trText(CATS[top][0])+'</b>'+T4(' ដូច្នេះយើងបង្ហាញប្រភេទនេះមកមុន។',' so we show this category first.','，所以我们先显示这个类别。',' nên chúng tôi hiện danh mục này trước.')+'</div>':'';
 const posts=sortedFeed();
 return stories+tabs+why+dharmaSectionHTML()+'<div class="feed">'+(posts.length?posts.slice(0,30).map(p=>postHTML(p)).join(''):'<div class="empty">មិនទាន់មានការផុសទេ<br>សូមតាមដានមិត្តភក្តិ ឬផុសដោយខ្លួនឯង</div>')+'</div>'}
+function viewsBadge(p){return '<span class="viewbadge">'+icon('eye')+autoEngage(p).views.toLocaleString()+'</span>'}
 function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
 if(p.type==='youtube')return '<div class="media land" style="background:#000"><iframe src="https://www.youtube-nocookie.com/embed/'+p.yt+'?rel=0&playsinline=1" title="'+esc(p.title||'YouTube')+'" loading="lazy" allow="accelerometer;encrypted-media;picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;display:block"></iframe></div>';
 if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land')+'" ondblclick="dblLike(\''+p.id+'\',this)">'+
@@ -1597,8 +1598,8 @@ if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land'
  '<span class="vbadge" id="qb-'+p.id+'">'+qualityPref+'</span>'+(p.dur?'<span class="durbadge">'+p.dur+'</span>':'')+
 '<button class="gear" onclick="event.stopPropagation();videoSettings(\''+p.id+'\')" aria-label="កំណត់វីដេអូ">'+icon('gear')+'</button>'+
 '<div class="heartpop">'+icon('heart',true)+'</div></div>';
-if(p.type==='photo')return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><img '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+' alt=""><div class="heartpop">'+icon('heart',true)+'</div></div>';
-return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><div class="scene" style="background:linear-gradient(135deg,'+cat[2]+')">'+icon(cat[1])+'<b>'+esc(p.title||cat[0])+'</b></div><div class="heartpop">'+icon('heart',true)+'</div></div>'}
+if(p.type==='photo')return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><img '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+' alt="">'+viewsBadge(p)+'<div class="heartpop">'+icon('heart',true)+'</div></div>';
+return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><div class="scene" style="background:linear-gradient(135deg,'+cat[2]+')">'+icon(cat[1])+'<b>'+esc(p.title||cat[0])+'</b></div>'+viewsBadge(p)+'<div class="heartpop">'+icon('heart',true)+'</div></div>'}
 
 /* Auto members act like people on posts: view, Like/heart, comment in
    their own language. Counts are deterministic formula (grow with age +
@@ -1722,7 +1723,7 @@ el.innerHTML='<video id="reels-v" loop playsinline autoplay '+(p.poster?'poster=
 '<div class="reels-meta"><button class="reels-owner" onclick="closeReels();viewPersonProfile(\''+a.id+'\')">'+avatar(a,44)+'<span><span class="oname">'+esc(a.name)+vbadge(a)+'</span><br><span class="ouser">@'+esc(a.user||a.id)+'</span></span></button>'+(rt?'<div><b>'+esc(rt)+'</b></div>':'')+(rx?'<div>'+esc(rx)+'</div>':'')+'</div>'+
 '<div class="reels-rail"><button onclick="toggleLike(\''+p.id+'\');reelsShow()" aria-label="Like">'+icon('heart',liked)+'</button><span>'+(it.likes.length+ae.likes).toLocaleString()+'</span>'+
 '<button onclick="showComments(\''+p.id+'\')" aria-label="Comment">'+icon('comment')+'</button><span>'+(it.comments.length+ae.comments).toLocaleString()+'</span>'+
-'<button onclick="sharePost(\''+p.id+'\')" aria-label="Share">'+icon('share')+'</button></div></div>';
+'<button onclick="sharePost(\''+p.id+'\')" aria-label="Share">'+icon('share')+'</button><span>'+ae.shares.toLocaleString()+'</span>'+icon('eye')+'<span>'+ae.views.toLocaleString()+'</span></div></div>';
 const v=document.getElementById('reels-v');
 v.onclick=()=>{if(v.paused)v.play().catch(()=>{});else v.pause()};
 if(p.src)v.src=p.src;else if(p.mediaId){const u=await getBlobURL(p.mediaId);if(u)v.src=u}
