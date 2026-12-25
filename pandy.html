@@ -124,12 +124,10 @@ nav .create svg{width:31px;height:31px;stroke:#00994D;stroke-width:3;filter:none
 /* Video page like YouTube home (Oun 2026-12-25 23:39 ICT): category
    chips on top, then a thumbnail GRID - thumbnail, channel avatar, title,
    channel name, views - no big post feed, no title/back overlap.
-   The visible thumbnail previews muted by itself (one at a time, light);
-   tapping any card opens the watch page with Up next below. */
-.vp-auto{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.vp-auto.short{aspect-ratio:9/16;max-height:620px;margin:0 auto}
-.vp-auto img,.vp-auto iframe,.vp-auto video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;object-fit:cover;background:#000}
-.vp-auto .vp-sound{position:absolute;left:10px;bottom:10px;z-index:3;background:rgba(0,0,0,.68);color:#fff;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:900;pointer-events:none}
-.vp-thumb .vp-auto{width:auto;aspect-ratio:auto}
+   Thumbnails stay still - no autoplay preview (Oun 2026-12-25 23:57 ICT:
+   if he does not tap to watch, the video must not run). Tapping any card
+   opens the watch page with Up next below, and only then it plays. */
+.vp-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.58);display:grid;place-items:center;color:#fff;font-size:19px;padding-left:3px;box-shadow:0 8px 22px rgba(0,0,0,.35);z-index:2;pointer-events:none}
 .vp-chips{position:sticky;top:calc(env(safe-area-inset-top) + 60px);z-index:20;display:flex;gap:8px;overflow-x:auto;padding:8px 12px 10px;background:var(--bg);scrollbar-width:none}.vp-chips::-webkit-scrollbar{display:none}
 .vp-chip{flex:0 0 auto;border:0;background:var(--soft);color:var(--ink);border-radius:9px;padding:8px 13px;font-weight:800;font-size:13.5px;cursor:pointer}
 .vp-chip.on{background:var(--ink);color:var(--bg)}
@@ -3228,10 +3226,10 @@ else if(posts.length<2)feedItems+=feedSongsCache.length?musicPostHTML(feedSongsC
 const feedMoreBtn=posts.length>feedShown?'<div id="feedSentinel" style="text-align:center;padding:14px"><button class="btn ghost" onclick="feedMore()">'+T4('មើលការផុសបន្ថែម','Show more posts','查看更多帖子','Xem thêm bài đăng')+' ('+fmtCount(posts.length-feedShown)+')</button></div>':'';
 return stories+tabs+why+dharmaSectionHTML()+'<div class="feed" id="feedList">'+feedItems+'</div>'+feedMoreBtn}
 function viewsBadge(p){return '<span class="viewbadge">'+icon('eye')+fmtCount(autoEngage(p).views)+'</span>'}
-function mediaHTML(p,auto){const cat=CATS[p.cat]||CATS.cute;
-if(p.type==='youtube')return auto?vpAutoHTML({yt:p.yt,cat:p.cat,title:p.title}):'<div class="media land" style="background:#000">'+ytFacade(p.yt,p.title)+'</div>';
+function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
+if(p.type==='youtube')return '<div class="media land" style="background:#000">'+ytFacade(p.yt,p.title)+'</div>';
 if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land')+'" ondblclick="dblLike(\''+p.id+'\',this)">'+
-'<video id="v-'+p.id+'" '+(auto?'data-vp-auto="1" muted loop ':'')+(p.src?'data-src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(p.poster?' poster="'+p.poster+'"':'')+' playsinline preload="'+(auto?'metadata':'none')+'" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
+'<video id="v-'+p.id+'" '+(p.src?'data-src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(p.poster?' poster="'+p.poster+'"':'')+' playsinline preload="none" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
 '<button class="pplay" id="pp-'+p.id+'" onclick="event.stopPropagation();vTapPlay(\''+p.id+'\',event)" aria-label="Play"><span class="ppin"><span class="pptri"></span></span></button>'+
 '<div class="vbar" onpointerdown="vShow(\''+p.id+'\')"><button id="vb-'+p.id+'" onclick="event.stopPropagation();vPlayToggle(\''+p.id+'\')" aria-label="Play/Pause"><span class="vtri"></span></button>'+
 '<span class="vlab" id="qb-'+p.id+'">'+qualityPref+'</span><span class="vlab" id="vt-'+p.id+'">0:00'+(p.dur?' / '+p.dur:'')+'</span>'+
@@ -3290,44 +3288,14 @@ let pandyMediaIO=null,pandyPerfBound=false;
 function loadLazyMedia(el){if(!el)return;
  if(el.dataset&&el.dataset.blob&&!el.dataset.blobLoaded){el.dataset.blobLoaded='1';getBlobURL(el.dataset.blob).then(u=>{if(u){el.src=u;if(el.tagName==='VIDEO')el.preload='metadata'}}).catch(()=>{})}
  else if(el.dataset&&el.dataset.src&&!el.src){el.preload='metadata';el.src=el.dataset.src}}
-let pandyAutoIO=null;
-function vpPlayNative(v){loadLazyMedia(v);v.muted=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
-function vpMountYt(el){if(el.querySelector('iframe'))return;const yt=el.dataset.vpYt;if(!yt)return;
- document.querySelectorAll('.vp-auto iframe').forEach(f=>{const host=f.closest('.vp-auto');if(host&&host!==el)f.remove()});
- const f=document.createElement('iframe');
- f.src='https://www.youtube-nocookie.com/embed/'+yt+'?autoplay=1&mute=1&playsinline=1&rel=0';
- f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.title='YouTube';
- el.appendChild(f);recordRealView('yt:'+yt)}
 function hydrateMedia(){
  if(!pandyPerfBound){pandyPerfBound=true;document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('pandy-hidden',document.hidden);
-  if(document.hidden){document.querySelectorAll('.media video,#reels-v,.vp-auto video,.vp-thumb video').forEach(v=>{try{v.pause()}catch(e){}});document.querySelectorAll('.vp-auto iframe').forEach(f=>f.remove())}})}
+  if(document.hidden){document.querySelectorAll('.media video,#reels-v').forEach(v=>{try{v.pause()}catch(e){}})}})}
  const els=document.querySelectorAll('video[data-src],video[data-blob],img[data-blob]');
  if('IntersectionObserver' in window){if(pandyMediaIO)pandyMediaIO.disconnect();
   pandyMediaIO=new IntersectionObserver(es=>{es.forEach(e=>{const el=e.target;
-   if(e.isIntersecting)loadLazyMedia(el);else if(el.tagName==='VIDEO'&&!el.paused&&!el.dataset.vpAuto&&el.id!=='vpWatchVideo'&&el.id!=='reels-v')el.pause()})},{rootMargin:'180px 0px',threshold:0.01});
+   if(e.isIntersecting)loadLazyMedia(el);else if(el.tagName==='VIDEO'&&!el.paused&&el.id!=='vpWatchVideo'&&el.id!=='reels-v')el.pause()})},{rootMargin:'180px 0px',threshold:0.01});
   els.forEach(el=>pandyMediaIO.observe(el))}else els.forEach(loadLazyMedia);
- /* Video autoplay (Oun: no tap needed) but ONE preview at a time - the
-    most visible card - starting only after scrolling settles, so several
-    decoders / YouTube iframes never run together and heat the phone.
-    Everything else stays a still thumbnail; off-screen previews pause
-    and YouTube previews unmount. */
- const autos=document.querySelectorAll('video[data-vp-auto],video[data-vp-src],.vp-auto[data-vp-yt]');
- if('IntersectionObserver' in window){if(pandyAutoIO)pandyAutoIO.disconnect();
-  const ratios=new Map();let settleTimer=0;
-  const stopAuto=el=>{if(el.tagName==='VIDEO'){if(!el.paused)el.pause()}else{const f=el.querySelector('iframe');if(f)f.remove()}};
-  const pickBest=()=>{settleTimer=0;if(document.hidden)return;
-   let best=null,bestR=0.55;
-   ratios.forEach((r,el)=>{if(el.isConnected&&r>bestR){bestR=r;best=el}});
-   autos.forEach(el=>{if(el!==best)stopAuto(el)});
-   if(!best)return;
-   if(best.tagName==='VIDEO'){if(best.dataset.vpSrc&&!best.src)best.src=best.dataset.vpSrc;vpPlayNative(best)}
-   else vpMountYt(best)};
-  pandyAutoIO=new IntersectionObserver(es=>{es.forEach(e=>{
-    if(e.isIntersecting)ratios.set(e.target,e.intersectionRatio);
-    else{ratios.delete(e.target);stopAuto(e.target)}});
-   clearTimeout(settleTimer);settleTimer=setTimeout(pickBest,550)},{threshold:[0,0.55,0.8]});
-  autos.forEach(el=>pandyAutoIO.observe(el))}
- else if(autos.length){const el=autos[0];if(el.tagName==='VIDEO'){if(el.dataset.vpSrc&&!el.src)el.src=el.dataset.vpSrc;vpPlayNative(el)}else vpMountYt(el)}
  setupFeedSentinel()}
 /* ---------- actions ---------- */
 function findPost(id){return allPosts().find(p=>p.id===id)}
@@ -3402,7 +3370,6 @@ function vTapPlay(id,e){const v=document.getElementById('v-'+id),p=findPost(id);
  if(vert&&v.paused&&v.currentTime<0.1){openReels(id);return}
  vShow(id);vPlayToggle(id)}
 function vPlayToggle(id){const v=document.getElementById('v-'+id);if(!v)return;loadLazyMedia(v);vShow(id);
- if(!v.paused&&v.muted&&v.dataset.vpAuto){v.muted=false;return} /* first tap on an autoplaying Video-page video turns sound on */
  if(v.paused){document.querySelectorAll('.media video').forEach(x=>{if(x!==v&&!x.paused)x.pause()});v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else v.pause()}
 function vSync(id){const v=document.getElementById('v-'+id),pp=document.getElementById('pp-'+id),vb=document.getElementById('vb-'+id);if(!v)return;vShow(id);
  if(pp)pp.classList.toggle('playing',!v.paused);
@@ -3464,7 +3431,7 @@ try{await v.play()}catch(e){}}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock)try{screen.orientation.unlock()}catch(e){}});
 /* ---------- pages ---------- */
 /* Video page (Oun 2026-12-25): tap Video and many NEW videos are already
-   there, autoplaying muted as they come on screen - no tap needed to start.
+   there as still thumbnails - nothing plays until a card is tapped.
    Order: 1) New videos newest first, 2) Video All - every category in one
    ordered place (all YouTube categories + dharma + movies + music + posts).
    Category chips filter the same ordered catalogue. */
@@ -3489,13 +3456,7 @@ function videoCatalog(){
  YT_MUSIC.filter(v=>!rm.includes(v.yt)).forEach(v=>add({yt:v.yt,title:v.title,by:v.artist,cat:'music',time:0}));
  return out}
 function videoCatLabel(c){const r=YT_ALL_CATS.find(v=>v[0]===c);return r?r[1]+' '+T4(r[2],r[3],r[3],r[3]):c}
-function vpAutoHTML(v){
- const sound='<span class="vp-sound">🔇 '+T4('ចាក់ស្វ័យប្រវត្តិ · ចុចដើម្បីបើកសំឡេង','Autoplaying · tap for sound','自动播放 · 点击开启声音','Tự phát · chạm để mở tiếng')+'</span>';
- if(v.yt)return '<div class="vp-auto'+(v.cat==='shorts'?' short':'')+'" data-vp-yt="'+v.yt+'" onclick="openYtWatchById(\''+v.yt+'\')">'
-  +'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/mqdefault.jpg" alt="">'+sound+'</div>';
- if(v.post)return mediaHTML(v.post,true);
- return '<div class="vp-auto"><video data-vp-src="'+esc(v.src)+'" '+(v.poster?'poster="'+v.poster+'"':'')+' muted loop playsinline preload="none"></video>'+sound+'</div>'}
-/* YouTube-home grid card: thumbnail (muted preview of the visible one),
+/* YouTube-home grid card: still thumbnail with a play badge,
    channel avatar, title, channel name, views + age/category. */
 let vpCurrentList=[],vpWatchQueue=[],vpWatchPos=-1;
 function vpViews(v){
@@ -3513,10 +3474,7 @@ function vpChanAva(v,size){
  return '<span class="vp-chanava" style="background:hsl('+hue+',65%,42%)">'+esc(ch)+'</span>'}
 function vpThumbHTML(v){
  const thumb=v.yt?('https://i.ytimg.com/vi/'+v.yt+'/mqdefault.jpg'):(v.poster||(v.post&&v.post.poster)||'');
- let inner=thumb?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+thumb+'" alt="">':'';
- if(v.yt)inner+='<span class="vp-auto" data-vp-yt="'+v.yt+'" style="position:absolute;inset:0"></span>';
- else if(v.post&&(v.post.src||v.post.mediaId))inner+='<video data-vp-auto="1" muted loop playsinline preload="none" '+(v.post.src?'data-src="'+esc(v.post.src)+'"':'data-blob="'+v.post.mediaId+'"')+(thumb?' poster="'+thumb+'"':'')+'></video>';
- else if(v.src)inner+='<video data-vp-src="'+esc(v.src)+'" muted loop playsinline preload="none"'+(thumb?' poster="'+thumb+'"':'')+'></video>';
+ const inner=(thumb?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+thumb+'" alt="">':'')+'<span class="vp-play">▶</span>';
  const dur=v.dur||(v.post&&v.post.dur)||'';
  return '<span class="vp-thumb">'+inner
   +(v.isNew?'<span class="vp-new">NEW</span>':'')
@@ -3550,8 +3508,7 @@ function vpCloseWatch(){
 function vpWatchRender(){
  const v=vpWatchQueue[vpWatchPos];if(!v)return;
  try{const a=ensureMusicAudio();if(a&&!a.paused)a.pause()}catch(e){}
- document.querySelectorAll('.vp-thumb video,.media video,#reels-v').forEach(x=>{try{x.pause()}catch(e){}});
- document.querySelectorAll('.vp-thumb iframe').forEach(f=>f.remove());
+ document.querySelectorAll('.media video,#reels-v').forEach(x=>{try{x.pause()}catch(e){}});
  recordRealView(v.yt?('yt:'+v.yt):v.post?String(v.post.id):('src:'+(v.src||v.title||'')));
  let el=document.getElementById('vpWatch');
  if(!el){el=document.createElement('div');el.id='vpWatch';document.body.appendChild(el)}
