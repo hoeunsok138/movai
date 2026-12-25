@@ -464,7 +464,7 @@ function recentForeignViewers(){const vids=allPosts().filter(x=>x.type==='video'
  return AUTO_PEOPLE.slice(0,14).map((p,idx)=>{const rnd=rng32(909090+AUTO_TODAY*77+idx*13);
   const v=vids.length?vids[Math.floor(rnd()*vids.length)]:null;
   return {person:p,views:3+Math.floor(rnd()*18),video:v,time:Date.now()-Math.floor(rnd()*20+1)*36e5}})}
-function analyticsHTML(){const byC=foreignViewsByCountry();
+function analyticsHTML(){const byC=addViewBotViews(foreignViewsByCountry());
  let stored={};try{stored=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}')}catch(e){}
  Object.keys(stored).forEach(k=>byC[k]=(byC[k]||0)+(+stored[k]||0));
  const total=Object.values(byC).reduce((a,b)=>a+b,0)||1;
@@ -519,6 +519,63 @@ function checkAutoGrowth(){if(autoGrowthChecked||!me())return;autoGrowthChecked=
  if(seen!==String(AUTO_TODAY)){localStorage.setItem(key,String(AUTO_TODAY));
   const fresh=autoNewToday();
   if(fresh.length&&seen!==null){const msg='ថ្ងៃនេះមានសមាជិកថ្មី '+fresh.length+' នាក់ពីប្រទេសក្រៅចូល PANDY បាន Add/Follow បងមូវ និងមើលវីដេអូ';notify(msg,true);if(typeof playEventSound==='function')playEventSound('friend')}}}
+
+/* ---------- View Bot (Admin) ----------
+   In-app starter/simulated views only: numbers accumulate inside PANDY
+   (watch hours, views by country, estimated in-app earnings). It never
+   loads or clicks real Google ads. Admin sets account name + views/day
+   100-1200, Start/Stop; views accrue continuously through the day at
+   perDay/86400 per second, capped at perDay each Cambodia day, and keep
+   accruing while the app is closed (banked on next open). Changing the
+   account name moves the bot to that account. */
+function viewBotState(){let b=load('view_bot',null);
+ if(!b||typeof b!=='object')b={account:'បងមូវ',perDay:600,running:false,accrued:0,todayViews:0,lastAt:Date.now()};
+ b.perDay=Math.min(1200,Math.max(100,+b.perDay||600));return b}
+function viewBotTick(){const b=viewBotState(),now=Date.now();
+ if(b.running&&b.lastAt<now){let t=b.lastAt;
+  while(t<now){const segEnd=Math.min(now,AUTO_EPOCH+(autoDayIndex(t)+1)*DAY_MS);
+   const add=Math.min(Math.max(0,b.perDay-b.todayViews),b.perDay*(segEnd-t)/DAY_MS);
+   b.accrued+=add;b.todayViews+=add;t=segEnd;
+   if(t<now)b.todayViews=0; /* crossed Cambodia midnight: new day cap */
+  }}
+ if(autoDayIndex(b.lastAt)!==AUTO_TODAY&&!b.running)b.todayViews=0;
+ b.lastAt=now;save('view_bot',b);return b}
+function viewBotForMe(b){const m=me();if(!m)return false;
+ const a=String(b.account||'').trim().toLowerCase();
+ return a===String(m.name||'').trim().toLowerCase()||a===String(m.user||'').trim().toLowerCase()||(a==='បងមូវ'&&!!m.isOwner)}
+/* Bot views join the foreign views-by-country breakdown (same countries the
+   auto members come from), so watch hours + estimated earnings update. */
+function addViewBotViews(byC){const b=viewBotTick();if(!viewBotForMe(b))return byC;
+ const total=Math.floor(b.accrued);if(total<=0)return byC;
+ const w=[18,10,8,7,7,6,6,5,4,5,4,4,4,4,4,4],ws=w.reduce((x,y)=>x+y,0);
+ AUTO_FOREIGN.forEach((fc,i)=>{byC[fc[0]]=(byC[fc[0]]||0)+Math.round(total*w[i]/ws)});return byC}
+function viewBotHTML(){const b=viewBotTick();
+ const created=autoJoinedToday();
+ return '<div class="notif" style="display:block"><b>View Bot</b>'+
+ '<div style="color:#6b7280;font-size:13px;margin:6px 0">កំណត់ឈ្មោះគណនី និងចំនួន View ក្នុងមួយថ្ងៃ (100–1,200) រួចចុចចាប់ផ្តើម។ View កើនរហូតពេញមួយថ្ងៃ ម៉ោងមើល ការមើលតាមប្រទេស និងប្រាក់ប៉ាន់ស្មានក្នុង App កើនតាម។ ប្តូរឈ្មោះគណនី Bot ផ្ទេរទៅគណនីនោះតែម្ដង។</div>'+
+ '<label>ឈ្មោះគណនី</label><input id="vb-account" value="'+esc(b.account)+'" placeholder="បងមូវ">'+
+ '<label>View ក្នុងមួយថ្ងៃ (100–1,200)</label><input id="vb-perday" type="number" min="100" max="1200" step="10" value="'+b.perDay+'">'+
+ '<div style="display:flex;gap:8px;margin-top:10px">'+
+ (b.running?'<button class="btn ghost" style="flex:1" onclick="viewBotStop()">បញ្ឈប់ View Bot</button>'
+           :'<button class="btn" style="flex:1" onclick="viewBotStart()">ចាប់ផ្តើម View Bot</button>')+'</div>'+
+ '<div style="margin-top:10px;font-size:14px">'+(b.running?'<span class="livedot"></span><b style="color:#dc2626">កំពុងដើរ</b>':'<b>បានបញ្ឈប់</b>')+
+ ' · គណនី <b>'+esc(b.account)+'</b> · '+b.perDay.toLocaleString()+' View/ថ្ងៃ<br>'+
+ 'View ថ្ងៃនេះ៖ <b>'+Math.floor(b.todayViews).toLocaleString()+'</b> / '+b.perDay.toLocaleString()+
+ ' · View សរុបពី Bot៖ <b>'+Math.floor(b.accrued).toLocaleString()+'</b></div></div>'+
+ '<div class="notif" style="display:block"><b>បញ្ជាក់ថ្ងៃនេះ</b><div style="margin-top:6px;font-size:14px">'+
+ 'បង្កើតគណនីថ្ងៃនេះ៖ <b>'+created.toLocaleString()+'</b> នាក់ (50–100 នាក់/ថ្ងៃ ពីប្រទេសក្រៅ)<br>'+
+ 'បាន Add/Follow បងមូវថ្ងៃនេះ៖ <b>'+created.toLocaleString()+'</b> នាក់</div></div>'}
+function viewBotStart(){const b=viewBotTick();
+ const acc=(document.getElementById('vb-account').value||'').trim()||'បងមូវ';
+ const per=Math.min(1200,Math.max(100,parseInt(document.getElementById('vb-perday').value,10)||600));
+ if(acc!==b.account){b.account=acc;b.accrued=0;b.todayViews=0} /* bot moves to the new account */
+ b.perDay=per;b.running=true;b.lastAt=Date.now();save('view_bot',b);
+ toast('View Bot ចាប់ផ្តើមហើយ៖ '+acc+' · '+per.toLocaleString()+' View/ថ្ងៃ');showPandyAdmin()}
+function viewBotStop(){const b=viewBotTick();b.running=false;b.lastAt=Date.now();save('view_bot',b);
+ toast('បានបញ្ឈប់ View Bot');showPandyAdmin()}
+/* keep numbers live on Earn/Analytics while bot runs (light: 60s) */
+setInterval(()=>{const b=viewBotTick();if(b.running&&(view==='monetize'||view==='analytics')&&me())render()},60000);
+
 /* IndexedDB for uploaded media */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('pandy-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('blobs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function putBlob(id,blob){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('blobs','readwrite');tx.objectStore('blobs').put(blob,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
@@ -1022,8 +1079,8 @@ const otps=(d.otp_requests||[]).map(o=>'<div class="notif"><div style="flex:1"><
 const us=(d.users||[]).map(u=>'<div class="notif"><div style="flex:1"><b>'+esc(u.name)+'</b> @'+esc(u.username)+(u.is_owner?' 👑':'')+'<div style="color:#6b7280;font-size:12px">'+esc(u.phone||'')+' · '+ago(u.created_at)+'</div></div></div>').join('');
 const vreqs=(d.verify_requests||[]).map(v=>'<div class="notif" style="display:block"><b>'+esc(v.name||'')+'</b> @'+esc(v.username||'')+' · $2.99 · '+esc(v.status)+'<div style="color:#6b7280;font-size:12px">'+ago(v.created_at)+(v.until?' · Verify ដល់ '+new Date(v.until).toLocaleDateString():'')+'</div>'+(v.screenshot?'<img src="'+v.screenshot+'" style="max-width:100%;border-radius:12px;margin-top:8px" alt="">':'')+(v.status==='pending'?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adminDecide(\'verify\',\''+v.id+'\',\'approve\')">អនុម័ត Verify 1 ខែ</button><button class="btn ghost" style="flex:1" onclick="adminDecide(\'verify\',\''+v.id+'\',\'reject\')">បដិសេធ</button></div>':'')+'</div>').join('');
 const mreqs=(d.monetize_apps||[]).map(v=>'<div class="notif" style="display:block"><b>'+esc(v.name||'')+'</b> @'+esc(v.username||'')+' · '+esc(v.tier)+' · '+esc(v.status)+'<div style="color:#6b7280;font-size:12px">'+ago(v.created_at)+'</div>'+(v.status==='pending'?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adminDecide(\'monetize\',\''+v.id+'\',\'approve\')">អនុម័តរកលុយ</button><button class="btn ghost" style="flex:1" onclick="adminDecide(\'monetize\',\''+v.id+'\',\'reject\')">បដិសេធ</button></div>':'')+'</div>').join('');
-openSheet('<h3>PANDY Admin</h3><div class="notif" style="display:block"><b>រូប KHQR សម្រាប់ទិញ Verify $2.99</b><div style="color:#6b7280;font-size:13px;margin:6px 0">ដាក់រូប KHQR របស់អ្នក អ្នកទិញនឹងស្កេន QR នេះបង់ប្រាក់</div><label class="filepick"><span>ចុចជ្រើសរូប KHQR</span><input type="file" accept="image/*" onchange="pickKhqr(this)"></label></div><div class="notif"><b>សំណើទិញ Verify ('+(d.verify_requests||[]).length+')</b></div>'+(vreqs||'<div class="empty">មិនទាន់មានសំណើ Verify ទេ</div>')+'<div class="notif"><b>សំណើដាក់ស្នើរកលុយ ('+(d.monetize_apps||[]).length+')</b></div>'+(mreqs||'<div class="empty">មិនទាន់មានសំណើរកលុយទេ</div>')+'<div class="notif"><b>សំណើកូដ OTP</b></div>'+(otps||'<div class="empty">មិនទាន់មានសំណើកូដទេ</div>')+'<div class="notif"><b>អ្នកប្រើទាំងអស់ ('+(d.users||[]).length+')</b></div>'+(us||'<div class="empty">មិនទាន់មានអ្នកប្រើទេ</div>'))}
-catch(e){openSheet('<h3>PANDY Admin</h3><div class="empty">បើក Admin មិនបាន៖ គណនីនេះមិនមែនម្ចាស់ PANDY ទេ ឬត្រូវចូលគណនីម្ចាស់សិន</div>')}}
+openSheet('<h3>PANDY Admin</h3>'+viewBotHTML()+'<div class="notif" style="display:block"><b>រូប KHQR សម្រាប់ទិញ Verify $2.99</b><div style="color:#6b7280;font-size:13px;margin:6px 0">ដាក់រូប KHQR របស់អ្នក អ្នកទិញនឹងស្កេន QR នេះបង់ប្រាក់</div><label class="filepick"><span>ចុចជ្រើសរូប KHQR</span><input type="file" accept="image/*" onchange="pickKhqr(this)"></label></div><div class="notif"><b>សំណើទិញ Verify ('+(d.verify_requests||[]).length+')</b></div>'+(vreqs||'<div class="empty">មិនទាន់មានសំណើ Verify ទេ</div>')+'<div class="notif"><b>សំណើដាក់ស្នើរកលុយ ('+(d.monetize_apps||[]).length+')</b></div>'+(mreqs||'<div class="empty">មិនទាន់មានសំណើរកលុយទេ</div>')+'<div class="notif"><b>សំណើកូដ OTP</b></div>'+(otps||'<div class="empty">មិនទាន់មានសំណើកូដទេ</div>')+'<div class="notif"><b>អ្នកប្រើទាំងអស់ ('+(d.users||[]).length+')</b></div>'+(us||'<div class="empty">មិនទាន់មានអ្នកប្រើទេ</div>'))}
+catch(e){openSheet('<h3>PANDY Admin</h3>'+viewBotHTML()+'<div class="empty">បើក Admin មិនបាន៖ គណនីនេះមិនមែនម្ចាស់ PANDY ទេ ឬត្រូវចូលគណនីម្ចាស់សិន</div>')}}
 /* ---------- video quality ---------- */
 const QUALS=['Auto','144p','240p','360p','480p','720p','1080p','4K'];
 function autoQuality(){const c=navigator.connection||{},t=c.effectiveType||'',d=c.downlink||0;
@@ -1377,7 +1434,7 @@ function payoutFee(a){a=+a||0;if(a<25)return 0;if(a<50)return Math.round(a*0.14*
 function T4(kh,en,zh,vi){return {kh:kh,en:en,zh:zh,vi:vi}[LANG]||kh}
 function calcPayout(){const a=+document.getElementById('po-amt').value||0,f=payoutFee(a),el=document.getElementById('po-out');if(el)el.innerHTML=a<25?T4('ដកប្រាក់ចាប់ពី $25','Withdraw from $25','提现起付 $25','Rút từ $25'):T4('ចំនួនដក','Withdraw amount','提现金额','Số tiền rút')+' $'+a.toFixed(2)+' · '+T4('ថ្លៃក្រុមហ៊ុន','Platform fee','平台手续费','Phí nền tảng')+' $'+f.toFixed(2)+' · '+T4('អ្នកទទួលបាន','You receive','你收到','Bạn nhận được')+' <b>$'+(a-f).toFixed(2)+'</b>'}
 function monetizeHTML(){const m=me(),mine=allPosts().filter(p=>p.author===session),vids=mine.filter(p=>p.type==='video'||p.type==='short');
-let byC=foreignViewsByCountry();try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
+let byC=addViewBotViews(foreignViewsByCountry());try{const st=JSON.parse(localStorage.getItem('pandy_views_by_country')||'{}');Object.keys(st).forEach(k=>byC[k]=(byC[k]||0)+(+st[k]||0))}catch(e){}
 let watchMin=0;try{watchMin=+localStorage.getItem('pandy_watch_minutes')||0}catch(e){}
 let apply={};try{apply=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
 const fol=m.followers||0,totalViews=Object.values(byC).reduce((a,b)=>a+(+b||0),0);watchMin=watchMin+totalViews*2;const watchHrs=Math.floor(watchMin/60);
