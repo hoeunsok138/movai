@@ -279,6 +279,31 @@ header{padding-right:150px}
 .chatcomp input[type=text]:focus{border-color:var(--green)}
 .chatcomp .csend{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;display:grid;place-items:center;flex:0 0 auto}
 .chatcomp .csend svg{width:19px;height:19px}
+/* Messenger-style greeting chat */
+.msgtitle{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 14px 4px}
+.msgtitle h2{margin:0;font-size:27px;font-weight:950;flex:1}
+.activerow{display:flex;gap:14px;overflow-x:auto;padding:10px 14px 4px;scrollbar-width:none}
+.activerow::-webkit-scrollbar{display:none}
+.activeperson{background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-align:center;width:58px;flex:0 0 auto}
+.activeperson .awrap{position:relative;display:inline-block}
+.activeperson .adot{position:absolute;right:1px;bottom:2px;width:14px;height:14px;border-radius:50%;background:#22C55E;border:2.5px solid #fff}
+.activeperson span.nm{display:block;font-size:11.5px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatrow .awrap{position:relative;flex:0 0 auto}
+.chatrow .adot{position:absolute;right:0;bottom:1px;width:13px;height:13px;border-radius:50%;background:#22C55E;border:2.5px solid #fff}
+.chatrow.unread .cname,.chatrow.unread .cprev{font-weight:900;color:var(--ink)}
+.chatrow .udot{width:11px;height:11px;border-radius:50%;background:var(--green);flex:0 0 auto}
+.activetxt{color:#16A34A!important;font-weight:700}
+.bubrow{display:flex;align-items:flex-end;gap:6px}
+.bubrow.me{justify-content:flex-end}
+.bubrow .bub{max-width:74%}
+.greet{text-align:center;padding:26px 20px 10px}
+.greet h3{margin:10px 0 2px;font-size:19px}
+.greet p{margin:0;color:var(--mut);font-size:13px}
+.quickrow{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 2px;background:#fff;scrollbar-width:none}
+.quickrow::-webkit-scrollbar{display:none}
+.quickchip{flex:0 0 auto;border:1.5px solid #bbf7d0;background:var(--soft);color:#166534;font-weight:800;font-size:13.5px;border-radius:999px;padding:8px 14px;cursor:pointer;font-family:inherit}
+.cover{cursor:pointer}
+.coverbtn{pointer-events:none}
 
 .termsbanner{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 20px;color:#fff;background:linear-gradient(135deg,#052e16 0%,#14532d 45%,#16a34a 100%);box-shadow:0 14px 34px rgba(20,83,45,.35);margin:4px 0 16px}
 .termsbanner:before{content:'';position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.13)}
@@ -323,7 +348,7 @@ header{padding-right:150px}
 .cover{transition:background .6s ease;background-size:cover;background-position:center}
 .coverbtn{position:absolute;right:14px;bottom:14px;z-index:2;display:inline-flex;align-items:center;gap:7px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px)}
 .coverbtn svg{width:17px;height:17px}
-.coverbtn input{display:none}
+.coverbtn input{position:absolute;opacity:0;width:1px;height:1px}
 </style>
 <meta name="google-adsense-account" content="ca-pub-2054594080044398">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2054594080044398" crossorigin="anonymous"></script>
@@ -696,7 +721,7 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1])+'<span>'+i[2]+'</span></button>').join('')+'</nav>'}
 let viewStack=[];
-function go(v){if(v!==view)viewStack.push(view);view=v;render();window.scrollTo(0,0)}
+function go(v){if(v!==view)viewStack.push(view);if(v==='home')feedOrderIds=null;view=v;render();window.scrollTo(0,0)}
 function goBack(){view=viewStack.pop()||'home';render();window.scrollTo(0,0)}
 const VIEW_TITLES={video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
 function backBar(){if(view==='home')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'ថយក្រោយ</button><b>'+(VIEW_TITLES[view]||'PANDY')+'</b></div>'}
@@ -1115,10 +1140,29 @@ if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({l
 gateAdminCode(u)}
 
 function logout(){session=null;save('session',null);wiz=null;authMode='signin';render()}
-function sortedFeed(){let posts=allPosts().slice();
-if(feedTab==='following')posts=posts.filter(p=>p.author===session||follows.includes(p.author));
-else posts.sort((a,b)=>score(b)-score(a));
-return posts}
+let feedOrderIds=null;
+function dedupePosts(posts){const seen={},out=[];
+ for(const p of posts){const k=p.id+'|'+(p.src||p.mediaId||'')+'|'+p.author+'|'+(p.title||'');
+  if(seen[p.id]||seen[k])continue;seen[p.id]=1;seen[k]=1;out.push(p)}
+ return out}
+function sortedFeed(){let posts=dedupePosts(allPosts().slice());
+ if(feedTab==='following')return posts.filter(p=>p.author===session||follows.includes(p.author))
+  .sort((a,b)=>b.time-a.time);
+ if(feedOrderIds){const byId={};posts.forEach(p=>byId[p.id]=p);
+  const ordered=feedOrderIds.map(id=>byId[id]).filter(Boolean);
+  const fresh=posts.filter(p=>!feedOrderIds.includes(p.id)).sort((a,b)=>b.time-a.time);
+  return fresh.concat(ordered)}
+ /* Newest first; posts already seen on earlier opens rotate to the back,
+    least-recently-seen first, so every open shows different posts on top. */
+ const seenCt=load('feed_seen_ct',{});
+ /* least-seen first, newest first inside each group: new posts jump to top,
+    posts shown last open rotate away, nothing repeats on top */
+ const out=posts.slice().sort((a,b)=>((seenCt[a.id]||0)-(seenCt[b.id]||0))||(b.time-a.time)||(score(b)-score(a)));
+ feedOrderIds=out.map(p=>p.id);
+ out.slice(0,8).forEach(p=>seenCt[p.id]=(seenCt[p.id]||0)+1);
+ const keys=Object.keys(seenCt);if(keys.length>400)keys.slice(0,keys.length-400).forEach(k=>delete seenCt[k]);
+ save('feed_seen_ct',seenCt);
+ return out}
 function score(p){const ageH=(Date.now()-p.time)/36e5;return (interest[p.cat]||0)*10+interOf(p.id).likes.length*2+interOf(p.id).comments.length*3-ageH*.15}
 function topInterest(){let best=null,bv=0;for(const k in interest)if(interest[k]>bv){bv=interest[k];best=k}return best}
 function homeHTML(){const m=me(),top=topInterest();
@@ -1293,7 +1337,7 @@ img.src=url;input.value=''}
 function removeCover(){const m=me();if(m){delete m.cover;delete m.coverColor;save('users',users);setTopColor('#22C55E')}closeSheet();render();toast(T4('ដករូប Banner ហើយ','Cover photo removed','已移除封面图','Đã gỡ ảnh bìa'))}
 function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.author===session),
 saved=allPosts().filter(p=>interOf(p.id).saves.includes(session));
-return '<div class="cover" style="'+coverStyle(m)+'"><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button><label class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'<input type="file" accept="image/*" onchange="pickCover(this)"></label></div>'+
+return '<div class="cover" style="'+coverStyle(m)+'" onclick="document.getElementById(\'coverfile\').click()" role="button" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><button class="coverback" onclick="event.stopPropagation();goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="event.stopPropagation();go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button><span class="coverbtn">'+icon('image')+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'</span><input type="file" id="coverfile" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px" onclick="event.stopPropagation()" onchange="pickCover(this)"></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(m,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(m,92)+'</button><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+mine.length+'</b><span>ការផុស</span></div><div><b>'+(m.followers||0).toLocaleString()+'</b><span>អ្នកតាមដាន</span></div><div><b>'+(follows.length+autoTotalCreated()).toLocaleString()+'</b><span>មិត្តភក្តិ</span></div><div><b>'+saved.length+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
@@ -1753,36 +1797,49 @@ function openChat(id){if(!me()){toast(T4('សូមចូលគណនីសិ�
 function closeChat(){stopChatRec(true);if(chatAudio){chatAudio.pause();chatAudio=null;chatPlaying=null}
  chatWith=null;document.getElementById('chatwrap').classList.remove('open');updateChatFab()}
 function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
- const rows=chatPeople().filter(p=>!q||(p.name+' @'+p.user).toLowerCase().includes(q)).map(p=>{
+ const people=chatPeople();
+ const rows=people.filter(p=>!q||(p.name+' @'+p.user).toLowerCase().includes(q)).map(p=>{
   const a=chats[p.id]||[],last=a[a.length-1],un=a.filter(m=>m.from==='them'&&!m.read).length;
-  return '<div class="chatrow"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p,48)+'</button>'+
-  '<span class="grow"><button style="background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-align:left" onclick="viewPersonProfile(\''+p.id+'\')"><span class="cname">'+esc(p.name)+vbadge(p)+'</span></button>'+
-  '<button style="background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-align:left;display:block;width:100%" onclick="chatThread(\''+p.id+'\')"><span class="cprev" style="display:block">'+(last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+esc(chatPreview(last))+'</span></button></span>'+
-  '<button style="background:none;border:0;padding:0;cursor:pointer;font-family:inherit" onclick="chatThread(\''+p.id+'\')"><span class="ctime">'+(last?ago(last.time):'')+(un?'<br><span class="cdot">'+un+'</span>':'')+'</span></button></div>'}).join('');
+  return '<div class="chatrow'+(un?' unread':'')+'"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="awrap">'+avatar(p,52)+'<span class="adot"></span></span></button>'+
+  '<button class="grow" style="background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-align:left" onclick="chatThread(\''+p.id+'\')"><span class="cname" style="display:block">'+esc(p.name)+vbadge(p)+'</span>'+
+  '<span class="cprev" style="display:block">'+(last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+esc(chatPreview(last))+(last?' · '+ago(last.time):'')+'</span></button>'+
+  (un?'<span class="udot"></span>':'')+'</div>'}).join('');
+ const active=q?'':'<div class="activerow">'+people.slice(0,14).map(p=>
+  '<button class="activeperson" onclick="chatThread(\''+p.id+'\')"><span class="awrap">'+avatar(p,52)+'<span class="adot"></span></span><span class="nm">'+esc(p.name.split(' ')[0])+'</span></button>').join('')+'</div>';
  document.getElementById('chatwrap').innerHTML=
- '<div class="chathead"><button class="iconbtn" onclick="closeChat()" aria-label="ថយក្រោយ">'+icon('back')+'</button><b>'+T4('ឆាត','Chat','聊天','Chat')+'</b></div>'+
- '<div class="chatsearch"><input type="text" placeholder="'+T4('ស្វែងរកមិត្តភក្តិ...','Search friends...','搜索朋友...','Tìm bạn bè...')+'" value="'+esc(chatQ)+'" oninput="chatQ=this.value;chatList();const i=document.querySelector(\'.chatsearch input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>'+
+ '<div class="msgtitle"><button class="iconbtn" onclick="closeChat()" aria-label="ថយក្រោយ">'+icon('back')+'</button><h2>'+T4('ឆាត','Chats','聊天','Đoạn chat')+'</h2></div>'+
+ '<div class="chatsearch" style="border:0"><input type="text" placeholder="'+T4('ស្វែងរក...','Search...','搜索...','Tìm kiếm...')+'" value="'+esc(chatQ)+'" oninput="chatQ=this.value;chatList();const i=document.querySelector(\'.chatsearch input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>'+
+ active+
  '<div class="chatlist">'+(rows||'<div class="empty">'+T4('មិនឃើញមិត្តភក្តិទេ','No friends found','没有找到朋友','Không tìm thấy bạn bè')+'</div>')+'</div>';
  updateChatFab()}
 function chatThread(id){chatWith=id;const p=person(id),a=chats[id]||[];
  a.forEach(m=>m.read=true);save('chats',chats);
  document.getElementById('chatwrap').innerHTML=
  '<div class="chathead"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p,40)+'</button>'+
- '<span style="flex:1;min-width:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><b>'+esc(p.name)+vbadge(p)+'</b><span style="display:block;color:#6b7280;font-size:12px">@'+esc(p.user)+'</span></span>'+
+ '<span style="flex:1;min-width:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><b>'+esc(p.name)+vbadge(p)+'</b><span class="activetxt" style="display:block;font-size:12px">● '+T4('កំពុងប្រើឥឡូវ','Active now','现在活跃','Đang hoạt động')+'</span></span>'+
  '<button class="iconbtn" onclick="closeChat()" aria-label="បិទ">✕</button></div>'+
  '<div class="chatmsgs" id="chatmsgs">'+chatMsgsHTML(id)+'</div>'+
+ '<div class="quickrow">'+[T4('សួស្តី! 👋','Hello! 👋','你好！👋','Xin chào! 👋'),T4('សុខសប្បាយទេ? 😊','How are you? 😊','你好吗？😊','Bạn khỏe không? 😊'),T4('អរគុណ! 🙏','Thank you! 🙏','谢谢！🙏','Cảm ơn! 🙏')].map(t=>'<button class="quickchip" onclick="sendChatQuick(this.textContent)">'+t+'</button>').join('')+'</div>'+
  '<div class="chatcomp"><button class="cbtn" onclick="document.getElementById(\'chatfile\').click()" aria-label="ផ្ញើរូបភាព">'+icon('image')+'</button>'+
  '<input type="file" id="chatfile" accept="image/*" style="display:none" onchange="sendChatImage(this)">'+
- '<input type="text" id="chatinput" placeholder="'+T4('សរសេរសារ...','Message...','输入消息...','Nhắn tin...')+'" onkeydown="if(event.key===\'Enter\')sendChatText()">'+
+ '<input type="text" id="chatinput" placeholder="'+T4('សរសេរសារ...','Message...','输入消息...','Nhắn tin...')+'" oninput="updateChatSend()" onkeydown="if(event.key===\'Enter\')sendChatText()">'+
  '<button class="cbtn" id="chatmic" onclick="toggleChatRec()" aria-label="ថតសំឡេង">'+icon('mic')+'</button>'+
- '<button class="csend" onclick="sendChatText()" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
+ '<button class="cbtn" id="chatlike" style="font-size:20px" onclick="sendChatQuick(\'👍\')" aria-label="ចូលចិត្ត">👍</button>'+
+ '<button class="csend" id="chatsendbtn" style="display:none" onclick="sendChatText()" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
  chatScroll();updateChatFab()}
-function chatMsgsHTML(id){const a=chats[id]||[];
- if(!a.length)return '<div class="empty">'+T4('ចាប់ផ្តើមឆាតជាមួយគ្នា','Start chatting','开始聊天','Bắt đầu trò chuyện')+'</div>';
+function chatMsgsHTML(id){const a=chats[id]||[],p=person(id);
+ if(!a.length)return '<div class="greet"><div style="display:flex;justify-content:center">'+avatar(p,84)+'</div><h3>'+esc(p.name)+vbadge(p)+'</h3><p>@'+esc(p.user)+'</p><p style="margin-top:8px">'+T4('ចាប់ផ្តើមសួរសុខទុក្ខគ្នា','Say hello to start chatting','打个招呼开始聊天','Chào nhau để bắt đầu')+'</p></div>';
  return a.map((m,i)=>{const t=new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  if(m.type==='image')return '<div class="bub '+m.from+'"><img class="cimg" src="'+m.data+'" onclick="openSheet(\'<img src=&quot;'+m.data+'&quot; style=&quot;width:100%;border-radius:16px&quot;>\')" alt=""><span class="btime">'+t+'</span></div>';
-  if(m.type==='voice')return '<div class="bub voice '+m.from+'"><button onclick="playChatVoice(\''+id+'\','+i+',this)">'+icon(chatPlaying===id+':'+i?'pause':'play')+'</button><span class="vwave"><i id="vw-'+i+'"></i></span><b style="font-size:12px">'+Math.max(1,Math.round(m.dur||1))+'s</b></div>';
-  return '<div class="bub '+m.from+'">'+esc(m.text)+'<span class="btime">'+t+'</span></div>'}).join('')}
+  let bub;
+  if(m.type==='image')bub='<div class="bub '+m.from+'"><img class="cimg" src="'+m.data+'" onclick="openSheet(\'<img src=&quot;'+m.data+'&quot; style=&quot;width:100%;border-radius:16px&quot;>\')" alt=""><span class="btime">'+t+'</span></div>';
+  else if(m.type==='voice')bub='<div class="bub voice '+m.from+'"><button onclick="playChatVoice(\''+id+'\','+i+',this)">'+icon(chatPlaying===id+':'+i?'pause':'play')+'</button><span class="vwave"><i id="vw-'+i+'"></i></span><b style="font-size:12px">'+Math.max(1,Math.round(m.dur||1))+'s</b></div>';
+  else bub='<div class="bub '+m.from+'">'+esc(m.text)+'<span class="btime">'+t+'</span></div>';
+  return '<div class="bubrow '+m.from+'">'+(m.from==='them'?avatar(p,28):'')+bub+'</div>'}).join('')}
+function sendChatQuick(text){if(!chatWith||!text)return;
+ pushChat(chatWith,{from:'me',type:'text',text:text.trim(),time:Date.now(),read:true});chatRefresh();chatReply(chatWith)}
+function updateChatSend(){const inp=document.getElementById('chatinput'),sb=document.getElementById('chatsendbtn'),lk=document.getElementById('chatlike');
+ const has=inp&&inp.value.trim().length>0;
+ if(sb)sb.style.display=has?'grid':'none';if(lk)lk.style.display=has?'none':'grid'}
 function chatScroll(){const e=document.getElementById('chatmsgs');if(e)e.scrollTop=e.scrollHeight}
 function chatRefresh(){if(chatWith&&document.getElementById('chatwrap').classList.contains('open')){
  const e=document.getElementById('chatmsgs');if(e){e.innerHTML=chatMsgsHTML(chatWith);chatScroll()}}updateChatFab()}
