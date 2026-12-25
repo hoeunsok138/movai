@@ -612,10 +612,10 @@ save('users',users);session=u.id;save('session',session);
 if(isNew)wiz.interests.forEach(k=>bump(k,6));
 notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! គណនី @'+u.user+' របស់អ្នករក្សាទុកហើយ។');
 wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}
-async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
+function gateAdminCode(u){session=null;save('session',null);authMode='signup';wiz=wizFromUser(u);wiz.otpVerified=false;wiz.otpSent=false;wiz.perms=emptyPerms();wiz.step=(u.dob&&u.interests&&u.interests.length>=4)?4:2;renderAuth();toast('ត្រូវដាក់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ')} async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
-if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}session=nu.id;save('session',session);view='home';render();toast((!nu.permsDone||!nu.otpVerified)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+nu.name);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
-session=u.id;save('session',session);view='home';render();toast((!u.permsDone||!u.otpVerified)?'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ':'សូមស្វាគមន៍ត្រឡប់មកវិញ '+u.name)}
+if(!u){try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});localStorage.setItem('pandy_token',r.token);let nu=users.find(x=>x.user===r.user.username);if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Date.now()};users.push(nu);save('users',users)}gateAdminCode(nu);return}catch(e){}err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត';return}
+gateAdminCode(u)}
 
 function logout(){session=null;save('session',null);wiz=null;authMode='signin';render()}
 function sortedFeed(){let posts=allPosts().slice();
@@ -784,7 +784,7 @@ const posts=allPosts().filter(p=>(p.text||'').toLowerCase().includes(q)||CATS[p.
 return '<div class="page"><h2>ស្វែងរក</h2><input class="searchbox" id="q" placeholder="ស្វែងរកមនុស្ស ការផុស ប្រភេទ..." value="'+esc(searchQ)+'" oninput="searchQ=this.value;render();const q=document.getElementById(\'q\');q.focus();q.setSelectionRange(q.value.length,q.value.length)">'+
 people.map(personRow).join('')+'<div class="feed" style="padding-bottom:20px">'+posts.map(postHTML).join('')+'</div></div>'}
 
-/* ---------- i18n: KH EN ZH VI only, NO Thai ---------- */
+/* ---------- i18n: KH EN ZH VI only ---------- */
 const LANGS=[['kh','KH','ខ្មែរ'],['en','EN','English'],['zh','ZH','中文'],['vi','VI','Tiếng Việt']];
 let LANG=localStorage.getItem('pandy_lang')||'kh';if(!LANGS.some(l=>l[0]===LANG))LANG='kh';
 function flagLang(c){const f={kh:'<rect width="30" height="20" fill="#032EA1"/><rect y="5" width="30" height="10" fill="#E00025"/><path d="M11 13V9h2V7h1v2h2V7h1v2h2v4z" fill="#fff"/>',
@@ -844,7 +844,67 @@ const DICT=[
 ['ផ្ញើកូដ 6 ខ្ទង់ពី Admin','Send 6-digit code from Admin','发送管理员 6 位验证码','Gửi mã 6 số từ Admin'],
 ['ផ្ញើកូដពី Admin ម្ដងទៀត','Resend code from Admin','重新发送管理员验证码','Gửi lại mã từ Admin'],
 ['ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ','Verify the 6-digit code from PANDY Admin first. It cannot be skipped.','请先验证 PANDY 管理员的 6 位验证码，无法跳过。','Hãy xác minh mã 6 số từ Admin PANDY trước. Không thể bỏ qua.'],
-['កូដពី Admin PANDY របស់អ្នកគឺ','Your code from PANDY Admin is','你的 PANDY 管理员验证码是','Mã từ Admin PANDY của bạn là']];
+['កូដពី Admin PANDY របស់អ្នកគឺ','Your code from PANDY Admin is','你的 PANDY 管理员验证码是','Mã từ Admin PANDY của bạn là'],
+['ត្រូវដាក់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ', 'Enter the 6-digit code from PANDY Admin first. It cannot be skipped.', '请先输入 PANDY 管理员的 6 位验证码，无法跳过。', 'Hãy nhập mã 6 số từ Admin PANDY trước. Không thể bỏ qua.'],
+['សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ', 'Complete all steps. They cannot be skipped.', '请完成所有步骤，无法跳过。', 'Hãy hoàn thành mọi bước, không thể bỏ qua.'],
+['ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត', 'Google sign-in failed. Please try again.', 'Google 登录失败，请重试。', 'Đăng nhập Google thất bại, hãy thử lại.'],
+['Facebook កំពុងភ្ជាប់…', 'Facebook is connecting…', 'Facebook 正在连接…', 'Facebook đang kết nối…'],
+['ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត', 'Could not connect Facebook. Check your internet.', '无法连接 Facebook，请检查网络。', 'Không kết nối được Facebook, hãy kiểm tra mạng.'],
+['បើកក្នុង Settings រួចសាកម្ដងទៀត', 'turn it on in Settings and try again', '在设置中开启后重试', 'bật trong Cài đặt rồi thử lại'],
+['កូដ OTP និងដំណឹង', 'OTP code and notifications', '验证码和通知', 'Mã OTP và thông báo'],
+['ទូរស័ព្ទនេះមិនគាំទ្រ GPS ទេ', 'This phone does not support GPS', '此手机不支持 GPS', 'Điện thoại này không hỗ trợ GPS'],
+['ជ្រើសបានច្រើនបំផុត 5', 'Choose at most 5', '最多选择 5 个', 'Chọn tối đa 5'],
+['សូមដាក់ថ្ងៃខែឆ្នាំកំណើត', 'Please enter your date of birth', '请输入出生日期', 'Hãy nhập ngày sinh'],
+['បើកពី Home Screen ដើម្បីទទួលការជូនដំណឹង', 'Open from the Home Screen to receive notifications', '从主屏幕打开以接收通知', 'Mở từ Màn hình chính để nhận thông báo'],
+['សូមចុច Allow', 'Please tap Allow', '请点允许', 'Hãy chạm Cho phép'],
+['PANDY នៅលើ Home Screen ហើយ', 'PANDY is on your Home Screen', 'PANDY 已在主屏幕上', 'PANDY đã ở Màn hình chính'],
+['កំពុងដាក់ PANDY លើ Home Screen', 'Adding PANDY to the Home Screen', '正在把 PANDY 加到主屏幕', 'Đang thêm PANDY vào Màn hình chính'],
+['សូមដាក់ PANDY លើ Home Screen', 'Add PANDY to the Home Screen', '把 PANDY 加到主屏幕', 'Thêm PANDY vào Màn hình chính'],
+['កំពុងផ្ទុក...', 'Loading...', '加载中...', 'Đang tải...'],
+['មិនទាន់មានសំណើកូដទេ', 'No code requests yet', '暂无验证码请求', 'Chưa có yêu cầu mã'],
+['មិនទាន់មានអ្នកប្រើទេ', 'No users yet', '暂无用户', 'Chưa có người dùng'],
+['បើក Admin មិនបាន៖ គណនីនេះមិនមែនម្ចាស់ PANDY ទេ ឬត្រូវចូលគណនីម្ចាស់សិន', 'Cannot open Admin: this is not the PANDY owner account, or sign in as owner first', '无法打开管理员：此账号不是 PANDY 所有者，或请先以所有者登录', 'Không mở được Admin: đây không phải tài khoản chủ PANDY, hoặc hãy đăng nhập chủ trước'],
+['ជ្រើសតាមអ៊ីនធឺណិត និងអេក្រង់', 'based on internet and screen', '根据网络和屏幕', 'theo mạng và màn hình'],
+['ផុសហើយ!', 'Posted!', '已发布！', 'Đã đăng!'],
+['អ្នកបានបន្ថែម', 'You added', '你已添加', 'Bạn đã thêm'],
+['ជាមិត្ត', 'as a friend', '为好友', 'làm bạn'],
+['ទូរស័ព្ទពេញអង្គចងចាំ សូមលុបអ្វីខ្លះសិន', 'Phone storage is full. Delete something first.', '手机存储已满，请先删除一些内容。', 'Bộ nhớ điện thoại đầy, hãy xóa bớt trước.'],
+['ចុចម្ដង វាសុំម្ដងមួយៗ ហើយចងចាំជម្រើសរបស់អ្នក', 'Tap once; it asks one by one and remembers your choices', '点一次，逐个请求并记住你的选择', 'Chạm một lần, hỏi từng mục và nhớ lựa chọn của bạn'],
+['ឡាវ', 'Laos', '老挝', 'Lào'],
+['ម៉ាឡេស៊ី', 'Malaysia', '马来西亚', 'Malaysia'],
+['សិង្ហបុរី', 'Singapore', '新加坡', 'Singapore'],
+['ឥណ្ឌូនេស៊ី', 'Indonesia', '印度尼西亚', 'Indonesia'],
+['ហ្វីលីពីន', 'Philippines', '菲律宾', 'Philippines'],
+['ជប៉ុន', 'Japan', '日本', 'Nhật Bản'],
+['កូរ៉េខាងត្បូង', 'South Korea', '韩国', 'Hàn Quốc'],
+['ឥណ្ឌា', 'India', '印度', 'Ấn Độ'],
+['អូស្ត្រាលី', 'Australia', '澳大利亚', 'Úc'],
+['បារាំង', 'France', '法国', 'Pháp'],
+['អាមេរិក', 'United States', '美国', 'Hoa Kỳ'],
+['ដើរលេងកម្សាន្ត ទេសភាព', 'Travel and scenery', '旅行与风景', 'Du lịch và phong cảnh'],
+['ទេសភាពទន្លេ និងភ្នំ', 'River and mountain scenery', '河流与山景', 'Phong cảnh sông và núi'],
+['ដើរលេងកម្សាន្តថ្ងៃនេះ ទេសភាពស្អាតណាស់។ អ្នកចង់ទៅកន្លែងបែបនេះទេ?', 'Traveling today, the scenery is beautiful. Would you like to visit a place like this?', '今天出游，风景很美。你想去这样的地方吗？', 'Hôm nay đi chơi, phong cảnh rất đẹp. Bạn có muốn đến nơi như thế này không?'],
+['កាហ្វេព្រឹកនេះ', 'This morning coffee', '今晨的咖啡', 'Cà phê sáng nay'],
+['ចាប់ផ្តើមថ្ងៃថ្មីជាមួយកាហ្វេក្តៅៗ។', 'Start a new day with hot coffee.', '用一杯热咖啡开始新的一天。', 'Bắt đầu ngày mới với cà phê nóng.'],
+['ដំណើរតាមផ្លូវភ្នំ', 'Mountain road trip', '山路之旅', 'Hành trình đường núi'],
+['ទឹកជ្រោះក្នុងព្រៃ', 'Waterfall in the forest', '森林瀑布', 'Thác nước trong rừng'],
+['បន្លែស្រស់ថ្ងៃនេះ', 'Fresh vegetables today', '今天的新鲜蔬菜', 'Rau tươi hôm nay'],
+['ផ្ការីកពេលព្រឹក', 'Flowers blooming in the morning', '清晨盛开的花', 'Hoa nở buổi sáng'],
+['ចេញដំណើរ!', 'Let us go!', '出发！', 'Lên đường!'],
+['ភ្នំខ្ពស់ និងព្រិល', 'High mountains and snow', '高山与雪', 'Núi cao và tuyết'],
+['ទេសភាពភ្នំស្ងប់ស្ងាត់ គួរឲ្យចង់ទៅឃើញផ្ទាល់។', 'Quiet mountain scenery you would love to see in person.', '宁静的山景，值得亲眼去看。', 'Phong cảnh núi yên tĩnh, đáng để tận mắt ngắm nhìn.'],
+['ផ្លែឈើស្រស់', 'Fresh fruit', '新鲜水果', 'Trái cây tươi'],
+['ផ្អែមឆ្ងាញ់ និងល្អសម្រាប់សុខភាព។', 'Sweet, tasty and good for health.', '香甜美味，对健康有益。', 'Ngọt ngon và tốt cho sức khỏe.'],
+['ត្រីសមុទ្រជ្រៅ', 'Deep sea fish', '深海鱼', 'Cá biển sâu'],
+['ពីរដងលើអ្វីដែលអ្នកចូលចិត្ត។', 'twice on what you like.', '两次你喜欢的内容。', 'hai lần vào điều bạn thích.'],
+['ដើរលេងកម្សាន្តជាមួយគ្នា សប្បាយណាស់។', 'Traveling together is so much fun.', '一起旅行非常开心。', 'Đi chơi cùng nhau rất vui.'],
+['ជាមួយអ្នកណាម្នាក់។', 'with anyone.', '给任何人。', 'với bất kỳ ai.'],
+['សង្គមរបស់អ្នក។', 'your social website.', '你的社交网站。', 'mạng xã hội của bạn.'],
+['ចុចម៉ឺនុយ', 'Tap the menu', '点菜单', 'Chạm menu'],
+['ពីរូបតំណាងលើ', 'from the icon above', '从上方图标', 'từ biểu tượng phía trên'],
+['ហើយចុច', 'then tap', '然后点', 'rồi chạm'],
+['យល់ហើយ', 'Got it', '知道了', 'Đã hiểu']
+];
 function trText(t){if(LANG==='kh'||!t)return t;const i={en:1,zh:2,vi:3}[LANG];
 const sorted=DICT.slice().sort((a,b)=>b[0].length-a[0].length);
 for(const d of sorted)if(t.includes(d[0]))t=t.split(d[0]).join(d[i]);return t}
