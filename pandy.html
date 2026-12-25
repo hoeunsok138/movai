@@ -506,7 +506,7 @@ renderAuth();bellSlide(code);
 if('Notification' in window&&Notification.permission==='granted'){
 try{new Notification('PANDY',{body:'កូដពី Admin PANDY របស់អ្នកគឺ '+code})}catch(e){}}}
 
-/* PANDY bell sounds: 4 variants, bell tone + voice says PANDY */
+/* PANDY sounds: 4 bell variants + distinct sound per event + OTP voice in selected language */
 const BELL_SOUNDS=[
  {id:'classic',name:'កណ្ដឹងបុរាណ',notes:[1318.5,1760],pitch:1,rate:.95},
  {id:'cute',name:'កណ្ដឹងគួរឲ្យស្រឡាញ់',notes:[1568,2093,2637],pitch:1.6,rate:1.05},
@@ -514,40 +514,68 @@ const BELL_SOUNDS=[
  {id:'sparkle',name:'កណ្ដឹងភ្លឺចាំង',notes:[2093,2637,3136,2637],pitch:1.3,rate:1.15}];
 let bellSound=localStorage.getItem('pandy_bell_sound')||'classic';
 let bellAudioCtx=null;
+function audioCtx(){bellAudioCtx=bellAudioCtx||new (window.AudioContext||window.webkitAudioContext)();if(bellAudioCtx.state==='suspended')bellAudioCtx.resume();return bellAudioCtx}
+function tone(f,delay,dur,type,vol,slideTo){
+ try{const ctx=audioCtx(),t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();
+ o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.3,t+.015);
+ g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur+.05)}catch(e){}}
+function bellTones(v){v.notes.forEach((f,i)=>{tone(f,i*.16,.7,'sine',.35);tone(f*2.76,i*.16,.35,'sine',.08)})}
+function speakPandy(text,langTag,pitch,rate,delay){
+ try{if(!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(text);u.lang=langTag;u.pitch=pitch||1;u.rate=rate||1;u.volume=1;
+  const vs=speechSynthesis.getVoices(),pre=langTag.slice(0,2).toLowerCase();
+  const voice=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith(pre));if(voice)u.voice=voice;
+  setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},delay||0)}catch(e){}}
 function playBellSound(id){
  const v=BELL_SOUNDS.find(b=>b.id===(id||bellSound))||BELL_SOUNDS[0];
+ try{bellTones(v)}catch(e){}
+ try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+ speakPandy('PANDY','en-US',v.pitch,v.rate,v.notes.length*160);
+ if(navigator.vibrate)try{navigator.vibrate([60,40,60])}catch(e){}
+}
+/* Distinct sound for each event — post / like / comment / share / friend / save are all different */
+const EVENT_SOUNDS=[
+ {id:'post',name:'ផុសថ្មី'},
+ {id:'like',name:'ចូលចិត្ត'},
+ {id:'comment',name:'មតិយោបល់'},
+ {id:'share',name:'ចែករំលែក'},
+ {id:'friend',name:'មិត្តភក្តិថ្មី'},
+ {id:'save',name:'រក្សាទុក'},
+ {id:'otp',name:'កូដ OTP'}];
+function playEventSound(kind){
  try{
-  bellAudioCtx=bellAudioCtx||new (window.AudioContext||window.webkitAudioContext)();
-  if(bellAudioCtx.state==='suspended')bellAudioCtx.resume();
-  const t0=bellAudioCtx.currentTime;
-  v.notes.forEach((f,i)=>{
-   const o=bellAudioCtx.createOscillator(),g=bellAudioCtx.createGain();
-   o.type='sine';o.frequency.value=f;
-   const t=t0+i*.16;
-   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.015);
-   g.gain.exponentialRampToValueAtTime(.0001,t+.7);
-   o.connect(g).connect(bellAudioCtx.destination);o.start(t);o.stop(t+.75);
-   const o2=bellAudioCtx.createOscillator(),g2=bellAudioCtx.createGain();
-   o2.type='sine';o2.frequency.value=f*2.76;
-   g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.08,t+.01);
-   g2.gain.exponentialRampToValueAtTime(.0001,t+.35);
-   o2.connect(g2).connect(bellAudioCtx.destination);o2.start(t);o2.stop(t+.4);
-  });
+  if(kind==='post'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,i*.11,.45,'triangle',.32))}
+  else if(kind==='like'){tone(880,0,.16,'sine',.3,1320);tone(1760,.09,.22,'sine',.18)}
+  else if(kind==='comment'){[659.25,783.99,659.25].forEach((f,i)=>tone(f,i*.13,.28,'square',.10))}
+  else if(kind==='share'){tone(400,0,.38,'sawtooth',.07,1400);tone(1568,.34,.3,'sine',.2)}
+  else if(kind==='friend'){[523.25,659.25,783.99].forEach(f=>tone(f,0,.65,'triangle',.2));tone(1046.5,.18,.55,'sine',.18)}
+  else if(kind==='save'){tone(392,0,.2,'sine',.3);tone(587.33,.12,.35,'sine',.26)}
+  else if(kind==='otp'){playOtpSound();return}
+  else{playBellSound();return}
  }catch(e){}
- try{
-  if('speechSynthesis' in window){
-   speechSynthesis.cancel();
-   const u=new SpeechSynthesisUtterance('PANDY');
-   u.lang='en-US';u.pitch=v.pitch;u.rate=v.rate;u.volume=1;
-   const vs=speechSynthesis.getVoices();
-   const en=vs.find(x=>/^en/i.test(x.lang));if(en)u.voice=en;
-   setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},v.notes.length*160);
-  }
- }catch(e){}
+ if(navigator.vibrate)try{navigator.vibrate(35)}catch(e){}
+}
+/* OTP voice speaks in the selected language, then says PANDY */
+const OTP_VOICE={
+ kh:['លេខកូដសម្ងាត់ 6 ខ្ទង់របស់អ្នកបានមកហើយ','km-KH'],
+ en:['Your 6-digit secret code has arrived','en-US'],
+ zh:['你的 6 位验证码到了','zh-CN'],
+ vi:['Mã bí mật 6 số của bạn đã đến','vi-VN']};
+function playOtpSound(){
+ const v=BELL_SOUNDS.find(b=>b.id===bellSound)||BELL_SOUNDS[0];
+ try{bellTones(v)}catch(e){}
+ try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+ const lang=(typeof LANG!=='undefined'&&OTP_VOICE[LANG])?LANG:'kh';
+ const delay=v.notes.length*160+80;
+ speakPandy(OTP_VOICE[lang][0],OTP_VOICE[lang][1],1,.95,delay);
+ speakPandy('PANDY','en-US',v.pitch,v.rate,delay+2600);
  if(navigator.vibrate)try{navigator.vibrate([60,40,60])}catch(e){}
 }
 function setBellSound(id){bellSound=id;localStorage.setItem('pandy_bell_sound',id);playBellSound(id);render()}
-function bellSlide(code){playBellSound();let d=document.getElementById('bellslide');if(d)d.remove();
+function bellSlide(code){playOtpSound();let d=document.getElementById('bellslide');if(d)d.remove();
 d=document.createElement('div');d.id='bellslide';d.className='bellslide';
 d.innerHTML='<div style="font-size:30px">🔔</div><div style="flex:1"><div style="font-size:13px;opacity:.85">កូដពី Admin PANDY</div><div class="bcode">'+code+'</div></div>';
 d.onclick=()=>{d.classList.remove('on');showNotifs()};
@@ -653,18 +681,18 @@ async function hydrateMedia(){document.querySelectorAll('[data-blob]').forEach(a
 /* ---------- actions ---------- */
 function findPost(id){return allPosts().find(p=>p.id===id)}
 function toggleLike(id){const p=findPost(id),it=interOf(id),i=it.likes.indexOf(session);
-if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3)}
+if(i>=0)it.likes.splice(i,1);else{it.likes.push(session);bump(p.cat,3);playEventSound('like')}
 save('inter',inter);render()}
 function dblLike(id,el){const p=findPost(id),it=interOf(id);
 const hp=el.querySelector('.heartpop');if(hp){hp.classList.remove('go');void hp.offsetWidth;hp.classList.add('go')}
-if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter)}
+if(!it.likes.includes(session)){it.likes.push(session);save('inter',inter);playEventSound('like')}
 bump(p.cat,5);setTimeout(render,650)}
 function toggleSave(id){const it=interOf(id),i=it.saves.indexOf(session);
-if(i>=0)it.saves.splice(i,1);else it.saves.push(session);save('inter',inter);toast(i>=0?'ដកចេញពីការរក្សាទុក':'រក្សាទុកហើយ');render()}
+if(i>=0)it.saves.splice(i,1);else{it.saves.push(session);playEventSound('save')}save('inter',inter);toast(i>=0?'ដកចេញពីការរក្សាទុក':'រក្សាទុកហើយ');render()}
 async function sharePost(id){const p=findPost(id),url=location.href.split('#')[0]+'#'+id;
 const data={title:'PANDY',text:p.text||'PANDY',url};
-try{if(navigator.share)await navigator.share(data);else throw 0}
-catch(e){try{await navigator.clipboard.writeText(url);toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
+try{if(navigator.share){await navigator.share(data);playEventSound('share')}else throw 0}
+catch(e){try{await navigator.clipboard.writeText(url);playEventSound('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
 function openSheet(html){document.getElementById('sheet').innerHTML=html;document.getElementById('sheetwrap').classList.add('open')}
 function closeSheet(){document.getElementById('sheetwrap').classList.remove('open')}
 function showComments(id){const it=interOf(id);
@@ -672,7 +700,7 @@ openSheet('<h3>មតិយោបល់</h3>'+(it.comments.length?it.comments.ma
 return '<div class="comment">'+avatar(a,36)+'<div><b>'+esc(a.name)+'</b> <span style="color:#6b7280;font-size:12px">'+ago(c.time)+'</span><div>'+esc(c.text)+'</div></div></div>'}).join(''):'<div class="empty">មិនទាន់មានមតិទេ</div>')+
 '<div class="cbox"><input id="c-input" placeholder="សរសេរមតិ..." onkeydown="if(event.key===\'Enter\')addComment(\''+id+'\')"><button onclick="addComment(\''+id+'\')">ផ្ញើ</button></div>')}
 function addComment(id){const inp=document.getElementById('c-input'),text=inp.value.trim();if(!text)return;
-interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);bump(findPost(id).cat,2);showComments(id)}
+interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);playEventSound('comment');bump(findPost(id).cat,2);showComments(id)}
 function showNotifs(){notifs.forEach(n=>n.read=true);save('notifs',notifs);
 openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif">'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove())}
 async function showPandyAdmin(){openSheet('<h3>PANDY Admin</h3><div class="empty">កំពុងផ្ទុក...</div>');
@@ -738,12 +766,12 @@ if(pendingFile.type.startsWith('video')){post.type='video';
 const dur=await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.onerror=()=>r(0);v.src=pendingURL});
 post.short=dur>0&&dur<=60}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;
-notify('ការផុសរបស់អ្នកបានចេញហើយ');toast('ផុសហើយ!');go('home')}
+notify('ការផុសរបស់អ្នកបានចេញហើយ');playEventSound('post');toast('ផុសហើយ!');go('home')}
 function personRow(p){const on=follows.includes(p.id);
 return '<div class="person">'+avatar(p)+'<div class="grow"><div class="pname">'+esc(p.name)+'</div><div class="psub">@'+esc(p.user)+' · '+esc(p.bio||'')+'</div></div>'+
 '<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
-if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត')}
+if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');playEventSound('friend')}
 save('follows',follows);render()}
 function friendsHTML(){return '<div class="page"><h2>មិត្តភក្តិ</h2>'+PEOPLE.map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
@@ -800,7 +828,8 @@ const DICT=[
 ['ផ្ញើ','Send','发送','Gửi'],['មិនទាន់មានមតិទេ','No comments yet','暂无评论','Chưa có bình luận'],['មើលមតិទាំង','View all comments','查看全部评论','Xem tất cả bình luận'],
 ['មិនទាន់មានការជូនដំណឹងទេ','No notifications yet','暂无通知','Chưa có thông báo'],['រក្សាទុកហើយ','Saved','已保存','Đã lưu'],
 ['ដកចេញពីការរក្សាទុក','Removed from saved','已取消保存','Đã bỏ lưu'],['រក្សាទុក','Saved','已保存','Đã lưu'],['ការផុស','Posts','帖子','Bài viết'],
-['សំឡេងកណ្ដឹង PANDY','PANDY bell sound','PANDY 通知铃声','Âm thanh chuông PANDY'],['កណ្ដឹងបុរាណ','Classic bell','经典铃声','Chuông cổ điển'],['កណ្ដឹងគួរឲ្យស្រឡាញ់','Cute bell','可爱铃声','Chuông dễ thương'],['កណ្ដឹងសំឡេងធំ','Deep bell','低沉铃声','Chuông trầm'],['កណ្ដឹងភ្លឺចាំង','Sparkle bell','闪亮铃声','Chuông lấp lánh'],['▶ សាកសំឡេងកណ្ដឹង','▶ Preview bell sound','▶ 试听铃声','▶ Nghe thử chuông'],
+['សំឡេងកណ្ដឹង PANDY','PANDY bell sound','PANDY 通知铃声','Âm thanh chuông PANDY'],
+['សំឡេងតាមព្រឹត្តិការណ៍','Event sounds','事件声音','Âm thanh sự kiện'],['ផុសថ្មី','New post','新帖子','Bài viết mới'],['ចូលចិត្ត','Like','点赞','Thích'],['មិត្តភក្តិថ្មី','New friend','新好友','Bạn mới'],['កូដ OTP','OTP code','验证码','Mã OTP'],['កណ្ដឹងបុរាណ','Classic bell','经典铃声','Chuông cổ điển'],['កណ្ដឹងគួរឲ្យស្រឡាញ់','Cute bell','可爱铃声','Chuông dễ thương'],['កណ្ដឹងសំឡេងធំ','Deep bell','低沉铃声','Chuông trầm'],['កណ្ដឹងភ្លឺចាំង','Sparkle bell','闪亮铃声','Chuông lấp lánh'],['▶ សាកសំឡេងកណ្ដឹង','▶ Preview bell sound','▶ 试听铃声','▶ Nghe thử chuông'],
 ['ចាកចេញពីគណនី','Log out','退出登录','Đăng xuất'],['កែប្រូហ្វាល','Edit profile','编辑资料','Chỉnh sửa hồ sơ'],['ការកំណត់','Settings','设置','Cài đặt'],
 ['ឈ្មោះ','Name','姓名','Tên'],['ពាក្យសម្ងាត់','Password','密码','Mật khẩu'],['ចូលគណនី','Log in','登录','Đăng nhập'],['បង្កើតគណនី','Create account','创建账号','Tạo tài khoản'],
 ['មិនទាន់មានគណនី បង្កើតថ្មី','No account yet? Create one','还没有账号？创建一个','Chưa có tài khoản? Tạo mới'],
@@ -932,6 +961,7 @@ function saveProfile(){const m=me();m.name=document.getElementById('ep-name').va
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
 '<div class="notif"><b>ភាសា</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>សំឡេងកណ្ដឹង PANDY</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+BELL_SOUNDS.map(b=>'<button class="btn '+(b.id===bellSound?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setBellSound(\''+b.id+'\')">🔔 '+b.name+'</button>').join('')+'</div><button class="btn ghost" style="margin-top:8px" onclick="playBellSound()">▶ សាកសំឡេងកណ្ដឹង</button></div>'+
+'<div class="notif"><b>សំឡេងតាមព្រឹត្តិការណ៍</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+EVENT_SOUNDS.map(e=>'<button class="btn ghost" style="width:auto;padding:8px 12px" onclick="playEventSound(\''+e.id+'\')">▶ '+e.name+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+
 '<button class="btn ghost" onclick="editProfile()">កែប្រូហ្វាល</button><button class="btn ghost" onclick="showNotifs()">ការជូនដំណឹង</button><button class="btn ghost" onclick="logout()">ចាកចេញពីគណនី</button></div>'}
 
