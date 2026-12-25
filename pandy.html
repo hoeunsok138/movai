@@ -45,9 +45,11 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 /* stories */
 .stories{display:flex;gap:14px;overflow-x:auto;padding:14px 14px 6px;scrollbar-width:none}
 .stories::-webkit-scrollbar{display:none}
-.story{flex:0 0 auto;text-align:center;width:64px;font-size:11px;color:#374151}
+.story{flex:0 0 auto;text-align:center;width:64px;font-size:11px;color:#374151;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.story .ring .avatar{border:2px solid #fff}
+.story .ring img{border-radius:50%}
 .story .ring{width:60px;height:60px;border-radius:50%;padding:3px;background:conic-gradient(var(--green),#86efac,var(--green));margin:0 auto 4px}
-.story .ring div{width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:900;font-size:20px;border:2px solid #fff}
+.story .ring>div{width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;border:2px solid #fff}
 .tabs{display:flex;gap:8px;padding:10px 14px}
 .tab{flex:1;padding:10px;border-radius:14px;background:#f3f4f6;font-weight:800;color:#4b5563}
 .tab.on{background:var(--ink);color:#fff}
@@ -635,8 +637,9 @@ async function getBlobURL(id){const db=await idb();return new Promise(res=>{cons
 const app=document.getElementById('app');
 function avatar(p,size){const st=size?';width:'+size+'px;height:'+size+'px':'';
 if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
-if(p.avatarIdx!=null)return '<div class="avatar" style="overflow:hidden;padding:0;background:#fff'+st+'">'+avatarImg(p.avatarIdx)+'</div>';
-return '<div class="avatar" style="background:'+p.color+st+'">'+esc((p.name||'?').trim()[0].toUpperCase())+'</div>'}
+if(p.id==='pandy')return '<div class="avatar" style="overflow:hidden;padding:2px;background:#fff'+st+'">'+panda(size||42)+'</div>';
+const ai=p.avatarIdx!=null?p.avatarIdx:[...(p.id||p.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
+return '<div class="avatar" style="overflow:hidden;padding:0;background:#fff'+st+'">'+avatarImg(ai)+'</div>'}
 function header(){const unread=notifs.filter(n=>!n.read).length;
 return '<header><button class="iconbtn" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(unread?'<span class="badge">'+unread+'</span>':'')+'</button><div class="logo">'+panda(42)+'<div>PANDY<small>PANDA SOCIAL</small></div></div><div class="hbtn">'+
 '<button class="iconbtn" onclick="go(\'search\')" aria-label="ស្វែងរក">'+icon('search')+'</button></div></header>'}
@@ -1070,11 +1073,11 @@ return posts}
 function score(p){const ageH=(Date.now()-p.time)/36e5;return (interest[p.cat]||0)*10+interOf(p.id).likes.length*2+interOf(p.id).comments.length*3-ageH*.15}
 function topInterest(){let best=null,bv=0;for(const k in interest)if(interest[k]>bv){bv=interest[k];best=k}return best}
 function homeHTML(){const m=me(),top=topInterest();
-const stories='<div class="stories"><div class="story"><div class="ring"><div>'+esc(m.name[0].toUpperCase())+'</div></div>រឿងរបស់អ្នក</div>'+
-PEOPLE_ALL.slice(0,14).map(p=>'<div class="story"><div class="ring"><div style="color:'+p.color+'">'+esc(p.name[0])+'</div></div>'+esc(p.name.split(' ')[0])+'</div>').join('')+'</div>';
+const stories='<div class="stories"><button class="story" onclick="openStory(\''+m.id+'\')"><div class="ring">'+avatar(m,54)+'</div>រឿងរបស់អ្នក</button>'+
+PEOPLE_ALL.slice(0,14).map(p=>'<button class="story" onclick="openStory(\''+p.id+'\')"><div class="ring">'+avatar(p,54)+'</div>'+esc(p.name.split(' ')[0])+'</button>').join('')+'</div>';
 const tabs='<div class="tabs"><button class="tab '+(feedTab==='foryou'?'on':'')+'" onclick="feedTab=\'foryou\';render()">សម្រាប់អ្នក</button>'+
 '<button class="tab '+(feedTab==='following'?'on':'')+'" onclick="feedTab=\'following\';render()">កំពុងតាមដាន</button></div>';
-const why=top&&feedTab==='foryou'?'<div class="why">Feed នេះរៀបចំតាមចំណូលចិត្តរបស់អ្នក៖ អ្នកចូលចិត្ត <b>'+CATS[top][0]+'</b> ដូច្នេះយើងបង្ហាញប្រភេទនេះមកមុន។</div>':'';
+const why=top&&feedTab==='foryou'?'<div class="why">'+T4('Feed នេះរៀបចំតាមចំណូលចិត្តរបស់អ្នក៖ អ្នកចូលចិត្ត ','This feed is arranged by your interests: you like ','此动态按你的兴趣排列：你喜欢 ','Bảng tin này sắp xếp theo sở thích của bạn: bạn thích ')+'<b>'+trText(CATS[top][0])+'</b>'+T4(' ដូច្នេះយើងបង្ហាញប្រភេទនេះមកមុន។',' so we show this category first.','，所以我们先显示这个类别。',' nên chúng tôi hiện danh mục này trước.')+'</div>':'';
 const posts=sortedFeed();
 return stories+tabs+why+'<div class="feed">'+(posts.length?posts.map(p=>postHTML(p)).join(''):'<div class="empty">មិនទាន់មានការផុសទេ<br>សូមតាមដានមិត្តភក្តិ ឬផុសដោយខ្លួនឯង</div>')+'</div>'}
 function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
@@ -1087,7 +1090,7 @@ if(p.type==='video')return '<div class="media '+(p.short?'short':'')+'" ondblcli
 if(p.type==='photo')return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><img '+(p.src?'src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+' alt=""><div class="heartpop">'+icon('heart',true)+'</div></div>';
 return '<div class="media" ondblclick="dblLike(\''+p.id+'\',this)"><div class="scene" style="background:linear-gradient(135deg,'+cat[2]+')">'+icon(cat[1])+'<b>'+esc(p.title||cat[0])+'</b></div><div class="heartpop">'+icon('heart',true)+'</div></div>'}
 function postHTML(p){const a=person(p.author),it=interOf(p.id),liked=it.likes.includes(session),saved=it.saves.includes(session),cat=CATS[p.cat]||CATS.cute;
-return '<article class="post"><div class="phead">'+avatar(a)+'<div><div class="pname">'+esc(a.name)+vbadge(a)+'</div><div class="psub">@'+esc(a.user)+' · '+ago(p.time)+(p.seed?' · ការផុសចាប់ផ្តើម':'')+'</div></div><span class="cat">'+cat[0]+'</span></div>'+
+return '<article class="post"><div class="phead"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+a.id+'\')">'+avatar(a)+'</button><div><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+a.id+'\')">'+esc(a.name)+vbadge(a)+'</div><div class="psub">@'+esc(a.user)+' · '+ago(p.time)+(p.seed?' · ការផុសចាប់ផ្តើម':'')+'</div></div><span class="cat">'+cat[0]+'</span></div>'+
 ((p.title&&p.type!=='scene')?'<div class="ptitle">'+esc(p.title)+'</div>':'')+(p.text?'<div class="ptext">'+esc(p.text)+'</div>':'')+mediaHTML(p)+
 '<div class="actions"><button class="act '+(liked?'liked':'')+'" onclick="toggleLike(\''+p.id+'\')">'+icon('heart')+it.likes.length+'</button>'+
 '<button class="act" onclick="showComments(\''+p.id+'\')">'+icon('comment')+it.comments.length+'</button>'+
@@ -1190,8 +1193,23 @@ const dur=await new Promise(r=>{const v=document.createElement('video');v.preloa
 post.short=dur>0&&dur<=60}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;
 notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
+function personFollowers(p){if(p.followers!=null)return p.followers;const h=[...(p.id||'')].reduce((a,c)=>a*31+c.charCodeAt(0),7);return 120+(h%9600)}
+function openStory(id){if(id===session){go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id);
+openSheet('<div style="text-align:center;padding:6px 0 2px"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><div style="width:118px;height:118px;margin:0 auto;border-radius:50%;padding:4px;background:conic-gradient(var(--green),#86efac,var(--green))">'+avatar(p,110)+'</div></button>'+
+'<h3 style="margin:10px 0 2px">'+esc(p.name)+vbadge(p)+'</h3><div class="psub">@'+esc(p.user)+' · '+personFollowers(p).toLocaleString()+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+'</div>'+
+(posts.length?'<div style="margin-top:12px;text-align:left">'+postHTML(posts[0])+'</div>':'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+
+'<button class="btn" onclick="viewPersonProfile(\''+p.id+'\')">'+T4('មើលប្រូហ្វាល','View profile','查看主页','Xem hồ sơ')+'</button>'+
+'<button class="btn ghost" onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button></div>')}
+function viewPersonProfile(id){if(id===session){closeSheet();go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id),on=follows.includes(id);
+const following=180+([...(p.id||'')].reduce((a,c)=>a+c.charCodeAt(0),0)%1400);
+openSheet('<div class="cover" style="border-radius:18px;height:110px"></div>'+
+'<div class="profilehead" style="margin-top:-46px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(p,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(p,92)+'</button>'+
+'<h2 style="margin:0">'+esc(p.name)+vbadge(p)+'</h2><div class="psub">@'+esc(p.user)+((p.location||p.countryName)?' · '+esc(p.location||p.countryName):'')+'</div>'+(p.bio?'<div style="margin-top:6px">'+esc(p.bio)+'</div>':'')+
+'<div class="stats"><div><b>'+posts.length+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div><div><b>'+personFollowers(p).toLocaleString()+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span></div><div><b>'+following.toLocaleString()+'</b><span>'+T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi')+'</span></div></div>'+
+'<div class="pactions"><button class="primary" onclick="toggleFollow(\''+p.id+'\');viewPersonProfile(\''+p.id+'\')">'+(on?T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi'):T4('បន្ថែមមិត្ត','Add friend','添加好友','Thêm bạn'))+'</button><button onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button></div></div>'+
+'<div class="feed" style="padding-bottom:10px">'+(posts.length?posts.map(postHTML).join(''):'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+'</div>')}
 function personRow(p){const on=follows.includes(p.id);
-return '<div class="person">'+avatar(p)+'<div class="grow"><div class="pname">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
+return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
 '<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button><button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');announceEvent('friend')}
@@ -1588,9 +1606,9 @@ function closeChat(){stopChatRec(true);if(chatAudio){chatAudio.pause();chatAudio
 function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
  const rows=chatPeople().filter(p=>!q||(p.name+' @'+p.user).toLowerCase().includes(q)).map(p=>{
   const a=chats[p.id]||[],last=a[a.length-1],un=a.filter(m=>m.from==='them'&&!m.read).length;
-  return '<button class="chatrow" onclick="chatThread(\''+p.id+'\')">'+avatar(p,48)+
-  '<span class="grow"><span class="cname">'+esc(p.name)+vbadge(p)+'</span><span class="cprev" style="display:block">'+(last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+esc(chatPreview(last))+'</span></span>'+
-  '<span class="ctime">'+(last?ago(last.time):'')+(un?'<br><span class="cdot">'+un+'</span>':'')+'</span></button>'}).join('');
+  return '<div class="chatrow"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p,48)+'</button>'+
+  '<button style="background:none;border:0;padding:0;cursor:pointer;flex:1;display:flex;align-items:center;gap:10px;text-align:left;font-family:inherit;min-width:0" onclick="chatThread(\''+p.id+'\')"><span class="grow"><span class="cname">'+esc(p.name)+vbadge(p)+'</span><span class="cprev" style="display:block">'+(last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+esc(chatPreview(last))+'</span></span>'+
+  '<span class="ctime">'+(last?ago(last.time):'')+(un?'<br><span class="cdot">'+un+'</span>':'')+'</span></button></div>'}).join('');
  document.getElementById('chatwrap').innerHTML=
  '<div class="chathead"><button class="iconbtn" onclick="closeChat()" aria-label="ថយក្រោយ">'+icon('back')+'</button><b>'+T4('ឆាត','Chat','聊天','Chat')+'</b></div>'+
  '<div class="chatsearch"><input type="text" placeholder="'+T4('ស្វែងរកមិត្តភក្តិ...','Search friends...','搜索朋友...','Tìm bạn bè...')+'" value="'+esc(chatQ)+'" oninput="chatQ=this.value;chatList();const i=document.querySelector(\'.chatsearch input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>'+
@@ -1599,8 +1617,8 @@ function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
 function chatThread(id){chatWith=id;const p=person(id),a=chats[id]||[];
  a.forEach(m=>m.read=true);save('chats',chats);
  document.getElementById('chatwrap').innerHTML=
- '<div class="chathead"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button>'+avatar(p,40)+
- '<span style="flex:1;min-width:0"><b>'+esc(p.name)+vbadge(p)+'</b><span style="display:block;color:#6b7280;font-size:12px">@'+esc(p.user)+'</span></span>'+
+ '<div class="chathead"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p,40)+'</button>'+
+ '<span style="flex:1;min-width:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><b>'+esc(p.name)+vbadge(p)+'</b><span style="display:block;color:#6b7280;font-size:12px">@'+esc(p.user)+'</span></span>'+
  '<button class="iconbtn" onclick="closeChat()" aria-label="បិទ">✕</button></div>'+
  '<div class="chatmsgs" id="chatmsgs">'+chatMsgsHTML(id)+'</div>'+
  '<div class="chatcomp"><button class="cbtn" onclick="document.getElementById(\'chatfile\').click()" aria-label="ផ្ញើរូបភាព">'+icon('image')+'</button>'+
