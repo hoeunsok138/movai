@@ -352,9 +352,10 @@ function newWiz(){return{step:1,name:'',user:'',pass:'',avatarIdx:0,avatarData:n
 function wizFromUser(u){const country=u.country||'KH',c=COUNTRIES.find(x=>x[0]===country)||COUNTRIES[0];
 let phone=String(u.phone||'').trim();if(phone.startsWith(c[2]))phone=phone.slice(c[2].length).trim();phone=phone.replace(/^0+/,'');
 return{step:2,name:u.name||'',user:u.user||'',pass:'',avatarIdx:u.avatarIdx==null?0:u.avatarIdx,avatarData:u.avatarData||null,location:u.location||'',dob:u.dob||'',interests:(u.interests||[]).slice(),country,phone,otp:'',otpSent:false,otpVerified:!!u.otpVerified,phoneSkipped:!!u.phoneSkipped,provider:u.provider||'',providerId:u.providerId||'',email:u.email||'',existingId:u.id,perms:emptyPerms(),permAuto:false}}
-function permDone(v){return v==='granted'||v==='seen'||v==='unsupported'}
+function permDone(v){return v==='granted'||v==='seen'||v==='unsupported'||v==='skipped'}
 function allPermsDone(){return !!(wiz&&wiz.perms&&['notif','location','camera','mic','home'].every(k=>permDone(wiz.perms[k])))}
-function permLabel(v){return permDone(v)?'អនុញ្ញាតហើយ':v==='denied'?'សាកម្ដងទៀត':'អនុញ្ញាត'}
+function permLabel(v){return v==='skipped'?'រំលងហើយ':permDone(v)?'អនុញ្ញាតហើយ':v==='denied'?'សាកម្ដងទៀត':'អនុញ្ញាត'}
+function skipGPS(){if(!wiz)return;wiz.perms.location='skipped';renderAuth();toast('រំលងទីតាំង GPS ហើយ ចូល PANDY បាន')}
 function cancelWizard(){session=null;save('session',null);wiz=null;authMode='signin';renderAuth()}
 function wizHead(step,title,sub){return '<div class="wizsteps">'+[1,2,3,4,5].map(i=>'<span class="'+(i<=step?'on':'')+'"></span>').join('')+'</div><div class="wiztitle">'+title+'</div>'+(sub?'<p class="wizsub">'+sub+'</p>':'')}
 function socialButtons(){return '<div class="orline">ឬ</div>'+
@@ -451,14 +452,14 @@ COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+
 '<button class="btn ghost" onclick="sendOTP(true)">ផ្ញើកូដពី Admin ម្ដងទៀត</button>')+
 '<button class="btn ghost" onclick="wiz.step=3;wiz.otpSent=false;renderAuth()">ត្រឡប់</button>'}
 else{const pr=wiz.perms;
-const prow=(key,title,sub,fn)=>'<div class="permrow"><div class="grow"><b>'+title+'</b><span>'+sub+(pr[key]==='denied'?' · បើកក្នុង Settings រួចសាកម្ដងទៀត':'')+'</span></div><button class="'+(permDone(pr[key])?'done':'')+'" onclick="'+fn+'">'+permLabel(pr[key])+'</button></div>';
+const prow=(key,title,sub,fn)=>'<div class="permrow"><div class="grow"><b>'+title+'</b><span>'+sub+(pr[key]==='denied'?' · បើកក្នុង Settings រួចសាកម្ដងទៀត':'')+'</span></div>'+(key==='location'&&!permDone(pr.location)?'<button class="done" onclick="skipGPS()">រំលង GPS</button>':'')+'<button class="'+(permDone(pr[key])?'done':'')+'" onclick="'+fn+'">'+permLabel(pr[key])+'</button></div>';
 inner=wizHead(5,'អនុញ្ញាតទាំងអស់','')+
 prow('notif','កណ្ដឹងដំណឹង','កូដ OTP និងដំណឹង','askNotif()')+
-prow('location','ទីតាំង GPS','រកមនុស្ស និងវីដេអូនៅជិត','askLocationPerm()')+
+prow('location','ទីតាំង GPS','រកមនុស្ស និងវីដេអូនៅជិត (អាចរំលងបាន)','askLocationPerm()')+
 prow('camera','កាមេរ៉ា','ថតរូប និងវីដេអូ','askCamera()')+
 prow('mic','មីក្រូ','ថតសំឡេង និងវីដេអូ','askMic()')+
 prow('home','Home Screen','Share → Add to Home Screen → Add','installPandy()')+
-'<div class="err" id="w-err">'+(allPermsDone()?'':'ត្រូវអនុញ្ញាតទាំងអស់ មិនអាចរំលងបានទេ')+'</div>'+
+'<div class="err" id="w-err">'+(allPermsDone()?'':'សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន')+'</div>'+
 '<button class="btn ghost" onclick="askAllPerms()">អនុញ្ញាតទាំងអស់ម្ដងមួយៗ</button>'+
 '<button class="btn" '+(allPermsDone()?'':'disabled')+' onclick="finishSignup()">ចូល PANDY</button>'}
 app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1>PANDY</h1></div>'+
@@ -656,7 +657,7 @@ if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){
 if(!wiz||!wiz.otpVerified){if(wiz){wiz.step=4;renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
-if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('ត្រូវអនុញ្ញាតទាំងអស់ មិនអាចរំលងបានទេ');return}
+if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
 if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
 const phoneFull=wiz.phone?(((c||[])[2]||'')+wiz.phone):'';
@@ -967,7 +968,32 @@ const DICT=[
 ['ចុចម៉ឺនុយ', 'Tap the menu', '点菜单', 'Chạm menu'],
 ['ពីរូបតំណាងលើ', 'from the icon above', '从上方图标', 'từ biểu tượng phía trên'],
 ['ហើយចុច', 'then tap', '然后点', 'rồi chạm'],
-['យល់ហើយ', 'Got it', '知道了', 'Đã hiểu']
+['យល់ហើយ', 'Got it', '知道了', 'Đã hiểu'],
+['រកមនុស្ស និងវីដេអូនៅជិត (អាចរំលងបាន)','Find people and videos nearby (optional)','查找附近的人和视频（可选）','Tìm người và video gần bạn (không bắt buộc)'],
+['រកមនុស្ស និងវីដេអូនៅជិត','Find people and videos nearby','查找附近的人和视频','Tìm người và video gần bạn'],
+['ថតរូប និងវីដេអូ','Take photos and videos','拍摄照片和视频','Chụp ảnh và quay video'],
+['ថតសំឡេង និងវីដេអូ','Record sound and video','录制声音和视频','Ghi âm thanh và video'],
+['សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន','Please allow notifications, camera, microphone and Home Screen. GPS location can be skipped.','请允许通知、相机、麦克风和主屏幕。GPS 位置可以跳过。','Hãy cho phép thông báo, máy ảnh, micro và Màn hình chính. Vị trí GPS có thể bỏ qua.'],
+['អនុញ្ញាតទាំងអស់ម្ដងមួយៗ','Allow all one by one','逐个全部允许','Cho phép tất cả từng mục'],
+['ចូល PANDY','Enter PANDY','进入 PANDY','Vào PANDY'],
+['រំលង GPS','Skip GPS','跳过 GPS','Bỏ qua GPS'],
+['រំលងហើយ','Skipped','已跳过','Đã bỏ qua'],
+['រំលងទីតាំង GPS ហើយ ចូល PANDY បាន','GPS location skipped. You can enter PANDY.','已跳过 GPS 位置，可以进入 PANDY。','Đã bỏ qua vị trí GPS. Bạn có thể vào PANDY.'],
+['ទីតាំង GPS អនុញ្ញាតហើយ','GPS location allowed','GPS 位置已允许','Vị trí GPS đã được cho phép'],
+['សូមចុច Allow ទីតាំង GPS','Please tap Allow for GPS location','请点允许 GPS 位置','Hãy chạm Cho phép vị trí GPS'],
+['ការជូនដំណឹងកណ្ដឹងបើកហើយ','Bell notifications are on','通知铃已开启','Thông báo chuông đã bật'],
+['សូមចុច Allow ការជូនដំណឹង','Please tap Allow for notifications','请点允许通知','Hãy chạm Cho phép thông báo'],
+['កាមេរ៉ាអនុញ្ញាតហើយ','Camera allowed','相机已允许','Máy ảnh đã được cho phép'],
+['មីក្រូអនុញ្ញាតហើយ','Microphone allowed','麦克风已允许','Micro đã được cho phép'],
+['សូមចុច Allow កាមេរ៉ា','Please tap Allow for camera','请点允许相机','Hãy chạm Cho phép máy ảnh'],
+['សូមចុច Allow មីក្រូ','Please tap Allow for microphone','请点允许麦克风','Hãy chạm Cho phép micro'],
+['អនុញ្ញាត PANDY','Allow PANDY','允许 PANDY','Cho phép PANDY'],
+['កណ្ដឹងដំណឹង · ទីតាំង · កាមេរ៉ា · មីក្រូ','Notifications · Location · Camera · Microphone','通知 · 位置 · 相机 · 麦克风','Thông báo · Vị trí · Máy ảnh · Micro'],
+['ដាក់ PANDY លើ Home Screen','Add PANDY to Home Screen','把 PANDY 加到主屏幕','Thêm PANDY vào Màn hình chính'],
+['ចុចប៊ូតុង','Tap the button','点按钮','Chạm nút'],
+['ខាងក្រោម →','below →','下方 →','phía dưới →'],
+['ចុចម៉ឺនុយ ⋮ →','Tap the ⋮ menu →','点 ⋮ 菜单 →','Chạm menu ⋮ →'],
+['បន្ទាប់មកបើក PANDY ពីរូបតំណាងលើ Home Screen ហើយចុច Allow ពេលវាសុំការជូនដំណឹង កាមេរ៉ា និងមីក្រូ។','Then open PANDY from the Home Screen icon and tap Allow when it asks for notifications, camera and microphone.','然后从主屏幕图标打开 PANDY，在它请求通知、相机和麦克风时点允许。','Sau đó mở PANDY từ biểu tượng Màn hình chính và chạm Cho phép khi nó hỏi thông báo, máy ảnh và micro.']
 ];
 function trText(t){if(LANG==='kh'||!t)return t;const i={en:1,zh:2,vi:3}[LANG];
 const sorted=DICT.slice().sort((a,b)=>b[0].length-a[0].length);
