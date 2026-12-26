@@ -2456,7 +2456,7 @@ function musicAnim(on){const st=document.getElementById('pmStage');if(st)st.clas
    the screen keeps it playing where the browser allows. Media Session
    puts title, artist, genre-logo artwork and controls on Lock Screen /
    Home Screen like YouTube/Facebook. No download button anywhere. */
-let musicAudioEl=null,musicPlainAudio=null,musicEqAudio=null,musicCurrent=null,musicPosAt=0,musicUserPaused=false,musicResumeTries=0;
+let musicAudioEl=null,musicPlainAudio=null,musicEqAudio=null,musicCurrent=null,musicPosAt=0,musicUserPaused=false,musicResumeTries=0,musicSwitching=false;
 /* Real beat EQ (Oun 2026-12-25): bars/speaker are driven by the actual
    song frequencies through WebAudio AnalyserNode - quiet parts stay small,
    a bass hit jumps strong. No random/free-running shake.
@@ -2504,9 +2504,10 @@ function applyMusicRepeatLoop(){const x=musicCurrent,on=!!(musicRepeatOne&&(!x||
  [musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=on});return on}
 function bindMusicAudio(a,isEq){
  a.addEventListener('ended',()=>{if(a===musicAudioEl)musicEnded()});
- a.addEventListener('timeupdate',()=>{if(a===musicAudioEl)musicPreviewGuard(a)});
- a.addEventListener('play',()=>{if(a!==musicAudioEl)return;musicResumeTries=0;musicAnim(true);setMusicPlaybackState('playing');setMusicMediaSession();syncMusicPlayIcons();musicEqStart()});
- a.addEventListener('pause',()=>{if(a!==musicAudioEl)return;musicAnim(false);setMusicPlaybackState('paused');syncMusicPlayIcons();musicEqStop();
+ a.addEventListener('timeupdate',()=>{if(a===musicAudioEl){musicPreviewGuard(a);if(!a.paused){setMusicPlaybackState('playing');updateMusicPosition(false)}}});
+ a.addEventListener('play',()=>{if(a!==musicAudioEl)return;musicResumeTries=0;try{a.muted=false;if(a.volume===0&&!musicSwitching)a.volume=1}catch(e){}musicAnim(true);setMusicMediaSession();setMusicPlaybackState('playing');updateMusicPosition(true);syncMusicPlayIcons();musicEqStart()});
+ a.addEventListener('playing',()=>{if(a!==musicAudioEl)return;setMusicMediaSession();setMusicPlaybackState('playing');updateMusicPosition(true)});
+ a.addEventListener('pause',()=>{if(a!==musicAudioEl)return;musicAnim(false);if(musicCurrent){setMusicMediaSession();setMusicPlaybackState('paused');updateMusicPosition(true)}syncMusicPlayIcons();musicEqStop();
   /* System interruption (call/Lock Screen) is not Oun pausing: try to resume.
      User pause / stop / preview-limit set musicUserPaused and never auto-resume. */
   if(musicCurrent&&!musicUserPaused&&!a.ended&&a.getAttribute('src')&&musicResumeTries<3){musicResumeTries++;setTimeout(()=>{if(musicCurrent&&!musicUserPaused&&a.paused&&!a.ended)a.play().catch(()=>{})},600)}});
@@ -2532,14 +2533,14 @@ function musicSwitchAudio(useEq){
  musicAudioEl=to;
  try{if(from)from.pause()}catch(e){}
  const needSeek=!!(src&&time>0);
- if(needSeek)to.volume=0; /* no brief replay from 0 while switching elements */
+ if(needSeek){musicSwitching=true;to.volume=0} /* no brief replay from 0 while switching elements */
  if(src&&(to.currentSrc||to.src)!==src)to.src=src;
  to.playbackRate=rate;
  const seek=()=>{try{if(time>0)to.currentTime=(isFinite(to.duration)&&to.duration>0)?Math.min(time,Math.max(0,to.duration-.05)):time}catch(e){}
-  if(needSeek){const un=()=>{to.volume=1};to.addEventListener('seeked',un,{once:true});setTimeout(un,700)}};
+  if(needSeek){const un=()=>{musicSwitching=false;to.volume=1;setMusicMediaSession()};to.addEventListener('seeked',un,{once:true});setTimeout(un,700)}};
  if(to.readyState>=1)seek();else if(src)to.addEventListener('loadedmetadata',seek,{once:true});
  setMusicMediaSession();syncMusicPlayIcons();
- if(playing)return to.play().then(()=>to).catch(()=>{to.volume=1;return to});
+ if(playing)return to.play().then(()=>to).catch(()=>{musicSwitching=false;to.volume=1;return to});
  return Promise.resolve(to)}
 function musicEqEls(){
  const st=document.getElementById('pmStage');
@@ -2679,33 +2680,50 @@ function ensureMusicAudio(){if(musicAudioEl&&document.body.contains(musicAudioEl
  bindMusicAudio(musicPlainAudio,false);bindMusicAudio(musicEqAudio,true);applyMusicRepeatLoop();
  document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
-   if(musicCurrent){setMusicMediaSession();updateMusicPosition(true)}
+   if(musicCurrent){pandyEqResume();setMusicMediaSession();const a=musicAudioEl;setMusicPlaybackState(a&&!a.paused?'playing':'paused');updateMusicPosition(true)}
    musicEqStop(); /* leaving/locking: song keeps playing on same element, untouched */
-  }else{pandyEqResume();if(musicFullOpen){musicEqStart();syncMusicPlayerUI()}}});
- window.addEventListener('pagehide',()=>{if(musicCurrent)setMusicMediaSession();musicEqStop()});
+  }else{pandyEqResume();if(musicCurrent)setMusicMediaSession();if(musicFullOpen){musicEqStart();syncMusicPlayerUI()}}});
+ window.addEventListener('pagehide',()=>{if(musicCurrent){setMusicMediaSession();const a=musicAudioEl;setMusicPlaybackState(a&&!a.paused?'playing':'paused');updateMusicPosition(true)}musicEqStop()});
+ window.addEventListener('pageshow',()=>{if(musicCurrent)setMusicMediaSession()});
  return musicAudioEl}
 function musicShowCtl(){syncMusicPlayIcons()}
 function setMusicPlaybackState(st){try{if('mediaSession' in navigator)navigator.mediaSession.playbackState=st}catch(e){}}
 function updateMusicPosition(force){const a=musicAudioEl;if(!a||!('mediaSession' in navigator)||!navigator.mediaSession.setPositionState)return;
  if(!force&&Date.now()-musicPosAt<900)return;musicPosAt=Date.now();
- try{if(isFinite(a.duration)&&a.duration>0)navigator.mediaSession.setPositionState({duration:a.duration,playbackRate:a.playbackRate||1,position:Math.min(a.currentTime||0,a.duration)})}catch(e){}}
+ try{const d=a.duration;if(isFinite(d)&&d>0){let pos=a.currentTime||0;if(!isFinite(pos)||pos<0)pos=0;if(pos>d)pos=d;
+  navigator.mediaSession.setPositionState({duration:d,playbackRate:(a.playbackRate&&isFinite(a.playbackRate))?a.playbackRate:1,position:pos})}}catch(e){}}
 function musicArtworkUrl(x){const g=musicGenreOf(x);const k=MUSIC_GENRE_LOGOS[g]?g:(g==='remix'?'edm':'pop');
  return 'https://movai-proxy-wasr.onrender.com/api/public/pandy-music/artwork/'+k+'.jpg'}
+let musicMetaSig='',musicHandlersSet=false,musicArtPreload=null;
 function setMusicMediaSession(x){x=x||musicCurrent;if(!x)return;
  try{document.title=(x.title||'PANDY Music')+' · PANDY Music'}catch(e){}
- if(!('mediaSession' in navigator))return;
- try{navigator.mediaSession.metadata=new MediaMetadata({title:x.title||'PANDY Music',artist:x.name||'បងមូវ',
-   album:'PANDY Music · '+musicGenreLabel(x),
-   artwork:[{src:musicArtworkUrl(x),sizes:'512x512',type:'image/jpeg'},
-            {src:'https://movai-78r6.onrender.com/pandy-icon.svg',sizes:'512x512',type:'image/svg+xml'}]});
-  const a=ensureMusicAudio(),set=(k,fn)=>{try{navigator.mediaSession.setActionHandler(k,fn)}catch(e){}};
-  set('play',()=>{musicUserPaused=false;musicResumePlay()});set('pause',()=>{musicUserPaused=true;ensureMusicAudio().pause()});
-  set('previoustrack',()=>musicPrev());set('nexttrack',()=>musicNext());
-  set('seekbackward',d=>{const a=ensureMusicAudio();a.currentTime=Math.max(0,a.currentTime-((d&&d.seekOffset)||10));updateMusicPosition(true)});
-  set('seekforward',d=>{const a=ensureMusicAudio();a.currentTime=Math.min(a.duration||1e9,a.currentTime+((d&&d.seekOffset)||10));updateMusicPosition(true)});
-  set('seekto',d=>{const a=ensureMusicAudio();if(d&&d.seekTime!=null){if(d.fastSeek&&a.fastSeek)a.fastSeek(d.seekTime);else a.currentTime=d.seekTime;updateMusicPosition(true)}});
-  set('stop',()=>stopMusic());
-  setMusicPlaybackState(a.paused?'paused':'playing');updateMusicPosition(true);
+ if(!('mediaSession' in navigator)||typeof MediaMetadata==='undefined')return;
+ try{/* Oun 2026-12-27 Lock Screen gone: keep Now Playing asserted.
+   Artwork = ONE real HTTPS 512 JPEG only (verified 200 image/jpeg
+   512x512); the old second SVG artwork entry is removed because iOS
+   Now Playing rejects/ignores SVG artwork. Metadata is only replaced
+   when song/artwork actually changes, never recreated on every sync,
+   and playbackState+position are re-asserted on play, lock, hide and
+   song change so iOS does not drop the Lock Screen card. */
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  const art=musicArtworkUrl(x),sig=(x.title||'')+'|'+(x.name||'')+'|'+art;
+  if(sig!==musicMetaSig){musicMetaSig=sig;
+   navigator.mediaSession.metadata=new MediaMetadata({title:x.title||'PANDY Music',artist:x.name||'បងមូវ',
+    album:'PANDY Music · '+musicGenreLabel(x),
+    artwork:[{src:art,sizes:'512x512',type:'image/jpeg'}]});
+   try{musicArtPreload=new Image();musicArtPreload.src=art}catch(e){}}
+  if(!musicHandlersSet){musicHandlersSet=true;
+   const set=(k,fn)=>{try{navigator.mediaSession.setActionHandler(k,fn)}catch(e){}};
+   set('play',()=>{musicUserPaused=false;musicResumePlay()});
+   set('pause',()=>{musicUserPaused=true;ensureMusicAudio().pause();setMusicPlaybackState('paused');updateMusicPosition(true)});
+   set('previoustrack',()=>musicPrev());set('nexttrack',()=>musicNext());
+   set('seekbackward',d=>{const a=ensureMusicAudio();a.currentTime=Math.max(0,a.currentTime-((d&&d.seekOffset)||10));updateMusicPosition(true)});
+   set('seekforward',d=>{const a=ensureMusicAudio();a.currentTime=Math.min(a.duration||1e9,a.currentTime+((d&&d.seekOffset)||10));updateMusicPosition(true)});
+   set('seekto',d=>{const a=ensureMusicAudio();if(d&&d.seekTime!=null){if(d.fastSeek&&a.fastSeek)a.fastSeek(d.seekTime);else a.currentTime=d.seekTime;updateMusicPosition(true)}});
+   set('stop',()=>stopMusic())}
+  const a=musicAudioEl;
+  setMusicPlaybackState(a&&!a.paused&&!a.ended?'playing':'paused');
+  updateMusicPosition(true);
  }catch(e){}}
 function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio();if(document.hidden){setMusicMediaSession(x);return} /* locked/background: audio only, no DOM repaint */
  const th=musicTheme(x),g=musicGenreOf(x);
@@ -2915,7 +2933,7 @@ function stopMusic(){musicPlayToken++;musicUserPaused=true;musicEqStop();
  const bar=document.getElementById('musicMini');if(bar)bar.style.display='none';
  if(musicFullOpen)closeMusicFull();
  applyMusicChrome();try{const mm=me();setTopColor(view==='profile'&&mm?(mm.coverColor||'#22C55E'):'#22C55E')}catch(e){setTopColor('#22C55E')}
- setMusicPlaybackState('none');try{document.title='PANDY · Panda Social'}catch(e){}}
+ musicMetaSig='';setMusicPlaybackState('none');try{if('mediaSession' in navigator)navigator.mediaSession.metadata=null}catch(e){}try{document.title='PANDY · Panda Social'}catch(e){}}
 function likeCurrentMusic(btn){const x=musicCurrent||musicList[musicIdx];if(!x)return;tasteLearn(x,5);if(btn){btn.classList.add('liked');btn.innerHTML=pmIcon('heart',22)}toast(T4('ចូលចិត្តបទនេះហើយ','Liked this song','已喜欢这首歌','Đã thích bài này'))}
 function musicEnded(){const x=musicCurrent||musicList[musicIdx];if(x){tasteLearn(x,3);const t=musicTaste();t.played[x.url]=(t.played[x.url]||0)+1;saveTaste(t)}
  if(musicRepeatOne&&x&&musicSongFree(x)){const a=ensureMusicAudio();applyMusicRepeatLoop();try{a.currentTime=0}catch(e){}musicStartedAt=Date.now();musicLearned30=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>musicResumePlay());syncMusicPlayerUI();updateMusicSeekUI();return}
