@@ -1,4 +1,4 @@
-/* PANDY service worker v3: real Web Push from PANDY server.
+/* PANDY service worker v4: real Web Push from PANDY server.
    Follow/purchase/etc. show on lock screen / outside app even when
    PANDY is closed (iPhone: Home Screen icon + Allow, iOS 16.4+).
    If PANDY is open, the same event also pops inside the app. */
@@ -42,5 +42,11 @@ self.addEventListener('notificationclick', (e) => {
       }
     }
     await self.clients.openWindow(url);
+  })());
+});
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) { try { w.postMessage({ type: 'pandy-push-resubscribe' }); } catch (err) {} }
   })());
 });
