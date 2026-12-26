@@ -2573,9 +2573,13 @@ function musicEqFrame(ts){
  if(!musicFullOpen||!a||a.paused||document.hidden||!st){musicEqReset();return}
  const bars=musicBarEls||[],n=bars.length;
  let vals=null,bass=0,level=0,groupE=[0,0,0,0,0,0,0,0];
- if(!musicEqLive&&musicFullOpen&&Date.now()-musicChainRetryAt>1500){musicChainRetryAt=Date.now();ensurePandyEqChain(true)} /* Oun 00:30: retry until analyser truly live, never flat Kick */
+ if((!musicEqLive||(musicCtx&&musicCtx.state!=='running'))&&musicFullOpen&&Date.now()-musicChainRetryAt>1500){musicChainRetryAt=Date.now();ensurePandyEqChain(true)} /* Oun 00:30: retry until analyser truly live, never flat Kick */
  if(musicEqLive&&a===musicPlainAudio&&musicAnalyser&&musicCtx&&musicCtx.state==='running'){
   musicAnalyser.getByteFrequencyData(musicFreqData);
+  {let mx=0;for(let i=0;i<musicFreqData.length;i+=16)if(musicFreqData[i]>mx)mx=musicFreqData[i];
+   if(mx===0){if(!musicZeroSince)musicZeroSince=Date.now();
+    else if(Date.now()-musicZeroSince>2000&&Date.now()-musicZeroResumeAt>2000){musicZeroResumeAt=Date.now();pandyEqResume()}}
+   else musicZeroSince=0}
   const binHz=musicCtx.sampleRate/musicAnalyser.fftSize;
   const band=(lo,hi)=>{let m=0,sum=0,c=0;const i0=Math.max(1,Math.floor(lo/binHz)),i1=Math.min(musicFreqData.length-1,Math.ceil(hi/binHz));
    for(let i=i0;i<=i1;i++){const v=musicFreqData[i];if(v>m)m=v;sum+=v;c++}
@@ -2737,7 +2741,7 @@ let pandyEq={bass:0,mid:0,treble:0,preset:'normal',speaker:''};
 try{const _e=JSON.parse(localStorage.getItem('pandy_music_eq')||'null');if(_e){['bass','mid','treble'].forEach(k=>{const v=parseInt(_e[k],10);if(isFinite(v))pandyEq[k]=Math.max(-12,Math.min(12,v))});
  if(_e.preset==='custom'||PANDY_EQ_PRESETS.some(p=>p[0]===_e.preset))pandyEq.preset=_e.preset;
  if(PANDY_SPEAKERS.some(p=>p[0]===_e.speaker))pandyEq.speaker=_e.speaker}}catch(e){}
-let pandyEqChain=null,pandyEqSaveT=0;
+let pandyEqChain=null,pandyEqSaveT=0,pandyEqChainPromise=null,musicZeroSince=0,musicZeroResumeAt=0;
 function pandyEqFlat(){return !pandyEq.bass&&!pandyEq.mid&&!pandyEq.treble}
 function pandyEqSave(){clearTimeout(pandyEqSaveT);pandyEqSaveT=setTimeout(()=>{try{localStorage.setItem('pandy_music_eq',JSON.stringify(pandyEq))}catch(e){}},250)}
 function pandyEqName(){const p=PANDY_EQ_PRESETS.find(v=>v[0]===pandyEq.preset);return p?p[1]:'Custom'}
@@ -2753,7 +2757,12 @@ function pandyEqApply(){const c=pandyEqChain;if(!c)return;const now=c.ctx.curren
  ramp(c.pre.gain,Math.pow(10,-(boost*.55)/20)); /* auto headroom: heavy bass stays clean */
  try{c.comp.threshold.setTargetAtTime(pandyEqFlat()?0:(boom?-16:-14),now,.05);c.comp.ratio.setTargetAtTime(pandyEqFlat()?1:(boom?5:4),now,.05)}catch(e){}}
 function pandyEqResume(){const c=pandyEqChain;if(c&&c.ctx.state!=='running'&&musicCurrent&&!musicUserPaused){try{const pr=c.ctx.resume();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}}
-async function ensurePandyEqChain(forVisual){
+function ensurePandyEqChain(forVisual){ /* Oun 00:36 root cause: 1.5s retry + open/play calls ran CONCURRENTLY; 2nd createMediaElementSource threw and its catch nulled the live chain -> all bars flat fallback. One in-flight attempt only, ever. */
+ if(pandyEqChain){pandyEqResume();pandyEqApply();return Promise.resolve(true)}
+ if(pandyEqChainPromise)return pandyEqChainPromise;
+ pandyEqChainPromise=ensurePandyEqChainInner(forVisual).then(ok=>{pandyEqChainPromise=null;return ok},()=>{pandyEqChainPromise=null;return false});
+ return pandyEqChainPromise}
+async function ensurePandyEqChainInner(forVisual){
  if(pandyEqChain){pandyEqResume();pandyEqApply();return true}
  if(pandyEqFlat()&&!forVisual)return false; /* Normal flat chain only once player visual needs real beat */
  ensureMusicAudio();const a=musicPlainAudio;if(!a)return false;
@@ -2761,7 +2770,9 @@ async function ensurePandyEqChain(forVisual){
  try{
   if(!musicCtx)musicCtx=new AC();const ctx=musicCtx;
   if(ctx.state==='suspended'){try{const rp=ctx.resume();if(rp&&rp.catch)rp.catch(()=>{})}catch(e){}} /* resume inside tap gesture, before any await */
-  if(musicCurrent&&!(await musicProbeCors(musicCleanUrl(musicCurrent))))return false;
+  /* No HEAD CORS probe gate (Oun 00:36): a playing crossorigin element already
+     proved CORS (non-CORS would error, not play); HEAD probes false-fail on
+     iOS/some hosts and left every bar flat. All song hosts verified CORS *. */
   if(ctx.state==='suspended'){try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,900))])}catch(e){}}
   if(ctx.state!=='running')return false; /* do not capture into a suspended context */
   const src=ctx.createMediaElementSource(a); /* SAME element, once, song keeps playing */
@@ -2783,7 +2794,7 @@ async function ensurePandyEqChain(forVisual){
   pandyEqChain={ctx,src,pre,sub,kick,bass,mud,mid,presence,treble,comp,analyser};
   ctx.onstatechange=()=>pandyEqResume();
   pandyEqApply();musicEqStart();return true;
- }catch(e){pandyEqChain=null;musicEqLive=false;return false}}
+ }catch(e){if(!pandyEqChain)musicEqLive=false;return !!pandyEqChain}} /* never null a captured chain */
 function pandyEqSet(bass,mid,treble,preset){pandyEq.bass=bass;pandyEq.mid=mid;pandyEq.treble=treble;pandyEq.preset=preset;
  pandyEqSave();pandyEqSyncUI();ensurePandyEqChain()}
 function pandyEqPreset(id){const p=PANDY_EQ_PRESETS.find(v=>v[0]===id);if(p)pandyEqSet(p[2],p[3],p[4],p[0])}
