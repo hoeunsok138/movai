@@ -2639,12 +2639,12 @@ function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio(
    attached once a non-flat EQ is chosen, so plain Lock Screen playback
    is untouched until Oun actually uses EQ. Song hosts verified CORS *. */
 const PANDY_EQ_PRESETS=[
- ['wkingD20','W-King D20',10,1,4],['jblBass','JBL Bass',9,-1,4],['jblDeep','JBL Deep',12,-3,1],['jblParty','JBL Party',10,2,6],
+ ['wkingD20','W-King D20',10,1,4],['jblBoombox','JBL Boombox',11,-1,5],['jblBass','JBL Bass',9,-1,4],['jblDeep','JBL Deep',12,-3,1],['jblParty','JBL Party',10,2,6],
  ['sonyBass','Sony Bass',8,1,3],['beats','Beats',11,-2,5],['marshall','Marshall',5,3,5],['bose','Bose',7,2,4],
  ['heavy','Bass Heavy',10,0,2],['light','Bass Light',-8,1,3],['dance','Dance',8,-2,5],['rock','Rock',6,-1,6],
  ['pop','Pop',4,3,4],['acoustic','Acoustic',2,4,5],['vocal','Vocal',-2,6,3],['normal','Normal',0,0,0]];
-const PANDY_SPEAKERS=[['wkingD20','W-King D20'],['jbl','JBL'],['sony','Sony'],['beats','Beats'],['marshall','Marshall'],['bose','Bose'],['other','Other']];
-const PANDY_SPEAKER_EQ={wkingD20:'wkingD20',jbl:'jblBass',sony:'sonyBass',beats:'beats',marshall:'marshall',bose:'bose',other:'dance'};
+const PANDY_SPEAKERS=[['wkingD20','W-King D20'],['jblBoombox','JBL Boombox'],['jbl','JBL'],['sony','Sony'],['beats','Beats'],['marshall','Marshall'],['bose','Bose'],['other','Other']];
+const PANDY_SPEAKER_EQ={wkingD20:'wkingD20',jblBoombox:'jblBoombox',jbl:'jblBass',sony:'sonyBass',beats:'beats',marshall:'marshall',bose:'bose',other:'dance'};
 let pandyEq={bass:0,mid:0,treble:0,preset:'normal',speaker:''};
 try{const _e=JSON.parse(localStorage.getItem('pandy_music_eq')||'null');if(_e){['bass','mid','treble'].forEach(k=>{const v=parseInt(_e[k],10);if(isFinite(v))pandyEq[k]=Math.max(-12,Math.min(12,v))});
  if(_e.preset==='custom'||PANDY_EQ_PRESETS.some(p=>p[0]===_e.preset))pandyEq.preset=_e.preset;
@@ -2656,9 +2656,14 @@ function pandyEqName(){const p=PANDY_EQ_PRESETS.find(v=>v[0]===pandyEq.preset);r
 function pandyEqApply(){const c=pandyEqChain;if(!c)return;const now=c.ctx.currentTime;
  const ramp=(param,v)=>{try{param.setTargetAtTime(v,now,.045)}catch(e){param.value=v}};
  ramp(c.bass.gain,pandyEq.bass);ramp(c.mid.gain,pandyEq.mid);ramp(c.treble.gain,pandyEq.treble);
- const boost=Math.max(0,pandyEq.bass,pandyEq.mid,pandyEq.treble);
+ /* JBL Boombox character (Oun 23:26): deep sub + punchy kick, mud cut so
+    bass stays clear, presence for vocal. Extra filters sit in the same
+    once-created chain at 0 dB for every other preset/custom. */
+ const boom=pandyEq.preset==='jblBoombox';
+ if(c.sub){ramp(c.sub.gain,boom?6:0);ramp(c.kick.gain,boom?4:0);ramp(c.mud.gain,boom?-4:0);ramp(c.presence.gain,boom?3:0)}
+ const boost=Math.max(0,pandyEq.bass,pandyEq.mid,pandyEq.treble)+(boom?4:0);
  ramp(c.pre.gain,Math.pow(10,-(boost*.55)/20)); /* auto headroom: heavy bass stays clean */
- try{c.comp.threshold.setTargetAtTime(pandyEqFlat()?0:-14,now,.05);c.comp.ratio.setTargetAtTime(pandyEqFlat()?1:4,now,.05)}catch(e){}}
+ try{c.comp.threshold.setTargetAtTime(pandyEqFlat()?0:(boom?-16:-14),now,.05);c.comp.ratio.setTargetAtTime(pandyEqFlat()?1:(boom?5:4),now,.05)}catch(e){}}
 function pandyEqResume(){const c=pandyEqChain;if(c&&c.ctx.state!=='running'&&musicCurrent&&!musicUserPaused){try{const pr=c.ctx.resume();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}}
 async function ensurePandyEqChain(forVisual){
  if(pandyEqChain){pandyEqResume();pandyEqApply();return true}
@@ -2672,17 +2677,21 @@ async function ensurePandyEqChain(forVisual){
   if(ctx.state!=='running')return false; /* do not capture into a suspended context */
   const src=ctx.createMediaElementSource(a); /* SAME element, once, song keeps playing */
   const pre=ctx.createGain();
+  const sub=ctx.createBiquadFilter();sub.type='peaking';sub.frequency.value=55;sub.Q.value=.9;
+  const kick=ctx.createBiquadFilter();kick.type='peaking';kick.frequency.value=95;kick.Q.value=1.1;
   const bass=ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=180;
+  const mud=ctx.createBiquadFilter();mud.type='peaking';mud.frequency.value=250;mud.Q.value=1;
   const mid=ctx.createBiquadFilter();mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.8;
+  const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=.9;
   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=4200;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.24;
   const analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.12; /* Oun 23:24: low smoothing so bars fall fast between beats */
   analyser.minDecibels=-84;analyser.maxDecibels=-27;
-  src.connect(pre);pre.connect(bass);bass.connect(mid);mid.connect(treble);
+  src.connect(pre);pre.connect(sub);sub.connect(kick);kick.connect(bass);bass.connect(mud);mud.connect(mid);mid.connect(presence);presence.connect(treble);
   treble.connect(analyser); /* parallel tap: Pulse Bars read real beat, signal path untouched */
   treble.connect(comp);comp.connect(ctx.destination);
   musicAnalyser=analyser;musicFreqData=new Uint8Array(analyser.frequencyBinCount);musicEqLive=true;
-  pandyEqChain={ctx,src,pre,bass,mid,treble,comp,analyser};
+  pandyEqChain={ctx,src,pre,sub,kick,bass,mud,mid,presence,treble,comp,analyser};
   ctx.onstatechange=()=>pandyEqResume();
   pandyEqApply();musicEqStart();return true;
  }catch(e){pandyEqChain=null;musicEqLive=false;return false}}
