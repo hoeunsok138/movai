@@ -261,6 +261,11 @@ nav button.on .navdot{background:#fff;box-shadow:0 0 9px rgba(255,255,255,1)}
 nav button.createbtn{padding:0}
 nav .create{width:46px;height:46px;border-radius:50%;background:#fff;color:var(--chrome-create,#00994D);transition:color .25s ease;display:grid;place-items:center;margin:0 auto;border:3px solid rgba(0,120,55,.28);box-shadow:0 8px 20px rgba(0,70,35,.42),inset 0 2px 0 #fff}
 nav .create svg{width:26px;height:26px;stroke:var(--chrome-create,#00994D);transition:stroke .25s ease;stroke-width:3;filter:none}
+/* Top status strip (Oun 2026-12-26): iPhone PWA status bar is translucent,
+   so the pink Music banner showed under battery/signal while the bottom
+   mini-player was genre coloured. This strip paints only the safe-area
+   height with the exact same colour as the bottom bar. */
+#pandyTopStrip{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);z-index:190;pointer-events:none;display:none;transition:background .25s ease}
 
 /* Video page like YouTube home (Oun 2026-12-25 23:39 ICT): category
    chips on top, then a thumbnail GRID - thumbnail, channel avatar, title,
@@ -1828,14 +1833,20 @@ function applyMusicChrome(){const root=document.documentElement;let x=null;try{x
     not only while playing. Playing song wins; otherwise the most
     visible Feed music card colour; neither = normal green. */
  const th=x?musicTheme(x):(chromeVisibleGenre?(MUSIC_THEMES[chromeVisibleGenre]||MUSIC_THEMES.pop):null);
- if(!th){['--chrome1','--chrome2','--chrome3','--chrome-on','--chrome-create'].forEach(v=>root.style.removeProperty(v));return false}
+ if(!th){['--chrome1','--chrome2','--chrome3','--chrome-on','--chrome-create'].forEach(v=>root.style.removeProperty(v));const strip0=document.getElementById('pandyTopStrip');if(strip0)strip0.style.display='none';if(document.body)document.body.style.background='';return false}
  root.style.setProperty('--chrome1',rgbaHex(mixHex(th.accent,th.bg,.25),.58));
  root.style.setProperty('--chrome2',rgbaHex(mixHex(th.accent,th.bg,.45),.62));
  root.style.setProperty('--chrome3',rgbaHex(mixHex(th.accent,th.bg,.65),.66));
  root.style.setProperty('--chrome-on',rgbaHex(th.bg,.45));
  root.style.setProperty('--chrome-create',mixHex(th.accent,th.bg,.35));
+ const topCol=x?th.bg:mixHex(th.accent,th.bg,.35);
  const meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.setAttribute('content',(x&&typeof musicFullOpen!=='undefined'&&musicFullOpen)?th.bg:mixHex(th.accent,th.bg,.35));return true}
+ if(meta)meta.setAttribute('content',topCol);
+ let strip=document.getElementById('pandyTopStrip');
+ if(!strip&&document.body){strip=document.createElement('div');strip.id='pandyTopStrip';document.body.appendChild(strip)}
+ if(strip){strip.style.background=topCol;strip.style.display='block'}
+ if(document.body)document.body.style.background=topCol;
+ return true}
 let musicShuffle=localStorage.getItem('pandy_music_shuffle')!=='0';
 let musicRepeatOne=localStorage.getItem('pandy_music_repeat_one')==='1';
 let musicFullOpen=false,musicHistory=[],musicNavBack=false,musicSeekDrag=false;
@@ -4456,7 +4467,7 @@ return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
 function menuLogoRow(logo,label,fn){return '<button class="menurow" onclick="'+fn+'"><span class="mic" style="background:#fff;overflow:hidden">'+logo+'</span>'+label+'<span class="chev">›</span></button>'}
 
-function setTopColor(c){const m=document.querySelector('meta[name="theme-color"]');if(!m)return;let col=c||'#22C55E';try{if(document.documentElement.dataset.theme==='dark'&&(!c||c==='#22C55E'))col='#0c110e'}catch(e){}m.setAttribute('content',col)}
+function setTopColor(c){try{if(applyMusicChrome())return}catch(e){}const m=document.querySelector('meta[name="theme-color"]');if(!m)return;let col=c||'#22C55E';try{if(document.documentElement.dataset.theme==='dark'&&(!c||c==='#22C55E'))col='#0c110e'}catch(e){}m.setAttribute('content',col)}
 function coverStyle(p){if(p&&p.cover)return 'background-image:linear-gradient(180deg,'+(p.coverColor||'#22C55E')+' 0%,rgba(0,0,0,0) 46%),url('+p.cover+');background-size:cover;background-position:center';
 if(p&&p.color)return 'background:linear-gradient(180deg,'+p.color+' 0%,#22C55E 78%,#86efac 100%)';return ''}
 let coverEdit=null;
