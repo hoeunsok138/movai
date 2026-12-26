@@ -672,9 +672,9 @@ header{padding-right:150px}
 header{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;box-shadow:none;padding-right:156px;gap:6px}
 .logo{gap:7px}
 .logo svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}
-.logo .brandname{background:none;-webkit-background-clip:initial;background-clip:initial;color:#fff!important;filter:none;font-size:27px;font-weight:900;letter-spacing:.5px;text-shadow:0 1px 3px rgba(0,0,0,.65),0 0 9px rgba(0,0,0,.4)}
+.logo .brandname{background:none;-webkit-background-clip:initial;background-clip:initial;color:#111!important;filter:none;font-size:27px;font-weight:900;letter-spacing:.5px;text-shadow:0 1px 3px rgba(0,0,0,.65),0 0 9px rgba(0,0,0,.4)}
 .logo .brandname .dy{color:#22C55E}
-header .iconbtn{background:transparent;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7)) drop-shadow(0 0 6px rgba(0,0,0,.35))}
+header .iconbtn{background:transparent;color:#111;filter:none}html[data-theme="dark"] .logo .brandname{color:#fff!important}html[data-theme="dark"] header .iconbtn{color:#fff}
 header .iconbtn svg{width:24px;height:24px}
 #chatfab{width:56px;height:44px;border-radius:16px;border:0;background:linear-gradient(135deg,#2ee06f,#16A34A);box-shadow:0 6px 18px rgba(22,163,74,.5)}
 #chatfab svg{width:24px;height:24px}
@@ -986,7 +986,7 @@ body.pandy-hidden *,body.pandy-hidden *::before,body.pandy-hidden *::after{anima
 }
 
 /* Inner screens: NO bottom bar anywhere except Home, back button only (Oun 2026-12-25) */
-body.inneropen nav{display:none!important}body.inneropen #chatfab{display:none!important}body.inneropen #langsel{display:none!important}
+body.inneropen nav{display:none!important}body.inneropen #langsel{display:none!important}
 body.inneropen .page{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
 body.inneropen .feed{padding-bottom:24px}
 body.inneropen #musicMini{bottom:calc(env(safe-area-inset-bottom) + 10px)!important}
@@ -1670,7 +1670,7 @@ let view='home',feedTab='foryou',authMode='signup',pendingFile=null,pendingURL=n
 let wiz=null,deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 function me(){return users.find(u=>u.id===session)||null}
-function person(id){const m=me();if(m&&m.id===id)return m;const f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id);if(f){if(!f.name)f.name=f.user||'PANDY';if(!f.user)f.user=f.name;return f}return{id,name:String(id||'PANDY'),user:String(id||'pandy'),color:'#22C55E',bio:''}}
+function person(id){const m=me();if(m&&m.id===id)return m;const f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id)||(typeof chatRealPerson==='function'?chatRealPerson(id):null);if(f){if(!f.name)f.name=f.user||'PANDY';if(!f.user)f.user=f.name;return f}return{id,name:String(id||'PANDY'),user:String(id||'pandy'),color:'#22C55E',bio:''}}
 /* Dharma / mind education: official YouTube embeds only (youtube-nocookie
    player). Videos stay on the owners' YouTube channels - never downloaded
    or re-uploaded to PANDY. */
@@ -3889,9 +3889,11 @@ return '<div class="comment"><button style="background:none;border:0;padding:0;c
 '<div class="cbox"><input id="c-input" placeholder="សរសេរមតិ..." onkeydown="if(event.key===\'Enter\')addComment(\''+id+'\')"><button onclick="addComment(\''+id+'\')">ផ្ញើ</button></div>')}
 function addComment(id){const inp=document.getElementById('c-input'),text=inp.value.trim();if(!text)return;
 interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);announceEvent('comment');notifyOwnerPush('comment',person(findPost(id).by));bump(findPost(id).cat,2);showComments(id)}
+function openNotif(kind){closeSheet();if(kind==='purchase'&&isPandyOwner())showPandyAdmin();else if(kind==='chat'||kind==='message')openChat();else if(kind==='follow'||kind==='friend')go('friends');else if(kind==='verify')openVerify();else if(kind==='monetize'||kind==='money')go('monetize');else go('home')}
+async function pandyAutoCheck(){toast(T4('កំពុងពិនិត្យ…','Checking…','检查中…','Đang kiểm tra…'));try{const r=await fetch(PANDY_API_BASE+'/health',{cache:'no-store'});const d=await r.json();toast(d&&d.ok?T4('✅ PANDY ដំណើរការធម្មតា','✅ PANDY is working','✅ PANDY 正常','✅ PANDY hoạt động tốt'):T4('⚠️ Server មានបញ្ហា','⚠️ Server problem','⚠️ 服务器问题','⚠️ Máy chủ có vấn đề'))}catch(e){toast(T4('⚠️ ភ្ជាប់ Server មិនបាន','⚠️ Cannot reach server','⚠️ 无法连接服务器','⚠️ Không kết nối được máy chủ'))}}
 async function showNotifs(){await fetchServerNotifications(false);notifs.forEach(n=>n.read=true);save('notifs',notifs);
 pandyApi('/notifications/read',{method:'POST',body:'{}'}).catch(()=>{});
-openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif" '+(n.kind==='purchase'&&typeof isPandyOwner==='function'&&isPandyOwner()?'onclick="showPandyAdmin()" style="cursor:pointer"':'')+'>'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove());if(typeof render==='function'&&view==='profile')setTimeout(render,50)}
+openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif" onclick="openNotif(\''+esc(n.kind||'')+'\')" style="cursor:pointer">'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove());if(typeof render==='function'&&view==='profile')setTimeout(render,50)}
 async function adminDecide(kind,id,action){try{await pandyApi('/admin/'+kind,{method:'POST',body:JSON.stringify({id:id,action:action})});
  toast(action==='approve'?'បានអនុម័តហើយ':'បានបដិសេធហើយ');showPandyAdmin()}catch(e){toast('ធ្វើមិនបាន សូមសាកម្ដងទៀត')}}
 function pickKhqr(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
@@ -4499,11 +4501,11 @@ return '<div class="person"><button style="background:none;border:0;padding:0;cu
 function toggleFollow(id){const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
 save('follows',follows);render()}
-function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
+function friendsHTML(){fetchChatRealPeople();const real=chatAllRealPeople().filter(p=>!(me()&&(p.id===me().id||p.user===me().user)));const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
 '<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+membersTotal()))+' នាក់)</div>'+
 (fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')</div>'+fresh.slice(0,20).map(personRow).join('')+(membersTodayTotal()>20?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-20))+' នាក់ថ្ងៃនេះ</div>':''):'')+
-'<div class="sec">អ្នកបង្កើត PANDY</div>'+rest.slice(0,24).map(personRow).join('')+'</div>'}
+(real.length?'<div class="sec">'+T4('មនុស្សពិត','Real people','真实用户','Người thật')+' ('+real.length+')</div>'+real.slice(0,50).map(personRow).join(''):'')+'<div class="sec">អ្នកបង្កើត PANDY</div>'+rest.slice(0,24).map(personRow).join('')+'</div>'}
 function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span>'+label+'<span class="chev">›</span></button>'}
 function menuLogoRow(logo,label,fn){return '<button class="menurow" onclick="'+fn+'"><span class="mic" style="background:#fff;overflow:hidden">'+logo+'</span>'+label+'<span class="chev">›</span></button>'}
 
@@ -4567,7 +4569,7 @@ function profileHTML(){ensureOwner();const m=restoreProfileMedia(me()),mine=allP
 saved=savedPostsList();queueSavedSync(false);
 return '<div class="cover" style="'+coverStyle(m)+'"><label class="coverhit" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(m,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(m,92)+'</button><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
-'<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
+'<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div onclick="go(\'friends\')" style="cursor:pointer"><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div onclick="go(\'saved\')" style="cursor:pointer"><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
 '<div class="menu"><div class="menugroup">'+
 ((m.googleEmail||m.provider==='google')?menuRow('shield','✅ Google Connect · '+esc(m.googleEmail||m.email||''),'connectGoogleAccount()'):menuLogoRow(googleGLogo(26),'Google Connect','connectGoogleAccount()'))+
@@ -4575,7 +4577,7 @@ menuRow('user','កែប្រូហ្វាល','editProfile()')+
 menuRow('friends','មិត្តភក្តិ',"go('friends')")+menuLogoRow(panda(32),'PANDY Channel',"go('channel')")+menuLogoRow('<img src="'+MUSIC_STYLE4+'" alt="PANDY Music logo">','PANDY Music ✓',"go('music')")+
 menuRow('save','ការផុសដែលរក្សាទុក',"go('saved')")+
 menuRow('search','ស្វែងរក',"go('search')")+
-menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()'):'')+
+menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+(isPandyOwner()?menuRow('shield','PANDY Admin','showPandyAdmin()'):'')+
 '</div><div class="menugroup">'+
 menuRow('gear','ការកំណត់',"go('settings')")+
 menuRow('globe','ភាសា',"go('settings')")+
@@ -4673,8 +4675,8 @@ function infoHTML(kind){if(kind==='terms')return termsHTML();const T={
 privacy:['ឯកជនភាព','គណនី និងការផុសរបស់អ្នកទុកនៅលើ Server PANDY។ អ្នកគ្រប់គ្រងរូបភាព វីដេអូ និងព័ត៌មានប្រូហ្វាលរបស់អ្នក។ កុំចែករំលែកពាក្យសម្ងាត់ ឬកូដ OTP ជាមួយអ្នកណាម្នាក់។'],
 help:['ជំនួយ','បើចូលគណនីមិនបាន សូមពិនិត្យឈ្មោះ និងពាក្យសម្ងាត់។ បើវីដេអូមិនចាក់ សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត។ PANDY ជា Website សង្គមរបស់អ្នក។']}[kind];
 return '<div class="page"><h2 style="margin-top:14px">'+T[0]+'</h2><div class="notif" style="line-height:1.8">'+T[1]+'</div></div>'}
-function searchHTML(){const q=searchQ.toLowerCase();
-const people=PEOPLE_ALL.filter(p=>(p.name+' '+p.user).toLowerCase().includes(q));
+function searchHTML(){fetchChatRealPeople();const q=searchQ.toLowerCase();
+const people=chatAllRealPeople().concat(PEOPLE_ALL).filter((p,i,a)=>a.findIndex(x=>x.id===p.id||x.user===p.user)===i).filter(p=>(p.name+' '+p.user).toLowerCase().includes(q));
 const posts=allPosts().filter(p=>(p.text||'').toLowerCase().includes(q)||CATS[p.cat][0].includes(searchQ));
 return '<div class="page"><h2>ស្វែងរក</h2><input class="searchbox" id="q" placeholder="ស្វែងរកមនុស្ស ការផុស ប្រភេទ..." value="'+esc(searchQ)+'" oninput="searchQ=this.value;clearTimeout(window._pandySearchTimer);window._pandySearchTimer=setTimeout(()=>{render();const q=document.getElementById(\'q\');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},250)">'+
 people.slice(0,20).map(personRow).join('')+'<div class="feed" style="padding-bottom:20px">'+posts.slice(0,20).map(postHTML).join('')+'</div></div>'}
@@ -5090,7 +5092,7 @@ async function aiWatermarkPandy(src){try{
  cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
  return cv.toDataURL('image/jpeg',0.9);
 }catch(e){return src}}
-const PANDY_WEB_VERSION=11;
+const PANDY_WEB_VERSION=12;
 function pandyCheckWebUpdate(){try{fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{const v=Number(d&&d.webVersion||0);if(!v||v<=PANDY_WEB_VERSION)return;try{if(localStorage.getItem('pandy_web_update_dismissed')===String(v))return}catch(e){}
  const box=document.createElement('div');box.id='pandyWebUpdate';
  box.innerHTML='<div style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:99998;background:#14532d;color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:17px">⬆️ មាន Update ថ្មី</b></div><button id="pandyWebUpdateBtn" style="border:0;border-radius:12px;background:#fff;color:#14532d;font-weight:900;font-size:16px;padding:12px 16px;cursor:pointer">⬆️ Update</button><button id="pandyWebUpdateX" aria-label="បិទ" style="border:0;background:transparent;color:#fff;font-size:22px;font-weight:900;cursor:pointer">×</button></div>';
@@ -5446,7 +5448,7 @@ function settingsHTML(){
  const row=(ic,label,fn,sub,danger)=>'<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+(sub?'<span class="setsub">'+sub+'</span>':'')+'</span><span class="chev">›</span></button>';
  const labelRow=(ic,label)=>'<div class="menurow" style="cursor:default"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+'</span></div>';
  return '<div class="page"><div class="setwrap"><h2>'+T4('ការកំណត់','Settings','设置','Cài đặt')+'</h2>'+
- (isPandyOwner()?'<div class="setgroup">'+row('send','📩 Report ទៅ Muse','openOwnerReport()')+'</div>':'')+
+ (isPandyOwner()?'<div class="setgroup">'+row('send','📩 Report ទៅ Muse','openOwnerReport()')+'</div>':'<div class="setgroup">'+row('shield','🩺 Auto Check','pandyAutoCheck()')+'</div>')+
  '<div class="setgroup">'+
   '<button class="menurow" onclick="connectGoogleAccount()"><span class="mic">'+googleGLogo(26)+'</span><span class="setgrow">Google Connect'+(accountLinkText()?'<span class="setsub">'+accountLinkText()+'</span>':'')+'</span><span class="chev">›</span></button>'+
   row('shield','☁️ '+T4('Sync ទិន្នន័យគណនី','Sync account data','同步账户数据','Đồng bộ dữ liệu'),'pullAccountSync(true);chatSyncPull(true)')+
@@ -5472,6 +5474,20 @@ function settingsHTML(){
   row('shield',T4('សញ្ញា Verify','Verify badge','认证徽章','Huy hiệu Verify'),'openVerify()','$2.99/'+T4('ខែ','month','月','tháng'))+
   row('user',T4('កែប្រូហ្វាល','Edit profile','编辑资料','Chỉnh sửa hồ sơ'),'editProfile()')+
   row('bell',T4('ការជូនដំណឹង','Notifications','通知','Thông báo'),'showNotifs()')+
+ '</div>'+
+ '<div class="setgroup">'+
+  row('play','PANDY Channel',"go('channel')")+
+  row('music','PANDY Music ✓',"go('music')")+
+  row('save',T4('ការផុសដែលរក្សាទុក','Saved posts','已保存','Bài đã lưu'),"go('saved')")+
+  row('search',T4('ស្វែងរក','Search','搜索','Tìm kiếm'),"go('search')")+
+  row('info',T4('ការរកប្រាក់ចំណូល','Monetization','盈利','Kiếm tiền'),"go('monetize')")+
+  row('globe',T4('អ្នកមើលតាមប្រទេស','Viewers by country','按国家观众','Người xem theo quốc gia'),"go('analytics')")+
+  (isPandyOwner()?row('shield','PANDY Admin','showPandyAdmin()'):'')+
+  row('lock',T4('ឯកជនភាព','Privacy','隐私','Riêng tư'),"go('privacy')")+
+  row('shield',T4('លក្ខខណ្ឌប្រើប្រាស់','Terms','条款','Điều khoản'),"go('terms')")+
+  row('help',T4('ជំនួយ','Help','帮助','Trợ giúp'),"go('help')")+
+ '</div>'+
+ '<div class="setgroup">'+
   row('lock',T4('ចាកចេញពីគណនី','Log out','退出登录','Đăng xuất'),'logout()','',true)+
  '</div></div></div>'}
 
@@ -5580,9 +5596,9 @@ function isRealChatPerson(p){return !!(p&&(chatRealPerson(p.id)||chatRealPerson(
 function chatNormalizeKeys(){let changed=false;chatAllRealPeople().forEach(p=>{[p.user,p.localId,p.serverId].filter(Boolean).forEach(k=>{if(k!==p.id&&Array.isArray(chats[k])&&chats[k].length){chats[p.id]=(chats[p.id]||[]).concat(chats[k]);const seen={};chats[p.id]=chats[p.id].filter(m=>{const key=m.cid||m.sid||((m.time||0)+'|'+(m.text||''));if(seen[key])return false;seen[key]=1;return true}).sort((a,b)=>(a.time||0)-(b.time||0)).slice(-100);delete chats[k];changed=true}})});if(changed)save('chats',chats)}
 async function fetchChatRealPeople(force){if(chatRealBusy||!me()||!pandyToken())return chatRealPeople;if(!force&&Date.now()-chatRealAt<30000)return chatRealPeople;chatRealBusy=true;
  try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.avatar||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true}));chatRealAt=Date.now();chatNormalizeKeys();
-  const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab()}catch(e){}chatRealBusy=false;return chatRealPeople}
+  const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab();if(view==='friends'||view==='search')render()}catch(e){}chatRealBusy=false;return chatRealPeople}
 function chatUnread(){let n=0;Object.keys(chats).forEach(id=>{if(!chatKeyIsReal(id))return;(chats[id]||[]).forEach(m=>{if(m.from==='them'&&!m.read)n++})});return n}
-function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=(me()&&view==='home')?'grid':'none';
+function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=me()?'grid':'none';
  const b=document.getElementById('chatbadge'),n=chatUnread();if(b){b.style.display=n?'grid':'none';b.textContent=n>99?'99+':n}}
 function chatPeople(){chatNormalizeKeys();const real=chatAllRealPeople(),seen={},out=[];
  const add=p=>{if(p&&!seen[p.id]){seen[p.id]=1;out.push(p)}};
