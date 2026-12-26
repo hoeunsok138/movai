@@ -3906,6 +3906,9 @@ function ownerReportListHTML(reports){
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
   +'<div style="margin-top:6px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.message||'')+'</div>'
+  +(r.approval_status==='waiting'?'<div style="margin-top:10px;padding:12px;border:2px solid #f59e0b;border-radius:14px;background:rgba(245,158,11,.10)"><div style="font-size:17px;font-weight:900">🔐 Muse សុំការអនុញ្ញាត</div><div style="margin-top:5px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.approval_text||'សូមចុច Allow ដើម្បីឲ្យ Muse ធ្វើការងារនេះបន្ត')+'</div><div style="display:flex;gap:8px;margin-top:10px"><button type="button" onclick="decideOwnerReportApproval(\''+esc(r.id)+'\',\'allow\',this)" style="flex:1;min-height:52px;border:0;border-radius:13px;background:#16a34a;color:#fff;font-size:17px;font-weight:900;cursor:pointer">✅ Allow</button><button type="button" onclick="decideOwnerReportApproval(\''+esc(r.id)+'\',\'deny\',this)" style="flex:1;min-height:52px;border:1.5px solid #dc2626;border-radius:13px;background:transparent;color:#dc2626;font-size:16px;font-weight:900;cursor:pointer">❌ មិនអនុញ្ញាត</button></div></div>'
+   :(r.approval_status==='approved'?'<div style="margin-top:10px;padding:10px 12px;border:1.5px solid #16a34a;border-radius:14px;background:rgba(22,163,74,.08);font-weight:900;color:#15803d">✅ Oun បានចុច Allow ហើយ Muse កំពុងធ្វើបន្ត</div>'
+   :(r.approval_status==='denied'?'<div style="margin-top:10px;padding:10px 12px;border:1.5px solid #dc2626;border-radius:14px;background:rgba(220,38,38,.07);font-weight:900;color:#dc2626">❌ Oun មិនអនុញ្ញាតទេ Muse ឈប់ការងារនេះ</div>':'')))
   +(r.image?ownerReportImageHTML(r.image,'report:'+r.id,'រូបភាព Report'):(r.has_image?'<div data-report-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាព Report...</div>':''))
   +((done&&(r.result_text||r.result_image||r.has_result_image))?'<div style="margin-top:10px;padding:10px;border:1.5px solid #16a34a;border-radius:14px;background:rgba(22,163,74,.07)"><div style="font-weight:900;color:#15803d">🖼️ រូបភាពលទ្ធផលពី Muse</div>'+(r.result_text?'<div style="margin-top:4px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.result_text)+'</div>':'')+(r.result_image?ownerReportImageHTML(r.result_image,'result:'+r.id,'រូបភាពលទ្ធផលពី Muse'):(r.has_result_image?'<div data-report-result-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាពលទ្ធផល...</div>':''))+'</div>':'')
   +'</div>'}).join('')}
@@ -3962,7 +3965,7 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
    may have re-rendered), the GET is cache-busted, and a just-sent report is
    shown immediately from the POST response until the server list confirms. */
 let ownerReportLoadSeq=0,ownerReportJustSent=null,ownerReportPollTimer=null;
-function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},2000)}
+function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'||r.approval_status==='waiting'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},2000)}
 const ownerReportImgCache={};
 async function loadOwnerReportImages(reports){for(const r of (reports||[])){
  for(const kind of ['result','report']){
@@ -3974,6 +3977,14 @@ async function loadOwnerReportImages(reports){for(const r of (reports||[])){
   try{let img=ownerReportImgCache[cacheKey];if(!img){const d=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+(isResult?'&kind=result':''));img=d.image||'';ownerReportImgCache[cacheKey]=img}
    const el=document.querySelector('['+attr+'="'+r.id+'"]');if(el&&img)el.outerHTML=ownerReportImageHTML(img,cacheKey,isResult?'រូបភាពលទ្ធផលពី Muse':'រូបភាព Report');else if(el)el.textContent=isResult?'🖼️ រូបភាពលទ្ធផលផ្ទុកមិនបាន':'🖼️ រូបភាព Report ផ្ទុកមិនបាន'}
   catch(e){const el=document.querySelector('['+attr+'="'+r.id+'"]');if(el)el.textContent=(isResult?'🖼️ រូបភាពលទ្ធផលផ្ទុកមិនបាន':'🖼️ រូបភាព Report ផ្ទុកមិនបាន')+' សូមបើកផ្ទាំងនេះម្ដងទៀត'}}}}
+async function decideOwnerReportApproval(id,decision,btn){
+ const card=btn&&btn.parentElement;
+ if(card)card.querySelectorAll('button').forEach(b=>{b.disabled=true;b.style.opacity='.55'});
+ if(btn)btn.textContent=decision==='allow'?'កំពុង Allow...':'កំពុងផ្ញើ...';
+ try{const d=await pandyApi('/admin/report-approval',{method:'POST',body:JSON.stringify({id:id,decision:decision})});
+  toast(decision==='allow'?'✅ Allow ហើយ Muse ធ្វើបន្តភ្លាម':'❌ មិនអនុញ្ញាតហើយ');
+  await loadOwnerReports();
+ }catch(e){toast('ចុចមិនបាន សូមសាកម្ដងទៀត');loadOwnerReports()}}
 async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
  if(!document.getElementById('ownerReportList'))return false;
  if(!(await ensureServerSession())){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
