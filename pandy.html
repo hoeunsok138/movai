@@ -3902,7 +3902,7 @@ function openOwnerReportImage(key){
  document.body.style.overflow='hidden'}
 function closeOwnerReportImage(){const box=document.getElementById('ownerReportImageViewer');if(box)box.innerHTML='';document.body.style.overflow=''}
 function ownerReportListHTML(reports){
- reports=(reports||[]).filter(r=>!String((r&&r.message)||'').startsWith('[HENDA_AI_IMAGE]'));
+ reports=(reports||[]).filter(r=>{const m=String((r&&r.message)||'');return !m.startsWith('[HENDA_AI_IMAGE]')&&!m.startsWith('[AI_LYRICS]')});
  if(!reports)return '<div class="empty">កំពុងផ្ទុក Report...</div>';
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
@@ -4920,7 +4920,7 @@ function saveProfile(){const m=me();m.name=document.getElementById('ep-name').va
    is what credits/quota attach to - no Google gate (Oun order). Video: fal.ai not yet
    connected - honest placeholder, no fake generation. */
 const AI_API='https://movai-proxy-wasr.onrender.com';
-let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgStyle='',aiImgEngine=(function(){try{return localStorage.getItem('pandy_ai_img_engine')==='henda'?'henda':'pandy'}catch(e){return 'pandy'}})(),aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image';
+let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgStyle='',aiImgEngine=(function(){try{return localStorage.getItem('pandy_ai_img_engine')==='henda'?'henda':'pandy'}catch(e){return 'pandy'}})(),aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false;
 let aiCreations=[];
 try{aiImageUrl=localStorage.getItem('pandy_ai_image')||'';aiSongs=JSON.parse(localStorage.getItem('pandy_ai_songs')||'[]');aiCreations=JSON.parse(localStorage.getItem('pandy_ai_creations_v1')||'[]')}catch(e){}
 function aiCreationKey(x){return x.id||((x.kind||'')+'|'+(x.url||''))}
@@ -4990,7 +4990,8 @@ function aiAgentHTML(){aiWarmServer();const em=aiEmail();
   :'<div class="ailab">⏱ '+T4('រយៈពេលបទ','Song duration','歌曲时长','Thời lượng bài')+'<span>FREE</span></div><div class="aichips">'
   +[1,2,3,3.5,5].map(d=>'<button class="'+(aiMagicDur===d?'on':'')+'" onclick="aiPick(\'mdur\','+d+')">'+(aiMagicDur===d?'✓ ':'')+d+' '+T4('នាទី','min','分钟','phút')+'</button>').join('')+'</div><p class="aistatus">'+T4('Magic ស៊េរីបង្កើតបាន 1 បទតាមរយៈពេលដែលជ្រើស ឥតគិតថ្លៃ មិនកំណត់ Credit និងមិនកាត់ Credit ពីគណនីអ្នកទេ។','The Magic series makes 1 song at the chosen duration, free with no credit limit and no credits deducted from your account.','Magic 系列按所选时长生成 1 首，免费、无积分限制、不扣积分。','Magic tạo 1 bài theo thời lượng đã chọn, miễn phí, không giới hạn và không trừ Credit.')+'</p>')
   +'<div class="aiprompt"><input id="aiSongTitle" maxlength="60" placeholder="♪ '+T4('បញ្ចូលចំណងជើងបទចម្រៀង…','Song title…','歌曲标题…','Tên bài hát…')+'" value="'+esc(aiDraft.aiSongTitle||'')+'">'+cnt('aiSongTitle',60)+'</div>'
-  +'<div class="ailab">'+T4('អត្ថបទចម្រៀង','Lyrics','歌词','Lời bài hát')+'<span>5,000+ · ✨ AI '+T4('ជួយសរសេរ','help write','帮写','viết giúp')+'</span></div>'
+  +'<div class="ailab">'+T4('អត្ថបទចម្រៀង','Lyrics','歌词','Lời bài hát')+'<span>5,000+</span></div>'
+  +(isPandyOwner()&&!aiInstrumental?'<button class="aigo" style="margin:0 0 10px;padding:12px" '+(aiLyricsBusy||aiBusy?'disabled':'')+' onclick="aiGenLyrics()">'+(aiLyricsBusy?'✨ Ai អត្ថបទ · Muse កំពុងសរសេរទំនុកច្រៀង…':'✨ Ai អត្ថបទ · Muse សរសេរទំនុកច្រៀងភ្លាម')+'</button>':'')
   +'<div class="aiprompt"><textarea id="aiSongLyrics" rows="8" oninput="aiDraft.aiSongLyrics=this.value;var c=document.getElementById(\'aiLyricsCount\');if(c)c.textContent=this.value.length.toLocaleString()+\' / 5,000+\'" '+(aiInstrumental?'disabled style="opacity:.45"':'')+' placeholder="'+(aiInstrumental?T4('បិទសំឡេងច្រៀងហើយ មានតែភ្លេង','Singing off — music only','已关闭人声，只有音乐','Đã tắt hát — chỉ nhạc'):T4('សរសេរអត្ថបទចម្រៀងរបស់អ្នកនៅទីនេះ… ឬទុកទទេឲ្យ AI សរសេរឲ្យ','Write your lyrics here… or leave empty and AI writes them','在此写歌词…或留空让 AI 写','Viết lời ở đây… hoặc để trống cho AI viết'))+'">'+esc(aiDraft.aiSongLyrics||'')+'</textarea>'+'<span class="aicount" id="aiLyricsCount">'+((aiDraft.aiSongLyrics||'').length.toLocaleString())+' / 5,000+</span>'+'</div>'
   +'<div class="aitoggle '+(aiInstrumental?'on':'')+'"><div>🔇 '+T4('បិទសំឡេងច្រៀង មានតែភ្លេង','No singing — music only','无人声，只有音乐','Không hát — chỉ nhạc')+'<small>'+T4('បើកហើយ AI បង្កើតតែភ្លេង មិនច្រៀងទេ','On: AI makes instrumental music only','开启后只生成伴奏','Bật: AI chỉ tạo nhạc')+'</small></div><button class="sw" aria-label="Instrumental" onclick="aiSaveDraft();aiInstrumental=!aiInstrumental;render()"></button></div>'
   +(aiInstrumental?'':'<div class="ailab">🎤 '+T4('សំឡេងអ្នកច្រៀង','Singer voice','歌手声音','Giọng ca sĩ')+'</div><div class="aivoice">'+voices.map(v=>'<button class="'+(aiVoice===v[0]?'on':'')+'" onclick="aiPick(\'voice\',\''+v[0]+'\')">'+(aiVoice===v[0]?'✓ ':'')+v[1]+'</button>').join('')+'</div>'
@@ -5122,6 +5123,40 @@ async function aiSendImageToReport(url){if(!isPandyOwner()){toast('កន្ល�
  }catch(e){if(ta)ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+'រូបភាព៖ '+url;saveOwnerReportDraft();
   if(pv)pv.innerHTML='<div style="color:#b45309;font-size:13px;line-height:1.6;margin-top:10px">⚠️ ដាក់រូបភាពផ្ទាល់មិនបាន ខ្ញុំដាក់លីង់រូបភាពក្នុងអត្ថបទ Report ជំនួសហើយ</div>';
   toast('ដាក់លីង់រូបភាពក្នុង Report ហើយ')}}
+
+/* Oun order 2026-12-26: "Ai អត្ថបទ" in Create Song calls Muse himself
+   (not Suno/Magic) to write the lyrics immediately. Owner-only, same
+   instant channel as PANDY AI Pro image, tagged [AI_LYRICS] so it never
+   clutters Report; polls 1.5s and fills the lyrics box right here. */
+async function aiGenLyrics(){aiSaveDraft();
+ if(!isPandyOwner()){toast('Ai អត្ថបទ សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');return}
+ const title=(aiDraft.aiSongTitle||'').trim(),idea=(aiDraft.aiSongLyrics||'').trim(),style=[aiSongChip,aiDraft.aiSongStyle||''].filter(Boolean).join(', ');
+ if(!title&&!idea){toast('សូមដាក់ចំណងជើងបទ ឬគំនិតខ្លីៗក្នុងប្រអប់អត្ថបទជាមុនសិន');const e=document.getElementById('aiSongTitle');if(e)e.focus();return}
+ aiLyricsBusy=true;aiStatus='✨ Ai អត្ថបទ កំពុងផ្ញើទៅ Muse ភ្លាមៗ…';render();
+ try{
+  if(!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
+  const message='[AI_LYRICS]\nបង្កើតអត្ថបទចម្រៀងដោយ Muse ផ្ទាល់ភ្លាមៗ លឿនបំផុត។ Oun ចុចប៊ូតុង Ai អត្ថបទ ពីកន្លែង Create Song មិនមែន Suno ឬ Magic Hour ទេ។\nចំណងជើងបទ: '+(title||'(មិនទាន់ដាក់)')+'\nរចនាប័ទ្ម: '+(style||'ធម្មតា')+'\nគំនិត/អត្ថបទដែល Oun ដាក់: '+(idea||'(គ្មាន សូមបង្កើតថ្មីតាមចំណងជើង)')+'\nសូមសរសេរទំនុកច្រៀងខ្មែរពេញលេញភ្លាម មាន Verse, Pre-Chorus, Chorus, Verse 2, Bridge និង Chorus ចុងក្រោយ ពាក្យចួនគ្នា ច្រៀងបានពិត សមនឹងរចនាប័ទ្ម។ ដាក់តែអត្ថបទចម្រៀងសុទ្ធៗក្នុង result_text (គ្មានពាក្យពន្យល់ គ្មានចំណងជើងបន្ថែម) ហើយសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
+  let sent=null,lastErr=null;
+  const clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('lyrics-'+Date.now());
+  for(let attempt=1;attempt<=5&&!sent;attempt++){
+   try{sent=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:message,image:'',client_id:clientId,view:'aiagent-ai-lyrics',theme:document.documentElement.getAttribute('data-theme')||''})})}
+   catch(e){lastErr=e;if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*1000))}}
+  if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើទៅ Muse មិនបាន');
+  aiStatus='✨ ផ្ញើទៅ Muse ហើយ កំពុងសរសេរទំនុកច្រៀង…';render();
+  const started=Date.now();
+  for(let i=0;i<200;i++){
+   await new Promise(r=>setTimeout(r,1500));
+   let d=null;try{d=await pandyApi('/admin/reports?t='+Date.now())}catch(e){continue}
+   const r=(d.reports||[]).find(x=>x.id===sent.id);
+   if(!r)continue;
+   if(r.status==='done'){
+    const lyrics=String(r.result_text||'').trim();
+    if(lyrics){aiDraft.aiSongLyrics=lyrics;aiLyricsBusy=false;aiStatus='✨ Ai អត្ថបទ · Muse សរសេរទំនុកច្រៀងហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី) ចុចបង្កើតបទចម្រៀងបានភ្លាម';render();toast('✨ Muse សរសេរទំនុកច្រៀងហើយ');return}
+    throw new Error('Muse ធ្វើរួច តែអត្ថបទមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
+   if(Date.now()-started>300000)break}
+  throw new Error('Muse កំពុងសរសេរនៅឡើយ លើស 5 នាទីហើយ សូមរង់ចាំបន្តិច រួចចុច Ai អត្ថបទ ម្ដងទៀត');
+ }catch(e){aiLyricsBusy=false;aiStatus='✨ Ai អត្ថបទ សរសេរមិនបាន៖ '+((e&&e.message)||e||'');render()}}
+
 async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDraft.aiSongTitle||'',lyrics=aiInstrumental?'':(aiDraft.aiSongLyrics||''),voiceCustom=(aiDraft.aiVoiceCustom||'').trim(),style=[aiSongChip,aiDraft.aiSongStyle||'',(!aiInstrumental&&aiVoice==='custom'&&voiceCustom)?voiceCustom:''].filter(Boolean).join(', ');
  if(!title.trim()&&!lyrics.trim()&&!style.trim()){toast(T4('សូមដាក់ចំណងជើង អត្ថបទ ឬស្ទាយបទជាមុនសិន','Add a title, lyrics or style first','请先填写标题、歌词或风格','Hãy nhập tên, lời hoặc phong cách trước'));return}
  aiBusy=true;aiStatus=T4('កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…','Creating your song, usually 1–3 minutes…','正在生成歌曲，通常 1–3 分钟…','Đang tạo bài hát, thường 1–3 phút…');aiStartProgress('song');render();requestAnimationFrame(aiProgTick);
