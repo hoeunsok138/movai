@@ -460,6 +460,20 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 .menurow{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;background:#fff;border:0;border-bottom:1px solid #f3f4f6;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
 .menurow:last-child{border-bottom:0}.menurow .mic{width:36px;height:36px;border-radius:12px;background:var(--soft);color:#15803d;display:grid;place-items:center;flex:none}
 .menurow .mic img{width:34px;height:34px;object-fit:contain;border-radius:10px;display:block}.menurow .mic svg{width:30px;height:30px}.menurow .chev{margin-left:auto;color:#9ca3af;font-size:20px}.menurow.danger{color:#dc2626}.menurow.danger .mic{background:#fef2f2;color:#dc2626}
+.setwrap{max-width:560px;margin:0 auto}
+.setgroup{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 12px}
+.setgroup .menurow{padding:12px 14px}
+.setgrow{flex:1;min-width:0}
+.setsub{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.setchips{display:flex;gap:6px;flex-wrap:wrap;padding:2px 14px 12px 62px}
+.setchip{width:auto;height:auto;margin:0;padding:7px 12px;border-radius:999px;background:var(--soft);color:var(--green2);font-weight:800;font-size:13px;border:1px solid transparent;cursor:pointer}
+.setchip.on{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff}
+.setpurchases{font-size:13px;line-height:1.7;padding:0 14px 12px 62px}
+.setpurchases:empty{display:none}
+html[data-theme="dark"] .setgroup{background:#121914;border-color:var(--line)}
+html[data-theme="dark"] .setchip{background:#16241b;color:#4ade80}
+html[data-theme="dark"] .setchip.on{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff}
+@media(max-width:380px){.setchips,.setpurchases{padding-left:14px}}
 .fsbtn{position:absolute;right:10px;bottom:44px;width:40px;height:40px;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;z-index:3}
 .media{position:relative}.media.vert video{aspect-ratio:4/5;max-height:540px;object-fit:cover;background:#000;cursor:pointer}
 /* Video size + PANDY play (Oun 2026-12-25): 16:9 landscape, 9:16 vertical */
@@ -2992,8 +3006,19 @@ async function putBlob(id,blob){const db=await idb();return new Promise((res,rej
 async function getBlobURL(id){const db=await idb();return new Promise(res=>{const rq=db.transaction('blobs').objectStore('blobs').get(id);rq.onsuccess=()=>res(rq.result?URL.createObjectURL(rq.result):null);rq.onerror=()=>res(null)})}
 /* ---------- render ---------- */
 const app=document.getElementById('app');
+function isGoogleAvatarData(v){return /^https:\/\/lh3\.googleusercontent\.com\//.test(String(v||''))}
+function restoreProfileMedia(m){if(!m)return m;let changed=false;
+ const same=users.filter(x=>x&&x!==m&&((m.serverId&&x.serverId===m.serverId)||(m.googleEmail&&x.googleEmail===m.googleEmail)||(m.email&&x.email===m.email)||(m.user&&x.user===m.user)||(m.name&&x.name===m.name)));
+ const real=same.filter(x=>x.avatarData&&!isGoogleAvatarData(x.avatarData)).sort((a,b)=>String(b.avatarData).length-String(a.avatarData).length)[0];
+ if(real&&(!m.avatarData||isGoogleAvatarData(m.avatarData))){m.avatarData=real.avatarData;changed=true}
+ if((!m.avatarData||isGoogleAvatarData(m.avatarData))&&m.avatarIdx==null){const chosen=same.find(x=>x.avatarIdx!=null);if(chosen){m.avatarIdx=chosen.avatarIdx;changed=true}}
+ if(isGoogleAvatarData(m.avatarData)&&m.avatarIdx!=null){m.avatarData=null;changed=true}
+ const cov=same.filter(x=>x.cover).sort((a,b)=>String(b.cover).length-String(a.cover).length)[0];
+ if(!m.cover&&cov){m.cover=cov.cover;m.coverColor=cov.coverColor||m.coverColor;changed=true}
+ ['bio','location'].forEach(k=>{if(!m[k]){const x=same.find(y=>y[k]);if(x){m[k]=x[k];changed=true}}});
+ if(changed)save('users',users);return m}
 function avatar(p,size){const st=size?';width:'+size+'px;height:'+size+'px':'';
-if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
+if(p.avatarData&&!(isGoogleAvatarData(p.avatarData)&&p.avatarIdx!=null))return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
 if(p.id==='pandy')return '<div class="avatar" style="overflow:hidden;padding:2px;background:#fff'+st+'">'+panda(size||42)+'</div>';
 let ai=p.avatarIdx!=null?p.avatarIdx:[...(p.id||p.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%18;
 if(p.gender==='f'&&!((ai>=9&&ai<=17)||(ai>=21&&ai<=23)))ai=9+(((ai%9)+9)%9);
@@ -3018,10 +3043,12 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button class="createbtn" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1],view===i[0]&&i[0]==='home')+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+'<span>'+i[2]+'</span><i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
-function go(v){if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;render();window.scrollTo(0,0)}
-function goBack(){view=viewStack.pop()||'home';render();window.scrollTo(0,0)}
+const MAIN_TABS=['home','video','create','aiagent','settings','profile'];
+function isMainTab(v){return MAIN_TABS.indexOf(v||view)>=0}
+function go(v){if(isMainTab(v))viewStack=[];else if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;render();window.scrollTo(0,0)}
+function goBack(){let v=viewStack.pop();while(v&&v===view)v=viewStack.pop();view=v||'home';render();window.scrollTo(0,0)}
 const VIEW_TITLES={channel:'PANDY Channel',music:'PANDY Music',video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',aiagent:'AI Agent',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
-function backBar(){if(view==='home'||view==='video')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
+function backBar(){if(isMainTab())return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
 
 let fpSkipGPS=false;let fpState={notif:'',location:'',camera:'',mic:'',home:''};let fpAsked=false;
 function permsGateDone(){return !!localStorage.getItem('pandy_perms_first_v3')}
@@ -3046,7 +3073,7 @@ fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();co
 finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function renderInner(){document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function renderInner(){document.body.classList.toggle('inneropen',!isMainTab());updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){pushLinkedUser=String(m0.id||m0.user||'');setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
@@ -3067,7 +3094,7 @@ else if(view==='saved')body=savedHTML();
 else if(view==='privacy')body=infoHTML('privacy');
 else if(view==='terms')body=infoHTML('terms');
 else if(view==='help')body=infoHTML('help');
-const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+((view==='home'||view==='video'||view==='settings'||view==='aiagent')?nav():'');hydrateMedia();checkAutoGrowth()}
+const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+(isMainTab()?nav():'');hydrateMedia();checkAutoGrowth()}
 let renderRecovered=false;
 function pandyReportRenderError(e){try{const base=PANDY_API_BASE;if(!base)return;fetch(base+'/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'render',message:String((e&&e.message)||e||'render error').slice(0,200),view:String(view||''),theme:document.documentElement.dataset.theme||''}),keepalive:true}).catch(()=>{})}catch(x){}}
 function pandyHardReopen(keepGuard){if(!keepGuard){try{localStorage.removeItem('pandy_render_reload_at')}catch(e){}}const go=()=>location.replace(location.pathname+'?v='+Date.now());try{if(window.caches&&caches.keys){caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go).catch(go);setTimeout(go,1500);return}}catch(e){}go()}
@@ -3238,7 +3265,7 @@ const FB_APP_ID="";
 function socialAccount(provider,prof){
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
-if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture)wiz.avatarData=prof.picture;
+if(existing){restoreProfileMedia(existing);wiz=wizFromUser(existing);wiz.name=existing.name||prof.name||wiz.name;if(prof.picture&&!wiz.avatarData&&wiz.avatarIdx==null)wiz.avatarData=prof.picture;
 wiz.provider=provider;wiz.providerId=prof.id;if(prof.email)wiz.email=prof.email;if(provider==='google'){wiz.otpVerified=true;wiz.googleEmail=prof.email||''}}
 else{const base=(prof.email?prof.email.split('@')[0]:(prof.name||'pandy')).toLowerCase().replace(/[^a-z0-9.]+/g,'.').replace(/^\.|\.$/g,'')||'pandy';
 let user=base,n=1;while(users.some(x=>x.user===user))user=base+(++n);
@@ -3263,8 +3290,9 @@ async function googleServerLogin(cred,prof){
    if(!u){u={id:'u'+Date.now(),pass:hash('pandy-google-'+prof.id),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,interests:[],created:Number(su.created_at||0)||Date.now()};users.push(u)}
    u.name=su.name||u.name;u.user=su.username||u.user;u.serverId=su.id;
    u.provider='google';u.providerId=prof.id;u.email=su.google_email||prof.email||u.email||'';u.googleEmail=u.email;
-   if(prof.picture&&!u.avatarData)u.avatarData=prof.picture;
-   if(su.avatar&&!u.avatarData)u.avatarData=su.avatar;
+   if(su.avatar&&(!u.avatarData||isGoogleAvatarData(u.avatarData)))u.avatarData=su.avatar;
+   restoreProfileMedia(u);
+   if(prof.picture&&!u.avatarData&&u.avatarIdx==null)u.avatarData=prof.picture;
    u.otpVerified=true;u.permsDone=true;
    if(su.is_owner||String(u.name||'').indexOf('បងមូវ')>=0||String(u.googleEmail||'').toLowerCase()==='hoeunsok138@gmail.com')u.isOwner=true;
    save('users',users);session=u.id;save('session',session);wiz=null;authMode='signin';view='home';render();
@@ -3682,7 +3710,7 @@ const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.
 try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});setPandySession(r);
  let nu=u||users.find(x=>x.user===r.user.username);
  if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Number(r.user.created_at||r.user.createdAt||0)};users.push(nu)}
- nu.serverId=r.user.id;if(r.user.is_owner||pandyOwnerIdentity(nu))nu.isOwner=true;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
+ nu.serverId=r.user.id;if(r.user.avatar&&(!nu.avatarData||isGoogleAvatarData(nu.avatarData)))nu.avatarData=r.user.avatar;restoreProfileMedia(nu);if(r.user.is_owner||pandyOwnerIdentity(nu))nu.isOwner=true;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
  gateAdminCode(nu);return}catch(e){
  /* Local-only account (server signup never landed): claim it on the
     server with the same name/username/password so it gets a token and
@@ -4523,10 +4551,10 @@ x.drawImage(coverEdit.img,coverEdit.ox*k,coverEdit.oy*k,coverEdit.dw*k,coverEdit
 const d=x.getImageData(0,0,W,26).data;let r=0,g=0,bl=0,n=0;
 for(let i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];bl+=d[i+2];n++}
 const hex='#'+[r/n,g/n,bl/n].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-const m=me();if(m){m.cover=c.toDataURL('image/jpeg',.85);m.coverColor=hex;save('users',users);setTopColor(hex)}
+const m=me();if(m){m.cover=c.toDataURL('image/jpeg',.72);m.coverColor=hex;save('users',users);setTopColor(hex);try{acctStamp('profile');queueAccountSync(true)}catch(e){}}
 URL.revokeObjectURL(coverEdit.url);coverEdit=null;closeSheet();render();toast(T4('ដាក់រូប Banner ហើយ','Cover photo set','已设置封面图','Đã đặt ảnh bìa'))}catch(e){toast(T4('ដាក់រូប Banner មិនបាន សូមសាករូបផ្សេង','Could not set cover photo, try another image','无法设置封面图，请换一张图片','Không đặt được ảnh bìa, hãy thử ảnh khác'))}}
-function removeCover(){const m=me();if(m){delete m.cover;delete m.coverColor;save('users',users);setTopColor('#22C55E')}closeSheet();render();toast(T4('ដករូប Banner ហើយ','Cover photo removed','已移除封面图','Đã gỡ ảnh bìa'))}
-function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.author===session),
+function removeCover(){const m=me();if(m){delete m.cover;delete m.coverColor;save('users',users);setTopColor('#22C55E');try{acctStamp('profile');queueAccountSync(true)}catch(e){}}closeSheet();render();toast(T4('ដករូប Banner ហើយ','Cover photo removed','已移除封面图','Đã gỡ ảnh bìa'))}
+function profileHTML(){ensureOwner();const m=restoreProfileMedia(me()),mine=allPosts().filter(p=>p.author===session),
 saved=savedPostsList();queueSavedSync(false);
 return '<div class="cover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(m,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(m,92)+'</button><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
@@ -4978,7 +5006,7 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 '<label class="epfield"><span>'+T4('អំពីខ្ញុំ','About me','关于我','Giới thiệu')+'</span><textarea id="ep-bio" rows="3" placeholder="'+T4('សរសេរអំពីខ្លួនអ្នក','Write about yourself','写一点关于自己','Viết về bản thân bạn')+'">'+esc(m.bio||'')+'</textarea></label>'+
 '<label class="epfield"><span>'+T4('ទីតាំង','Location','位置','Địa điểm')+'</span><input id="ep-loc" autocomplete="address-level2" value="'+esc(m.location||'')+'" placeholder="'+T4('ទីក្រុង / ខេត្ត','City / province','城市 / 省份','Thành phố / tỉnh')+'"></label>'+
 '<button class="btn epsave" onclick="saveProfile()">'+T4('រក្សាទុកការកែ','Save changes','保存更改','Lưu thay đổi')+'</button></div>');translateDOM()}
-function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);closeSheet();render();toast('រក្សាទុកហើយ')}
+function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();restoreProfileMedia(m);save('users',users);try{acctStamp('profile');queueAccountSync(true)}catch(e){}closeSheet();render();toast('រក្សាទុកហើយ')}
 
 /* ---------- AI Agent (Oun 2026-12-26) ----------
    Image: existing MovAi image system (/api/gen/image, auto provider,
@@ -5051,7 +5079,7 @@ async function aiWatermarkPandy(src){try{
  cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
  return cv.toDataURL('image/jpeg',0.9);
 }catch(e){return src}}
-const PANDY_WEB_VERSION=4;
+const PANDY_WEB_VERSION=5;
 function pandyCheckWebUpdate(){try{fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{const v=Number(d&&d.webVersion||0);if(!v||v<=PANDY_WEB_VERSION)return;try{if(localStorage.getItem('pandy_web_update_dismissed')===String(v))return}catch(e){}
  const box=document.createElement('div');box.id='pandyWebUpdate';
  box.innerHTML='<div style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:99998;background:#14532d;color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:17px">⬆️ មាន Update ថ្មី</b><div style="font-size:13px;opacity:.92">PANDY Version ថ្មីមានហើយ ចុច Update ដើម្បីប្រើភ្លាម</div></div><button id="pandyWebUpdateBtn" style="border:0;border-radius:12px;background:#fff;color:#14532d;font-weight:900;font-size:16px;padding:12px 16px;cursor:pointer">⬆️ Update</button><button id="pandyWebUpdateX" aria-label="បិទ" style="border:0;background:transparent;color:#fff;font-size:22px;font-weight:900;cursor:pointer">×</button></div>';
@@ -5402,17 +5430,39 @@ async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDr
   await aiPollSongJob(_job);
  }catch(e){aiFail(e)}}
 
-function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
-(isPandyOwner()?'<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><b style="font-size:17px">📩 Report ទៅ Muse</b><button class="btn" style="width:100%;min-height:52px;font-size:16px;font-weight:900" onclick="openOwnerReport()">📩 សរសេរ Report ទៅ Muse</button></div>':'')+
-'<div class="notif" style="display:block;border:2px solid #22c55e;border-radius:18px;padding:16px"><b style="font-size:16px">👤 '+T4('គណនី និងការភ្ជាប់ Google','Account & Google link','账户与 Google 绑定','Tài khoản & liên kết Google')+'</b><div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">'+accountLinkText()+'</div><button class="btn" style="width:100%;min-height:50px;font-weight:900" onclick="connectGoogleAccount()">'+googleConnectBtnHTML()+'</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="pullAccountSync(true);chatSyncPull(true)">☁️ '+T4('Sync ទិន្នន័យគណនីឥឡូវ','Sync account data now','立即同步账户数据','Đồng bộ ngay')+'</button><div id="acctPurchases" style="font-size:13px;margin-top:10px;line-height:1.7"></div></div>'+'<button class="menurow" onclick="go(\'friends\')"><span class="mic">'+icon('friends')+'</span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'<span class="chev">›</span></button>'+
-'<div class="notif"><b>'+T4('ភាសា','Language','语言','Ngôn ngữ')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+flagLang(l[0])+' '+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
-'<div class="notif"><b>'+T4('ថ្ងៃ / យប់','Day / Night','日间 / 夜间','Ngày / Đêm')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+[['day',T4('☀️ ថ្ងៃ','☀️ Day','☀️ 日间','☀️ Ngày')],['night',T4('🌙 យប់','🌙 Night','🌙 夜间','🌙 Đêm')],['auto',T4('ស្វ័យប្រវត្តិ','Auto','自动','Tự động')]].map(x=>'<button class="btn '+(themeMode()===x[0]?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setThemeMode(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div></div>'+
-'<div class="notif"><b>ដំណឹងទូរស័ព្ទ</b><button class="btn ghost" onclick="testSystemNotif()">សាកដំណឹងទូរស័ព្ទ</button></div>'+
-'<div class="notif"><b>សំឡេងកណ្ដឹង PANDY</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+BELL_SOUNDS.map(b=>'<button class="btn '+(b.id===bellSound?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setBellSound(\''+b.id+'\')">🔔 '+b.name+'</button>').join('')+'</div><button class="btn ghost" style="margin-top:8px" onclick="playBellSound()">▶ សាកសំឡេងកណ្ដឹង</button></div>'+
-'<div class="notif"><b>សំឡេងតាមព្រឹត្តិការណ៍</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+EVENT_SOUNDS.map(e=>'<button class="btn ghost" style="width:auto;padding:8px 12px" onclick="playEventSound(\''+e.id+'\')">▶ '+e.name+'</button>').join('')+'</div></div>'+
-'<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+
-'<div class="notif"><b>សញ្ញា Verify · $2.99/ខែ</b><button class="btn" onclick="openVerify()">ទិញសញ្ញា Verify</button></div><button class="btn ghost" onclick="editProfile()">កែប្រូហ្វាល</button><button class="btn ghost" onclick="showNotifs()">ការជូនដំណឹង</button><button class="btn ghost" onclick="logout()">ចាកចេញពីគណនី</button></div>'}
-
+function settingsHTML(){
+ const chip=(on,label,fn)=>'<button class="setchip'+(on?' on':'')+'" onclick="'+fn+'">'+label+'</button>';
+ const row=(ic,label,fn,sub,danger)=>'<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+(sub?'<span class="setsub">'+sub+'</span>':'')+'</span><span class="chev">›</span></button>';
+ const labelRow=(ic,label)=>'<div class="menurow" style="cursor:default"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+'</span></div>';
+ return '<div class="page"><div class="setwrap"><h2>'+T4('ការកំណត់','Settings','设置','Cài đặt')+'</h2>'+
+ (isPandyOwner()?'<div class="setgroup">'+row('send','📩 Report ទៅ Muse','openOwnerReport()')+'</div>':'')+
+ '<div class="setgroup">'+
+  '<button class="menurow" onclick="connectGoogleAccount()"><span class="mic">'+googleGLogo(26)+'</span><span class="setgrow">Google Connect'+(accountLinkText()?'<span class="setsub">'+accountLinkText()+'</span>':'')+'</span><span class="chev">›</span></button>'+
+  row('shield','☁️ '+T4('Sync ទិន្នន័យគណនី','Sync account data','同步账户数据','Đồng bộ dữ liệu'),'pullAccountSync(true);chatSyncPull(true)')+
+  '<div id="acctPurchases" class="setpurchases"></div>'+
+  row('friends',T4('មិត្តភក្តិ','Friends','朋友','Bạn bè'),"go('friends')")+
+ '</div>'+
+ '<div class="setgroup">'+
+  labelRow('globe',T4('ភាសា','Language','语言','Ngôn ngữ'))+
+  '<div class="setchips">'+LANGS.map(l=>chip(l[0]===LANG,flagLang(l[0])+' '+l[2]+' '+l[1],"setLang('"+l[0]+"')")).join('')+'</div>'+
+  labelRow('gear',T4('ថ្ងៃ / យប់','Day / Night','日间 / 夜间','Ngày / Đêm'))+
+  '<div class="setchips">'+[['day',T4('☀️ ថ្ងៃ','☀️ Day','☀️ 日间','☀️ Ngày')],['night',T4('🌙 យប់','🌙 Night','🌙 夜间','🌙 Đêm')],['auto',T4('ស្វ័យប្រវត្តិ','Auto','自动','Tự động')]].map(x=>chip(themeMode()===x[0],x[1],"setThemeMode('"+x[0]+"')")).join('')+'</div>'+
+ '</div>'+
+ '<div class="setgroup">'+
+  row('bell',T4('ដំណឹងទូរស័ព្ទ','Phone notifications','手机通知','Thông báo điện thoại'),'testSystemNotif()')+
+  labelRow('bell',T4('សំឡេងកណ្ដឹង PANDY','PANDY bell sound','PANDY 铃声','Chuông PANDY'))+
+  '<div class="setchips">'+BELL_SOUNDS.map(b=>chip(b.id===bellSound,'🔔 '+b.name,"setBellSound('"+b.id+"')")).join('')+chip(false,'▶ '+T4('សាកសំឡេង','Test sound','试听','Nghe thử'),'playBellSound()')+'</div>'+
+  labelRow('music',T4('សំឡេងតាមព្រឹត្តិការណ៍','Event sounds','事件声音','Âm thanh sự kiện'))+
+  '<div class="setchips">'+EVENT_SOUNDS.map(e=>chip(false,'▶ '+e.name,"playEventSound('"+e.id+"')")).join('')+'</div>'+
+  labelRow('video',T4('គុណភាពវីដេអូ','Video quality','视频画质','Chất lượng video'))+
+  '<div class="setchips">'+QUALS.map(q=>chip(q===qualityPref,q,"setQuality('"+q+"');render()")).join('')+'</div>'+
+ '</div>'+
+ '<div class="setgroup">'+
+  row('shield',T4('សញ្ញា Verify','Verify badge','认证徽章','Huy hiệu Verify'),'openVerify()','$2.99/'+T4('ខែ','month','月','tháng'))+
+  row('user',T4('កែប្រូហ្វាល','Edit profile','编辑资料','Chỉnh sửa hồ sơ'),'editProfile()')+
+  row('bell',T4('ការជូនដំណឹង','Notifications','通知','Thông báo'),'showNotifs()')+
+  row('lock',T4('ចាកចេញពីគណនី','Log out','退出登录','Đăng xuất'),'logout()','',true)+
+ '</div></div></div>'}
 
 
 /* ---------- Account sync + Telegram-fast server chat (Oun 2026-12-26) ----------
@@ -5443,7 +5493,7 @@ function collectAccountItems(){const m=me();const st=acctStamps();const it={};
  try{put('music_taste',JSON.parse(localStorage.getItem('pandy_music_taste')||'{}'))}catch(e){}
  put('music_sub',localStorage.getItem('pandy_music_sub')||'');
  try{put('ai_creations',aiCreations)}catch(e){}
- if(m)put('profile',{name:m.name,user:m.user,bio:m.bio||'',location:m.location||'',avatarData:m.avatarData||null,avatarIdx:m.avatarIdx,email:m.email||'',googleEmail:m.googleEmail||''});
+ if(m){restoreProfileMedia(m);put('profile',{profileVersion:2,name:m.name,user:m.user,bio:m.bio||'',location:m.location||'',avatarData:(isGoogleAvatarData(m.avatarData)&&m.avatarIdx!=null)?null:(m.avatarData||null),avatarIdx:m.avatarIdx==null?null:m.avatarIdx,cover:(m.cover&&String(m.cover).length<800000)?m.cover:null,coverColor:m.coverColor||'',email:m.email||'',googleEmail:m.googleEmail||''})}
  return it}
 function applyAccountItems(items){if(!items)return;const st=acctStamps();let changed=false;
  const newer=k=>items[k]&&(items[k].updated_at||0)>(st[k]||0);
@@ -5455,9 +5505,16 @@ function applyAccountItems(items){if(!items)return;const st=acctStamps();let cha
  if(newer('music_taste')){try{localStorage.setItem('pandy_music_taste',JSON.stringify(items.music_taste.value||{}))}catch(e){}}
  if(items.ai_creations&&Array.isArray(items.ai_creations.value)&&aiMergeCreations(items.ai_creations.value))changed=true;
  if(newer('music_sub')&&items.music_sub.value==='1'){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
- if(newer('profile')&&items.profile.value){const m=me(),pr=items.profile.value;if(m){['bio','location','googleEmail'].forEach(k=>{if(pr[k])m[k]=pr[k]});if(pr.avatarData)m.avatarData=pr.avatarData;save('users',users);changed=true}}
+ if(items.profile&&items.profile.value){const m=me(),pr=items.profile.value;if(m){restoreProfileMedia(m);const isNewer=newer('profile');
+  ['bio','location','googleEmail'].forEach(k=>{if(pr[k]&&(isNewer||!m[k]))m[k]=pr[k]});
+  if(pr.avatarIdx!=null&&(isNewer||m.avatarIdx==null||isGoogleAvatarData(m.avatarData)))m.avatarIdx=pr.avatarIdx;
+  if(pr.avatarData&&!isGoogleAvatarData(pr.avatarData)&&(isNewer||!m.avatarData||isGoogleAvatarData(m.avatarData)))m.avatarData=pr.avatarData;
+  else if(isGoogleAvatarData(m.avatarData)&&m.avatarIdx!=null)m.avatarData=null;
+  if(pr.cover&&(isNewer||!m.cover)){m.cover=pr.cover;m.coverColor=pr.coverColor||m.coverColor}
+  else if(isNewer&&pr.profileVersion>=2&&Object.prototype.hasOwnProperty.call(pr,'cover')&&!pr.cover){delete m.cover;delete m.coverColor}
+  save('users',users);changed=true}}
  Object.keys(items).forEach(k=>{if((items[k].updated_at||0)>(st[k]||0))acctStamp(k,items[k].updated_at)});
- if(changed){updateChatFab();if(typeof render==='function'&&(view==='settings'||view==='aiagent'))render()}}
+ if(changed){updateChatFab();if(typeof render==='function'&&(view==='settings'||view==='aiagent'||view==='profile'))render()}}
 async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())return;acctSyncBusy=true;
  try{const d=await pandyApi('/account/sync',{method:'POST',body:JSON.stringify({items:collectAccountItems()})});
   applyAccountItems(d.items);acctPurchases=d.purchases||[];
@@ -5467,7 +5524,7 @@ async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())retu
   if(el){const pl=(()=>{try{return JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]').length}catch(e){return 0}})();
    el.innerHTML='🎵 '+T4('បទក្នុង Playlist របស់អ្នក','Songs in your playlist','你的歌单歌曲','Bài trong playlist')+': <b>'+pl+'</b><br>🛒 '+T4('ការទិញកញ្ចប់ជាប់គណនី','Purchases tied to this account','与账户绑定的购买','Mua hàng theo tài khoản')+': <b>'+acctPurchases.length+'</b>'+acctPurchases.slice(0,5).map(x=>'<br>· '+esc(x.package)+' $'+x.amount+' — '+esc(x.status)).join('')+'<br>☁️ '+T4('Sync ហើយ','Synced','已同步','Đã đồng bộ')+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
  }catch(e){}acctSyncBusy=false}
-function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','profile','ai_creations'].forEach(k=>acctStamp(k));
+function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','ai_creations'].forEach(k=>acctStamp(k));
  clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?300:2500)}
 async function chatServerSend(id,m){if(!pandyToken())return false;
  try{const p=person(id);const r=await pandyApi('/chat/send',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.id||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})});
