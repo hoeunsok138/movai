@@ -836,7 +836,7 @@ body.inneropen .feed{padding-bottom:24px}
 body.inneropen #musicMini{bottom:calc(env(safe-area-inset-bottom) + 10px)!important}
 body.inneropen .toast{bottom:calc(env(safe-area-inset-bottom) + 24px)}
 
-/* PANDY Music center subscribe banner (Oun 2026-12-26): pops center, $2.99/month, X close only, no auto-hide */
+/* PANDY Music center subscribe banner (Oun 2026-12-26): pops center, $2.99/month, auto-hide 25s + X close */
 #pmBannerWrap{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,8,14,.55);opacity:0;transition:opacity .25s}
 #pmBannerWrap.show{opacity:1}
 #pmBannerWrap .pmb-card{position:relative;width:min(340px,92vw);border-radius:26px;overflow:hidden;background:linear-gradient(165deg,#fff1f7,#ffe0ee 55%,#ffd3e6);color:#831843;box-shadow:0 24px 60px rgba(190,24,93,.45),0 0 0 2px rgba(255,255,255,.7) inset;text-align:center;transform:scale(.82) translateY(18px);transition:transform .32s cubic-bezier(.2,1.4,.4,1)}
@@ -848,6 +848,10 @@ body.inneropen .toast{bottom:calc(env(safe-area-inset-bottom) + 24px)}
 #pmBannerWrap .pmb-sub{margin-top:6px;font-size:14px;font-weight:800;line-height:1.45}
 #pmBannerWrap .pmb-btn{display:block;width:100%;margin-top:14px;border:0;border-radius:999px;padding:14px;font-size:16px;font-weight:950;color:#fff;background:linear-gradient(90deg,#ec4899,#db2777);box-shadow:0 10px 24px rgba(219,39,119,.4);cursor:pointer}
 #pmBannerWrap .pmb-x{position:absolute;top:10px;right:10px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:19px;font-weight:900;line-height:1;cursor:pointer;z-index:2}
+#pmBannerWrap .pmb-bar{height:5px;background:rgba(219,39,119,.18)}
+#pmBannerWrap .pmb-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ec4899,#22c55e);transform-origin:left;animation:pmbCount 25s linear forwards}
+@keyframes pmbCount{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+#pmBannerWrap .pmb-sec{margin-top:9px;font-size:12px;font-weight:800;color:#9d174d;opacity:.85}
 </style>
 <meta name="google-adsense-account" content="ca-pub-2054594080044398">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2054594080044398" crossorigin="anonymous"></script>
@@ -2304,11 +2308,13 @@ function openMusicSub(){openSheet('<div style="text-align:center"><h3>PANDY Musi
  '<p style="color:#6b7280;font-size:12px">'+T4('ចុចស្នើហើយ ដំណឹងនឹងទៅម្ចាស់ PANDY ភ្លាម ម្ចាស់ពិនិត្យការបង់ប្រាក់ហើយបើកកញ្ចប់ឲ្យ។','Your request notifies the PANDY owner immediately; the owner checks payment and activates the package.','提交后立即通知 PANDY 所有者，核对付款后开通。','Gửi xong chủ PANDY nhận thông báo ngay, kiểm tra thanh toán rồi mở gói.')+'</p></div>')}
 /* PANDY Music center banner (Oun 2026-12-26): beautiful banner pops in the
    center of the screen on entering PANDY Music, shows $2.99/month to listen
-   every month. Oun corrected 2026-12-26: NO auto-disappear - it stays
-   until the X is tapped (backdrop tap does not close it either).
+   every month. Oun final 2026-12-26: auto-disappears after 25 seconds,
+   X closes it at once (backdrop tap does not close it).
    Paid accounts never see it. Once per entry into the Music page. */
-let musicBannerEntry=false;
-function closeMusicBanner(){const w=document.getElementById('pmBannerWrap');if(!w)return;w.classList.remove('show');
+let musicBannerTimer=0,musicBannerSecTimer=0,musicBannerEntry=false;
+function closeMusicBanner(){if(musicBannerTimer){clearTimeout(musicBannerTimer);musicBannerTimer=0}
+ if(musicBannerSecTimer){clearInterval(musicBannerSecTimer);musicBannerSecTimer=0}
+ const w=document.getElementById('pmBannerWrap');if(!w)return;w.classList.remove('show');
  setTimeout(()=>{const el=document.getElementById('pmBannerWrap');if(el)el.remove()},260)}
 function showMusicBanner(){if(musicPaid()||document.getElementById('pmBannerWrap'))return;
  const w=document.createElement('div');w.id='pmBannerWrap';
@@ -2318,9 +2324,12 @@ function showMusicBanner(){if(musicPaid()||document.getElementById('pmBannerWrap
  +'<div class="pmb-body"><div class="pmb-price">$2.99<small> / '+T4('ខែ','month','月','tháng')+'</small></div>'
  +'<div class="pmb-sub">'+T4('ទិញកញ្ចប់ PANDY Music ស្ដាប់បទពេញទាំងអស់ គ្រប់ប្រភេទ រៀងរាល់ខែ។','Get PANDY Music and listen to every song in full, every month.','订阅 PANDY Music，每月完整收听全部歌曲。','Đăng ký PANDY Music, nghe trọn mọi bài hát mỗi tháng.')+'</div>'
  +'<button class="pmb-btn" onclick="closeMusicBanner();setTimeout(openMusicSub,280)">'+T4('ទិញកញ្ចប់ $2.99/ខែ','Subscribe $2.99/month','订阅 $2.99/月','Đăng ký $2.99/tháng')+'</button>'
- +'</div></div>';
+ +'<div class="pmb-sec"><span id="pmbSec">25</span> '+T4('វិនាទីទៀត បាត់ខ្លួនឯង','seconds, then it disappears','秒后自动消失','giây nữa sẽ tự biến mất')+'</div></div>'
+ +'<div class="pmb-bar"><i></i></div></div>';
  document.body.appendChild(w);
- requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add('show')))}
+ requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add('show')));
+ let left=25;musicBannerSecTimer=setInterval(()=>{left--;const el=document.getElementById('pmbSec');if(el&&left>0)el.textContent=left;if(left<=0&&musicBannerSecTimer){clearInterval(musicBannerSecTimer);musicBannerSecTimer=0}},1000);
+ musicBannerTimer=setTimeout(closeMusicBanner,25000)}
 async function requestMusicPackage(){try{await pandyApi('/purchase/request',{method:'POST',body:JSON.stringify({package:'music'})});notify(T4('សំណើទិញកញ្ចប់ PANDY Music បានផ្ញើទៅម្ចាស់ហើយ','PANDY Music package request sent to the owner','PANDY Music 包月申请已发送给所有者','Đã gửi yêu cầu gói PANDY Music tới chủ'),true,{kind:'purchase'});closeSheet();toast(T4('ផ្ញើទៅម្ចាស់ហើយ កំពុងពិនិត្យការបង់ប្រាក់','Sent to the owner, payment under review','已发送给所有者，正在核对付款','Đã gửi tới chủ, đang kiểm tra thanh toán'))}catch(e){toast(T4('ផ្ញើមិនបាន សូមចូលគណនី ហើយសាកម្ដងទៀត','Could not send. Please sign in and try again','发送失败，请登录后重试','Gửi không được, hãy đăng nhập rồi thử lại'))}}
 
 
