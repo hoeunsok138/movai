@@ -1988,11 +1988,47 @@ function recommendedSongs(n){const g=musicRecoGenre();
  return scoredInterleave((musicCache||[]).slice(),n||8,null)}
 let musicStartedAt=0,musicLearned30=false;
 let _plCache=null;function myPlaylist(){if(_plCache)return _plCache;try{_plCache=JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]')}catch(e){_plCache=[]}return _plCache}
-const MUSIC_FREE_COUNT=5,MUSIC_TRIAL_MS=24*60*60*1000;
+const MUSIC_FREE_COUNT=5,MUSIC_TRIAL_MS=24*60*60*1000,MUSIC_FREE_SEC=100;
+/* Oun 2026-12-26 23:31 ICT: Home PANDY Music free 100s; when it ends the
+   package price shows ONE time only per account, never again. */
+function musicPriceSeenKey(){const m=me();return 'pandy_music_price_seen_'+String((m&&(m.user||m.username||m.name))||'guest').toLowerCase()}
+function musicPriceSeen(){try{return localStorage.getItem(musicPriceSeenKey())==='1'}catch(e){return false}}
+function showMusicPriceOnce(){if(musicPriceSeen())return false;try{localStorage.setItem(musicPriceSeenKey(),'1')}catch(e){}openMusicSub();return true}
+/* Oun 2026-12-26 23:31 ICT: owner removes a not-pleasant/broken song from
+   PANDY Music for everyone. Server D1 removed_songs is the truth; this
+   phone cache only filters instantly. MovAi file/history untouched. */
+let musicRemovedSet=new Set();try{musicRemovedSet=new Set(JSON.parse(localStorage.getItem('pandy_music_removed')||'[]'))}catch(e){}
+function musicRemovedSave(){try{localStorage.setItem('pandy_music_removed',JSON.stringify([...musicRemovedSet]))}catch(e){}}
+function musicFilterRemoved(list){return (list||[]).filter(x=>x&&x.url&&!musicRemovedSet.has(x.url))}
+let musicRemovedFetchAt=0;
+function loadRemovedSongs(force){if(!force&&Date.now()-musicRemovedFetchAt<60000)return Promise.resolve(false);musicRemovedFetchAt=Date.now();
+ return fetch(PANDY_API_BASE+'/music/removed?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+  if(!d||!Array.isArray(d.removed))return false;
+  const next=new Set(d.removed.map(x=>typeof x==='string'?x:x.url).filter(Boolean));
+  const changed=next.size!==musicRemovedSet.size||[...next].some(u=>!musicRemovedSet.has(u));
+  musicRemovedSet=next;musicRemovedSave();
+  if(changed&&musicCache){musicCache=musicFilterRemoved(musicCache);musicQueue=musicFilterRemoved(musicQueue);
+   if(view==='music')loadMusic();else if(view==='home')render()}
+  return changed}).catch(()=>false)}
+function ownerRemoveBtn(url,title,cls){if(!(typeof isPandyOwner==='function'&&isPandyOwner()))return '';
+ return '<button class="'+(cls||'')+'" aria-label="remove" title="ដកចេញ" onclick="event.stopPropagation();ownerRemoveSongAsk(decodeURIComponent(this.dataset.u),decodeURIComponent(this.dataset.t))" data-u="'+encodeURIComponent(url||'')+'" data-t="'+encodeURIComponent(title||'')+'" style="border:0;background:rgba(220,38,38,.12);color:#dc2626;border-radius:999px;width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;cursor:pointer;padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg></button>'}
+function ownerRemoveSongAsk(url,title){if(!isPandyOwner()||!url)return;
+ openSheet('<div style="text-align:center"><h3>🗑️ '+esc(title||'PANDY Music')+'</h3>'
+ +'<button class="btn" style="width:100%;margin-top:10px;background:#dc2626" onclick="ownerRemoveSong(decodeURIComponent(this.dataset.u),decodeURIComponent(this.dataset.t))" data-u="'+encodeURIComponent(url)+'" data-t="'+encodeURIComponent(title||'')+'">'+T4('ដកចេញពី PANDY Music','Remove from PANDY Music','从 PANDY Music 移除','Xóa khỏi PANDY Music')+'</button>'
+ +'<button class="btn" style="width:100%;margin-top:8px;background:#e5e7eb;color:#111" onclick="closeSheet()">'+T4('បោះបង់','Cancel','取消','Hủy')+'</button></div>')}
+async function ownerRemoveSong(url,title){if(!isPandyOwner()||!url)return;closeSheet();
+ try{await pandyApi('/admin/music-remove',{method:'POST',body:JSON.stringify({url:url,title:title||''})})}catch(e){toast(T4('ដកបទមិនបាន៖ ','Could not remove: ','移除失败：','Không xóa được: ')+(e&&e.message||e));return}
+ musicRemovedSet.add(url);musicRemovedSave();
+ const wasCurrent=!!(musicCurrent&&musicCurrent.url===url),genre=wasCurrent?musicGenreOf(musicCurrent):null;
+ musicCache=musicFilterRemoved(musicCache);musicList=musicFilterRemoved(musicList);musicQueue=musicFilterRemoved(musicQueue);
+ toast('🗑️ '+T4('ដកបទចេញពី PANDY Music ហើយ','Removed from PANDY Music','已从 PANDY Music 移除','Đã xóa khỏi PANDY Music'));
+ if(wasCurrent){const next=(musicCache||[]).find(x=>musicGenreOf(x)===genre)||(musicCache||[])[0];
+  if(next){musicList=musicCache.slice();playMusic(musicList.indexOf(next),musicFullOpen)}else stopMusic()}
+ if(view==='music')loadMusic();else if(view==='home')render()}
 /* Oun 2026-12-25: owner account has NOT paid either - no owner bypass.
    Unpaid accounts (owner included) get ONE 24h full-listening trial with a
    live ticking countdown in the player; after it ends only 5 songs are
-   free in full, the rest are 30s previews until $2.99/month is paid. */
+   free in full, the rest are 100s previews until $2.99/month is paid. */
 function musicPaid(){try{return localStorage.getItem('pandy_music_sub')==='1'}catch(e){return false}}
 function musicTrialKey(){const m=me();return 'pandy_music_trial_end_'+String((m&&(m.user||m.name))||'guest').toLowerCase()}
 function musicTrialEnd(){if(musicPaid())return 0;const key=musicTrialKey();let end=0;
@@ -2010,14 +2046,14 @@ function musicTrialTick(){const els=[document.getElementById('pmfTrial'),documen
  if(!els.length&&!musicFullOpen){if(musicTrialTimer){clearInterval(musicTrialTimer);musicTrialTimer=0}return}
  if(!document.hidden){const txt=musicAccessText();els.forEach(el=>{if(el.textContent!==txt)el.textContent=txt})}
  if(!musicPaid()&&musicTrialLeft()<=0&&musicCurrent&&!musicSongFree(musicCurrent)){
-  const a=musicAudioEl;if(a&&!a.paused&&a.currentTime>=30){a.pause();a.currentTime=0;openMusicSub()}}}
+  const a=musicAudioEl;if(a&&!a.paused&&a.currentTime>=MUSIC_FREE_SEC){a.pause();a.currentTime=0;showMusicPriceOnce()}}}
 function musicTrialWatch(){musicTrialTick();if(!musicTrialTimer)musicTrialTimer=setInterval(musicTrialTick,1000)}
-function musicSongFree(x){if(musicFullAccess())return true;const i=(musicCache||[]).indexOf(x);return i>=0&&i<MUSIC_FREE_COUNT}
+function musicSongFree(x){if(musicFullAccess()||(typeof isPandyOwner==='function'&&isPandyOwner()))return true;const i=(musicCache||[]).indexOf(x);return i>=0&&i<MUSIC_FREE_COUNT}
 function musicAccessText(){if(musicPaid())return T4('បង់ហើយ ស្ដាប់ពេញទាំងអស់','Paid - full listening unlocked','已付费，完整收听全部','Đã thanh toán - nghe trọn tất cả');
  const left=musicTrialLeft();
  if(left>0){const clock=musicTrialClock(left);
   return T4('ស្ដាប់ពេញឥតគិតថ្លៃ 24 ម៉ោង នៅសល់ '+clock,'Free full listening 24 hours - '+clock+' left','免费完整收听 24 小时，还剩 '+clock,'Nghe trọn miễn phí 24 giờ - còn '+clock)}
- return T4('ស្ដាប់ពេញឥតគិតថ្លៃ 5 បទ បទផ្សេងសាក 30 វិនាទី ស្ដាប់ពេញទាំងអស់ $2.99/ខែ','5 songs free in full, others 30s preview, full listening $2.99/month','5 首免费完整收听，其余试听 30 秒，包月 $2.99 完整收听','Nghe miễn phí trọn 5 bài, bài khác nghe thử 30 giây, nghe trọn tất cả $2.99/tháng')}
+ return T4('ស្ដាប់ពេញឥតគិតថ្លៃ 5 បទ បទផ្សេងសាក 100 វិនាទី ស្ដាប់ពេញទាំងអស់ $2.99/ខែ','5 songs free in full, others 100s preview, full listening $2.99/month','5 首免费完整收听，其余试听 100 秒，包月 $2.99 完整收听','Nghe miễn phí trọn 5 bài, bài khác nghe thử 100 giây, nghe trọn tất cả $2.99/tháng')}
 
 /* YouTube songs (Oun 2026-12-25): official embed ONLY, never downloaded
    or re-uploaded. Songs stay on the owner's YouTube channel and play
@@ -2302,16 +2338,16 @@ function musicHTML(){
  return '<div class="cover" style="height:auto;background:#f9a8d4;overflow:hidden;padding-top:env(safe-area-inset-top)"><img src="'+MUSIC_BANNER+'" alt="PANDY Music $2.99/month" style="width:100%;height:auto;display:block"><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'+
  '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><div style="display:inline-block;border-radius:50%;padding:4px;background:#fff;box-shadow:0 0 0 3px #ec4899,0 6px 22px rgba(0,0,0,.16)"><img src="'+MUSIC_STYLE4+'" alt="PANDY Music" style="width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:center;display:block"></div><h2 style="margin:2px 0 0">PANDY Music'+vbadge({id:'pandy',channel:true})+'</h2>'+
  '<div class="psub">@pandymusic · '+T4('ឆានែលចម្រៀងផ្លូវការ','Official music channel','官方音乐频道','Kênh nhạc chính thức')+' · '+musicFollowersText()+'</div>'+
- '<div style="margin-top:6px">'+T4('បទចម្រៀង AI ទាំងអស់របស់បងមូវ រៀបតាមស្ទាយ និងលាយបទដូចគ្នាមិនឲ្យជាប់គ្នា។ គណនីថ្មីស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ 24 ម៉ោង បន្ទាប់មកស្ដាប់ពេញ 5 បទ ស្ដាប់ពេញទាំងអស់ $2.99/ខែ។ ចាក់បន្តពេលបិទអេក្រង់ និងបញ្ជាពី Lock Screen បាន។ គ្មានប៊ូតុង Download ទេ។','All Bong Mov AI songs sorted by style, similar songs interleaved. New accounts listen in full free for 24 hours, then 5 songs free in full, full listening $2.99/month. Keeps playing with screen off, Lock Screen controls. No download button.','Bong Mov 全部 AI 歌曲按风格分类，相似歌曲交错排列。新账户 24 小时免费完整收听，之后 5 首免费完整收听，包月 $2.99。锁屏继续播放，可在锁屏控制。没有下载按钮。','Tất cả bài hát AI của Bong Mov xếp theo thể loại, bài giống nhau xếp xen kẽ. Tài khoản mới nghe trọn miễn phí 24 giờ, sau đó miễn phí trọn 5 bài, nghe trọn tất cả $2.99/tháng. Tắt màn hình vẫn phát, điều khiển từ màn hình khóa. Không có nút tải xuống.')+'</div>'+
+ '<div style="margin-top:6px">'+T4('បទចម្រៀង AI ទាំងអស់របស់បងមូវ រៀបតាមស្ទាយ និងលាយបទដូចគ្នាមិនឲ្យជាប់គ្នា។ គណនីថ្មីស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ 24 ម៉ោង បន្ទាប់មកស្ដាប់ពេញ 5 បទ បទផ្សេង Free 100 វិនាទី ស្ដាប់ពេញទាំងអស់ $2.99/ខែ។ ចាក់បន្តពេលបិទអេក្រង់ និងបញ្ជាពី Lock Screen បាន។ គ្មានប៊ូតុង Download ទេ។','All Bong Mov AI songs sorted by style, similar songs interleaved. New accounts listen in full free for 24 hours, then 5 songs free in full, full listening $2.99/month. Keeps playing with screen off, Lock Screen controls. No download button.','Bong Mov 全部 AI 歌曲按风格分类，相似歌曲交错排列。新账户 24 小时免费完整收听，之后 5 首免费完整收听，包月 $2.99。锁屏继续播放，可在锁屏控制。没有下载按钮。','Tất cả bài hát AI của Bong Mov xếp theo thể loại, bài giống nhau xếp xen kẽ. Tài khoản mới nghe trọn miễn phí 24 giờ, sau đó miễn phí trọn 5 bài, nghe trọn tất cả $2.99/tháng. Tắt màn hình vẫn phát, điều khiển từ màn hình khóa. Không có nút tải xuống.')+'</div>'+
  '<div id="musicCount" style="margin-top:8px;color:#16a34a;font-weight:800"></div><div id="musicTrialLive" style="margin-top:4px;color:#db2777;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums">'+musicAccessText()+'</div>'+
  '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';musicRecoPick=musicGenre===\'all\'?null:musicGenre;musicShown=40;render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
  ytMusicHTML()+'<div id="musicList" style="text-align:left;margin-top:8px">'+T4('កំពុងទាញបទចម្រៀងពី MovAi Server…','Loading songs from the MovAi server…','正在从 MovAi 服务器加载歌曲…','Đang tải bài hát từ máy chủ MovAi…')+'</div>'+
  '</div>'}
 function musicShowMore(){musicShown+=40;loadMusic()}
-function loadMusic(){musicTrialWatch();const box=document.getElementById('musicList');if(!box)return;
+function loadMusic(){musicTrialWatch();loadRemovedSongs();const box=document.getElementById('musicList');if(!box)return;
  const paint=list=>{const b=document.getElementById('musicList');if(!b)return;
   musicList=musicGenre==='all'?list:interleaveSongs(list.filter(x=>musicGenreOf(x)===musicGenre));
-   const pl=myPlaylist(),paintSig=[musicGenre,musicRecoGenre()||'',musicShown,LANG,musicFullAccess()?1:0,pl.join(','),list.map(x=>x.url).join('|')].join('~');if(b.dataset.sig===paintSig)return;b.dataset.sig=paintSig;
+   const pl=myPlaylist(),paintSig=[musicGenre,musicRecoGenre()||'',musicShown,LANG,musicFullAccess()?1:0,pl.join(','),(typeof isPandyOwner==='function'&&isPandyOwner())?1:0,list.map(x=>x.url).join('|')].join('~');if(b.dataset.sig===paintSig)return;b.dataset.sig=paintSig;
   const c=document.getElementById('musicCount');const newCt=list.filter(musicIsNew).length;const totalViews=list.reduce((a,x)=>a+musicSongStats(x).views,0);if(c)c.textContent='🎵 '+fmtCount(list.length)+' '+T4('បទចម្រៀងទាំងអស់','songs in total','首歌曲','bài hát')+' · 👁 '+fmtCount(totalViews)+' '+T4('ការមើល','views','观看','lượt xem')+' · '+musicFollowersText()+(newCt?' · 🆕 '+fmtCount(newCt)+' '+T4('បទថ្មី','new','首新歌','bài mới'):'');
   if(!musicList.length){b.innerHTML=T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.');return}
 
@@ -2327,7 +2363,8 @@ function loadMusic(){musicTrialWatch();const box=document.getElementById('musicL
   b.innerHTML=musicList.slice(0,musicShown).map((x,i)=>{const free=musicSongFree(x),inPl=pl.includes(x.url);
    return '<div class="musicrow" onclick="playMusic('+i+',true)" style="display:flex;gap:8px;align-items:center;padding:6px 3px;border-bottom:1px solid var(--line);cursor:pointer">'+
    '<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:44px;height:50px;border-radius:10px;object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)" alt="PANDY Music">'+
-   '<div style="flex:1;min-width:0"><b style="display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#16a34a">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+(free?'':' · '+T4('សាក 30 វិនាទី','30s preview','试听30秒','Nghe thử 30 giây'))+'</small>'+musicSongStatsLine(x)+'</div>'+
+   '<div style="flex:1;min-width:0"><b style="display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b><small style="color:#16a34a">'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+(free?'':' · '+T4('Free 100 វិនាទី','Free 100s','免费100秒','Miễn phí 100 giây'))+'</small>'+musicSongStatsLine(x)+'</div>'+
+   ownerRemoveBtn(x.url,x.title)+
    '<button onclick="event.stopPropagation();toggleMyPlaylist('+i+')" aria-label="playlist" style="border:0;background:'+(inPl?'#00a152':'#e5e7eb')+';color:'+(inPl?'#fff':'#111')+';border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer">'+(inPl?'✓':'+')+'</button>'+
    '<button class="music-inline-play" data-url="'+encodeURIComponent(x.url||'')+'" onclick="event.stopPropagation();playMusicInline('+i+')" aria-label="play" style="border:0;background:#00a152;color:#fff;border-radius:50%;width:38px;height:38px;cursor:pointer;display:grid;place-items:center;padding:0;flex:0 0 auto">'+pmIcon('play',17)+'</button></div>'}).join('')+
   (musicList.length>musicShown?'<button onclick="musicShowMore()" style="width:100%;margin-top:12px;border:0;border-radius:999px;padding:12px;background:#e5e7eb;color:#111;font-weight:900;cursor:pointer">'+T4('មើលបទបន្ថែម','Show more songs','查看更多歌曲','Xem thêm bài hát')+' ('+fmtCount(musicList.length-musicShown)+')</button>':'')+'<div style="height:92px"></div><button onclick="openMusicSub()" style="width:100%;margin-top:14px;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:15px;cursor:pointer">👑 '+T4('បង់ $2.99/ខែ ស្ដាប់ពេញទាំងអស់','Monthly $2.99 - full listening','包月 $2.99 完整收听','Đăng ký tháng - nghe trọn')+'</button>'};
@@ -2344,10 +2381,10 @@ function loadMusic(){musicTrialWatch();const box=document.getElementById('musicL
    const fresh=list.filter(x=>hadCache&&!oldUrls.has(x.url));
    if(fresh.length){fresh.forEach(x=>musicNewUrls[x.url]=Date.now());try{localStorage.setItem('pandy_music_new_urls',JSON.stringify(musicNewUrls))}catch(e){}
     if(typeof toast==='function')toast('🆕 '+fresh.length+' '+T4('បទថ្មីចូល PANDY Music ហើយ','new song(s) added to PANDY Music','首新歌已加入 PANDY Music','bài mới đã vào PANDY Music'))}
-   musicCache=interleaveSongs(list);paint(musicCache);syncMusicPlayerUI();return}
+   musicCache=interleaveSongs(musicFilterRemoved(list));paint(musicCache);syncMusicPlayerUI();return}
   if(hadCache)return;
   return fetch('https://movai-proxy-wasr.onrender.com/api/public/feed?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d2=>{musicLoading=false;musicLastFetch=Date.now();
-   musicCache=interleaveSongs(((d2&&d2.posts)||[]).filter(x=>x&&x.mode==='song'&&x.url));paint(musicCache);syncMusicPlayerUI()})})
+   musicCache=interleaveSongs(musicFilterRemoved(((d2&&d2.posts)||[]).filter(x=>x&&x.mode==='song'&&x.url)));paint(musicCache);syncMusicPlayerUI()})})
  .catch(()=>{musicLoading=false;if(musicCache)return;const b=document.getElementById('musicList');if(b)b.innerHTML=T4('ទាញបទមិនបានទេ Server កំពុងភ្ញាក់ សូមបើកម្ដងទៀតបន្តិចទៀត។','Could not load songs, server waking up, please reopen shortly.','无法加载歌曲，服务器唤醒中，请稍后重试。','Không tải được bài hát, máy chủ đang khởi động, hãy mở lại sau.')})}
 /* New AI songs appear automatically (Oun 2026-12-25): no manual posting.
    Light refresh only - on opening Music, returning focus/visibility, and
@@ -2370,7 +2407,7 @@ function musicPostHTML(x){const gi=(musicCache||[]).indexOf(x);if(gi<0)return'';
  return '<article class="post musicpost" data-genre="'+musicGenreOf(x)+'" style="background:linear-gradient(160deg,'+th.bg+','+th.accent+'55)">'
  +'<div class="mp-head"><img loading="lazy" decoding="async" class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
  +'<div class="mp-sub">@pandymusic · '+musicFollowersText()+'</div></div>'
- +'<span class="mp-genre">'+musicGenreLabel(x)+'</span></div>'
+ +'<span class="mp-genre">'+musicGenreLabel(x)+(musicSongFree(x)?'':' · Free 100s')+'</span>'+ownerRemoveBtn(x.url,x.title)+'</div>'
  +'<div class="mp-title" onclick="playRecommended('+gi+')">'+esc(x.title||'PANDY Music')+musicNewBadge(x)+'</div>'
  +'<div class="mp-cover" style="background:radial-gradient(circle at 50% 42%,'+th.accent+' 0%,'+th.accent+'99 34%,'+th.bg+' 78%)"><img loading="lazy" decoding="async" src="'+genreLogo(x)+'" alt="PANDY Music" style="filter:drop-shadow(0 12px 30px '+th.accent+'cc)"><button class="mp-play music-inline-play" data-url="'+encodeURIComponent(x.url||'')+'" onclick="event.stopPropagation();playRecommendedInline('+gi+')" aria-label="play" style="border:2px solid rgba(255,255,255,.9);cursor:pointer;padding:0">'+pmIcon('play',24)+'</button></div>'
  +musicStatsHTML(x)
@@ -2380,10 +2417,10 @@ function feedMusicPlaceholderHTML(){return '<article class="post musicpost" data
  +'<div class="mp-head"><img loading="lazy" decoding="async" class="mp-ava" src="'+MUSIC_STYLE4+'" alt="PANDY Music"><div><div class="mp-name">PANDY Music'+vbadge({id:'pandy',channel:true})+'</div>'
  +'<div class="mp-sub">@pandymusic · '+musicFollowersText()+'</div></div></div>'
  +'<div class="mp-loading">'+T4('កំពុងទាញបទចម្រៀងមកបង្ហាញក្នុង Feed…','Loading songs into the Feed…','正在把歌曲加载到动态…','Đang tải bài hát vào bảng tin…')+'</div></article>'}
-function loadFeedMusic(){if(view!=='home')return;ensureMusicAutoRefresh();
+function loadFeedMusic(){if(view!=='home')return;ensureMusicAutoRefresh();loadRemovedSongs();
  if(musicCache&&musicCache.length&&Date.now()-musicLastFetch<45000)return;
  if(musicLoading)return;musicLoading=true;
- const done=list=>{musicLoading=false;if(list&&list.length){const oldSig=(musicCache||[]).map(x=>x.url).sort().join('|'),newSig=list.map(x=>x.url).sort().join('|');musicLastFetch=Date.now();musicCache=interleaveSongs(list);if(view==='home'&&(oldSig!==newSig||document.getElementById('feedMusicSlot'))){const y=window.scrollY;render();requestAnimationFrame(()=>window.scrollTo(0,y))}}};
+ const done=list=>{musicLoading=false;if(list&&list.length){const oldSig=(musicCache||[]).map(x=>x.url).sort().join('|'),newSig=list.map(x=>x.url).sort().join('|');musicLastFetch=Date.now();musicCache=interleaveSongs(musicFilterRemoved(list));if(view==='home'&&(oldSig!==newSig||document.getElementById('feedMusicSlot'))){const y=window.scrollY;render();requestAnimationFrame(()=>window.scrollTo(0,y))}}};
  const fail=()=>{musicLoading=false;const el=document.getElementById('feedMusicSlot');if(el){const t=el.querySelector('.mp-loading');if(t)t.textContent=T4('ចុចបើក PANDY Music ដើម្បីស្ដាប់បទចម្រៀង','Tap to open PANDY Music and listen','点击打开 PANDY Music 收听','Chạm để mở PANDY Music và nghe nhạc')}};
  fetch('https://movai-proxy-wasr.onrender.com/api/public/pandy-music?t='+Date.now(),{cache:'no-store'})
  .then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.json()})
@@ -2627,7 +2664,7 @@ function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio(
   const rp=document.getElementById('pmfRepeat');if(rp){rp.classList.toggle('on',musicRepeatOne);rp.innerHTML=pmIcon(musicRepeatOne?'repeatOne':'repeat',23)}
  }
  applyMusicChrome();
- pandyEqSyncUI();const _sl=document.getElementById('pmfSpkLabel');if(_sl)_sl.textContent=T4('ធុងបាស់','Speaker','音箱','Loa');const _ss=document.getElementById('pmEqSpkSec');if(_ss)_ss.textContent=T4('ធុងបាស់','Speaker','音箱','Loa');
+ pandyEqSyncUI();const _rm=document.getElementById('pmfRemoveBtn');if(_rm)_rm.style.display=(typeof isPandyOwner==='function'&&isPandyOwner())?'':'none';const _sl=document.getElementById('pmfSpkLabel');if(_sl)_sl.textContent=T4('ធុងបាស់','Speaker','音箱','Loa');const _ss=document.getElementById('pmEqSpkSec');if(_ss)_ss.textContent=T4('ធុងបាស់','Speaker','音箱','Loa');
  musicAnim(!!(musicAudioEl&&!musicAudioEl.paused));syncMusicPlayIcons();updateMusicSeekUI()}
 
 /* PANDY Music EQ + Speaker (Oun 2026-12-26 23:11, like MovAi Player video,
@@ -2746,6 +2783,7 @@ function ensureMusicFull(){let el=document.getElementById('musicFull');if(el)ret
   +'<div class="pmf-tools">'
   +'<button class="pmf-tool" id="pmfEqBtn" onclick="openPandyEq(\'eq\')" aria-label="EQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2.4" fill="currentColor" stroke="none"/><circle cx="12" cy="8" r="2.4" fill="currentColor" stroke="none"/><circle cx="19" cy="16" r="2.4" fill="currentColor" stroke="none"/></svg><span>EQ</span></button>'
   +'<button class="pmf-tool" id="pmfSpkBtn" onclick="openPandyEq(\'speaker\')" aria-label="Speaker"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span id="pmfSpkLabel">Speaker</span></button>'
+  +'<button class="pmf-tool" id="pmfRemoveBtn" style="display:none;color:#f87171" onclick="if(musicCurrent)ownerRemoveSongAsk(musicCurrent.url,musicCurrent.title)" aria-label="remove"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg><span>'+T4('ដកចេញ','Remove','移除','Xóa')+'</span></button>'
   +'</div>'
   +pandyEqSheetHTML();
  document.body.appendChild(el);
@@ -2844,7 +2882,9 @@ function musicPrev(){const prev=musicHistory.pop();
 function musicPreviewGuard(a){updateMusicPosition();updateMusicSeekUI();
  if(a.currentTime>=30&&!musicLearned30){musicLearned30=true;tasteLearn(musicCurrent||musicList[musicIdx],2)}
  const x=musicCurrent||musicList[musicIdx];if(!x||musicSongFree(x))return;
- if(a.currentTime>=30){musicUserPaused=true;a.pause();a.currentTime=0;openMusicSub()}}
+ const left=Math.max(0,Math.ceil(MUSIC_FREE_SEC-a.currentTime));
+ const el=document.getElementById('pmfTrial');if(el&&musicFullOpen){const t='Free '+musicFmtTime(left);if(el.textContent!==t)el.textContent=t}
+ if(a.currentTime>=MUSIC_FREE_SEC){musicUserPaused=true;a.pause();a.currentTime=0;syncMusicPlayIcons();showMusicPriceOnce()}}
 function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist();
  pl=pl.includes(x.url)?pl.filter(u=>u!==x.url):pl.concat([x.url]);
  _plCache=pl;localStorage.setItem('pandy_my_playlist',JSON.stringify(pl));tasteLearn(x,pl.includes(x.url)?4:-2);render();setTimeout(loadMusic,30)}
