@@ -3537,6 +3537,12 @@ async function revokeChannelApiKey(id){
   if(row)row.innerHTML='<div style="flex:1"><b>API Key</b> · <span style="color:#dc2626;font-weight:700">បានបិទហើយ ប្រើលែងបាន</span></div>';
   toast('បានបិទ API Key ហើយ');
  }catch(e){toast('បិទ API Key មិនបាន សូមសាកម្ដងទៀត')}}
+
+/* Health + automatic error reports (Oun 2026-12-26): owner sees server
+   health and the latest client problems in PANDY Admin. */
+function healthAdminHTML(d){const h=(d&&d.health)||{},errs=(d&&d.client_errors)||[];
+ const rows=errs.slice(0,10).map(e=>'<div class="notif"><div style="flex:1">⚠️ <b>'+esc(e.kind||'error')+'</b> · '+esc(e.view||'')+' · ×'+(e.count||1)+'<div style="color:#6b7280;font-size:12px;overflow-wrap:anywhere">'+esc(String(e.message||'').slice(0,160))+' · '+ago(e.last_at)+'</div></div></div>').join('');
+ return '<div class="notif" style="display:block;border:2px solid '+(errs.length?'#f59e0b':'#16a34a')+';border-radius:16px;padding:14px"><b>🩺 សុខភាព PANDY (Health)</b><div style="color:#6b7280;font-size:13px;margin-top:5px">Server: '+(h.db===false?'⚠️ មានបញ្ហា':'✅ ដំណើរការ')+' · កំហុស 24 ម៉ោង: <b>'+(h.client_errors_24h||0)+'</b></div></div>'+(rows||'<div class="empty">✅ មិនទាន់មានកំហុសដែលរាយការណ៍ទេ</div>')}
 async function showPandyAdmin(){const _prevKey=(document.getElementById('channelApiNewKey')||{}).innerHTML||'';openSheet('<h3>PANDY Admin</h3>'+channelApiAdminHTML([])+'<div class="empty">កំពុងផ្ទុកទិន្នន័យ Admin...</div>');if(_prevKey){const _b=document.getElementById('channelApiNewKey');if(_b)_b.innerHTML=_prevKey}
 try{const d=await pandyApi('/admin/overview');
 let channelApiKeys=[];try{channelApiKeys=(await pandyApi('/admin/channel-api-keys')).keys||[]}catch(e){}
@@ -3545,7 +3551,7 @@ const us=(d.users||[]).map(u=>'<div class="notif"><div style="flex:1"><b>'+esc(u
 const vreqs=(d.verify_requests||[]).map(v=>'<div class="notif" style="display:block"><b>'+esc(v.name||'')+'</b> @'+esc(v.username||'')+' · $2.99 · '+esc(v.status)+'<div style="color:#6b7280;font-size:12px">'+ago(v.created_at)+(v.until?' · Verify ដល់ '+new Date(v.until).toLocaleDateString():'')+'</div>'+(v.screenshot?'<img src="'+v.screenshot+'" style="max-width:100%;border-radius:12px;margin-top:8px" alt="">':'')+(v.status==='pending'?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adminDecide(\'verify\',\''+v.id+'\',\'approve\')">អនុម័ត Verify 1 ខែ</button><button class="btn ghost" style="flex:1" onclick="adminDecide(\'verify\',\''+v.id+'\',\'reject\')">បដិសេធ</button></div>':'')+'</div>').join('');
 const mreqs=(d.monetize_apps||[]).map(v=>'<div class="notif" style="display:block"><b>'+esc(v.name||'')+'</b> @'+esc(v.username||'')+' · '+esc(v.tier)+' · '+esc(v.status)+'<div style="color:#6b7280;font-size:12px">'+ago(v.created_at)+'</div>'+(v.status==='pending'?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adminDecide(\'monetize\',\''+v.id+'\',\'approve\')">អនុម័តរកលុយ</button><button class="btn ghost" style="flex:1" onclick="adminDecide(\'monetize\',\''+v.id+'\',\'reject\')">បដិសេធ</button></div>':'')+'</div>').join('');
 const preqs=(d.purchase_requests||[]).map(v=>'<div class="notif" style="display:block"><b>🛒 '+esc(v.name||'')+'</b> @'+esc(v.username||'')+' · '+esc(v.package==='music'?'PANDY Music':'Verify')+' $'+Number(v.amount||2.99).toFixed(2)+'/ខែ · '+esc(v.status)+'<div style="color:#6b7280;font-size:12px">'+ago(v.created_at)+'</div></div>').join('');
-const _nk=(document.getElementById('channelApiNewKey')||{}).innerHTML||'';openSheet('<h3>PANDY Admin</h3>'+channelApiAdminHTML(channelApiKeys)+viewBotHTML()+copyrightAdminHTML()+appealAdminHTML()+'<div class="notif"><b>សំណើទិញកញ្ចប់ ('+(d.purchase_requests||[]).length+')</b></div>'+(preqs||'<div class="empty">មិនទាន់មានសំណើទិញកញ្ចប់ទេ</div>')+'<div class="notif" style="display:block"><b>រូប KHQR សម្រាប់ទិញ Verify $2.99</b><div style="color:#6b7280;font-size:13px;margin:6px 0">KHQR របស់អ្នកមានដាក់ស្រាប់ហើយ (YEM SOKHOEUN · Canadia Bank) អ្នកទិញស្កេនបង់ $2.99។ ចង់ប្ដូររូបថ្មី ជ្រើសរូបខាងក្រោម</div><label class="filepick"><span>ចុចជ្រើសរូប KHQR</span><input type="file" accept="image/*" onchange="pickKhqr(this)"></label></div><div class="notif"><b>សំណើទិញ Verify ('+(d.verify_requests||[]).length+')</b></div>'+(vreqs||'<div class="empty">មិនទាន់មានសំណើ Verify ទេ</div>')+'<div class="notif"><b>សំណើដាក់ស្នើរកលុយ ('+(d.monetize_apps||[]).length+')</b></div>'+(mreqs||'<div class="empty">មិនទាន់មានសំណើរកលុយទេ</div>')+'<div class="notif"><b>សំណើកូដ OTP</b></div>'+(otps||'<div class="empty">មិនទាន់មានសំណើកូដទេ</div>')+'<div class="notif"><b>អ្នកប្រើទាំងអស់ ('+(d.users||[]).length+')</b></div>'+(us||'<div class="empty">មិនទាន់មានអ្នកប្រើទេ</div>'));if(_nk){const _b2=document.getElementById('channelApiNewKey');if(_b2)_b2.innerHTML=_nk}}
+const _nk=(document.getElementById('channelApiNewKey')||{}).innerHTML||'';openSheet('<h3>PANDY Admin</h3>'+channelApiAdminHTML(channelApiKeys)+healthAdminHTML(d)+viewBotHTML()+copyrightAdminHTML()+appealAdminHTML()+'<div class="notif"><b>សំណើទិញកញ្ចប់ ('+(d.purchase_requests||[]).length+')</b></div>'+(preqs||'<div class="empty">មិនទាន់មានសំណើទិញកញ្ចប់ទេ</div>')+'<div class="notif" style="display:block"><b>រូប KHQR សម្រាប់ទិញ Verify $2.99</b><div style="color:#6b7280;font-size:13px;margin:6px 0">KHQR របស់អ្នកមានដាក់ស្រាប់ហើយ (YEM SOKHOEUN · Canadia Bank) អ្នកទិញស្កេនបង់ $2.99។ ចង់ប្ដូររូបថ្មី ជ្រើសរូបខាងក្រោម</div><label class="filepick"><span>ចុចជ្រើសរូប KHQR</span><input type="file" accept="image/*" onchange="pickKhqr(this)"></label></div><div class="notif"><b>សំណើទិញ Verify ('+(d.verify_requests||[]).length+')</b></div>'+(vreqs||'<div class="empty">មិនទាន់មានសំណើ Verify ទេ</div>')+'<div class="notif"><b>សំណើដាក់ស្នើរកលុយ ('+(d.monetize_apps||[]).length+')</b></div>'+(mreqs||'<div class="empty">មិនទាន់មានសំណើរកលុយទេ</div>')+'<div class="notif"><b>សំណើកូដ OTP</b></div>'+(otps||'<div class="empty">មិនទាន់មានសំណើកូដទេ</div>')+'<div class="notif"><b>អ្នកប្រើទាំងអស់ ('+(d.users||[]).length+')</b></div>'+(us||'<div class="empty">មិនទាន់មានអ្នកប្រើទេ</div>'));if(_nk){const _b2=document.getElementById('channelApiNewKey');if(_b2)_b2.innerHTML=_nk}}
 catch(e){const _nk2=(document.getElementById('channelApiNewKey')||{}).innerHTML||'';openSheet('<h3>PANDY Admin</h3>'+channelApiAdminHTML([])+'<div class="empty">ទិន្នន័យ Admin ផ្ទុកមិនបាន៖ បើគណនីនេះជាម្ចាស់ PANDY ចុច «បង្កើត API Key ថ្មី» ខាងលើបាន បើមិនមែនម្ចាស់ទេ Server នឹងបដិសេធ</div>'+viewBotHTML()+copyrightAdminHTML());if(_nk2){const _b3=document.getElementById('channelApiNewKey');if(_b3)_b3.innerHTML=_nk2}}}
 /* ---------- video quality ---------- */
 const QUALS=['Auto','144p','240p','360p','480p','720p','1080p','4K'];
@@ -4521,6 +4527,52 @@ if(!handleGoogleHash())render();translateDOM();
   }catch(e){}
  }
  setInterval(heal,8000);document.addEventListener('visibilitychange',function(){if(!document.hidden)heal()});setTimeout(heal,3500);
+})();
+</script>
+
+<script>/* PANDY automatic error reporting + health check (Oun 2026-12-26):
+   problems are detected and reported to the owner automatically.
+   No passwords/personal data: only kind, short message, page, theme.
+   Deduped + capped so it never heats the phone or spams the server. */
+(function(){
+ var sent={},sentCount=0;
+ function report(kind,message){
+  try{
+   message=String(message||'').slice(0,300);if(!message)return;
+   var view='';try{view=String(window.view||'')}catch(e){}
+   var key=kind+'|'+message+'|'+view,now=Date.now();
+   if(sent[key]&&now-sent[key]<600000)return;if(sentCount>=20)return;
+   sent[key]=now;sentCount++;
+   try{var log=JSON.parse(localStorage.getItem('pandy_error_log_v1')||'[]');log.push({kind:kind,message:message,view:view,time:now});localStorage.setItem('pandy_error_log_v1',JSON.stringify(log.slice(-30)))}catch(e){}
+   var base='';try{base=PANDY_API_BASE}catch(e){}
+   if(base&&navigator.onLine!==false){
+    fetch(base+'/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,message:message,view:view,theme:document.documentElement.dataset.theme||''}),keepalive:true}).catch(function(){});
+   }
+  }catch(e){}
+ }
+ window.addEventListener('error',function(e){
+   if(e&&e.target&&e.target!==window&&(e.target.tagName==='IMG'||e.target.tagName==='VIDEO'))return; /* media misses are noise */
+   report('error',(e&&e.message)||'script error');
+ },true);
+ window.addEventListener('unhandledrejection',function(e){
+   var r=e&&e.reason;report('promise',String((r&&r.message)||r||'unhandled rejection').slice(0,200));
+ });
+ var healthFails=0;
+ function health(){
+  try{
+   var base='';try{base=PANDY_API_BASE}catch(e){}
+   if(!base||document.hidden||navigator.onLine===false)return;
+   var t0=Date.now(),ctl=('AbortController' in window)?new AbortController():null;
+   var timer=ctl?setTimeout(function(){ctl.abort()},8000):0;
+   fetch(base+'/health',ctl?{signal:ctl.signal}:{}).then(function(r){return r.json()}).then(function(d){
+    if(timer)clearTimeout(timer);healthFails=0;
+    try{localStorage.setItem('pandy_health_last',JSON.stringify({ok:!!d.ok,time:Date.now(),latency:Date.now()-t0,errors24h:d.client_errors_24h||0}))}catch(e){}
+   }).catch(function(){if(timer)clearTimeout(timer);healthFails++;if(healthFails>=2){report('health','server health check failed');healthFails=0}});
+  }catch(e){}
+ }
+ setTimeout(health,6000);setInterval(health,300000);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)health()});
+ window.PANDY_REPORT_ERROR=report;
 })();
 </script>
 </body>
