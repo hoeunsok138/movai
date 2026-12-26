@@ -1143,7 +1143,7 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
     if(r.ok&&d.refresh_token){pandyStore('pandy_refresh',d.refresh_token);return true}}catch(e){}}
   return !!pandyToken();
  }catch(e){return !!pandyToken()}finally{pandyRecovering=null}})();return pandyRecovering}
-const PANDY_AUTH_PATHS=['/login','/signup','/session/refresh','/session/recover-push','/session/claim-device','/session/claim-local','/session/device','/logout'];
+const PANDY_AUTH_PATHS=['/login','/signup','/auth/google','/session/refresh','/session/recover-push','/session/claim-device','/session/claim-local','/session/device','/logout'];
 async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)throw new Error('local mode');
  if(!retried&&!PANDY_AUTH_PATHS.includes(path)){await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession()}
  const{r,d}=await pandyRaw(path,opts);
@@ -3247,8 +3247,36 @@ wiz.provider=provider;wiz.providerId=prof.id;wiz.email=prof.email||'';if(provide
 view='home';renderAuth();toast(provider==='google'?'✅ Google ផ្ទៀងផ្ទាត់ហើយ មិនត្រូវការ Code 6 ខ្ទង់ទេ':'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ')}
 function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.async=true;t.onload=res;t.onerror=rej;document.head.appendChild(t)})}
 function decodeJWT(t){return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}
+/* Google login back into the linked account (Oun 2026-12-26): his Gmail
+   was already linked to owner «បងមូវ» on the server, but the old code
+   only looked at this phone's local users - when they were missing it
+   pushed him into create-new-account. Now the server is asked first:
+   linked Google -> enter that same account directly (no wizard, no
+   code); only a Google with no linked account goes to the wizard.
+   Network failure never creates a new account. */
+async function googleServerLogin(cred,prof){
+ try{
+  const{r,d}=await pandyRaw('/auth/google',{method:'POST',body:JSON.stringify({id_token:cred})});
+  if(r.ok&&d&&d.user){
+   setPandySession(d);const su=d.user;
+   let u=users.find(x=>x.serverId===su.id)||users.find(x=>x.user===su.username)||users.find(x=>x.name===su.name)||(prof.email&&users.find(x=>x.googleEmail===prof.email||x.email===prof.email));
+   if(!u){u={id:'u'+Date.now(),pass:hash('pandy-google-'+prof.id),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,interests:[],created:Number(su.created_at||0)||Date.now()};users.push(u)}
+   u.name=su.name||u.name;u.user=su.username||u.user;u.serverId=su.id;
+   u.provider='google';u.providerId=prof.id;u.email=su.google_email||prof.email||u.email||'';u.googleEmail=u.email;
+   if(prof.picture&&!u.avatarData)u.avatarData=prof.picture;
+   if(su.avatar&&!u.avatarData)u.avatarData=su.avatar;
+   u.otpVerified=true;u.permsDone=true;
+   if(su.is_owner||String(u.name||'').indexOf('បងមូវ')>=0||String(u.googleEmail||'').toLowerCase()==='hoeunsok138@gmail.com')u.isOwner=true;
+   save('users',users);session=u.id;save('session',session);wiz=null;authMode='signin';view='home';render();
+   toast('✅ សូមស្វាគមន៍មកវិញ '+u.name);
+   setTimeout(()=>{try{if(typeof pullAccountSync==='function')pullAccountSync(true)}catch(e){}},800);
+   return true}
+  if(r.status===404){socialAccount('google',prof);return true}
+  if(r.status===403){toast('គណនីនេះត្រូវបានបិទសិទ្ធិ');return true}
+  toast('ចូលដោយ Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចម្ដងទៀត');return true
+ }catch(e){toast('ចូលដោយ Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចម្ដងទៀត');return true}}
 function gisCallback(r){try{closeSheet()}catch(e){}try{const j=decodeJWT(r.credential);try{sessionStorage.setItem('pandy_g_cred',r.credential)}catch(e){}if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(r.credential,{name:j.name,email:j.email});return}
-socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
+googleServerLogin(r.credential,{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
 catch(e){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត')}}
 let gisReady=false;
 async function mountGoogle(){const wrap=document.getElementById('gbtn');if(!wrap)return;
@@ -3280,7 +3308,7 @@ try{const h=new URLSearchParams(location.hash.slice(1)),tok=h.get('id_token');if
 const j=decodeJWT(tok);try{sessionStorage.setItem('pandy_g_cred',tok)}catch(e){}let saved='';try{saved=sessionStorage.getItem('pandy_g_nonce')||'';sessionStorage.removeItem('pandy_g_nonce')}catch(e){}
 history.replaceState(null,'',location.pathname+location.search);
 if(saved&&j.nonce!==saved){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត');return true}
-if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(tok,{name:j.name,email:j.email});return true}socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
+if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(tok,{name:j.name,email:j.email});return true}googleServerLogin(tok,{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
 catch(e){history.replaceState(null,'',location.pathname+location.search);return false}}
 async function facebookLogin(){
 if(!FB_APP_ID){toast('Facebook កំពុងភ្ជាប់…');return}
@@ -5023,7 +5051,7 @@ async function aiWatermarkPandy(src){try{
  cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
  return cv.toDataURL('image/jpeg',0.9);
 }catch(e){return src}}
-const PANDY_WEB_VERSION=2;
+const PANDY_WEB_VERSION=3;
 function pandyCheckWebUpdate(){try{fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{const v=Number(d&&d.webVersion||0);if(!v||v<=PANDY_WEB_VERSION)return;try{if(localStorage.getItem('pandy_web_update_dismissed')===String(v))return}catch(e){}
  const box=document.createElement('div');box.id='pandyWebUpdate';
  box.innerHTML='<div style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:99998;background:#14532d;color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:17px">⬆️ មាន Update ថ្មី</b><div style="font-size:13px;opacity:.92">PANDY Version ថ្មីមានហើយ ចុច Update ដើម្បីប្រើភ្លាម</div></div><button id="pandyWebUpdateBtn" style="border:0;border-radius:12px;background:#fff;color:#14532d;font-weight:900;font-size:16px;padding:12px 16px;cursor:pointer">⬆️ Update</button><button id="pandyWebUpdateX" aria-label="បិទ" style="border:0;background:transparent;color:#fff;font-size:22px;font-weight:900;cursor:pointer">×</button></div>';
