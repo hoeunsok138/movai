@@ -2669,9 +2669,16 @@ async function musicResumePlay(){
  try{await a.play()}catch(e){if(a===musicEqAudio)musicEqRecover()}
  syncMusicPlayIcons();if(musicFullOpen)ensurePandyEqChain(true);musicEqStart()}
 let musicMiniCollapsed=false,musicMiniTimer=0,musicMiniKey='';
+/* Oun 06:38: collapse to round ONE AT A TIME (មួយម្ដងមួយ) - waiting banner
+   and mini player never slide to round in the same moment; collapse
+   animations are serialised with a clear gap, each on its own 6s. */
+let pandyCollapseAt=0;
+function pandyCollapseOneByOne(fn){const wait=Math.max(0,pandyCollapseAt+950-Date.now());
+ if(wait>0){setTimeout(()=>pandyCollapseOneByOne(fn),wait);return}
+ pandyCollapseAt=Date.now();fn()}
 function musicMiniLayout(){try{if(typeof buyBannerRender==='function')buyBannerRender()}catch(e){}setTimeout(()=>{try{if(typeof buyBannerRender==='function')buyBannerRender()}catch(e){}},620)}
 function musicMiniApply(){const bar=document.getElementById('musicMini');if(bar)bar.classList.toggle('collapsed',musicMiniCollapsed);musicMiniLayout()}
-function musicMiniCollapse(){if(!musicCurrent||musicFullOpen)return;musicMiniCollapsed=true;musicMiniApply()}
+function musicMiniCollapse(){if(!musicCurrent||musicFullOpen)return;pandyCollapseOneByOne(()=>{if(!musicCurrent||musicFullOpen)return;musicMiniCollapsed=true;musicMiniApply()})}
 function musicMiniExpand(){musicMiniCollapsed=false;clearTimeout(musicMiniTimer);musicMiniTimer=setTimeout(musicMiniCollapse,6000);musicMiniApply()}
 function musicMiniPoke(){if(musicCurrent&&!musicFullOpen)musicMiniExpand()}
 function ensureMusicAudio(){if(musicAudioEl&&document.body.contains(musicAudioEl))return musicAudioEl;
@@ -3020,6 +3027,7 @@ function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;cons
 '#buyBanner .bb-ic svg{display:block;margin:auto}'+
 '#buyBanner.collapsed .bb-ic{width:26px;height:26px;flex-basis:26px}'+
 '#buyBanner .bb-spin{display:inline-block;animation:tapspin .7s linear infinite}'+
+'#buyBanner.pending .bb-ic svg{animation:bbhourspin 2.4s ease-in-out infinite;transform-origin:50% 50%}'+'@keyframes bbhourspin{0%{transform:rotate(0deg)}45%{transform:rotate(180deg)}55%{transform:rotate(180deg)}95%{transform:rotate(360deg)}100%{transform:rotate(360deg)}}'+
 '#buyBanner .bb-label{overflow:hidden;text-overflow:ellipsis;transition:opacity .3s ease}'+
 '#buyBanner .bb-time{margin-left:auto;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.16);padding:2px 9px;border-radius:999px;transition:opacity .3s ease}'+
 '#buyBanner.collapsed .bb-label,#buyBanner.collapsed .bb-time{display:none}'+
@@ -3065,7 +3073,7 @@ async function buySubmit(btn){if(!buyReceipt){toast('🧾 '+T4('វិក្ក�
  }catch(e){if(btn){btn.disabled=false;btn.textContent=T4('ស្នើ','Request','申请','Yêu cầu')}
   toast(String(e&&e.message||e))}}
 function buyBannerClear(){buyBannerState=null;buyBannerSave();buyBannerKey='';buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);const el=document.getElementById('buyBanner');if(el)el.remove();clearInterval(buyBannerTimer)}
-function buyBannerExpand(){buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);buyBannerCollapseTimer=setTimeout(()=>{buyBannerCollapsed=true;buyBannerRender()},6000);buyBannerRender()}
+function buyBannerExpand(){buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);buyBannerCollapseTimer=setTimeout(()=>pandyCollapseOneByOne(()=>{buyBannerCollapsed=true;buyBannerRender()}),6000);buyBannerRender()}
 function buyBannerIcon(st){const a='width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"';
  if(st.status==='approved'&&st.spinning)return '<svg '+a+'><path d="M20 12a8 8 0 1 1-2.3-5.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
  if(st.status==='approved')return '<svg '+a+'><path d="M4.5 12.5l5 5L19.5 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3074,7 +3082,7 @@ function buyBannerIcon(st){const a='width="24" height="24" viewBox="0 0 24 24" f
 function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyBanner');
  const st=buyBannerState;if(!st){if(el)el.remove();return}
  const now=Date.now();let left=0,cls='';
- if(st.status==='pending'){left=(Number(st.created_at)+864e5-now)/1000;
+ if(st.status==='pending'){cls='pending';left=(Number(st.created_at)+864e5-now)/1000;
   if(left<=0){buyBannerClear();return}}
  else if(st.status==='approved'){left=(Number(st.decided_at)+300000-now)/1000;cls='ok';
   if(left<=0){buyBannerClear();return}}
@@ -3082,7 +3090,7 @@ function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyB
   if(left<=0){buyBannerClear();return}}
  else{buyBannerClear();return}
  const key=(st.id||'')+'|'+st.status+'|'+(st.spinning?'s':'');
- if(key!==buyBannerKey){buyBannerKey=key;buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);buyBannerCollapseTimer=setTimeout(()=>{buyBannerCollapsed=true;buyBannerRender()},6000)}
+ if(key!==buyBannerKey){buyBannerKey=key;buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);buyBannerCollapseTimer=setTimeout(()=>pandyCollapseOneByOne(()=>{buyBannerCollapsed=true;buyBannerRender()}),6000)}
  if(!el){el=document.createElement('div');el.id='buyBanner';el.onclick=()=>{if(buyBannerCollapsed)buyBannerExpand()};document.body.appendChild(el)}
  const mini=document.getElementById('musicMini');
  const miniOn=!!(mini&&mini.style.display!=='none'&&getComputedStyle(mini).display!=='none'&&mini.getBoundingClientRect().height>0);
