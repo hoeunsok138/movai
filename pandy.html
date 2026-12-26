@@ -3597,11 +3597,11 @@ wiz.location='GPS '+p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed
 renderAuth();if(!auto)toast('ទីតាំង GPS អនុញ្ញាតហើយ');resolve()},
 ()=>{wiz.perms.location=auto?'':'denied';renderAuth();
 if(!auto)toast('សូមចុច Allow ទីតាំង GPS');resolve()},{timeout:12000})})}
-async function askMedia(kind,auto){if(!wiz||permDone(wiz.perms[kind]))return;
+async function askMedia(kind,auto){const w=wiz;if(!w||permDone(w.perms[kind]))return;
 try{const st=await navigator.mediaDevices.getUserMedia(kind==='camera'?{video:true}:{audio:true});
-st.getTracks().forEach(t=>t.stop());wiz.perms[kind]='granted'}
-catch(e){wiz.perms[kind]=auto?'':'denied'}
-renderAuth();if(!auto)toast(wiz.perms[kind]==='granted'?(kind==='camera'?'កាមេរ៉ាអនុញ្ញាតហើយ':'មីក្រូអនុញ្ញាតហើយ'):'សូមចុច Allow '+(kind==='camera'?'កាមេរ៉ា':'មីក្រូ'))}
+st.getTracks().forEach(t=>t.stop());w.perms[kind]='granted'}
+catch(e){w.perms[kind]=auto?'':'denied'}
+if(wiz!==w)return;renderAuth();if(!auto)toast(w.perms[kind]==='granted'?(kind==='camera'?'កាមេរ៉ាអនុញ្ញាតហើយ':'មីក្រូអនុញ្ញាតហើយ'):'សូមចុច Allow '+(kind==='camera'?'កាមេរ៉ា':'មីក្រូ'))}
 function askCamera(auto){return askMedia('camera',auto)}
 function askMic(auto){return askMedia('mic',auto)}
 async function askCamMic(auto){await askCamera(auto);await askMic(auto)}
@@ -3612,29 +3612,32 @@ if(wiz)wiz.perms.home=r.outcome==='accepted'?'granted':'seen';deferredInstall=nu
 toast(r.outcome==='accepted'?'កំពុងដាក់ PANDY លើ Home Screen':'សូមដាក់ PANDY លើ Home Screen');return}
 if(wiz)wiz.perms.home='seen';renderAuth();
 openSheet('<h3>ដាក់ PANDY លើ Home Screen</h3><div style="line-height:1.9;font-size:15px"><b>iPhone៖</b> ចុចប៊ូតុង <b>Share</b> ខាងក្រោម → <b>Add to Home Screen</b> → <b>Add</b><br><b>Android៖</b> ចុចម៉ឺនុយ <b>⋮</b> → <b>Add to Home screen / Install app</b><br><br>បន្ទាប់មកបើក PANDY ពីរូបតំណាងលើ Home Screen ហើយចុច <b>Allow</b> ពេលវាសុំការជូនដំណឹង កាមេរ៉ា និងមីក្រូ។</div><button class="btn" style="margin-top:14px" onclick="closeSheet()">យល់ហើយ</button>')}
-async function askAllPerms(auto){if(!wiz||wiz.step!==5)return;
+async function askAllPerms(auto){const w=wiz;if(!w||w.step!==5)return;
 await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await askMic(auto);
-if(!auto&&!permDone(wiz.perms.home))await installPandy();
-if(wiz&&wiz.step===5)renderAuth()}
+if(wiz!==w)return;
+if(!auto&&!permDone(w.perms.home))await installPandy();
+if(wiz===w&&w.step===5)renderAuth()}
 async function finishSignup(){
+if(finishSignup._busy)return;
 if(!wiz||(!wiz.otpVerified&&wiz.provider!=='google')){if(wiz){wiz.step=(wiz.provider==='google'?5:4);renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
 if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
-const c=COUNTRIES.find(x=>x[0]===wiz.country);
-const phoneFull=wiz.phone?(((c||[])[2]||'')+wiz.phone):'';
-if(!wiz.existingId||wiz.pass){try{const _pw=wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId);let r;try{r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:phoneFull,password:_pw,avatar:wiz.avatarData||'',location:wiz.location,dob:wiz.dob,interests:wiz.interests})})}catch(e1){r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:wiz.user||wiz.name,password:_pw})})}setPandySession(r);wiz.isOwner=!!(r.user&&r.user.is_owner);wiz.serverId=r.user&&r.user.id;wiz.createdAt=Number(r.user&&(r.user.created_at||r.user.createdAt)||0)||Date.now()}catch(e){}}
-let u=wiz.existingId?users.find(x=>x.id===wiz.existingId):null;const isNew=!u;
-const fields={name:wiz.name,user:wiz.user,color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',
-avatarIdx:wiz.avatarData?null:wiz.avatarIdx,avatarData:wiz.avatarData,
-location:wiz.location,dob:wiz.dob,interests:wiz.interests.slice(),
-phone:wiz.phone?((c?c[2]:'')+' '+wiz.phone):'',country:wiz.country,email:wiz.email||'',
-provider:wiz.provider||'',providerId:wiz.providerId||'',otpVerified:!!wiz.otpVerified,phoneSkipped:!!wiz.phoneSkipped,isOwner:!!wiz.isOwner,serverId:wiz.serverId||'',permsDone:true,perms:Object.assign({},wiz.perms)};
-if(u){Object.assign(u,fields);if(wiz.pass)u.pass=hash(wiz.pass)}
-else{u=Object.assign({id:'u'+Date.now(),pass:hash(wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId)),created:wiz.createdAt||Date.now()},fields);users.push(u)}
+const w=wiz;finishSignup._busy=true;try{
+const c=COUNTRIES.find(x=>x[0]===w.country);
+const phoneFull=w.phone?(((c||[])[2]||'')+w.phone):'';
+if(!w.existingId||w.pass){try{const _pw=w.pass||('pandy-'+w.provider+'-'+w.providerId);let r;try{r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:w.name,username:w.user,phone:phoneFull,password:_pw,avatar:w.avatarData||'',location:w.location,dob:w.dob,interests:w.interests})})}catch(e1){r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:w.user||w.name,password:_pw})})}setPandySession(r);w.isOwner=!!(r.user&&r.user.is_owner);w.serverId=r.user&&r.user.id;w.createdAt=Number(r.user&&(r.user.created_at||r.user.createdAt)||0)||Date.now()}catch(e){}}
+let u=w.existingId?users.find(x=>x.id===w.existingId):null;const isNew=!u;
+const fields={name:w.name,user:w.user,color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',
+avatarIdx:w.avatarData?null:w.avatarIdx,avatarData:w.avatarData,
+location:w.location,dob:w.dob,interests:w.interests.slice(),
+phone:w.phone?((c?c[2]:'')+' '+w.phone):'',country:w.country,email:w.email||'',
+provider:w.provider||'',providerId:w.providerId||'',otpVerified:!!w.otpVerified,phoneSkipped:!!w.phoneSkipped,isOwner:!!w.isOwner,serverId:w.serverId||'',permsDone:true,perms:Object.assign({},w.perms)};
+if(u){Object.assign(u,fields);if(w.pass)u.pass=hash(w.pass)}
+else{u=Object.assign({id:'u'+Date.now(),pass:hash(w.pass||('pandy-'+w.provider+'-'+w.providerId)),created:w.createdAt||Date.now()},fields);users.push(u)}
 save('users',users);session=u.id;save('session',session);
-if(isNew)wiz.interests.forEach(k=>bump(k,6));
+if(isNew)w.interests.forEach(k=>bump(k,6));
 notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! គណនី @'+u.user+' របស់អ្នករក្សាទុកហើយ។');
-wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}
+if(wiz===w)wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}finally{finishSignup._busy=false}}
 function gateAdminCode(u){session=null;save('session',null);authMode='signup';wiz=wizFromUser(u);wiz.otpVerified=false;wiz.otpSent=false;wiz.perms=emptyPerms();wiz.step=(u.dob&&u.interests&&u.interests.length>=4)?4:2;renderAuth();toast('ត្រូវដាក់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ')} async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
 /* Always log in to the server too, even when the account already exists
