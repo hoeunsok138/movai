@@ -3887,9 +3887,9 @@ function isPandyOwner(){const m=me();return !!(m&&(m.isOwner||String(m.name||'')
 function ownerReportListHTML(reports){
  if(!reports)return '<div class="empty">កំពុងផ្ទុក Report...</div>';
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
- return reports.slice(0,20).map(r=>'<div class="notif" style="display:block"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><b>'+(r.status==='done'?'✅ រួចរាល់':'📩 កំពុងរង់ចាំ Muse')+'</b> · '+esc(r.name||'បងមូវ')+'<div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(r.view?' · '+esc(r.view):'')+'</div></div>'
-  +(r.status==='done'?'':'<button class="btn ghost" style="width:auto;padding:7px 12px;flex:0 0 auto" onclick="ownerReportDone(\''+esc(r.id)+'\',this)">សម្គាល់រួច</button>')
-  +'</div><div style="margin-top:6px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.message||'')+'</div></div>').join('')}
+ return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
+  +'<div style="margin-top:6px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.message||'')+'</div>'
+  +(r.image?'<img src="'+r.image+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">':'')+'</div>'}).join('')}
 function ownerReportHTML(reports){
  return '<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><div style="font-size:19px;font-weight:900;line-height:1.4">📩 Report ទៅ Muse</div>'
   +'<div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">សរសេរបញ្ជា ឬបញ្ហានៅទីនេះ ហើយ Upload រូបភាពបាន។ Report នេះដូចបញ្ជា Oun ក្នុង Chat ដែរ៖ Muse អានអត្ថបទ និងរូបភាព ហើយអនុវត្តធ្វើតាម។</div>'
@@ -3942,7 +3942,8 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
    load may write, the element is re-queried after every await (the sheet
    may have re-rendered), the GET is cache-busted, and a just-sent report is
    shown immediately from the POST response until the server list confirms. */
-let ownerReportLoadSeq=0,ownerReportJustSent=null;
+let ownerReportLoadSeq=0,ownerReportJustSent=null,ownerReportPollTimer=null;
+function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},5000)}
 async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
  if(!document.getElementById('ownerReportList'))return false;
  if(!(await ensureServerSession())){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
@@ -3951,7 +3952,7 @@ async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
   let reports=d.reports||[];
   if(ownerReportJustSent&&!reports.some(r=>r.id===ownerReportJustSent.id))reports=[ownerReportJustSent,...reports];
   else ownerReportJustSent=null;
-  const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportListHTML(reports);return true}
+  const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportListHTML(reports);scheduleOwnerReportPoll(reports);return true}
  catch(e){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportJustSent?ownerReportListHTML([ownerReportJustSent]):'<div class="empty">ផ្ទុក Report មិនបាន៖ '+esc(e.message||e)+'</div>';if(e.status===401)showOwnerReportRelogin();return false}}
 let ownerReportImage='';
 function pickOwnerReportImage(inp){const f=inp&&inp.files&&inp.files[0];if(!f)return;
