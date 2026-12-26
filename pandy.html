@@ -3227,6 +3227,28 @@ function googleGLogo(sz){sz=sz||20;return '<svg width="'+sz+'" height="'+sz+'" v
 function googleConnectBtnHTML(){return '<span style="display:inline-flex;align-items:center;gap:9px;justify-content:center">'+googleGLogo(21)+'<span>Google Connect</span></span>'}
 const GOOGLE_CLIENT_ID="280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com";
 const FB_APP_ID="";
+/* Account recovery (Oun 2026-12-26): Google already linked on the server
+   signs back into THAT account directly - same name/data, no wizard, no
+   password, no 6-digit code, never a duplicate. Unlinked Google (404)
+   goes to signup. Network/server-wake failure retries, never signup. */
+function enterServerAccount(r,prof){setPandySession(r);const su=r.user||{};
+ let nu=users.find(x=>x.serverId&&x.serverId===su.id)||users.find(x=>su.is_owner&&x.isOwner)||users.find(x=>x.user===su.username&&!su.is_owner);
+ if(!nu){nu={id:'u'+Date.now(),name:su.name||'PANDY',user:su.username||'',pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:su.avatar||null,interests:[],created:Number(su.created_at||su.createdAt||0)||Date.now()};users.push(nu)}
+ nu.serverId=su.id;nu.isOwner=!!su.is_owner;if(su.name)nu.name=su.name;if(su.username)nu.user=su.username;
+ if(!nu.avatarData&&su.avatar)nu.avatarData=su.avatar;
+ nu.otpVerified=true;nu.permsDone=true;nu.provider='google';if(prof&&prof.id)nu.providerId=prof.id;
+ if(prof&&prof.email){nu.googleEmail=prof.email;nu.email=prof.email}
+ save('users',users);session=nu.id;save('session',session);wiz=null;view='home';homeMusicBannerShown=false;render();
+ toast('សូមស្វាគមន៍ '+nu.name);try{queueAccountSync(true)}catch(e){}return nu}
+async function googleServerLogin(cred,prof){
+ for(let i=0;i<15;i++){try{const{r,d}=await pandyRaw('/auth/google',{method:'POST',body:JSON.stringify({id_token:cred})});
+   if(r.ok&&d.user){enterServerAccount(d,prof);return}
+   if(r.status===404){socialAccount('google',prof);return}
+   if(r.status===401||r.status===403){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត');return}
+  }catch(e){}
+  if(i===0)toast('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…');
+  await new Promise(res=>setTimeout(res,4000))}
+ toast('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google ម្ដងទៀត គណនីរបស់អ្នកនៅដដែល')}
 function socialAccount(provider,prof){
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
@@ -3240,7 +3262,7 @@ view='home';renderAuth();toast(provider==='google'?'✅ Google ផ្ទៀង�
 function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.async=true;t.onload=res;t.onerror=rej;document.head.appendChild(t)})}
 function decodeJWT(t){return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}
 function gisCallback(r){try{closeSheet()}catch(e){}try{const j=decodeJWT(r.credential);try{sessionStorage.setItem('pandy_g_cred',r.credential)}catch(e){}if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(r.credential,{name:j.name,email:j.email});return}
-socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
+googleServerLogin(r.credential,{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
 catch(e){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត')}}
 let gisReady=false;
 async function mountGoogle(){const wrap=document.getElementById('gbtn');if(!wrap)return;
@@ -3272,7 +3294,7 @@ try{const h=new URLSearchParams(location.hash.slice(1)),tok=h.get('id_token');if
 const j=decodeJWT(tok);try{sessionStorage.setItem('pandy_g_cred',tok)}catch(e){}let saved='';try{saved=sessionStorage.getItem('pandy_g_nonce')||'';sessionStorage.removeItem('pandy_g_nonce')}catch(e){}
 history.replaceState(null,'',location.pathname+location.search);
 if(saved&&j.nonce!==saved){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត');return true}
-if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(tok,{name:j.name,email:j.email});return true}socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
+if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(tok,{name:j.name,email:j.email});return true}googleServerLogin(tok,{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
 catch(e){history.replaceState(null,'',location.pathname+location.search);return false}}
 async function facebookLogin(){
 if(!FB_APP_ID){toast('Facebook កំពុងភ្ជាប់…');return}
@@ -3643,13 +3665,13 @@ const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.
 try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});setPandySession(r);
  let nu=u||users.find(x=>x.user===r.user.username);
  if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Number(r.user.created_at||r.user.createdAt||0)};users.push(nu)}
- nu.serverId=r.user.id;nu.isOwner=!!r.user.is_owner;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
- gateAdminCode(nu);return}catch(e){
+ nu.serverId=r.user.id;nu.isOwner=!!r.user.is_owner;if(r.user.name)nu.name=r.user.name;if(r.user.username)nu.user=r.user.username;nu.otpVerified=true;nu.permsDone=true;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
+ session=nu.id;save('session',session);wiz=null;view='home';homeMusicBannerShown=false;render();toast('សូមស្វាគមន៍ '+nu.name);try{queueAccountSync(true)}catch(e2){}return}catch(e){
  /* Local-only account (server signup never landed): claim it on the
     server with the same name/username/password so it gets a token and
     the same account is recovered, never reset. */
  if(u&&e.status===401){try{const r2=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:u.name,username:u.user||name.replace(/^@/,''),phone:u.phone||'',password:pass,avatar:u.avatarData||'',location:u.location||'',dob:u.dob||'',interests:u.interests||[]})});setPandySession(r2);u.serverId=r2.user&&r2.user.id;u.isOwner=!!(r2.user&&r2.user.is_owner);save('users',users)}catch(e2){}}
- if(u){gateAdminCode(u);return}
+ if(u){u.otpVerified=true;u.permsDone=true;save('users',users);session=u.id;save('session',session);wiz=null;view='home';homeMusicBannerShown=false;render();toast('សូមស្វាគមន៍ '+u.name);return}
  err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត'}}
 
 function logout(){try{pandyRaw('/logout',{method:'POST',body:JSON.stringify({refresh_token:pandyRefreshToken()})}).catch(()=>{})}catch(e){}session=null;save('session',null);clearPandyToken();wiz=null;authMode='signin';render()}
