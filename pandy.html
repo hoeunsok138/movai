@@ -3889,18 +3889,18 @@ function ownerReportListHTML(reports){
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
   +'<div style="margin-top:6px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.message||'')+'</div>'
-  +(r.image?'<img src="'+r.image+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">':'')+'</div>'}).join('')}
+  +(r.image?'<img src="'+r.image+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">':(r.has_image?'<div data-report-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាព Report...</div>':''))+'</div>'}).join('')}
 function ownerReportHTML(reports){
  return '<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><div style="font-size:19px;font-weight:900;line-height:1.4">📩 Report ទៅ Muse</div>'
   +'<div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">សរសេរបញ្ជា ឬបញ្ហានៅទីនេះ ហើយ Upload រូបភាពបាន។ Report នេះដូចបញ្ជា Oun ក្នុង Chat ដែរ៖ Muse អានអត្ថបទ និងរូបភាព ហើយអនុវត្តធ្វើតាម។</div>'
-  +'<textarea id="ownerReportText" maxlength="2000" placeholder="សរសេរបញ្ហានៅទីនេះ... ឧទាហរណ៍៖ ទំព័រ Video កាំង ពណ៌យប់ច្រឡំ" style="box-sizing:border-box;width:100%;min-height:96px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:16px;line-height:1.5"></textarea>'
+  +'<textarea id="ownerReportText" oninput="saveOwnerReportDraft()" maxlength="2000" placeholder="សរសេរបញ្ហានៅទីនេះ... ឧទាហរណ៍៖ ទំព័រ Video កាំង ពណ៌យប់ច្រឡំ" style="box-sizing:border-box;width:100%;min-height:96px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:16px;line-height:1.5"></textarea>'
   +'<label style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;margin-top:10px;border:2px dashed #16a34a;border-radius:14px;font-weight:900;cursor:pointer">🖼️ Upload រូបភាពបញ្ហា<input id="ownerReportFile" type="file" accept="image/*" style="display:none" onchange="pickOwnerReportImage(this)"></label>'
   +'<div id="ownerReportImgPrev"></div>'
   +'<button id="ownerReportBtn" class="btn" style="width:100%;min-height:54px;margin-top:10px;font-size:17px;font-weight:900" onclick="sendOwnerReport()">📩 ផ្ញើ Report ទៅ Muse</button>'
   +'<div id="ownerReportMsg" style="font-size:13px;line-height:1.6;margin-top:8px"></div>'
   +'<div style="font-weight:900;margin:14px 0 4px">Report របស់ Oun</div><div id="ownerReportList">'+ownerReportListHTML(reports)+'</div></div>'}
 function openOwnerReport(){if(!isPandyOwner()){toast('កន្លែងនេះសម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');return}
- openSheet('<h3>📩 Report ទៅ Muse</h3>'+ownerReportHTML(null));loadOwnerReports()}
+ openSheet('<h3>📩 Report ទៅ Muse</h3>'+ownerReportHTML(null));restoreOwnerReportDraft();loadOwnerReports()}
 /* Owner session recovery: the local owner session can survive while the
    server token is missing/expired (the "login required" screenshot).
    Validate the token against /me; if it is gone, ask for the account
@@ -3944,39 +3944,98 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
    shown immediately from the POST response until the server list confirms. */
 let ownerReportLoadSeq=0,ownerReportJustSent=null,ownerReportPollTimer=null;
 function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},5000)}
+const ownerReportImgCache={};
+async function loadOwnerReportImages(reports){for(const r of (reports||[])){if(!r.has_image||r.image)continue;
+ const slot=document.querySelector('[data-report-img="'+r.id+'"]');if(!slot)continue;
+ try{let img=ownerReportImgCache[r.id];if(!img){const d=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id));img=d.image||'';ownerReportImgCache[r.id]=img}
+  const el=document.querySelector('[data-report-img="'+r.id+'"]');if(el&&img)el.outerHTML='<img src="'+img+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">';else if(el)el.textContent='🖼️ រូបភាព Report ផ្ទុកមិនបាន'}
+ catch(e){const el=document.querySelector('[data-report-img="'+r.id+'"]');if(el)el.textContent='🖼️ រូបភាព Report ផ្ទុកមិនបាន សូមបើកផ្ទាំងនេះម្ដងទៀត'}}}
 async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
  if(!document.getElementById('ownerReportList'))return false;
  if(!(await ensureServerSession())){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
- try{const d=await pandyApi('/admin/reports?t='+Date.now());
-  if(seq!==ownerReportLoadSeq)return false;
-  let reports=d.reports||[];
-  if(ownerReportJustSent&&!reports.some(r=>r.id===ownerReportJustSent.id))reports=[ownerReportJustSent,...reports];
-  else ownerReportJustSent=null;
-  const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportListHTML(reports);scheduleOwnerReportPoll(reports);return true}
- catch(e){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportJustSent?ownerReportListHTML([ownerReportJustSent]):'<div class="empty">ផ្ទុក Report មិនបាន៖ '+esc(e.message||e)+'</div>';if(e.status===401)showOwnerReportRelogin();return false}}
-let ownerReportImage='';
+ let lastErr=null;
+ for(let attempt=1;attempt<=3;attempt++){
+  try{const d=await pandyApi('/admin/reports?t='+Date.now());
+   if(seq!==ownerReportLoadSeq)return false;
+   let reports=d.reports||[];
+   if(ownerReportJustSent&&!reports.some(r=>r.id===ownerReportJustSent.id))reports=[ownerReportJustSent,...reports];
+   else ownerReportJustSent=null;
+   const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportListHTML(reports);scheduleOwnerReportPoll(reports);loadOwnerReportImages(reports);return true}
+  catch(e){lastErr=e;if(seq!==ownerReportLoadSeq)return false;
+   /* "Load failed" on the phone is a dropped network fetch: retry by
+      itself instead of leaving the list dead until Oun reopens it. */
+   if(e.status&&e.status<500&&e.status!==429)break;
+   if(attempt<3)await new Promise(res=>setTimeout(res,attempt*1200))}}
+ const e=lastErr||new Error('Load failed');
+ const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportJustSent?ownerReportListHTML([ownerReportJustSent]):'<div class="empty">ផ្ទុក Report មិនបាន៖ '+esc(e.message||e)+' · <button class="btn ghost" style="min-height:40px;padding:6px 14px" onclick="loadOwnerReports()">សាកម្ដងទៀត</button></div>';if(e.status===401)showOwnerReportRelogin();return false}
+let ownerReportImage='',ownerReportClientId='';
+/* Report send reliability (Oun screenshot 2026-12-26 15:40): sending a
+   report WITH an image showed "Load failed" and the list failed too, and
+   nothing reached the server. Fixes: the image is compressed adaptively
+   until it is small enough for a weak phone connection, the draft
+   (text+image) is saved on the phone so it is never lost, sending retries
+   by itself with the same client_id (server dedupes, no double report),
+   an oversized image is shrunk and resent, and coming back online retries
+   automatically. */
+function ownerReportNewId(){try{return crypto.randomUUID()}catch(e){return 'rpt-'+Date.now()+'-'+Math.random().toString(16).slice(2,12)}}
+function saveOwnerReportDraft(){try{const ta=document.getElementById('ownerReportText');
+ const text=ta?ta.value:'';if(!text.trim()&&!ownerReportImage){localStorage.removeItem('pandy_owner_report_draft_v1');return}
+ if(!ownerReportClientId)ownerReportClientId=ownerReportNewId();
+ localStorage.setItem('pandy_owner_report_draft_v1',JSON.stringify({text:text,image:ownerReportImage||'',client_id:ownerReportClientId,ts:Date.now()}))}catch(e){}}
+function clearOwnerReportDraft(){ownerReportClientId='';try{localStorage.removeItem('pandy_owner_report_draft_v1')}catch(e){}}
+function restoreOwnerReportDraft(){try{const d=JSON.parse(localStorage.getItem('pandy_owner_report_draft_v1')||'null');if(!d)return;
+ ownerReportClientId=d.client_id||ownerReportNewId();ownerReportImage=d.image||'';
+ const ta=document.getElementById('ownerReportText');if(ta&&d.text)ta.value=d.text;
+ if(ownerReportImage)showOwnerReportPreview();
+ const msg=document.getElementById('ownerReportMsg');if(msg&&(d.text||d.image))msg.innerHTML='<b style="color:#b45309">📝 Report ដែលមិនទាន់ផ្ញើបាន នៅរក្សាទុកក្នុងទូរស័ព្ទ</b> · ចុចផ្ញើម្ដងទៀត អត្ថបទ និងរូបភាពនៅដដែល មិនបាត់ទេ។'}catch(e){}}
+function showOwnerReportPreview(){const pv=document.getElementById('ownerReportImgPrev');if(pv&&ownerReportImage)pv.innerHTML='<img src="'+ownerReportImage+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:10px"><div style="color:var(--mut);font-size:12px;margin-top:5px">រូបភាពបានបង្រួមរួច ទំហំប្រហែល '+Math.max(1,Math.round(ownerReportImage.length*3/4096))+' KB ផ្ញើបានលឿន</div><button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearOwnerReportImage()">✕ ដករូបភាពចេញ</button>'}
+function compressReportImage(img,maxChars){const steps=[[1280,.8],[1024,.72],[896,.62],[768,.52],[640,.45],[512,.4]];let out='';
+ for(const st of steps){const scale=Math.min(1,st[0]/Math.max(img.width,img.height));const c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+  const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);
+  out=c.toDataURL('image/jpeg',st[1]);if(out.length<=(maxChars||360000))break}
+ return out}
+function shrinkReportImageDataUrl(dataUrl,maxChars){return new Promise(res=>{const img=new Image();
+ img.onload=()=>{try{res(compressReportImage(img,maxChars||180000))}catch(e){res(dataUrl)}};img.onerror=()=>res(dataUrl);img.src=dataUrl})}
 function pickOwnerReportImage(inp){const f=inp&&inp.files&&inp.files[0];if(!f)return;
  const url=URL.createObjectURL(f),img=new Image();
- img.onload=()=>{try{const scale=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);ownerReportImage=c.toDataURL('image/jpeg',.82);
-  const pv=document.getElementById('ownerReportImgPrev');if(pv)pv.innerHTML='<img src="'+ownerReportImage+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:10px"><button class="btn ghost" style="width:100%;margin-top:8px" onclick="clearOwnerReportImage()">✕ ដករូបភាពចេញ</button>';
+ img.onload=()=>{try{ownerReportImage=compressReportImage(img,360000);showOwnerReportPreview();saveOwnerReportDraft();
   toast('🖼️ ដាក់រូបភាពក្នុង Report ហើយ')}catch(e){toast('រូបភាពនេះដាក់មិនបាន សូមជ្រើសរូបផ្សេង')}URL.revokeObjectURL(url)};
  img.onerror=()=>{URL.revokeObjectURL(url);toast('រូបភាពនេះបើកមិនបាន សូមជ្រើសរូបផ្សេង')};img.src=url}
-function clearOwnerReportImage(){ownerReportImage='';const pv=document.getElementById('ownerReportImgPrev');if(pv)pv.innerHTML='';const fi=document.getElementById('ownerReportFile');if(fi)fi.value=''}
-async function sendOwnerReport(){const ta=document.getElementById('ownerReportText'),btn=document.getElementById('ownerReportBtn'),msg=document.getElementById('ownerReportMsg');
+function clearOwnerReportImage(){ownerReportImage='';const pv=document.getElementById('ownerReportImgPrev');if(pv)pv.innerHTML='';const fi=document.getElementById('ownerReportFile');if(fi)fi.value='';saveOwnerReportDraft()}
+let ownerReportSending=false;
+window.addEventListener('online',()=>{try{const d=JSON.parse(localStorage.getItem('pandy_owner_report_draft_v1')||'null');
+ if(d&&(d.text||'').trim().length>=3&&document.getElementById('ownerReportBtn')&&!ownerReportSending){restoreOwnerReportDraft();sendOwnerReport()}}catch(e){}});
+async function sendOwnerReport(){if(ownerReportSending)return;
+ const ta=document.getElementById('ownerReportText'),btn=document.getElementById('ownerReportBtn'),msg=document.getElementById('ownerReportMsg');
  const text=ta?ta.value.trim():'';
  if(text.length<3){toast('សូមសរសេរបញ្ហាសិន');if(ta)ta.focus();return}
+ saveOwnerReportDraft();
  if(!(await ensureServerSession())){showOwnerReportRelogin();toast('កំពុងភ្ជាប់ Server ស្វ័យប្រវត្តិ មិនត្រូវការពាក្យសម្ងាត់ទេ');return}
+ ownerReportSending=true;
  if(btn){btn.disabled=true;btn.textContent='កំពុងផ្ញើ Report...'}
- try{const d=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:text,image:ownerReportImage||'',view:(typeof view!=='undefined'?view:''),theme:document.documentElement.getAttribute('data-theme')||''})});
-  if(ta)ta.value='';const sentImage=ownerReportImage;clearOwnerReportImage();
-  if(msg)msg.innerHTML='<b style="color:#16a34a">✅ ផ្ញើ Report ទៅ Server ហើយ</b> · Muse នឹងអានបញ្ជា និងរូបភាពនេះ ហើយអនុវត្តធ្វើតាម ដូចបញ្ជាក្នុង Chat ដែរ។';
-  toast('✅ ផ្ញើ Report ទៅ Muse ហើយ');
-  ownerReportJustSent={id:d.id||('just-'+Date.now()),name:(me()&&me().name)||'បងមូវ',message:text,image:sentImage||'',view:(typeof view!=='undefined'?view:''),status:d.status||'pending',created_at:d.created_at||Date.now()};
-  const _el=document.getElementById('ownerReportList');if(_el)_el.innerHTML=ownerReportListHTML([ownerReportJustSent]);
-  await loadOwnerReports();
- }catch(e){if(e.status===401){serverSessionCheck=null;showOwnerReportRelogin();toast('កំពុងភ្ជាប់ Server ស្វ័យប្រវត្តិ មិនត្រូវការពាក្យសម្ងាត់ទេ')}
-  else{if(msg)msg.innerHTML='<b style="color:#dc2626">ផ្ញើ Report មិនបាន៖ '+esc(e.message||e)+'</b> សូមសាកម្ដងទៀត';toast('ផ្ញើ Report មិនបាន សូមសាកម្ដងទៀត')}}
- finally{if(btn){btn.disabled=false;btn.textContent='📩 ផ្ញើ Report ទៅ Muse'}}}
+ let image=ownerReportImage||'',lastErr=null;
+ try{
+  for(let attempt=1;attempt<=5;attempt++){
+   try{const d=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:text,image:image,client_id:ownerReportClientId,view:(typeof view!=='undefined'?view:''),theme:document.documentElement.getAttribute('data-theme')||''})});
+    if(ta)ta.value='';const sentImage=image;clearOwnerReportDraft();clearOwnerReportImage();
+    if(msg)msg.innerHTML='<b style="color:#16a34a">✅ ផ្ញើ Report ទៅ Server ហើយ</b> · Muse នឹងអានបញ្ជា និងរូបភាពនេះ ហើយអនុវត្តធ្វើតាម ដូចបញ្ជាក្នុង Chat ដែរ។';
+    toast('✅ ផ្ញើ Report ទៅ Muse ហើយ');
+    ownerReportJustSent={id:d.id||('just-'+Date.now()),name:(me()&&me().name)||'បងមូវ',message:text,image:sentImage||'',has_image:!!sentImage,view:(typeof view!=='undefined'?view:''),status:d.status||'pending',created_at:d.created_at||Date.now()};
+    const _el=document.getElementById('ownerReportList');if(_el)_el.innerHTML=ownerReportListHTML([ownerReportJustSent]);
+    await loadOwnerReports();return}
+   catch(e){lastErr=e;
+    if(e.status===401)throw e;
+    if(e.status===413&&image){image=await shrinkReportImageDataUrl(image,Math.max(90000,Math.floor(image.length/2)));ownerReportImage=image;showOwnerReportPreview();saveOwnerReportDraft();continue}
+    if(e.status&&e.status<500&&e.status!==429)throw e;
+    if(attempt<5){if(btn)btn.textContent='បណ្ដាញយឺត កំពុងសាកផ្ញើម្ដងទៀត ('+attempt+'/5)...';
+     await new Promise(res=>setTimeout(res,attempt*1300));
+     if(attempt===3&&image&&image.length>180000){image=await shrinkReportImageDataUrl(image,180000);ownerReportImage=image;showOwnerReportPreview();saveOwnerReportDraft()}}}}
+  throw lastErr||new Error('Load failed')}
+ catch(e){saveOwnerReportDraft();
+  if(e.status===401){serverSessionCheck=null;showOwnerReportRelogin();toast('កំពុងភ្ជាប់ Server ស្វ័យប្រវត្តិ មិនត្រូវការពាក្យសម្ងាត់ទេ')}
+  else{if(msg)msg.innerHTML='<b style="color:#dc2626">ផ្ញើ Report មិនទាន់បាន៖ '+esc(e.message||e)+'</b><br>អត្ថបទ និងរូបភាពនៅរក្សាទុកក្នុងទូរស័ព្ទ មិនបាត់ទេ។ ពេលអ៊ីនធឺណិតមកវិញ វាផ្ញើខ្លួនឯង ឬចុចប៊ូតុងផ្ញើម្ដងទៀត។';toast('ផ្ញើ Report មិនទាន់បាន រក្សាទុកហើយ សាកម្ដងទៀត')}}
+ finally{ownerReportSending=false;if(btn){btn.disabled=false;btn.textContent='📩 ផ្ញើ Report ទៅ Muse'}}}
 async function ownerReportDone(id,btn){if(btn){btn.disabled=true;btn.textContent='កំពុងសម្គាល់...'}
  try{await pandyApi('/admin/report-status',{method:'POST',body:JSON.stringify({id:id,status:'done'})});toast('សម្គាល់ Report រួចរាល់ហើយ');loadOwnerReports()}
  catch(e){toast('សម្គាល់មិនបាន សូមសាកម្ដងទៀត');if(btn){btn.disabled=false;btn.textContent='សម្គាល់រួច'}}}
