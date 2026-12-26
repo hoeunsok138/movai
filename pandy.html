@@ -460,20 +460,6 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 .menurow{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;background:#fff;border:0;border-bottom:1px solid #f3f4f6;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
 .menurow:last-child{border-bottom:0}.menurow .mic{width:36px;height:36px;border-radius:12px;background:var(--soft);color:#15803d;display:grid;place-items:center;flex:none}
 .menurow .mic img{width:34px;height:34px;object-fit:contain;border-radius:10px;display:block}.menurow .mic svg{width:30px;height:30px}.menurow .chev{margin-left:auto;color:#9ca3af;font-size:20px}.menurow.danger{color:#dc2626}.menurow.danger .mic{background:#fef2f2;color:#dc2626}
-.setwrap{max-width:560px;margin:0 auto}
-.setgroup{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 12px}
-.setgroup .menurow{padding:12px 14px}
-.setgrow{flex:1;min-width:0}
-.setsub{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:2px;overflow-wrap:anywhere}
-.setchips{display:flex;gap:6px;flex-wrap:wrap;padding:2px 14px 12px 62px}
-.setchip{width:auto;height:auto;margin:0;padding:7px 12px;border-radius:999px;background:var(--soft);color:var(--green2);font-weight:800;font-size:13px;border:1px solid transparent;cursor:pointer}
-.setchip.on{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff}
-.setpurchases{font-size:13px;line-height:1.7;padding:0 14px 12px 62px}
-.setpurchases:empty{display:none}
-html[data-theme="dark"] .setgroup{background:#121914;border-color:var(--line)}
-html[data-theme="dark"] .setchip{background:#16241b;color:#4ade80}
-html[data-theme="dark"] .setchip.on{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff}
-@media(max-width:380px){.setchips,.setpurchases{padding-left:14px}}
 .fsbtn{position:absolute;right:10px;bottom:44px;width:40px;height:40px;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;z-index:3}
 .media{position:relative}.media.vert video{aspect-ratio:4/5;max-height:540px;object-fit:cover;background:#000;cursor:pointer}
 /* Video size + PANDY play (Oun 2026-12-25): 16:9 landscape, 9:16 vertical */
@@ -1926,7 +1912,7 @@ function interleaveSongs(list){const groups=new Map(),total=(list||[]).length;
 
 /* Taste engine: learns genre+mood from listens, completion, likes,
    skips and playlist adds; recommends similar songs continuously. */
-function musicTaste(){try{return JSON.parse(localStorage.getItem('pandy_music_taste')||'{"g":{},"m":{},"played":{},"recent":[]}')}catch(e){return{g:{},m:{},played:{},recent:[]}}}
+function musicTaste(){let t=null;try{t=JSON.parse(localStorage.getItem('pandy_music_taste')||'null')}catch(e){}if(!t||typeof t!=='object'||Array.isArray(t))t={};if(!t.g||typeof t.g!=='object'||Array.isArray(t.g))t.g={};if(!t.m||typeof t.m!=='object'||Array.isArray(t.m))t.m={};if(!t.played||typeof t.played!=='object'||Array.isArray(t.played))t.played={};if(!Array.isArray(t.recent))t.recent=[];return t}
 function saveTaste(t){try{localStorage.setItem('pandy_music_taste',JSON.stringify(t))}catch(e){}}
 function musicMoodOf(x){const s=String((x.style||'')+' '+(x.title||'')).toLowerCase();const out=[];
  if(/sad|ballad|ទឹកភ្នែក|សោក|បែក|នឹក|ឈឺ|យំ/.test(s))out.push('sad');
@@ -3032,12 +3018,10 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button class="createbtn" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on':'')+'" onclick="go(\''+i[0]+'\')">'+icon(i[1],view===i[0]&&i[0]==='home')+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+'<span>'+i[2]+'</span><i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
-const MAIN_TABS=['home','video','create','aiagent','settings','profile'];
-function isMainTab(v){return MAIN_TABS.indexOf(v||view)>=0}
-function go(v){if(isMainTab(v))viewStack=[];else if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;render();window.scrollTo(0,0)}
-function goBack(){let v=viewStack.pop();while(v&&v===view)v=viewStack.pop();view=v||'home';render();window.scrollTo(0,0)}
+function go(v){if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;render();window.scrollTo(0,0)}
+function goBack(){view=viewStack.pop()||'home';render();window.scrollTo(0,0)}
 const VIEW_TITLES={channel:'PANDY Channel',music:'PANDY Music',video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',aiagent:'AI Agent',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
-function backBar(){if(isMainTab())return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
+function backBar(){if(view==='home'||view==='video')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
 
 let fpSkipGPS=false;let fpState={notif:'',location:'',camera:'',mic:'',home:''};let fpAsked=false;
 function permsGateDone(){return !!localStorage.getItem('pandy_perms_first_v3')}
@@ -3062,7 +3046,7 @@ fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();co
 finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function renderInner(){document.body.classList.toggle('inneropen',!isMainTab());updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function renderInner(){document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){pushLinkedUser=String(m0.id||m0.user||'');setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
@@ -3083,7 +3067,7 @@ else if(view==='saved')body=savedHTML();
 else if(view==='privacy')body=infoHTML('privacy');
 else if(view==='terms')body=infoHTML('terms');
 else if(view==='help')body=infoHTML('help');
-const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+(isMainTab()?nav():'');hydrateMedia();checkAutoGrowth()}
+const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+((view==='home'||view==='video'||view==='settings'||view==='aiagent')?nav():'');hydrateMedia();checkAutoGrowth()}
 let renderRecovered=false;
 function pandyReportRenderError(e){try{const base=PANDY_API_BASE;if(!base)return;fetch(base+'/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'render',message:String((e&&e.message)||e||'render error').slice(0,200),view:String(view||''),theme:document.documentElement.dataset.theme||''}),keepalive:true}).catch(()=>{})}catch(x){}}
 function pandyHardReopen(keepGuard){if(!keepGuard){try{localStorage.removeItem('pandy_render_reload_at')}catch(e){}}const go=()=>location.replace(location.pathname+'?v='+Date.now());try{if(window.caches&&caches.keys){caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go).catch(go);setTimeout(go,1500);return}}catch(e){}go()}
@@ -5418,39 +5402,17 @@ async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDr
   await aiPollSongJob(_job);
  }catch(e){aiFail(e)}}
 
-function settingsHTML(){
- const chip=(on,label,fn)=>'<button class="setchip'+(on?' on':'')+'" onclick="'+fn+'">'+label+'</button>';
- const row=(ic,label,fn,sub,danger)=>'<button class="menurow'+(danger?' danger':'')+'" onclick="'+fn+'"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+(sub?'<span class="setsub">'+sub+'</span>':'')+'</span><span class="chev">›</span></button>';
- const labelRow=(ic,label)=>'<div class="menurow" style="cursor:default"><span class="mic">'+icon(ic)+'</span><span class="setgrow">'+label+'</span></div>';
- return '<div class="page"><div class="setwrap"><h2>'+T4('ការកំណត់','Settings','设置','Cài đặt')+'</h2>'+
- (isPandyOwner()?'<div class="setgroup">'+row('send','📩 Report ទៅ Muse','openOwnerReport()')+'</div>':'')+
- '<div class="setgroup">'+
-  '<button class="menurow" onclick="connectGoogleAccount()"><span class="mic">'+googleGLogo(26)+'</span><span class="setgrow">Google Connect'+(accountLinkText()?'<span class="setsub">'+accountLinkText()+'</span>':'')+'</span><span class="chev">›</span></button>'+
-  row('shield','☁️ '+T4('Sync ទិន្នន័យគណនី','Sync account data','同步账户数据','Đồng bộ dữ liệu'),'pullAccountSync(true);chatSyncPull(true)')+
-  '<div id="acctPurchases" class="setpurchases"></div>'+
-  row('friends',T4('មិត្តភក្តិ','Friends','朋友','Bạn bè'),"go('friends')")+
- '</div>'+
- '<div class="setgroup">'+
-  labelRow('globe',T4('ភាសា','Language','语言','Ngôn ngữ'))+
-  '<div class="setchips">'+LANGS.map(l=>chip(l[0]===LANG,flagLang(l[0])+' '+l[2]+' '+l[1],"setLang('"+l[0]+"')")).join('')+'</div>'+
-  labelRow('gear',T4('ថ្ងៃ / យប់','Day / Night','日间 / 夜间','Ngày / Đêm'))+
-  '<div class="setchips">'+[['day',T4('☀️ ថ្ងៃ','☀️ Day','☀️ 日间','☀️ Ngày')],['night',T4('🌙 យប់','🌙 Night','🌙 夜间','🌙 Đêm')],['auto',T4('ស្វ័យប្រវត្តិ','Auto','自动','Tự động')]].map(x=>chip(themeMode()===x[0],x[1],"setThemeMode('"+x[0]+"')")).join('')+'</div>'+
- '</div>'+
- '<div class="setgroup">'+
-  row('bell',T4('ដំណឹងទូរស័ព្ទ','Phone notifications','手机通知','Thông báo điện thoại'),'testSystemNotif()')+
-  labelRow('bell',T4('សំឡេងកណ្ដឹង PANDY','PANDY bell sound','PANDY 铃声','Chuông PANDY'))+
-  '<div class="setchips">'+BELL_SOUNDS.map(b=>chip(b.id===bellSound,'🔔 '+b.name,"setBellSound('"+b.id+"')")).join('')+chip(false,'▶ '+T4('សាកសំឡេង','Test sound','试听','Nghe thử'),'playBellSound()')+'</div>'+
-  labelRow('music',T4('សំឡេងតាមព្រឹត្តិការណ៍','Event sounds','事件声音','Âm thanh sự kiện'))+
-  '<div class="setchips">'+EVENT_SOUNDS.map(e=>chip(false,'▶ '+e.name,"playEventSound('"+e.id+"')")).join('')+'</div>'+
-  labelRow('video',T4('គុណភាពវីដេអូ','Video quality','视频画质','Chất lượng video'))+
-  '<div class="setchips">'+QUALS.map(q=>chip(q===qualityPref,q,"setQuality('"+q+"');render()")).join('')+'</div>'+
- '</div>'+
- '<div class="setgroup">'+
-  row('shield',T4('សញ្ញា Verify','Verify badge','认证徽章','Huy hiệu Verify'),'openVerify()','$2.99/'+T4('ខែ','month','月','tháng'))+
-  row('user',T4('កែប្រូហ្វាល','Edit profile','编辑资料','Chỉnh sửa hồ sơ'),'editProfile()')+
-  row('bell',T4('ការជូនដំណឹង','Notifications','通知','Thông báo'),'showNotifs()')+
-  row('lock',T4('ចាកចេញពីគណនី','Log out','退出登录','Đăng xuất'),'logout()','',true)+
- '</div></div></div>'}
+function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
+(isPandyOwner()?'<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><b style="font-size:17px">📩 Report ទៅ Muse</b><button class="btn" style="width:100%;min-height:52px;font-size:16px;font-weight:900" onclick="openOwnerReport()">📩 សរសេរ Report ទៅ Muse</button></div>':'')+
+'<div class="notif" style="display:block;border:2px solid #22c55e;border-radius:18px;padding:16px"><b style="font-size:16px">👤 '+T4('គណនី និងការភ្ជាប់ Google','Account & Google link','账户与 Google 绑定','Tài khoản & liên kết Google')+'</b><div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">'+accountLinkText()+'</div><button class="btn" style="width:100%;min-height:50px;font-weight:900" onclick="connectGoogleAccount()">'+googleConnectBtnHTML()+'</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="pullAccountSync(true);chatSyncPull(true)">☁️ '+T4('Sync ទិន្នន័យគណនីឥឡូវ','Sync account data now','立即同步账户数据','Đồng bộ ngay')+'</button><div id="acctPurchases" style="font-size:13px;margin-top:10px;line-height:1.7"></div></div>'+'<button class="menurow" onclick="go(\'friends\')"><span class="mic">'+icon('friends')+'</span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'<span class="chev">›</span></button>'+
+'<div class="notif"><b>'+T4('ភាសា','Language','语言','Ngôn ngữ')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+flagLang(l[0])+' '+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
+'<div class="notif"><b>'+T4('ថ្ងៃ / យប់','Day / Night','日间 / 夜间','Ngày / Đêm')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+[['day',T4('☀️ ថ្ងៃ','☀️ Day','☀️ 日间','☀️ Ngày')],['night',T4('🌙 យប់','🌙 Night','🌙 夜间','🌙 Đêm')],['auto',T4('ស្វ័យប្រវត្តិ','Auto','自动','Tự động')]].map(x=>'<button class="btn '+(themeMode()===x[0]?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setThemeMode(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div></div>'+
+'<div class="notif"><b>ដំណឹងទូរស័ព្ទ</b><button class="btn ghost" onclick="testSystemNotif()">សាកដំណឹងទូរស័ព្ទ</button></div>'+
+'<div class="notif"><b>សំឡេងកណ្ដឹង PANDY</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+BELL_SOUNDS.map(b=>'<button class="btn '+(b.id===bellSound?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setBellSound(\''+b.id+'\')">🔔 '+b.name+'</button>').join('')+'</div><button class="btn ghost" style="margin-top:8px" onclick="playBellSound()">▶ សាកសំឡេងកណ្ដឹង</button></div>'+
+'<div class="notif"><b>សំឡេងតាមព្រឹត្តិការណ៍</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+EVENT_SOUNDS.map(e=>'<button class="btn ghost" style="width:auto;padding:8px 12px" onclick="playEventSound(\''+e.id+'\')">▶ '+e.name+'</button>').join('')+'</div></div>'+
+'<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+
+'<div class="notif"><b>សញ្ញា Verify · $2.99/ខែ</b><button class="btn" onclick="openVerify()">ទិញសញ្ញា Verify</button></div><button class="btn ghost" onclick="editProfile()">កែប្រូហ្វាល</button><button class="btn ghost" onclick="showNotifs()">ការជូនដំណឹង</button><button class="btn ghost" onclick="logout()">ចាកចេញពីគណនី</button></div>'}
+
 
 
 /* ---------- Account sync + Telegram-fast server chat (Oun 2026-12-26) ----------
