@@ -5079,7 +5079,7 @@ async function aiWatermarkPandy(src){try{
  cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
  return cv.toDataURL('image/jpeg',0.9);
 }catch(e){return src}}
-const PANDY_WEB_VERSION=6;
+const PANDY_WEB_VERSION=7;
 function pandyCheckWebUpdate(){try{fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{const v=Number(d&&d.webVersion||0);if(!v||v<=PANDY_WEB_VERSION)return;try{if(localStorage.getItem('pandy_web_update_dismissed')===String(v))return}catch(e){}
  const box=document.createElement('div');box.id='pandyWebUpdate';
  box.innerHTML='<div style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:99998;background:#14532d;color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:17px">⬆️ មាន Update ថ្មី</b></div><button id="pandyWebUpdateBtn" style="border:0;border-radius:12px;background:#fff;color:#14532d;font-weight:900;font-size:16px;padding:12px 16px;cursor:pointer">⬆️ Update</button><button id="pandyWebUpdateX" aria-label="បិទ" style="border:0;background:transparent;color:#fff;font-size:22px;font-weight:900;cursor:pointer">×</button></div>';
@@ -5212,7 +5212,7 @@ async function aiGenImageHenda(prompt){
  aiBusy=true;aiStatus='⚡ PANDY AI Pro កំពុងផ្ញើទៅ Muse ភ្លាមៗ…';aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{
   if(!pandyToken()&&!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
-  const message='[HENDA_AI_IMAGE]\nបង្កើតរូបភាពដោយ PANDY AI Pro (Muse) ភ្លាមៗ លឿនបំផុត។ Oun ចុចបង្កើតពីកន្លែង Create Image មិនមែនពី Report ទេ។\nPrompt: '+prompt+'\nទំហំរូបភាព: '+sizeLabel+'\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nសូមបង្កើតរូបភាពនេះភ្លាមតាមគុណភាពដែល Oun ជ្រើស ឲ្យលម្អិតច្បាស់បំផុត មើលរូបផ្ទាល់ រក្សាគុណភាពខ្ពស់តាមដែលអាចផ្ញើបាន ហើយដាក់ result_image + result_text តែស្លាកកម្រិតរូបភាព (ឧ. '+qInfo[0]+') គ្មានអក្សរពន្យល់អ្វីទាំងអស់ ក្នុង Report នេះវិញ រួចសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
+  const message='[HENDA_AI_IMAGE] FAST\nPrompt: '+prompt+'\nSize: '+sizeLabel+' | Quality: '+qInfo[0]+' | Style: '+styleLabel+'\nGenerate NOW exactly as Prompt says: every person, action and object in Prompt must be in the image, nothing from any previous image. View it, compress JPEG max 1920px, result_image + result_text="'+qInfo[0]+'" only, mark done. No code/deploy/memory reading.';
   let sent=null,lastErr=null;
   const clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('henda-'+Date.now());
   for(let attempt=1;attempt<=5&&!sent;attempt++){
@@ -5222,7 +5222,7 @@ async function aiGenImageHenda(prompt){
   aiStatus='⚡ ផ្ញើទៅ Muse ហើយ កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobSave({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started});
   for(let i=0;i<160;i++){
-   await new Promise(r=>setTimeout(r,Date.now()-started<30000?600:1000));
+   await new Promise(r=>setTimeout(r,Date.now()-started<60000?400:800));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
@@ -5233,11 +5233,11 @@ async function aiGenImageHenda(prompt){
      try{const _im=new Image();_im.src=img;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
      aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
     throw new Error(r.result_text||'Muse ធ្វើរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
-   if(Date.now()-started>90000)break}
+   if(Date.now()-started>180000)break}
   aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើត…';render();aiResumeHendaImage();return;
  }catch(e){aiFail(e)}}
 
-async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
+async function aiGenImage(){aiSaveDraft();aiPendingAction='image';aiImageUrl='';try{localStorage.removeItem('pandy_ai_image')}catch(e){}const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  if(aiImgEngine==='henda'){return aiGenImageHenda(prompt)}
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
