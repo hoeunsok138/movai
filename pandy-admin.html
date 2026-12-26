@@ -50,7 +50,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#111827;color:#e5e7eb;
 const API=(new URLSearchParams(location.search).get('api')||localStorage.getItem('pandy_api_base')||'https://pandy-api.hoeunsok138.workers.dev').replace(/\/$/,'');
 const GOOGLE_CLIENT_ID='280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com';
 const CHANNEL_API='https://movai-proxy-wasr.onrender.com/api/pandy-channel';
-let meUser=null,data=null,channelKeys=[],notifications=[],newKey='',reportImage='',installPrompt=null,lastNotifId='',loading=false;
+let meUser=null,data=null,channelKeys=[],notifications=[],newKey='',reportImage='',installPrompt=null,lastNotifId='',loading=false,loadQueued=false;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
@@ -68,18 +68,20 @@ function unstore(n){try{localStorage.removeItem(n)}catch(e){}cookieClear(n);idbS
 const token=()=>stored('pandy_token'),refreshToken=()=>stored('pandy_refresh');
 function setSession(d){if(!d)return;if(d.token)store('pandy_token',d.token);if(d.refresh_token)store('pandy_refresh',d.refresh_token);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}}
 async function restoreIdb(){if(!token()){const t=await idbGet('pandy_token');if(t)store('pandy_token',t)}if(!refreshToken()){const r=await idbGet('pandy_refresh');if(r)store('pandy_refresh',r)}}
-async function raw(path,opts){opts=opts||{};const t=token();const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));return{r,d}}
+async function raw(path,opts){opts=opts||{};const t=token();const ctl=('AbortController' in window)?new AbortController():null;const timer=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},opts.timeoutMs||15000):null;try{const r=await fetch(API+path,{...opts,signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));return{r,d}}finally{if(timer)clearTimeout(timer)}}
 let recovering=null;
 function recover(){if(recovering)return recovering;recovering=(async()=>{await restoreIdb();const rt=refreshToken();if(rt){try{const{r,d}=await raw('/session/refresh',{method:'POST',body:JSON.stringify({refresh_token:rt})});if(r.ok&&d.token){setSession(d);return true}if(r.status===401)unstore('pandy_refresh')}catch(e){}}return!!token()})().finally(()=>recovering=null);return recovering}
-async function api(path,opts,retried){opts=opts||{};const authPath=['/login','/auth/google','/session/refresh'].includes(path);if(!retried&&!authPath){await restoreIdb();if(!token())await recover()}const{r,d}=await raw(path,opts);if(!r.ok){if(r.status===401&&!retried&&!authPath&&await recover())return api(path,opts,true);const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;throw e}if(d&&(d.token||d.refresh_token))setSession(d);return d}
+async function api(path,opts,retried){opts=opts||{};const authPath=['/login','/auth/google','/session/refresh'].includes(path);if(authPath&&!opts.timeoutMs)opts={...opts,timeoutMs:25000};if(!retried&&!authPath){await restoreIdb();if(!token())await recover()}let out;try{out=await raw(path,opts)}catch(err){if(!retried&&(!opts.method||opts.method==='GET')){await new Promise(r=>setTimeout(r,700));return api(path,opts,true)}const e=new Error('network');e.status=0;throw e}const{r,d}=out;if(!r.ok){if(r.status===401&&!retried&&!authPath&&await recover())return api(path,opts,true);const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;throw e}if(d&&(d.token||d.refresh_token))setSession(d);return d}
 function pkgLabel(p){return p==='music'?'PANDY Music $2.99/ខែ':p==='verify'?'Verify $2.99/ខែ':p==='credit-starter'?'Starter · 550 Credits':p==='credit-pro'?'Pro · 1,120 Credits':p==='credit-premium'?'Premium · 2,360 Credits':p||''}
 function statusPill(s){return s==='pending'?'<span class="pill wait">⏳ រង់ចាំ</span>':s==='approved'?'<span class="pill">✅ អនុម័តហើយ</span>':'<span class="pill no">❌ បដិសេធ</span>'}
 function loginHTML(msg){return '<div class="login"><img src="pandy-admin-icon.svg" alt="PANDY Admin"><h1>PAN<span>DY</span> Admin</h1><div id="gbtn"></div><div class="or">ឬ</div><input class="field" id="loginName" autocomplete="username" placeholder="ឈ្មោះគណនី"><input class="field" id="loginPass" type="password" autocomplete="current-password" placeholder="Password"><button class="btn full" id="loginBtn" type="button">ចូល</button><div class="status" id="loginStatus">'+esc(msg||'')+'</div></div>'}
 async function mountGoogle(){const wrap=$('gbtn');if(!wrap)return;try{if(!window.google||!google.accounts)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=res;s.onerror=rej;document.head.appendChild(s)});google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:googleCallback,auto_select:false,cancel_on_tap_outside:true});google.accounts.id.renderButton(wrap,{theme:'outline',size:'large',shape:'pill',text:'continue_with',logo_alignment:'left',width:300})}catch(e){const s=$('loginStatus');if(s)s.textContent='Google Connect មិនបាន'}}
-async function googleCallback(r){const s=$('loginStatus');try{if(meUser&&meUser.is_owner){const d=await api('/account/link-google',{method:'POST',body:JSON.stringify({id_token:r.credential})});meUser.google_email=d.email||meUser.google_email;toast('✅ Google Connect');render();return}const d=await api('/auth/google',{method:'POST',body:JSON.stringify({id_token:r.credential})});meUser=d.user;await loadAll()}catch(e){if(s)s.textContent=e.status===403?'Google នេះមិនមែនគណនីម្ចាស់ PANDY ទេ':'Google Connect មិនបាន';else toast('Google Connect មិនបាន')}}
-async function accountLogin(){const name=$('loginName').value.trim(),pass=$('loginPass').value,s=$('loginStatus'),b=$('loginBtn');if(!name||!pass){s.textContent='ដាក់ឈ្មោះគណនី និង Password';return}b.disabled=true;try{const d=await api('/login',{method:'POST',body:JSON.stringify({login:name,password:pass})});meUser=d.user;if(!meUser.is_owner){s.textContent='គណនីនេះមិនមែនម្ចាស់ PANDY ទេ';b.disabled=false;return}await loadAll()}catch(e){s.textContent='ឈ្មោះគណនី ឬ Password មិនត្រូវ';b.disabled=false}}
+function setOwnerLine(){$('ownerLine').textContent='👑 '+((meUser&&meUser.name)||'')+((meUser&&meUser.google_email)?' · '+meUser.google_email:'')}
+function showEntering(){$('app').innerHTML='<div class="login"><img src="pandy-admin-icon.svg" alt="PANDY Admin"><h1>PAN<span>DY</span> Admin</h1><div class="status">⏳ កំពុងចូល Admin…</div></div>'}
+async function googleCallback(r){const s=$('loginStatus');if(s)s.textContent='⏳ កំពុងចូល Admin…';try{if(meUser&&meUser.is_owner&&data){const d=await api('/account/link-google',{method:'POST',body:JSON.stringify({id_token:r.credential})});meUser.google_email=d.email||meUser.google_email;setOwnerLine();toast('✅ Google Connect');render();return}const d=await api('/auth/google',{method:'POST',body:JSON.stringify({id_token:r.credential})});meUser=d.user;if(!meUser||!meUser.is_owner){showLogin('Google នេះមិនមែនគណនីម្ចាស់ PANDY ទេ');return}setOwnerLine();showEntering();await loadAll(true)}catch(e){const m=e.status===403?'Google នេះមិនមែនគណនីម្ចាស់ PANDY ទេ':'Google Connect មិនបាន សូមចុចម្ដងទៀត';if($('loginStatus'))$('loginStatus').textContent=m;else showLogin(m)}}
+async function accountLogin(){const name=$('loginName').value.trim(),pass=$('loginPass').value,s=$('loginStatus'),b=$('loginBtn');if(!name||!pass){s.textContent='ដាក់ឈ្មោះគណនី និង Password';return}b.disabled=true;try{const d=await api('/login',{method:'POST',body:JSON.stringify({login:name,password:pass})});meUser=d.user;if(!meUser.is_owner){s.textContent='គណនីនេះមិនមែនម្ចាស់ PANDY ទេ';b.disabled=false;return}setOwnerLine();showEntering();await loadAll(true)}catch(e){s.textContent='ឈ្មោះគណនី ឬ Password មិនត្រូវ';b.disabled=false}}
 function showLogin(msg){meUser=null;$('ownerLine').textContent='👑';$('app').innerHTML=loginHTML(msg);$('loginBtn').onclick=accountLogin;$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')accountLogin()});mountGoogle()}
-async function loadAll(){if(loading)return;loading=true;try{const me=await api('/me');meUser=me.user;if(!meUser.is_owner){showLogin('គណនីនេះមិនមែនម្ចាស់ PANDY ទេ');return}$('ownerLine').textContent='👑 '+(meUser.name||'')+(meUser.google_email?' · '+meUser.google_email:'');data=await api('/admin/overview');try{channelKeys=(await api('/admin/channel-api-keys')).keys||[]}catch(e){channelKeys=[]}await loadNotifications(false);render();registerPush(false)}catch(e){if(e.status===401||e.status===403)showLogin('');else{$('app').innerHTML='<div class="empty">ផ្ទុក Admin មិនបាន<br><button class="btn" style="margin-top:12px" onclick="loadAll()">សាកម្ដងទៀត</button></div>'}}finally{loading=false}}
+async function loadAll(force){if(loading){loadQueued=true;return}loading=true;let meOk=false;try{const me=await api('/me');meUser=me.user;if(!meUser.is_owner){showLogin('គណនីនេះមិនមែនម្ចាស់ PANDY ទេ');return}meOk=true;setOwnerLine();if(force||!data)showEntering();data=await api('/admin/overview');render();api('/admin/channel-api-keys').then(d=>{channelKeys=d.keys||[];if(data&&meUser)render()}).catch(()=>{channelKeys=[]});loadNotifications(false).then(()=>{if(data&&meUser)render()}).catch(()=>{});registerPush(false)}catch(e){if(!meOk&&(e.status===401||e.status===403))showLogin('');else{$('app').innerHTML='<div class="empty">ផ្ទុក Admin មិនបាន<br><button class="btn" style="margin-top:12px" onclick="loadAll(true)">សាកម្ដងទៀត</button></div>'}}finally{loading=false;if(loadQueued){loadQueued=false;loadAll(force)}}}
 async function loadNotifications(sound){try{const d=await api('/notifications?since=0');const list=(d.notifications||[]).slice().sort((a,b)=>(b.created_at||0)-(a.created_at||0));const newest=list[0];if(sound&&newest&&lastNotifId&&newest.id!==lastNotifId&&!newest.read_at){beep();if(navigator.vibrate)navigator.vibrate([80,40,80]);toast('🔔 '+(newest.body||'ដំណឹងថ្មី'));loadAll()}if(newest)lastNotifId=newest.id;notifications=list;updateBell()}catch(e){}}
 function updateBell(){const n=notifications.filter(x=>!x.read_at).length,b=$('bellBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n)}
 function beep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.35);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.36)}catch(e){}}
@@ -142,6 +144,29 @@ if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('messa
 setInterval(()=>{if(!document.hidden&&meUser&&meUser.is_owner)loadNotifications(true)},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&meUser&&meUser.is_owner){loadNotifications(true)}});
 loadAll();
+</script>
+<style>
+/* Tap loading spinner on every tappable (Oun 2026-12-26) */
+.tap-loading{position:relative!important}
+.tap-loading::after{content:'';position:absolute;top:50%;left:50%;width:18px;height:18px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid rgba(34,197,94,.35);border-top-color:#16a34a;background:rgba(255,255,255,.75);animation:tapspin .65s linear infinite;pointer-events:none;z-index:5}
+@keyframes tapspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.tap-loading::after{animation-duration:1.4s}}
+</style>
+<script>/* Loading spinner on all taps (Oun 2026-12-26): every button /
+   tappable shows a small spinning ring immediately when tapped. */
+(function(){
+ var SEL='button,a,[onclick],[role="button"],.tab,.musicrow,.post,.story';
+ document.addEventListener('click',function(e){
+  try{
+   var t=e.target;if(!t||!t.closest)return;
+   if(t.closest('input,textarea,select,label'))return;
+   var el=t.closest(SEL);if(!el||el.disabled)return;
+   if(el.classList.contains('tap-loading'))return;
+   el.classList.add('tap-loading');
+   setTimeout(function(){try{el.classList.remove('tap-loading')}catch(err){}},650);
+  }catch(err){}
+ },true);
+})();
 </script>
 </body>
 </html>
