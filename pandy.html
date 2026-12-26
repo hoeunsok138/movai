@@ -2485,7 +2485,7 @@ async function musicSetupEq(url){
   if(!musicCtx)musicCtx=new AC();
   if(musicCtx.state==='suspended')await Promise.race([musicCtx.resume(),new Promise(r=>setTimeout(r,900))]);
   if(musicCtx.state!=='running')return false; /* do not capture audio into a suspended context */
-  if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=4096 /* Oun 00:25: Kick needs real bins */;
+  if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=2048 /* Oun 00:25: Kick needs real bins */;
    musicAnalyser.smoothingTimeConstant=.15; /* Oun 23:24: hit up, fall fast, hit again - no staying up */musicAnalyser.minDecibels=-90;musicAnalyser.maxDecibels=-20;musicTimeData=new Uint8Array(musicAnalyser.fftSize)
    musicFreqData=new Uint8Array(musicAnalyser.frequencyBinCount)}
   if(!musicSourceNode){musicSourceNode=musicCtx.createMediaElementSource(musicEqAudio);
@@ -2608,8 +2608,8 @@ function musicEqFrame(ts){
  }else{
   const t=a.currentTime||0;
   bass=.16+.1*Math.sin(t*2.1);level=.2+.08*Math.sin(t*1.7);
-  groupE=[.2,.16,.14,.2,.2,.16,.18,.16];
-  vals=bars.map((_,i)=>.16+.11*(.5+.5*Math.sin(t*1.9+i*.55)));
+  groupE=[.45,.4,.38,.45,.45,.4,.42,.4];
+  vals=bars.map((_,i)=>.34+.34*Math.abs(Math.sin(t*2.6+i*.7)));
  }
  const dtMs=ts&&musicEqPrevTs?ts-musicEqPrevTs:16;musicEqPrevTs=ts||0;
  if(!musicGroups||musicGroups.length!==8)musicGroups=Array.from({length:8},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0}));
@@ -2625,8 +2625,13 @@ function musicEqFrame(ts){
  const gMax=[0,0,0,0,0,0,0,0];{let gg=0,ww=0;for(let k=0;k<n;k++){while(ww>=counts2[gg]){gg++;ww=0}if(vals[k]>gMax[gg])gMax[gg]=vals[k];ww++}}
  let g2=0,w2=0;
  for(let k=0;k<n;k++){while(w2>=counts2[g2]){g2++;w2=0}
-  const shape=.55+.45*(gMax[g2]>0?Math.min(1,vals[k]/gMax[g2]):0);
-  const v=shape*(floors[g2]+(1-floors[g2])*envs[g2]); /* own group impulse only */
+  /* Oun 00:45 keep 8 groups, jump LIKE BEFORE: direct band value drives
+     bar tall, drum envelope boosts hits, attack .96 fall .68, cap 78-88 */
+  const shape=.6+.4*(gMax[g2]>0?Math.min(1,vals[k]/gMax[g2]):0);
+  const drive=Math.max(envs[g2],Math.min(1,vals[k]*1.25));
+  const target=pulseCap(shape*(floors[g2]+(1-floors[g2])*drive));
+  const prev=musicBarSmooth[k]||0;
+  const v=prev+(target-prev)*(target>prev?.96:.68);
   musicBarSmooth[k]=v;musicBarPeak[k]=v;
   const show=Math.min(.88,Math.max(.04,v));
   bars[k].style.transform='scaleY('+show.toFixed(3)+')';
@@ -2785,7 +2790,7 @@ async function ensurePandyEqChainInner(forVisual){
   const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=.9;
   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=4200;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.24;
-  const analyser=ctx.createAnalyser();analyser.fftSize=4096 /* Oun 00:25: 35-120Hz Kick = bins 3-10, was 1-2 flat */;analyser.smoothingTimeConstant=.12; /* Oun 23:24: low smoothing so bars fall fast between beats */
+  const analyser=ctx.createAnalyser();analyser.fftSize=2048 /* Oun 00:45 jump like before */ /* Oun 00:25: 35-120Hz Kick = bins 3-10, was 1-2 flat */;analyser.smoothingTimeConstant=.12; /* Oun 23:24: low smoothing so bars fall fast between beats */
   analyser.minDecibels=-90;analyser.maxDecibels=-20; /* Oun 00:30 real Remix: Kick saturated at old range, spread dB */
   src.connect(pre);pre.connect(sub);sub.connect(kick);kick.connect(bass);bass.connect(mud);mud.connect(mid);mid.connect(presence);presence.connect(treble);
   treble.connect(analyser); /* parallel tap: Pulse Bars read real beat, signal path untouched */
