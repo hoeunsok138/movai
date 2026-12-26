@@ -5056,7 +5056,7 @@ function aiFail(e){aiBusy=false;aiStopProgress();
    Report into Create Image as the second image AI beside the existing
    PANDY AI. Owner-only, because it sends the prompt straight to Muse
    (the instant Report channel behind the scenes, tagged [HENDA_AI_IMAGE]
-   so it never clutters the Report list) and polls fast (1.5s) so the
+   so it never clutters the Report list) and polls Super Speed (600ms, tiny report-one) so the
    finished image pops back right here in Create Image + Recent, with
    no need to open Report. Honest speed: Muse is woken in ~5 seconds,
    then image creation itself takes a few more seconds. */
@@ -5064,35 +5064,35 @@ function aiFail(e){aiBusy=false;aiStopProgress();
 function aiHendaJobSave(j){try{if(j)localStorage.setItem('pandy_ai_pro_image_job_v1',JSON.stringify(j));else localStorage.removeItem('pandy_ai_pro_image_job_v1')}catch(e){}}
 function aiHendaJobLoad(){try{return JSON.parse(localStorage.getItem('pandy_ai_pro_image_job_v1')||'null')}catch(e){return null}}
 let aiHendaPolling=false;
-async function aiHendaCheck(job){const d=await pandyApi('/admin/reports?t='+Date.now());const r=(d.reports||[]).find(x=>x.id===job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
-function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<40;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,3000))}aiHendaPolling=false})()}
+async function aiReportOne(id){try{const d=await pandyApi('/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now());return d.report||null}catch(e){if(e.status===404){const d=await pandyApi('/admin/reports?t='+Date.now());return (d.reports||[]).find(x=>x.id===id)||null}throw e}}
+async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
+function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<120;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,1000))}aiHendaPolling=false})()}
 async function aiGenImageHenda(prompt){
  if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');aiImgEngine='pandy';render();return}
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();
  aiBusy=true;aiStatus='⚡ PANDY AI Pro កំពុងផ្ញើទៅ Muse ភ្លាមៗ…';aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{
-  if(!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
+  if(!pandyToken()&&!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
   const message='[HENDA_AI_IMAGE]\nបង្កើតរូបភាពដោយ PANDY AI Pro (Muse) ភ្លាមៗ លឿនបំផុត។ Oun ចុចបង្កើតពីកន្លែង Create Image មិនមែនពី Report ទេ។\nPrompt: '+prompt+'\nទំហំរូបភាព: '+sizeLabel+'\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nសូមបង្កើតរូបភាពនេះភ្លាមតាមគុណភាពដែល Oun ជ្រើស ឲ្យលម្អិតច្បាស់បំផុត មើលរូបផ្ទាល់ រក្សាគុណភាពខ្ពស់តាមដែលអាចផ្ញើបាន ហើយដាក់ result_image + result_text (ប្រាប់ទំហំរូបពិត) ក្នុង Report នេះវិញ រួចសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
   let sent=null,lastErr=null;
   const clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('henda-'+Date.now());
   for(let attempt=1;attempt<=5&&!sent;attempt++){
    try{sent=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:message,image:'',client_id:clientId,view:'aiagent-henda-image',theme:document.documentElement.getAttribute('data-theme')||''})})}
-   catch(e){lastErr=e;if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*1000))}}
+   catch(e){lastErr=e;if(e.status===401&&attempt<5){serverSessionCheck=null;await ensureServerSession();continue}if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*400))}}
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើទៅ Muse មិនបាន');
   aiStatus='⚡ ផ្ញើទៅ Muse ហើយ កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobSave({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started});
-  for(let i=0;i<70;i++){
-   await new Promise(r=>setTimeout(r,1500));
-   let d=null;try{d=await pandyApi('/admin/reports?t='+Date.now())}catch(e){continue}
-   const r=(d.reports||[]).find(x=>x.id===sent.id);
+  for(let i=0;i<160;i++){
+   await new Promise(r=>setTimeout(r,Date.now()-started<30000?600:1000));
+   let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
     let img=r.result_image||'';
     if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}
     if(img){
      aiHendaJobSave(null);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
-     try{const _im=new Image();_im.src=img;await Promise.race([_im.decode(),new Promise(r2=>setTimeout(r2,5000))])}catch(e){}
+     try{const _im=new Image();_im.src=img;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
      aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
     throw new Error(r.result_text||'Muse ធ្វើរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
    if(Date.now()-started>90000)break}
@@ -5107,11 +5107,11 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
  try{await aiEnsureIdentity();const imgStarted=Date.now();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:3,timeout:35000,wait:3000});
   if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:3000})}
   if(!j.ok)throw new Error(j.error||'image failed')
-  for(let i=0;!j.imageUrl&&j.jobId&&i<60&&Date.now()-imgStarted<90000;i++){await new Promise(r=>setTimeout(r,i<8?1200:2000));
+  for(let i=0;!j.imageUrl&&j.jobId&&i<60&&Date.now()-imgStarted<90000;i++){await new Promise(r=>setTimeout(r,i<20?700:1200));
    let st=null;try{st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true},{tries:1,timeout:10000})}catch(e){continue}
    if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
   if(!j.imageUrl)throw new Error(T4('រូបភាពយូរជាង 90 វិនាទី ខ្ញុំបញ្ឈប់ការរង់ចាំហើយ សូមចុចបង្កើតម្ដងទៀត ឬប្ដូរទៅ PANDY AI Pro','Image took over 90 seconds, stopped waiting — tap create again or switch to PANDY AI Pro','图片超过90秒，已停止等待，请重试','Ảnh quá 90 giây, đã dừng chờ, hãy thử lại'));
-  aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;await Promise.race([_im.decode(),new Promise(r=>setTimeout(r,8000))])}catch(e){}
+  aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
   aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
  }catch(e){aiFail(e)}}
 function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;
@@ -5161,20 +5161,19 @@ async function aiGenLyrics(ideaInput){aiSaveDraft();
  if(!idea){aiOpenLyrics();return}
  aiLyricsBusy=true;aiStatus='✨ Ai អត្ថបទ កំពុងផ្ញើទៅ Muse ភ្លាមៗ…';render();
  try{
-  if(!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
+  if(!pandyToken()&&!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
   const message='[AI_LYRICS]\nបង្កើតអត្ថបទចម្រៀងដោយ Muse ផ្ទាល់ភ្លាមៗ លឿនបំផុត។ Oun ចុចប៊ូតុង Ai អត្ថបទ នៅកន្លែងចំណងជើងក្នុង Create Song ហើយដាក់ចំណងជើង ឬអត្ថន័យមក មិនមែន Suno ឬ Magic Hour ទេ។\nអ្វីដែល Oun ដាក់ (ចំណងជើង ឬអត្ថន័យ រហូតដល់ 500 ពាក្យ):\n'+idea+'\nរចនាប័ទ្ម: '+(style||'ធម្មតា')+'\nសូមទាញយក ឬបង្កើតចំណងជើងបទដែលល្អបំផុតពីអត្ថន័យនេះ (បើ Oun ដាក់ចំណងជើងស្រាប់ ប្រើចំណងជើងនោះ ឬកែលម្អបន្តិចឲ្យស្អាត) រួចសរសេរទំនុកច្រៀងខ្មែរពេញលេញភ្លាម តាមអត្ថន័យទាំងមូល មាន Verse, Pre-Chorus, Chorus, Verse 2, Bridge និង Chorus ចុងក្រោយ ពាក្យចួនគ្នា ច្រៀងបានពិត សមនឹងរចនាប័ទ្ម។ រួចរៀបស្ទាយបទចម្រៀងជាភាសាអង់គ្លេសខ្លីៗ សមនឹងអត្ថន័យ និងរចនាប័ទ្មដែល Oun ជ្រើស (បើ Oun ដាក់ស្ទាយខ្លួនឯងស្រាប់ កែលម្អបន្ថែមឲ្យពេញលេញ) ដើម្បីបញ្ចូល Auto ទៅប្រអប់ស្ទាយខ្លួនឯង (Custom Style)។\nដាក់ក្នុង result_text តាមទម្រង់នេះតែប៉ុណ្ណោះ៖\nTITLE: <ចំណងជើងបទ>\nSTYLE: <custom style in English, e.g. sad Khmer hip-hop rap, slow piano, deep 808, emotional male vocal>\n---\n<អត្ថបទចម្រៀងពេញ>\nគ្មានពាក្យពន្យល់ផ្សេងទេ ហើយសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
   let sent=null,lastErr=null;
   const clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('lyrics-'+Date.now());
   for(let attempt=1;attempt<=5&&!sent;attempt++){
    try{sent=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:message,image:'',client_id:clientId,view:'aiagent-ai-lyrics',theme:document.documentElement.getAttribute('data-theme')||''})})}
-   catch(e){lastErr=e;if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*1000))}}
+   catch(e){lastErr=e;if(e.status===401&&attempt<5){serverSessionCheck=null;await ensureServerSession();continue}if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*400))}}
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើទៅ Muse មិនបាន');
   aiStatus='✨ ផ្ញើទៅ Muse ហើយ កំពុងសរសេរទំនុកច្រៀង…';render();
   const started=Date.now();
-  for(let i=0;i<70;i++){
-   await new Promise(r=>setTimeout(r,1500));
-   let d=null;try{d=await pandyApi('/admin/reports?t='+Date.now())}catch(e){continue}
-   const r=(d.reports||[]).find(x=>x.id===sent.id);
+  for(let i=0;i<160;i++){
+   await new Promise(r=>setTimeout(r,Date.now()-started<30000?600:1000));
+   let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
     let lyrics=String(r.result_text||'').trim();
