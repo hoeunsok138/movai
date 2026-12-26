@@ -3890,7 +3890,9 @@ function ownerReportListHTML(reports){
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
   +'<div style="margin-top:6px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.message||'')+'</div>'
-  +(r.image?'<img src="'+r.image+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">':(r.has_image?'<div data-report-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាព Report...</div>':''))+'</div>'}).join('')}
+  +(r.image?'<img src="'+r.image+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">':(r.has_image?'<div data-report-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាព Report...</div>':''))
+  +((done&&(r.result_text||r.result_image||r.has_result_image))?'<div style="margin-top:10px;padding:10px;border:1.5px solid #16a34a;border-radius:14px;background:rgba(22,163,74,.07)"><div style="font-weight:900;color:#15803d">🖼️ រូបភាពលទ្ធផលពី Muse</div>'+(r.result_text?'<div style="margin-top:4px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap">'+esc(r.result_text)+'</div>':'')+(r.result_image?'<img src="'+r.result_image+'" alt="រូបភាពលទ្ធផលពី Muse" style="display:block;width:100%;max-width:100%;border-radius:12px;margin-top:8px">':(r.has_result_image?'<div data-report-result-img="'+esc(r.id)+'" style="margin-top:8px;color:var(--mut);font-size:13px">🖼️ កំពុងផ្ទុករូបភាពលទ្ធផល...</div>':''))+'</div>':'')
+  +'</div>'}).join('')}
 function ownerReportHTML(reports){
  return '<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><div style="font-size:19px;font-weight:900;line-height:1.4">📩 Report ទៅ Muse</div>'
   +'<div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">សរសេរបញ្ជា ឬបញ្ហានៅទីនេះ ហើយ Upload រូបភាពបាន។ Report នេះដូចបញ្ជា Oun ក្នុង Chat ដែរ៖ Muse អានអត្ថបទ និងរូបភាព ហើយអនុវត្តធ្វើតាម។</div>'
@@ -3946,11 +3948,16 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
 let ownerReportLoadSeq=0,ownerReportJustSent=null,ownerReportPollTimer=null;
 function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},5000)}
 const ownerReportImgCache={};
-async function loadOwnerReportImages(reports){for(const r of (reports||[])){if(!r.has_image||r.image)continue;
- const slot=document.querySelector('[data-report-img="'+r.id+'"]');if(!slot)continue;
- try{let img=ownerReportImgCache[r.id];if(!img){const d=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id));img=d.image||'';ownerReportImgCache[r.id]=img}
-  const el=document.querySelector('[data-report-img="'+r.id+'"]');if(el&&img)el.outerHTML='<img src="'+img+'" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">';else if(el)el.textContent='🖼️ រូបភាព Report ផ្ទុកមិនបាន'}
- catch(e){const el=document.querySelector('[data-report-img="'+r.id+'"]');if(el)el.textContent='🖼️ រូបភាព Report ផ្ទុកមិនបាន សូមបើកផ្ទាំងនេះម្ដងទៀត'}}}
+async function loadOwnerReportImages(reports){for(const r of (reports||[])){
+ for(const kind of ['report','result']){
+  const isResult=kind==='result';
+  if(isResult?!r.has_result_image||r.result_image:!r.has_image||r.image)continue;
+  const attr=isResult?'data-report-result-img':'data-report-img';
+  const slot=document.querySelector('['+attr+'="'+r.id+'"]');if(!slot)continue;
+  const cacheKey=kind+':'+r.id;
+  try{let img=ownerReportImgCache[cacheKey];if(!img){const d=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+(isResult?'&kind=result':''));img=d.image||'';ownerReportImgCache[cacheKey]=img}
+   const el=document.querySelector('['+attr+'="'+r.id+'"]');if(el&&img)el.outerHTML='<img src="'+img+'" alt="'+(isResult?'រូបភាពលទ្ធផលពី Muse':'')+'" style="display:block;width:100%;max-width:100%;border-radius:12px;margin-top:8px">';else if(el)el.textContent=isResult?'🖼️ រូបភាពលទ្ធផលផ្ទុកមិនបាន':'🖼️ រូបភាព Report ផ្ទុកមិនបាន'}
+  catch(e){const el=document.querySelector('['+attr+'="'+r.id+'"]');if(el)el.textContent=(isResult?'🖼️ រូបភាពលទ្ធផលផ្ទុកមិនបាន':'🖼️ រូបភាព Report ផ្ទុកមិនបាន')+' សូមបើកផ្ទាំងនេះម្ដងទៀត'}}}}
 async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
  if(!document.getElementById('ownerReportList'))return false;
  if(!(await ensureServerSession())){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
