@@ -1951,12 +1951,19 @@ function scoredInterleave(pool,n,start){const t=musicTaste(),left=(pool||[]).sli
   if(i<0)i=left.findIndex(x=>!musicTitleSimilar(prev,x));
   if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-function musicQueuePool(){const all=(musicCache||[]).slice();
- if(musicGenre&&musicGenre!=='all'){const f=all.filter(x=>musicGenreOf(x)===musicGenre);if(f.length)return interleaveSongs(f)}
+/* Oun 2026-12-26 23:01 ICT: Recommended is pure genre, never mixed.
+   Tap a Sad song/genre -> Sad only; Hip Hop -> Hip Hop only. */
+let musicRecoPick=null;
+function musicRecoGenre(){return musicRecoPick||(musicGenre&&musicGenre!=='all'?musicGenre:(musicCurrent?musicGenreOf(musicCurrent):null))}
+function musicQueuePool(){const all=(musicCache||[]).slice();const g=musicRecoGenre();
+ if(g){const f=all.filter(x=>musicGenreOf(x)===g);if(f.length)return interleaveSongs(f)}
  return all}
 function buildMusicQueue(start){const pool=musicQueuePool();if(!pool.length)return;
  musicQueue=musicShuffle?scoredInterleave(pool,pool.length,start||null):pool.slice()}
-function recommendedSongs(n){return scoredInterleave((musicCache||[]).slice(),n||8,null)}
+function recommendedSongs(n){const g=musicRecoGenre();
+ if(g){const pool=(musicCache||[]).filter(x=>musicGenreOf(x)===g&&x!==musicCurrent&&(!musicCurrent||x.url!==musicCurrent.url));
+  return scoredInterleave(pool,n||8,null)}
+ return scoredInterleave((musicCache||[]).slice(),n||8,null)}
 let musicStartedAt=0,musicLearned30=false;
 function myPlaylist(){try{return JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]')}catch(e){return[]}}
 const MUSIC_FREE_COUNT=5,MUSIC_TRIAL_MS=24*60*60*1000;
@@ -2275,26 +2282,26 @@ function musicHTML(){
  '<div class="psub">@pandymusic · '+T4('ឆានែលចម្រៀងផ្លូវការ','Official music channel','官方音乐频道','Kênh nhạc chính thức')+' · '+musicFollowersText()+'</div>'+
  '<div style="margin-top:6px">'+T4('បទចម្រៀង AI ទាំងអស់របស់បងមូវ រៀបតាមស្ទាយ និងលាយបទដូចគ្នាមិនឲ្យជាប់គ្នា។ គណនីថ្មីស្ដាប់ពេញទាំងអស់ឥតគិតថ្លៃ 24 ម៉ោង បន្ទាប់មកស្ដាប់ពេញ 5 បទ ស្ដាប់ពេញទាំងអស់ $2.99/ខែ។ ចាក់បន្តពេលបិទអេក្រង់ និងបញ្ជាពី Lock Screen បាន។ គ្មានប៊ូតុង Download ទេ។','All Bong Mov AI songs sorted by style, similar songs interleaved. New accounts listen in full free for 24 hours, then 5 songs free in full, full listening $2.99/month. Keeps playing with screen off, Lock Screen controls. No download button.','Bong Mov 全部 AI 歌曲按风格分类，相似歌曲交错排列。新账户 24 小时免费完整收听，之后 5 首免费完整收听，包月 $2.99。锁屏继续播放，可在锁屏控制。没有下载按钮。','Tất cả bài hát AI của Bong Mov xếp theo thể loại, bài giống nhau xếp xen kẽ. Tài khoản mới nghe trọn miễn phí 24 giờ, sau đó miễn phí trọn 5 bài, nghe trọn tất cả $2.99/tháng. Tắt màn hình vẫn phát, điều khiển từ màn hình khóa. Không có nút tải xuống.')+'</div>'+
  '<div id="musicCount" style="margin-top:8px;color:#16a34a;font-weight:800"></div><div id="musicTrialLive" style="margin-top:4px;color:#db2777;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums">'+musicAccessText()+'</div>'+
- '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';musicShown=40;render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
+ '<div id="musicReco"></div><div style="display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px">'+MUSIC_GENRES.map(g=>'<button onclick="musicGenre=\''+g[0]+'\';musicRecoPick=musicGenre===\'all\'?null:musicGenre;musicShown=40;render()" style="flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:'+(musicGenre===g[0]?'#00a152':'#e5e7eb')+';color:'+(musicGenre===g[0]?'#fff':'#111')+'">'+T4(g[1],g[2],g[3],g[4])+'</button>').join('')+'</div>'+
  ytMusicHTML()+'<div id="musicList" style="text-align:left;margin-top:8px">'+T4('កំពុងទាញបទចម្រៀងពី MovAi Server…','Loading songs from the MovAi server…','正在从 MovAi 服务器加载歌曲…','Đang tải bài hát từ máy chủ MovAi…')+'</div>'+
  '</div>'}
 function musicShowMore(){musicShown+=40;loadMusic()}
 function loadMusic(){musicTrialWatch();const box=document.getElementById('musicList');if(!box)return;
  const paint=list=>{const b=document.getElementById('musicList');if(!b)return;
   musicList=musicGenre==='all'?list:interleaveSongs(list.filter(x=>musicGenreOf(x)===musicGenre));
-   const pl=myPlaylist(),paintSig=[musicGenre,musicShown,LANG,musicFullAccess()?1:0,pl.join(','),list.map(x=>x.url).join('|')].join('~');if(b.dataset.sig===paintSig)return;b.dataset.sig=paintSig;
+   const pl=myPlaylist(),paintSig=[musicGenre,musicRecoGenre()||'',musicCurrent?musicCurrent.url:'',musicShown,LANG,musicFullAccess()?1:0,pl.join(','),list.map(x=>x.url).join('|')].join('~');if(b.dataset.sig===paintSig)return;b.dataset.sig=paintSig;
   const c=document.getElementById('musicCount');const newCt=list.filter(musicIsNew).length;const totalViews=list.reduce((a,x)=>a+musicSongStats(x).views,0);if(c)c.textContent='🎵 '+fmtCount(list.length)+' '+T4('បទចម្រៀងទាំងអស់','songs in total','首歌曲','bài hát')+' · 👁 '+fmtCount(totalViews)+' '+T4('ការមើល','views','观看','lượt xem')+' · '+musicFollowersText()+(newCt?' · 🆕 '+fmtCount(newCt)+' '+T4('បទថ្មី','new','首新歌','bài mới'):'');
   if(!musicList.length){b.innerHTML=T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.');return}
 
   const rb=document.getElementById('musicReco');
-  if(rb){const rec=recommendedSongs(8);const hasTaste=Object.keys(musicTaste().g).length>0;
+  if(rb){const rec=recommendedSongs(8);if(!rec.length)rb.innerHTML='';else{const hasTaste=Object.keys(musicTaste().g).length>0;
    rb.innerHTML='<div style="margin-top:12px;text-align:left"><b>✨ '+T4('ណែនាំសម្រាប់អ្នក','Recommended for you','为你推荐','Đề xuất cho bạn')+'</b>'
    +'<div style="color:#db2777;font-size:12px">'+T4(hasTaste?'រៀនពីបទដែលអ្នកចូលចិត្តស្ដាប់ ណែនាំបទស្រដៀងគ្នាជាបន្តបន្ទាប់។':'ស្ដាប់បទដែលអ្នកចូលចិត្ត ប្រព័ន្ធនឹងរៀនអារម្មណ៍អ្នក ហើយណែនាំបទស្រដៀងគ្នា។',hasTaste?'Learned from what you love - similar songs keep coming.':'Play songs you love and it learns your mood, then recommends similar songs.','根据你的喜好推荐相似歌曲。','Học từ bài bạn thích và đề xuất bài tương tự.')+'</div>'
    +'<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 2px">'
    +rec.map(x=>{const gi=list.indexOf(x);return '<div onclick="playRecommended('+gi+')" style="flex:0 0 98px;border:1px solid #f9a8d4;background:#fdf2f8;border-radius:12px;padding:6px;text-align:left;cursor:pointer">'
      +'<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:100%;height:70px;object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%);border-radius:8px" alt="PANDY Music">'
      +'<b style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111">'+esc(x.title||'MovAi')+musicNewBadge(x)+'</b>'+musicSongStatsLine(x,'song-stats compact')+'<button class="music-inline-play" data-url="'+encodeURIComponent(x.url||'')+'" onclick="event.stopPropagation();playRecommendedInline('+gi+')" aria-label="play" style="border:0;background:#db2777;color:#fff;border-radius:999px;padding:4px 9px;margin-top:4px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:800">'+pmIcon('play',12)+T4('ស្ដាប់','Play','播放','Nghe')+'</button></div>'}).join('')
-   +'</div></div>'}
+   +'</div></div>'}}
   b.innerHTML=musicList.slice(0,musicShown).map((x,i)=>{const free=musicSongFree(x),inPl=pl.includes(x.url);
    return '<div class="musicrow" onclick="playMusic('+i+',true)" style="display:flex;gap:8px;align-items:center;padding:6px 3px;border-bottom:1px solid var(--line);cursor:pointer">'+
    '<img loading="lazy" decoding="async" src="'+genreLogo(x)+'" style="width:44px;height:50px;border-radius:10px;object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)" alt="PANDY Music">'+
@@ -2632,7 +2639,7 @@ function closeMusicFull(){musicFullOpen=false;const el=document.getElementById('
  syncMusicPlayerUI()}
 function musicFullGenre(g){const pool=g==='all'?(musicCache||[]):(musicCache||[]).filter(x=>musicGenreOf(x)===g);
  if(g!=='all'&&!pool.length){toast(T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.'));return}
- musicGenre=g;
+ musicGenre=g;musicRecoPick=g==='all'?null:g;
  if(g==='all'){buildMusicQueue(musicCurrent);syncMusicPlayerUI();return}
  const ordered=musicShuffle?scoredInterleave(pool,pool.length,null):interleaveSongs(pool);
  const pick=ordered.find(x=>x!==musicCurrent)||ordered[0];
@@ -2663,7 +2670,7 @@ function updateMusicSeekUI(){const a=musicAudioEl;if(!a)return;
 function stopMusic(){musicPlayToken++;musicEqStop();
  [musicPlainAudio,musicEqAudio].forEach(a=>{if(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}}});
  if(musicPlainAudio)musicAudioEl=musicPlainAudio;
- musicCurrent=null;musicIdx=-1;musicQueue=[];musicHistory=[];[musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=false});
+ musicCurrent=null;musicRecoPick=null;musicIdx=-1;musicQueue=[];musicHistory=[];[musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=false});
  const bar=document.getElementById('musicMini');if(bar)bar.style.display='none';
  if(musicFullOpen)closeMusicFull();
  applyMusicChrome();try{const mm=me();setTopColor(view==='profile'&&mm?(mm.coverColor||'#22C55E'):'#22C55E')}catch(e){setTopColor('#22C55E')}
@@ -2676,11 +2683,11 @@ async function playMusic(i,openFull){const x=musicList[i];if(!x)return;
  if(musicCurrent&&musicCurrent!==x&&musicStartedAt&&Date.now()-musicStartedAt<15000)tasteLearn(musicCurrent,-2);
  if(musicCurrent&&musicCurrent!==x&&!musicNavBack)musicHistory.push(musicCurrent);
  musicNavBack=false;
- musicIdx=i;musicCurrent=x;musicStartedAt=Date.now();musicLearned30=false;recordRealView('music:'+String(x.url||x.title||i).slice(0,100));
+ musicIdx=i;musicCurrent=x;musicRecoPick=musicGenreOf(x);musicStartedAt=Date.now();musicLearned30=false;recordRealView('music:'+String(x.url||x.title||i).slice(0,100));
  buildMusicQueue(x);
  const t=musicTaste();t.recent=[x.url].concat((t.recent||[]).filter(u=>u!==x.url)).slice(0,12);saveTaste(t);
  ensureMusicAudio();applyMusicRepeatLoop();
- syncMusicPlayerUI();setMusicMediaSession(x);
+ syncMusicPlayerUI();setMusicMediaSession(x);if(document.getElementById('musicReco'))setTimeout(loadMusic,30);
  if(openFull)openMusicFull();
  const token=++musicPlayToken,url=musicCleanUrl(x);
  const useEq=(musicFullOpen||openFull)?await musicSetupEq(url):false;
