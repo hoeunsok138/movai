@@ -2888,11 +2888,107 @@ function musicPreviewGuard(a){updateMusicPosition();updateMusicSeekUI();
 function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist();
  pl=pl.includes(x.url)?pl.filter(u=>u!==x.url):pl.concat([x.url]);
  _plCache=pl;localStorage.setItem('pandy_my_playlist',JSON.stringify(pl));tasteLearn(x,pl.includes(x.url)?4:-2);render();setTimeout(loadMusic,30)}
-function openMusicSub(){openSheet('<div style="text-align:center"><h3>PANDY Music 👑</h3>'+
 
+/* Oun 2026-12-26 23:42 ICT purchase flow: tap price -> KHQR 1:45 ->
+   Continue -> upload receipt -> ស្នើ (spin, then check) -> small yellow
+   banner above bottom bar with 24h countdown, auto-delete at 0.
+   Admin approve -> banner spins -> green check + 5:00 countdown -> gone.
+   Labels/price/countdowns/buttons only. Song playback untouched. */
+let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBannerState=null;
+try{buyBannerState=JSON.parse(localStorage.getItem('pandy_buy_banner')||'null')}catch(e){}
+function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds'}[pkg]||pkg}
+function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=(h?String(m).padStart(2,'0'):m),ss=String(x).padStart(2,'0');return h?h+':'+mm+':'+ss:mm+':'+ss}
+function buyBannerSave(){try{if(buyBannerState)localStorage.setItem('pandy_buy_banner',JSON.stringify(buyBannerState));else localStorage.removeItem('pandy_buy_banner')}catch(e){}}
+function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;const st=document.createElement('style');st.id='buyFlowStyle';st.textContent=
+'#buyBanner{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:145;display:flex;align-items:center;gap:9px;padding:9px 14px;border-radius:999px;background:linear-gradient(90deg,#facc15,#eab308);color:#422006;font-weight:900;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.85)}'+
+'#buyBanner.ok{background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff}'+
+'#buyBanner.bad{background:linear-gradient(90deg,#ef4444,#dc2626);color:#fff}'+
+'#buyBanner .bb-ic{font-size:17px;line-height:1}'+
+'#buyBanner .bb-spin{display:inline-block;animation:tapspin .7s linear infinite}'+
+'#buyBanner .bb-time{margin-left:auto;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.16);padding:2px 9px;border-radius:999px}'+
+'body.musicfullopen #buyBanner{bottom:calc(14px + env(safe-area-inset-bottom))}'+
+'.buyprice{width:100%;border:0;border-radius:20px;padding:20px 14px;background:linear-gradient(100deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:26px;cursor:pointer;box-shadow:0 10px 26px rgba(0,161,82,.4)}'+
+'.buyspin{display:inline-block;width:17px;height:17px;border-radius:50%;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;animation:tapspin .65s linear infinite;vertical-align:-3px}';
+document.head.appendChild(st)}
+function openBuyPrice(pkg,label,amount){buyFlow={pkg:pkg,label:label,amount:amount};buyReceipt='';
+ openSheet('<div style="text-align:center"><h3>'+esc(label)+'</h3>'+
+ '<button class="buyprice" onclick="buyKhqr()">$'+Number(amount).toFixed(2)+(pkg==='music'||pkg==='verify'?'/'+T4('ខែ','month','月','tháng'):'')+'</button></div>');translateDOM()}
+function buyKhqr(){buyReceipt='';const qr=localStorage.getItem('pandy_khqr_img')||'';
+ const end=Date.now()+105000;
+ openSheet('<div style="text-align:center"><h3>'+esc(buyFlow.label)+' · $'+Number(buyFlow.amount).toFixed(2)+'</h3>'+
+ '<div id="buyQrBox" class="qrbox">'+(qr?'<img src="'+qr+'" alt="KHQR">':pandyQrSVG(pandyKhqrPayload(),210))+
+ '<div style="font-weight:900;margin-top:6px">KHQR · $'+Number(buyFlow.amount).toFixed(2)+'</div><div style="font-weight:700;font-size:13px">YEM SOKHOEUN · Canadia Bank</div>'+
+ '<a href="'+PANDY_KHQR_LINK+'" target="_blank" rel="noopener" style="display:block;margin-top:8px;font-weight:800;color:#16A34A">KHQR ↗</a></div>'+
+ '<div id="buyKhqrTime" style="font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;margin:10px 0 2px">1:45</div>'+
+ '<button class="btn" id="buyContinueBtn" style="width:100%;margin-top:10px" onclick="buyUpload()">'+T4('បន្តទៅមុខ','Continue','继续','Tiếp tục')+' →</button></div>');
+ translateDOM();
+ clearInterval(buyKhqrTimer);
+ const tick=()=>{const left=(end-Date.now())/1000,el=document.getElementById('buyKhqrTime');
+  if(!el){clearInterval(buyKhqrTimer);return}
+  if(left<=0){clearInterval(buyKhqrTimer);el.textContent='0:00';
+   const box=document.getElementById('buyQrBox');if(box)box.innerHTML='<div style="font-size:44px;padding:26px 0">KHQR ✕</div>';
+   const b=document.getElementById('buyContinueBtn');
+   if(b){b.textContent='$'+Number(buyFlow.amount).toFixed(2);b.onclick=()=>buyKhqr()}
+   return}
+  el.textContent=buyFmt(left)};
+ tick();buyKhqrTimer=setInterval(tick,250)}
+function buyUpload(){clearInterval(buyKhqrTimer);
+ openSheet('<div style="text-align:center"><h3>'+esc(buyFlow.label)+' · $'+Number(buyFlow.amount).toFixed(2)+'</h3>'+
+ buyReceiptHTML()+
+ '<button class="btn" id="buySubmitBtn" style="width:100%;margin-top:14px" onclick="buySubmit(this)">'+T4('ស្នើ','Request','申请','Yêu cầu')+'</button></div>');
+ translateDOM()}
+async function buySubmit(btn){if(!buyReceipt){toast('🧾 '+T4('វិក្កយបត្រ','Receipt','收据','Hóa đơn'));return}
+ if(btn){btn.disabled=true;btn.innerHTML='<span class="buyspin"></span>'}
+ try{await ensureServerSession();
+  const d=await pandyApi('/purchase/request',{method:'POST',body:JSON.stringify({package:buyFlow.pkg,receipt:buyReceipt})});
+  if(btn)btn.innerHTML='✓';
+  buyBannerState={id:d.id||'',pkg:buyFlow.pkg,label:buyFlow.label,amount:buyFlow.amount,status:'pending',created_at:d.created_at||Date.now(),decided_at:0,spun:0};
+  buyBannerSave();buyBannerRender();buyPollStart();
+  setTimeout(()=>closeSheet(),950);
+ }catch(e){if(btn){btn.disabled=false;btn.textContent=T4('ស្នើ','Request','申请','Yêu cầu')}
+  toast(String(e&&e.message||e))}}
+function buyBannerClear(){buyBannerState=null;buyBannerSave();const el=document.getElementById('buyBanner');if(el)el.remove();clearInterval(buyBannerTimer)}
+function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyBanner');
+ const st=buyBannerState;if(!st){if(el)el.remove();return}
+ const now=Date.now();let left=0,cls='',ic='🛒';
+ if(st.status==='pending'){left=(Number(st.created_at)+864e5-now)/1000;ic='⏳';
+  if(left<=0){buyBannerClear();return}}
+ else if(st.status==='approved'){left=(Number(st.decided_at)+300000-now)/1000;cls='ok';ic=st.spinning?'◌':'✓';
+  if(left<=0){buyBannerClear();return}}
+ else if(st.status==='rejected'){left=(Number(st.decided_at)+60000-now)/1000;cls='bad';ic='✕';
+  if(left<=0){buyBannerClear();return}}
+ else{buyBannerClear();return}
+ if(!el){el=document.createElement('div');el.id='buyBanner';document.body.appendChild(el)}
+ el.className=cls;
+ el.innerHTML='<span class="bb-ic'+(st.spinning?' bb-spin':'')+'">'+ic+'</span><span>'+esc(st.label||buyPkgLabel(st.pkg))+' · $'+Number(st.amount||2.99).toFixed(2)+'</span><span class="bb-time">'+buyFmt(left)+'</span>';
+ clearInterval(buyBannerTimer);buyBannerTimer=setInterval(buyBannerRender,1000)}
+function buyApplyStatus(row){if(!row)return;
+ const prev=buyBannerState;
+ const next={id:row.id,pkg:row.package,label:buyPkgLabel(row.package),amount:row.amount,status:row.status,created_at:row.created_at,decided_at:row.decided_at||0,spinning:0};
+ if(row.status==='approved'&&row.package==='music'){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+ if(row.status==='approved'&&prev&&prev.id===row.id&&prev.status==='pending'&&!prev.spun){
+  next.spinning=1;next.spun=1;buyBannerState=next;buyBannerSave();buyBannerRender();
+  setTimeout(()=>{if(buyBannerState&&buyBannerState.id===row.id){buyBannerState.spinning=0;buyBannerSave();buyBannerRender()}},1400);return}
+ if(prev&&prev.id===row.id&&prev.spun)next.spun=1;
+ buyBannerState=next;buyBannerSave();buyBannerRender()}
+async function buyPoll(){try{if(!me()||!pandyToken())return;
+ const d=await pandyApi('/purchase/status');
+ const rows=(d&&d.purchases)||[];const now=Date.now();
+ let row=null;
+ if(buyBannerState&&buyBannerState.id)row=rows.find(x=>x.id===buyBannerState.id);
+ if(!row)row=rows.find(x=>x.status==='pending'&&now-Number(x.created_at)<864e5)||
+  rows.find(x=>x.status==='approved'&&now-Number(x.decided_at||0)<300000)||
+  rows.find(x=>x.status==='rejected'&&now-Number(x.decided_at||0)<60000);
+ if(row)buyApplyStatus(row);
+ else if(buyBannerState&&buyBannerState.status==='pending'&&now-Number(buyBannerState.created_at)>=864e5)buyBannerClear();
+ }catch(e){}}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(buyBannerState&&buyBannerState.status==='pending')buyPoll()},20000)}
+setTimeout(()=>{try{buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
+
+function openMusicSub(){openSheet('<div style="text-align:center"><h3>PANDY Music 👑</h3>'+
  '<p style="color:#6b7280;font-size:13px">'+musicAccessText()+'</p>'+
- buyReceiptHTML()+'<button class="btn" style="margin-top:10px" onclick="requestMusicPackage()">'+T4('ស្នើទិញកញ្ចប់ PANDY Music $2.99/ខែ','Request PANDY Music package $2.99/month','申请 PANDY Music 包月 $2.99','Đăng ký gói PANDY Music $2.99/tháng')+'</button>'+
-'</div>')}
+ '<button class="buyprice" onclick="buyFlow={pkg:\'music\',label:\'PANDY Music\',amount:2.99};buyKhqr()">$2.99/'+T4('ខែ','month','月','tháng')+'</button></div>');translateDOM()}
 /* PANDY Music subscribe banner (Oun 2026-12-26): on entering the app Home
    it pops once full screen with Home behind it slightly blurred, song
    covers slide left to right, tap Upgrade to pay $2.99/month and listen.
@@ -5037,24 +5133,10 @@ function pandyQrSVG(text,size){if(typeof qrcode!=='function')return '';
  try{const qr=qrcode(0,'M');qr.addData(text);qr.make();const n=qr.getModuleCount(),cell=size/n;let r='';
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))r+='<rect x="'+(x*cell).toFixed(2)+'" y="'+(y*cell).toFixed(2)+'" width="'+(cell+.4).toFixed(2)+'" height="'+(cell+.4).toFixed(2)+'"/>';
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" fill="#111827" role="img" aria-label="KHQR">'+r+'</svg>'}catch(e){return ''}}
-function openVerify(){ensureOwner();verifyShot='';const qr=localStorage.getItem('pandy_khqr_img')||'';
- openSheet('<h3>'+T4('សញ្ញា Verify','Verified badge','认证徽章','Dấu xác minh')+' · $2.99 / '+T4('ខែ','month','月','tháng')+'</h3>'+
+function openVerify(){ensureOwner();
+ openSheet('<div style="text-align:center"><h3>'+T4('សញ្ញា Verify','Verified badge','认证徽章','Dấu xác minh')+'</h3>'+
  '<div class="notif" style="display:block"><b>'+verifyStatusText()+'</b></div>'+
-
- '<div class="vstep"><div class="vnum">1</div><div class="grow"><b>'+T4('ស្កេន QR បង់ $2.99','Scan the QR and pay $2.99','扫码支付 $2.99','Quét QR và trả $2.99')+'</b>'+
- '<div class="qrbox">'+(qr?'<img src="'+qr+'" alt="KHQR">':(pandyQrSVG(pandyKhqrPayload(),200)||'<svg width="120" height="120" viewBox="0 0 24 24" fill="#111827" aria-hidden="true"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3zM16 16h2v2h-2z"/></svg>'))+
- '<div style="font-weight:900;margin-top:6px">KHQR · $2.99</div><div style="font-weight:700;font-size:13px">YEM SOKHOEUN · Canadia Bank</div><small style="color:#6b7280">'+
-
- '<a href="'+PANDY_KHQR_LINK+'" target="_blank" rel="noopener" style="display:block;margin-top:8px;font-weight:800;color:#16A34A">'+
- T4('បើកលីង់បង់ប្រាក់ KHQR','Open KHQR payment link','打开 KHQR 付款链接','Mở liên kết thanh toán KHQR')+'</a></div></div></div>'+
- '<div class="vstep"><div class="vnum">2</div><div class="grow"><b>'+T4('ថតរូបអេក្រង់ការបង់ប្រាក់ (Screenshot)','Screenshot your payment','截屏你的付款','Chụp màn hình thanh toán')+'</b>'+
-'</div></div>'+
- '<div class="vstep"><div class="vnum">3</div><div class="grow"><b>'+T4('ជ្រើសរូប Screenshot នោះ','Choose that screenshot','选择该截屏','Chọn ảnh chụp đó')+'</b>'+
- '<label class="filepick" style="margin-top:8px"><span id="vshot-label">'+T4('ចុចជ្រើសរូប Screenshot','Tap to choose the screenshot','点选截屏','Chạm để chọn ảnh chụp')+'</span><input type="file" accept="image/*" onchange="pickVerifyShot(this)"></label>'+
- '<img id="vshot-prev" class="shotprev" alt=""></div></div>'+
- '<div class="vstep"><div class="vnum">4</div><div class="grow"><b>'+T4('ចុចផ្ញើទៅ Admin','Tap send to Admin','点发送给管理员','Chạm gửi tới Admin')+'</b>'+
-
- '<button class="btn" id="vsend" disabled style="opacity:.45" onclick="sendVerify()">'+T4('ផ្ញើទៅ Admin','Send to Admin','发送给管理员','Gửi tới Admin')+'</button></div></div>');
+ '<button class="buyprice" onclick="buyFlow={pkg:\'verify\',label:\'Verify\',amount:2.99};buyKhqr()">$2.99/'+T4('ខែ','month','月','tháng')+'</button></div>');
  translateDOM();syncVerify().then(()=>{const el=document.querySelector('#sheet .notif b');if(el)el.textContent=verifyStatusText()})}
 function pickVerifyShot(inp){const f=inp.files&&inp.files[0];if(!f)return;
  const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),sc=Math.min(1,720/img.width);
@@ -5176,8 +5258,7 @@ function aiSongActionsHTML(url,title,style){const posted=aiSongPosted(url);retur
 function aiCreditPacksHTML(){const packs=[['credit-free','Free',24,0,T4('សាកបង្កើតបាន 2 ដង','Try creating twice','可试生成 2 次','Thử tạo 2 lần')],['credit-starter','Starter',550,4.99,T4('បង្កើតបានប្រហែល 45 ដង · 90 បទ','About 45 creations · 90 songs','约 45 次 · 90 首','Khoảng 45 lần · 90 bài')],['credit-pro','Pro',1120,9.99,T4('បង្កើតបានប្រហែល 93 ដង · 186 បទ','About 93 creations · 186 songs','约 93 次 · 186 首','Khoảng 93 lần · 186 bài')],['credit-premium','Premium',2360,18.99,T4('បង្កើតបានប្រហែល 196 ដង · 392 បទ','About 196 creations · 392 songs','约 196 次 · 392 首','Khoảng 196 lần · 392 bài')]];
  return '<div class="ailab">💎 Song Credits · '+T4('តម្លៃកញ្ចប់','Credit packages','积分套餐','Gói Credit')+'<span>12 = 2 '+T4('បទ','songs','首歌','bài')+'</span></div><div class="aipacks">'+packs.map(p=>'<div class="aipack"><b>'+p[1]+'</b><div class="cr">'+p[2].toLocaleString()+' Credits</div><b>'+(p[3]?'$'+p[3].toFixed(2):'$0')+'</b><small>'+p[4]+'</small>'+(p[3]?'<button onclick="aiBuyCredits(\''+p[0]+'\',\''+p[1]+'\','+p[2]+','+p[3]+')">'+T4('ទិញកញ្ចប់នេះ','Buy this package','购买此套餐','Mua gói này')+'</button>':'<button disabled style="opacity:.55">'+T4('ឥតគិតថ្លៃ','Free','免费','Miễn phí')+'</button>')+'</div>').join('')+'</div>'}
 function aiSellCredits(){openSheet('<h3>💎 '+T4('ទិញ Song Credits','Buy Song Credits','购买 Song Credits','Mua Song Credits')+'</h3>'+aiCreditPacksHTML());translateDOM()}
-function aiBuyCredits(pkg,name,credits,amount){const qr=localStorage.getItem('pandy_khqr_img')||'';
- openSheet('<h3>💎 '+name+' · '+credits.toLocaleString()+' Song Credits</h3><div class="qrbox">'+(qr?'<img src="'+qr+'" alt="KHQR">':pandyQrSVG(pandyKhqrPayload(),200))+'<div style="font-weight:900;margin-top:6px">KHQR · $'+amount.toFixed(2)+'</div><div style="font-weight:700;font-size:13px">YEM SOKHOEUN · Canadia Bank</div><a href="'+PANDY_KHQR_LINK+'" target="_blank" rel="noopener" style="display:block;margin-top:8px;font-weight:800;color:#9333ea">'+T4('បើកលីង់បង់ប្រាក់ KHQR','Open KHQR payment link','打开 KHQR 付款链接','Mở liên kết thanh toán KHQR')+'</a></div><button class="btn" style="width:100%;margin-top:14px;background:linear-gradient(100deg,#9333ea,#db2777)" onclick="aiSendCreditRequest(\''+pkg+'\')">'+T4('បង់រួចហើយ ផ្ញើសំណើទៅ Admin','I paid — send request to Admin','已付款，发送申请','Đã trả — gửi yêu cầu tới Admin')+'</button>');translateDOM()}
+function aiBuyCredits(pkg,name,credits,amount){buyFlow={pkg:pkg,label:name+' · '+credits.toLocaleString()+' Song Credits',amount:amount};buyKhqr()}
 async function aiSendCreditRequest(pkg){try{await ensureServerSession();await pandyApi('/purchase/request',{method:'POST',body:JSON.stringify({package:pkg,receipt:buyReceipt})});closeSheet();toast(T4('សំណើទិញ Song Credits បានផ្ញើទៅ Admin ហើយ','Song Credits purchase request sent to Admin','Song Credits 购买申请已发送','Đã gửi yêu cầu mua Song Credits'))}catch(e){toast(T4('ផ្ញើសំណើមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Could not send the request, check internet and retry','发送失败，请检查网络后重试','Không gửi được, hãy kiểm tra mạng'))}}
 function aiEmail(){const m=me();if(!m)return '';if(m.googleEmail||m.email)return m.googleEmail||m.email;const slug=String(m.serverId||m.user||m.id||m.name||'user').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')||'user';return 'pandy.'+slug+'@pandy.movai.app'}
 let aiDraft={};function aiSaveDraft(){['aiImgPrompt','aiImgSize','aiSongTitle','aiSongLyrics','aiSongStyle','aiVidPrompt','aiVoiceCustom'].forEach(id=>{const e=document.getElementById(id);if(e)aiDraft[id]=e.value})}function aiRowSel(){return '.aipg .aimodels,.aipg .aichips,.aipg .aivoice,.aipg .aisizes,.aipg .aistyles,.aipg .aidurs,.aipg .aividsizes'}
