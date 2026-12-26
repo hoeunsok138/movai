@@ -1169,8 +1169,95 @@ cute:{kh:['គួរឲ្យស្រឡាញ់ណាស់ 🥰❤️','ម�
 en:['So cute 🥰❤️','This made me smile 😊'],zh:['太可爱了 🥰❤️'],vi:['Dễ thương quá 🥰❤️']},
 tech:{kh:['បច្ចេកវិទ្យានេះល្អណាស់ អរគុណដែលចែករំលែក 💡❤️','រៀនបានអ្វីថ្មីថ្ងៃនេះ សូមអរគុណ 😊'],
 en:['Great technology, thanks for sharing 💡❤️','I learned something new today 😊'],zh:['这个科技真好，谢谢分享 💡❤️'],vi:['Công nghệ hay quá, cảm ơn bạn chia sẻ 💡❤️']}};
-CAT_COMMENTS.travel=CAT_COMMENTS.nature;CAT_COMMENTS.kungfu=CAT_COMMENTS.film;CAT_COMMENTS.ghost=CAT_COMMENTS.film;
-function catCommentPool(p,lang){const c=CAT_COMMENTS[p&&p.cat];if(!c)return null;return c[lang]||c.en||c.kh}
+CAT_COMMENTS.travel=CAT_COMMENTS.nature;
+/* Oun 2026-12-26: auto comments must READ the post first — title,
+   description/text, category, author/channel and media name — and comment
+   about THAT content. A film post gets film comments, never boxing;
+   boxing words appear only when the post itself is about boxing. */
+const TOPIC_RULES=[
+ ['boxing',['ប្រដាល់','boxing','boxer','kun khmer fight','muay thai','kickboxing','mma fight']],
+ ['kungfu',['ក្បាច់គុន','គ្រូគុន','kung fu','kungfu','martial arts','功夫','武术']],
+ ['ghost',['ចាប់ខ្មោច','ខ្មោច','ghost','haunted','horror','抓鬼','鬼']],
+ ['dharma',['ធម៌','ព្រះ','សង្ឃ','dharma','buddhist','monk','chanting','meditation','佛','僧']],
+ ['music',['បទចម្រៀង','ចម្រៀង','តន្ត្រី','song','music','singer','melody','歌曲','音乐','bài hát']],
+ ['film',['ភាពយន្ត','រឿង','movie','film','cinema','episode','series','电影','phim']],
+ ['food',['ម្ហូប','កាហ្វេ','ផ្លែឈើ','បន្លែ','food','cooking','recipe','coffee','delicious','美食','món ăn']],
+ ['nature',['ធម្មជាតិ','ទេសភាព','ភ្នំ','ទន្លេ','ទឹកជ្រោះ','ព្រៃ','សមុទ្រ','nature','mountain','river','waterfall','forest','ocean','风景','phong cảnh']],
+ ['travel',['ដើរលេង','ដំណើរ','កម្សាន្ត','travel','trip','journey','angkor','旅游','du lịch']],
+ ['animals',['សត្វ','ឆ្កែ','ឆ្មា','ទន្សាយ','animal','dog','cat','bunny','duck','动物']],
+ ['cute',['គួរឲ្យស្រឡាញ់','ញញឹម','cute','adorable','可爱','dễ thương']],
+ ['tech',['បច្ចេកវិទ្យា','ទូរស័ព្ទ','iphone','phone','tech','computer','gadget','科技','công nghệ']],
+ ['gaming',['ហ្គេម','gaming','gameplay','player','游戏']],
+ ['comedy',['កំប្លែង','សើច','comedy','funny','笑']],
+ ['news',['ព័ត៌មាន','news','summit','新闻','tin tức']],
+ ['education',['រៀន','អប់រំ','learning','english for','tutorial','tips','学习']],
+ ['fitness',['ហាត់ប្រាណ','workout','fitness','exercise','hiit','健身']],
+ ['sport',['កីឡា','បាល់','sport','football','nfl','game highlights','体育','thể thao']],
+ ['kids',['កុមារ','kids','nursery','children','儿童']],
+ ['beauty',['សម្រស់','makeup','beauty','lip','美妆']],
+ ['cars',['ឡាន','រថយន្ត','car review','cars','汽车']],
+ ['money',['លុយ','money','earn','business','赚钱']],
+ ['science',['វិទ្យាសាស្ត្រ','science','experiment','history','ancient','科学','历史']],
+ ['asmr',['asmr','relaxation','brain massage']],
+ ['animation',['គំនូរជីវចល','animation','animated','动画']],
+ ['podcast',['podcast','interview','cast play']],
+ ['review',['review','rated products','unboxing']],
+ ['diy',['craft','diy','make at home','手工']],
+ ['vlog',['vlog','landed in','my day']],
+ ['live',['live:','live stream','ផ្សាយផ្ទាល់','直播']]];
+const TOPIC_COMMENTS={
+boxing:{kh:['ប្រដាល់នេះមើលហើយរំភើបណាស់ 🥊❤️','ក្បាច់ប្រដាល់ល្អមែនទែន គាំទ្ររហូត 🥊'],en:['This boxing match is so exciting 🥊❤️','Great boxing skills, I support you 🥊'],zh:['这场拳击太精彩了 🥊❤️'],vi:['Trận quyền anh này hấp dẫn quá 🥊❤️']},
+kungfu:{kh:['រឿងក្បាច់គុននេះល្អមើលណាស់ 🥋🎬❤️','ក្បាច់គុនពូកែមែនទែន ចង់មើលវគ្គត 🥋'],en:['This martial arts film is great 🥋🎬❤️','Amazing kung fu moves, I want the next part 🥋'],zh:['这部功夫电影太好看了 🥋🎬❤️'],vi:['Phim võ thuật này hay quá 🥋🎬❤️']},
+ghost:{kh:['រឿងគ្រូចាប់ខ្មោចនេះគួរឲ្យខ្លាចតែចង់មើលដល់ចប់ 👻🎬','មើលយប់នេះរំភើបណាស់ កុំមើលតែឯង 👻'],en:['This ghost story is scary but I watched till the end 👻🎬'],zh:['这个抓鬼故事又吓人又好看 👻🎬'],vi:['Truyện bắt ma này sợ mà hay 👻🎬']},
+film:{kh:['រឿង «{topic}» នេះល្អមើលណាស់ 🎬❤️','មើល «{topic}» ដល់ចប់តែម្ដង ចង់មើលវគ្គត 🎬🍿','ចំណងជើងនេះទាក់ទាញណាស់ រឿងល្អមើលមែនទែន 🎬'],en:['“{topic}” is a great watch 🎬❤️','I watched “{topic}” till the end, I want the next part 🎬🍿'],zh:['《{topic}》太好看了 🎬❤️'],vi:['“{topic}” hay quá, xem hết luôn 🎬❤️']},
+music:{kh:['បទ «{topic}» ពីរោះណាស់បង 🎵❤️','ស្តាប់ «{topic}» ហើយចូលចិត្តណាស់ សូមផុសបទថ្មីទៀត 🎶'],en:['“{topic}” is such a beautiful song 🎵❤️'],zh:['《{topic}》太好听了 🎵❤️'],vi:['“{topic}” hay quá 🎵❤️']},
+dharma:{kh:['ស្តាប់ធម៌នេះហើយចិត្តជ្រះថ្លាណាស់ 🙏❤️','ធម៌អប់រំចិត្តល្អណាស់ ខ្ញុំនឹងរៀនបន្ត 🙏'],en:['Listening to this dharma talk cleared my heart 🙏❤️'],zh:['听完这段佛法，心里很清净 🙏❤️'],vi:['Nghe pháp này tâm rất thanh tịnh 🙏❤️']},
+food:{kh:['«{topic}» មើលទៅឆ្ងាញ់ណាស់ 😋❤️','ឃើញហើយឃ្លានតែម្ដង ចង់ភ្លក់ដែរ 🍽️'],en:['“{topic}” looks so delicious 😋❤️'],zh:['《{topic}》看起来太好吃了 😋❤️'],vi:['“{topic}” trông ngon quá 😋❤️']},
+nature:{kh:['ទេសភាព «{topic}» ស្រស់ស្អាតណាស់ 🌿❤️','មើលហើយចិត្តស្ងប់ ចង់ទៅលេងដូចបងដែរ 🌄'],en:['The scenery in “{topic}” is beautiful 🌿❤️'],zh:['《{topic}》的风景太美了 🌿❤️'],vi:['Phong cảnh “{topic}” đẹp quá 🌿❤️']},
+travel:{kh:['ដំណើរ «{topic}» សប្បាយណាស់ ចង់ទៅលេងដែរ ✈️❤️'],en:['“{topic}” looks like a wonderful trip ✈️❤️'],zh:['《{topic}》这趟旅行真棒 ✈️❤️'],vi:['Chuyến đi “{topic}” tuyệt quá ✈️❤️']},
+animals:{kh:['សត្វក្នុង «{topic}» គួរឲ្យស្រឡាញ់ណាស់ 🐾❤️'],en:['The animals in “{topic}” are so cute 🐾❤️'],zh:['《{topic}》里的小动物太可爱了 🐾❤️'],vi:['Con vật trong “{topic}” dễ thương quá 🐾❤️']},
+cute:{kh:['«{topic}» គួរឲ្យស្រឡាញ់ណាស់ 🥰❤️'],en:['“{topic}” is so cute 🥰❤️'],zh:['《{topic}》太可爱了 🥰❤️'],vi:['“{topic}” dễ thương quá 🥰❤️']},
+tech:{kh:['«{topic}» នេះល្អណាស់ អរគុណដែលចែករំលែក 💡❤️'],en:['“{topic}” is great, thanks for sharing 💡❤️'],zh:['《{topic}》真好，谢谢分享 💡❤️'],vi:['“{topic}” hay quá, cảm ơn bạn chia sẻ 💡❤️']},
+gaming:{kh:['លេង «{topic}» ពូកែណាស់ 🎮❤️'],en:['Great gameplay in “{topic}” 🎮❤️'],zh:['《{topic}》玩得真好 🎮❤️'],vi:['Chơi “{topic}” giỏi quá 🎮❤️']},
+comedy:{kh:['«{topic}» សើចចុកពោះតែម្ដង 🤣❤️'],en:['“{topic}” made me laugh so much 🤣❤️'],zh:['《{topic}》太搞笑了 🤣❤️'],vi:['“{topic}” buồn cười quá 🤣❤️']},
+news:{kh:['អរគុណដែលចែករំលែកព័ត៌មាន «{topic}» 📰'],en:['Thanks for sharing this news: “{topic}” 📰'],zh:['谢谢分享这条新闻《{topic}》📰'],vi:['Cảm ơn bạn chia sẻ tin “{topic}” 📰']},
+education:{kh:['«{topic}» បង្រៀនបានច្បាស់ណាស់ អរគុណបង 📚❤️'],en:['“{topic}” teaches it so clearly, thank you 📚❤️'],zh:['《{topic}》讲得很清楚，谢谢 📚❤️'],vi:['“{topic}” dạy rất rõ, cảm ơn bạn 📚❤️']},
+fitness:{kh:['ហាត់តាម «{topic}» ហើយមានកម្លាំងចិត្តណាស់ 💪❤️'],en:['“{topic}” motivates me to work out 💪❤️'],zh:['跟着《{topic}》练很有动力 💪❤️'],vi:['Tập theo “{topic}” có động lực lắm 💪❤️']},
+sport:{kh:['កីឡា «{topic}» មើលហើយរំភើបណាស់ 🏆❤️'],en:['“{topic}” is an exciting sports moment 🏆❤️'],zh:['《{topic}》这场比赛太精彩了 🏆❤️'],vi:['“{topic}” hấp dẫn quá 🏆❤️']},
+kids:{kh:['«{topic}» សម្រាប់កុមារល្អណាស់ 🌈❤️'],en:['“{topic}” is lovely for kids 🌈❤️'],zh:['《{topic}》很适合小朋友 🌈❤️'],vi:['“{topic}” rất hay cho trẻ em 🌈❤️']},
+beauty:{kh:['«{topic}» ស្អាតណាស់ អរគុណដែលចែករំលែក 💄❤️'],en:['“{topic}” looks beautiful, thanks for sharing 💄❤️'],zh:['《{topic}》真好看，谢谢分享 💄❤️'],vi:['“{topic}” đẹp quá, cảm ơn bạn 💄❤️']},
+cars:{kh:['ឡានក្នុង «{topic}» ស្អាតណាស់ 🚗❤️'],en:['The car in “{topic}” looks great 🚗❤️'],zh:['《{topic}》里的车真好看 🚗❤️'],vi:['Xe trong “{topic}” đẹp quá 🚗❤️']},
+money:{kh:['«{topic}» ជាគំនិតល្អណាស់ អរគុណដែលចែករំលែក 💡'],en:['“{topic}” is a useful idea, thanks for sharing 💡'],zh:['《{topic}》这个想法很好，谢谢分享 💡'],vi:['“{topic}” là ý hay, cảm ơn bạn 💡']},
+science:{kh:['«{topic}» រៀនបានច្រើនណាស់ អរគុណបង 🔬❤️'],en:['I learned a lot from “{topic}”, thank you 🔬❤️'],zh:['从《{topic}》学到了很多，谢谢 🔬❤️'],vi:['Học được nhiều từ “{topic}”, cảm ơn bạn 🔬❤️']},
+asmr:{kh:['ស្តាប់ «{topic}» ហើយចិត្តស្ងប់ណាស់ 🎧❤️'],en:['“{topic}” is so relaxing 🎧❤️'],zh:['听《{topic}》很放松 🎧❤️'],vi:['Nghe “{topic}” thư giãn quá 🎧❤️']},
+animation:{kh:['គំនូរជីវចល «{topic}» ស្អាតណាស់ 🎨❤️'],en:['The animation in “{topic}” is beautiful 🎨❤️'],zh:['《{topic}》的动画真好看 🎨❤️'],vi:['Hoạt hình “{topic}” đẹp quá 🎨❤️']},
+podcast:{kh:['ស្តាប់ «{topic}» ហើយបានគំនិតល្អៗច្រើន 🎙️❤️'],en:['“{topic}” gave me lots of good ideas 🎙️❤️'],zh:['听《{topic}》收获很多 🎙️❤️'],vi:['Nghe “{topic}” học được nhiều điều 🎙️❤️']},
+review:{kh:['ពិនិត្យ «{topic}» បានច្បាស់ណាស់ អរគុណបង ⭐❤️'],en:['Clear review of “{topic}”, thank you ⭐❤️'],zh:['《{topic}》评测得很清楚，谢谢 ⭐❤️'],vi:['Đánh giá “{topic}” rất rõ, cảm ơn bạn ⭐❤️']},
+diy:{kh:['ធ្វើតាម «{topic}» ស្អាតណាស់ ✂️❤️'],en:['“{topic}” is a lovely handmade idea ✂️❤️'],zh:['跟着《{topic}》做真好看 ✂️❤️'],vi:['Làm theo “{topic}” đẹp quá ✂️❤️']},
+vlog:{kh:['មើល «{topic}» សប្បាយណាស់ ដូចបានទៅជាមួយបងដែរ 📹❤️'],en:['“{topic}” feels like travelling with you 📹❤️'],zh:['看《{topic}》像一起去玩一样 📹❤️'],vi:['Xem “{topic}” như được đi cùng bạn 📹❤️']},
+live:{kh:['កំពុងមើលផ្សាយផ្ទាល់ «{topic}» 🔴❤️'],en:['Watching “{topic}” live now 🔴❤️'],zh:['正在看《{topic}》直播 🔴❤️'],vi:['Đang xem trực tiếp “{topic}” 🔴❤️']}};
+function postTopic(p){
+ if(!p)return'cute';
+ const title=String(p.title||'').toLowerCase(),body=String((p.text||'')+' '+(p.description||'')+' '+(p.desc||'')).toLowerCase();
+ const meta=String((p.cat||'')+' '+(p.by||'')+' '+(p.author||'')+' '+(p.src||'')+' '+(p.poster||'')+' '+(p.alt||'')).toLowerCase();
+ let best='',bestScore=0;
+ for(const [topic,words] of TOPIC_RULES){let sc=0;
+  for(const w of words){if(title.includes(w))sc+=3;if(body.includes(w))sc+=2;if(meta.includes(w))sc+=1}
+  if(sc>bestScore){bestScore=sc;best=topic}}
+ if(bestScore>=2)return best;
+ const catMap={movies:'film',long:'film',series:'film',sports:'sport',cooking:'food',religion:'dharma',shorts:'cute'};
+ if(TOPIC_COMMENTS[p.cat])return p.cat;
+ if(catMap[p.cat])return catMap[p.cat];
+ if(CAT_COMMENTS[p.cat])return p.cat;
+ return best||'cute'}
+function topicLabel(p){let t=String((p&&p.title)||'').replace(/[#|].*$/,'').replace(/\s+/g,' ').trim();
+ if(t.length>42)t=t.slice(0,42).trim()+'…';return t||'PANDY'}
+function catCommentPool(p,lang){
+ const topic=postTopic(p),label=topicLabel(p);
+ const pool=(TOPIC_COMMENTS[topic]&&(TOPIC_COMMENTS[topic][lang]||TOPIC_COMMENTS[topic].en))
+   ||(CAT_COMMENTS[topic]&&(CAT_COMMENTS[topic][lang]||CAT_COMMENTS[topic].en||CAT_COMMENTS[topic].kh));
+ if(!pool)return null;
+ return pool.map(x=>x.split('{topic}').join(label))}
 function autoLangOf(p){return (p&&p.lang)||AUTO_LANG[p&&p.country]||'en'}
 const AUTO_SURNAMES=['Smith','Brown','Taylor','Wilson','Garcia','Muller','Rossi','Dubois','Tanaka','Kim','Chen','Nguyen','Santos','Khan','Silva','Novak','Berg','Costa','Reyes','Park','Lee','Wong','Ali','Ivanov','Fischer','Weber','Moreau','Sato','Choi','Lim'];
 function autoDayIndex(t){return Math.max(0,Math.floor(((t||Date.now())-AUTO_EPOCH)/DAY_MS))}
@@ -1814,10 +1901,10 @@ function watchToggleSave(btn,key,title,yt,by){const id=yt?('yt-'+yt):key,was=isS
 function watchCommentCount(key,post){const base=post?autoEngage(post).comments:Math.floor(300+autoSeedNum('wcom|'+key)*4200);
  return base+interOf(key).comments.length}
 function watchCommentLike(btn){btn.classList.toggle('on');const n=btn.querySelector('[data-cln]');if(n){const base=+n.dataset.base||0;n.textContent=fmtCount(base+(btn.classList.contains('on')?1:0))}}
-function watchCommentsListHTML(key,cat,post){
+function watchCommentsListHTML(key,cat,post,item){
  let ac=[];
  if(post)ac=autoComments(post);
- else{const pseudo={id:key,cat:cat||'cute',time:Date.now()-5*864e5};ac=autoComments(pseudo)}
+ else{const pseudo={id:key,cat:(item&&item.cat)||cat||'',title:(item&&item.title)||'',text:(item&&(item.description||item.desc||item.text))||'',by:(item&&item.by)||'',src:(item&&item.src)||'',poster:(item&&item.poster)||'',time:Date.now()-5*864e5};ac=autoComments(pseudo)}
  const mine=interOf(key).comments.slice().sort((a,b)=>a.time-b.time);
  const all=ac.concat(mine).sort((a,b)=>a.time-b.time);
  if(!all.length)return '<div class="empty">'+T4('មិនទាន់មានមតិទេ','No comments yet','暂无评论','Chưa có bình luận')+'</div>';
@@ -1827,7 +1914,7 @@ function watchCommentsListHTML(key,cat,post){
   +'<button onclick="this.classList.toggle(\'on\')" aria-label="Dislike">👎</button>'
   +'<button onclick="var i=document.getElementById(\'watchCommentInput\');if(i){i.value=\'@'+esc(a.user||a.name)+' \';i.focus()}">💬 '+T4('ឆ្លើយ','Reply','回复','Trả lời')+'</button>'
   +'<button onclick="this.classList.toggle(\'on\')" aria-label="Love">♡</button><span class="cdots">•••</span></div></div></div>'}).join('')}
-function watchCommentsHTML(key,cat,post){
+function watchCommentsHTML(key,cat,post,item){
  const m=me();
  return '<section class="watch4-comments"><div class="watch4-chead"><h3>'+T4('មតិយោបល់','Comments','评论','Bình luận')+' <span>'+fmtCount(watchCommentCount(key,post))+'</span></h3>'
  +'<button class="watch4-topbtn" onclick="toast(\''+T4('មតិពេញនិយមនៅលើគេ','Top comments first','热门评论优先','Bình luận hàng đầu trước')+'\')">☰ '+T4('ពេញនិយម','Top','热门','Hàng đầu')+'</button></div>'
@@ -1835,7 +1922,7 @@ function watchCommentsHTML(key,cat,post){
  +'<span class="watch4-cin"><input id="watchCommentInput" placeholder="'+T4('បន្ថែមមតិយោបល់...','Add a comment...','添加评论...','Thêm bình luận...')+'" onkeydown="if(event.key===\'Enter\')watchAddComment(\''+key+'\',\''+(cat||'cute')+'\')">'
  +'<button onclick="var i=document.getElementById(\'watchCommentInput\');if(i){i.value+=\' 😊\';i.focus()}" aria-label="Emoji">😊</button>'
  +'<button onclick="watchAddComment(\''+key+'\',\''+(cat||'cute')+'\')" aria-label="'+T4('ផ្ញើ','Send','发送','Gửi')+'">'+panda(26)+'</button></span></div>'
- +'<div id="watchCommentsList">'+watchCommentsListHTML(key,cat,post)+'</div></section>'}
+ +'<div id="watchCommentsList">'+watchCommentsListHTML(key,cat,post,item)+'</div></section>'}
 function watchAddComment(key,cat){const inp=document.getElementById('watchCommentInput');if(!inp)return;
  const text=inp.value.trim();if(!text)return;
  interOf(key).comments.push({by:session,text:text,time:Date.now()});save('inter',inter);announceEvent('comment');
@@ -1911,7 +1998,7 @@ function ytWatchRender(){
   +'<div class="watch4-desc"><b>'+fmtCount(yviews)+' '+T4('ការមើល','views','观看','lượt xem')+'</b>'+(x.label?' · '+esc(x.label):'')+' · <span id="ytSrcName">'+esc(x.by)+'</span><br>'
   +T4('មើលវីដេអូផ្លូវការពីម្ចាស់ដើមក្នុង PANDY Channel។ ចុចវីដេអូបន្ទាប់ខាងក្រោមដើម្បីមើលបន្ត។','Watch the official video from its original owner in PANDY Channel. Tap any Up next video to keep watching.','在 PANDY Channel 观看原作者的官方视频。点击下方任意视频继续观看。','Xem video chính thức từ chủ sở hữu gốc trong PANDY Channel. Chạm video tiếp theo để xem tiếp.')
   +' <span class="tags">#PANDY #Panda #Video</span> <span class="more" onclick="this.parentNode.classList.toggle(\'open\');toast(\''+T4('ព័ត៌មានពេញនៅខាងលើ','Full details above','完整信息在上方','Chi tiết đầy đủ ở trên')+'\')">...'+T4('បន្ថែម','more','更多','thêm')+'</span></div>'
-  +watchCommentsHTML(ykey,x.cat||'cute',null)
+  +watchCommentsHTML(ykey,x.cat||'',null,x)
   +watch4NextHeadHTML(ytWatchQueue.length,'ytAutoplay=!ytAutoplay;try{localStorage.setItem(\'pandy_yt_autoplay\',ytAutoplay?\'1\':\'0\')}catch(e){};this.classList.toggle(\'on\',ytAutoplay)',x.by)
   +'<div class="yt-next-list">'+nextList+'</div></div>'+watch4Bottom('closeYtReels()');
  el.classList.add('open');document.body.style.overflow='hidden';watchLogoArm();
@@ -3876,7 +3963,7 @@ function vpWatchRender(){
   +'<div class="watch4-desc"><b>'+vpViewsText(v)+'</b> · '+esc(vpAgeText(v))+' · '+videoCatLabel(v.cat)+'<br>'
   +esc((v.post&&v.post.text)||v.desc||T4('មើលក្នុង PANDY Channel ពណ៌បៃតងស្រស់របស់ PANDY ខ្លួនឯង។ ចុចវីដេអូបន្ទាប់ខាងក្រោមដើម្បីមើលបន្ត។','Watch in PANDY Channel, PANDY own fresh green style. Tap any Up next video to keep watching.','在 PANDY Channel 观看，PANDY 自己的清新绿色风格。点击下方任意视频继续观看。','Xem trong PANDY Channel, phong cách xanh tươi riêng của PANDY. Chạm video tiếp theo để xem tiếp.'))
   +' <span class="tags">#PANDY #Panda #Video</span></div>'
-  +watchCommentsHTML(vkey,v.cat||'cute',v.post||null)
+  +watchCommentsHTML(vkey,v.cat||'',v.post||null,v)
   +watch4NextHeadHTML(vpWatchQueue.length,'ytAutoplay=!ytAutoplay;try{localStorage.setItem(\'pandy_yt_autoplay\',ytAutoplay?\'1\':\'0\')}catch(e){};this.classList.toggle(\'on\',ytAutoplay)',v.by||'PANDY')
   +'<div class="yt-next-list">'+nextList+'</div></div>'+watch4Bottom('vpCloseWatch()');
  el.classList.add('open');document.body.style.overflow='hidden';watchLogoArm();
