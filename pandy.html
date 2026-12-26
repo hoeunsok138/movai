@@ -4407,7 +4407,7 @@ openSheet('<div style="text-align:center;padding:6px 0 2px"><button style="backg
 '<h3 style="margin:10px 0 2px">'+esc(p.name)+vbadge(p)+'</h3><div class="psub">@'+esc(p.user)+' · '+fmtCount(personFollowers(p))+' '+T4('អ្នកតាមដាន','followers','粉丝','người theo dõi')+'</div>'+
 (posts.length?'<div style="margin-top:12px;text-align:left">'+postHTML(posts[0])+'</div>':'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+
 '<button class="btn" onclick="viewPersonProfile(\''+p.id+'\')">'+T4('មើលប្រូហ្វាល','View profile','查看主页','Xem hồ sơ')+'</button>'+
-'<button class="btn ghost" onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button></div>')}
+(isRealChatPerson(p)?'<button class="btn ghost" onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button>':'')+'</div>')}
 function viewPersonProfile(id){if(id==='pandy'){closeSheet();go('channel');return}if(id===session){closeSheet();go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id),on=follows.includes(id);
 const following=180+([...(p.id||'')].reduce((a,c)=>a+c.charCodeAt(0),0)%1400);
 const friendsN=p.friends!=null?p.friends:60+([...(p.id||'')].reduce((a,c)=>a*17+c.charCodeAt(0),3)%1100);
@@ -4415,14 +4415,14 @@ openSheet('<div class="cover" style="border-radius:18px;height:110px;'+coverStyl
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(p,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(p,92)+'</button>'+
 '<h2 style="margin:0">'+esc(p.name)+vbadge(p)+'</h2><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):((p.location)?' · '+esc(p.location):''))+'</div>'+(p.bio?'<div style="margin-top:6px">'+esc(p.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(posts.length)+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div><div><b>'+fmtCount(personFollowers(p))+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span></div><div><b>'+fmtCount(following)+'</b><span>'+T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi')+'</span></div><div><b>'+fmtCount(friendsN)+'</b><span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'</span></div></div>'+
-'<div class="pactions"><button class="primary" onclick="toggleFollow(\''+p.id+'\');viewPersonProfile(\''+p.id+'\')">'+(on?T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi'):T4('បន្ថែមមិត្ត','Add friend','添加好友','Thêm bạn'))+'</button><button onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button><button onclick="sharePerson(\''+p.id+'\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
+'<div class="pactions"><button class="primary" onclick="toggleFollow(\''+p.id+'\');viewPersonProfile(\''+p.id+'\')">'+(on?T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi'):T4('បន្ថែមមិត្ត','Add friend','添加好友','Thêm bạn'))+'</button>'+(isRealChatPerson(p)?'<button onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button>':'')+'<button onclick="sharePerson(\''+p.id+'\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
 '<div class="feed" style="padding-bottom:10px">'+(posts.length?posts.map(postHTML).join(''):'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+'</div>')}
 function sharePerson(id){const p=person(id),t='PANDY @'+p.user;
  if(navigator.share)navigator.share({title:'PANDY',text:t,url:location.href}).catch(()=>{});
  else if(navigator.clipboard){navigator.clipboard.writeText(t+' '+location.href);toast(T4('ចម្លងហើយ','Copied','已复制','Đã sao chép'))}else toast(t)}
 function personRow(p){const on=follows.includes(p.id);
 return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
-'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button><button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
+(isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+'<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
 save('follows',follows);render()}
@@ -5427,7 +5427,7 @@ async function chatSyncPull(force){if(chatSyncBusy||!me()||!pandyToken()||docume
   const d=await pandyApi('/chat/sync?since='+Math.max(0,since-1000));let maxT=since,changed=false;
   (d.messages||[]).forEach(sm=>{maxT=Math.max(maxT,sm.created_at||0);
    const peerUser=sm.from_me?sm.recipient_username:sm.sender_username;if(!peerUser)return;
-   let peer=PEOPLE_ALL.find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);
+   let peer=(typeof chatRealPeople!=='undefined'?chatRealPeople:[]).find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);
    const pid=peer?peer.id:peerUser;if(!chats[pid])chats[pid]=[];
    const ex=chats[pid].find(m=>(sm.client_id&&m.cid===sm.client_id)||m.sid===sm.id);
    if(ex){if(sm.read_at&&ex.from==='me'&&ex.status!=='read'){ex.status='read';changed=true}return}
@@ -5448,24 +5448,39 @@ setTimeout(()=>{pullAccountSync();chatSyncPull()},1800);
 /* ---------- Chat: fixed top-right button, fast compact list + thread,
    text / voice record-play / clear image. Messages saved on this phone. ---------- */
 let chats=load('chats',{}),chatWith=null,chatQ='',chatRec=null,chatChunks=[],chatRecStart=0,chatAudio=null,chatPlaying=null;
-function chatUnread(){let n=0;Object.values(chats).forEach(a=>a.forEach(m=>{if(m.from==='them'&&!m.read)n++}));return n}
+let chatRealPeople=[],chatRealAt=0,chatRealBusy=false;
+/* Chat shows real people only (Oun 2026-12-26): accounts a real person
+   registered themselves on the server (plus real accounts saved on this
+   phone). Starter/auto people are never listed, searched or opened here,
+   and there is no fake auto-reply. */
+function chatTestName(u){return /^(test|pandytest)/i.test(String(u||''))}
+function chatLocalRealPeople(){const m=me();return users.filter(u=>u&&u.id!==session&&(!m||u.id!==m.id)&&u.user&&!chatTestName(u.user)).map(u=>({id:u.serverId||u.id,localId:u.id,serverId:u.serverId||'',name:u.name||u.user,user:u.user,avatarData:u.avatarData||null,avatarIdx:u.avatarIdx,color:u.color||'#22C55E',bio:u.bio||'',location:u.location||'',verified:!!u.isOwner||!!u.verified,real:true}))}
+function chatAllRealPeople(){const seen={},out=[];const add=p=>{if(!p||!p.user||chatTestName(p.user))return;const keys=[p.id,p.serverId,p.localId,String(p.user).toLowerCase()].filter(Boolean);if(keys.some(k=>seen[k]))return;keys.forEach(k=>seen[k]=1);out.push(p)};chatRealPeople.forEach(add);chatLocalRealPeople().forEach(add);return out}
+function chatRealPerson(id){if(!id)return null;const key=String(id),low=key.toLowerCase();return chatAllRealPeople().find(p=>p.id===key||p.serverId===key||p.localId===key||String(p.user).toLowerCase()===low)||null}
+function chatKeyIsReal(id){if(chatRealPerson(id))return true;const a=chats[id]||[];return a.some(m=>m&&m.sid)}
+function isRealChatPerson(p){return !!(p&&(chatRealPerson(p.id)||chatRealPerson(p.user)))}
+function chatNormalizeKeys(){let changed=false;chatAllRealPeople().forEach(p=>{[p.user,p.localId,p.serverId].filter(Boolean).forEach(k=>{if(k!==p.id&&Array.isArray(chats[k])&&chats[k].length){chats[p.id]=(chats[p.id]||[]).concat(chats[k]);const seen={};chats[p.id]=chats[p.id].filter(m=>{const key=m.cid||m.sid||((m.time||0)+'|'+(m.text||''));if(seen[key])return false;seen[key]=1;return true}).sort((a,b)=>(a.time||0)-(b.time||0)).slice(-100);delete chats[k];changed=true}})});if(changed)save('chats',chats)}
+async function fetchChatRealPeople(force){if(chatRealBusy||!me()||!pandyToken())return chatRealPeople;if(!force&&Date.now()-chatRealAt<30000)return chatRealPeople;chatRealBusy=true;
+ try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.avatar||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true}));chatRealAt=Date.now();chatNormalizeKeys();
+  const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab()}catch(e){}chatRealBusy=false;return chatRealPeople}
+function chatUnread(){let n=0;Object.keys(chats).forEach(id=>{if(!chatKeyIsReal(id))return;(chats[id]||[]).forEach(m=>{if(m.from==='them'&&!m.read)n++})});return n}
 function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=(me()&&view==='home')?'grid':'none';
  const b=document.getElementById('chatbadge'),n=chatUnread();if(b){b.style.display=n?'grid':'none';b.textContent=n>99?'99+':n}}
-function chatPeople(){const seen={},out=[];
- const add=p=>{if(p&&p.id!==session&&!seen[p.id]){seen[p.id]=1;out.push(p)}};
- Object.keys(chats).sort((a,b)=>{const la=chats[a][chats[a].length-1],lb=chats[b][chats[b].length-1];return (lb?lb.time:0)-(la?la.time:0)}).forEach(id=>add(person(id)));
- follows.forEach(id=>add(person(id)));
- try{autoNewToday().slice(0,10).forEach(add)}catch(e){}
- PEOPLE_ALL.slice(0,40).forEach(add);
+function chatPeople(){chatNormalizeKeys();const real=chatAllRealPeople(),seen={},out=[];
+ const add=p=>{if(p&&!seen[p.id]){seen[p.id]=1;out.push(p)}};
+ Object.keys(chats).sort((a,b)=>{const la=(chats[a]||[])[(chats[a]||[]).length-1],lb=(chats[b]||[])[(chats[b]||[]).length-1];return (lb?lb.time:0)-(la?la.time:0)}).forEach(id=>add(chatRealPerson(id)));
+ follows.forEach(id=>add(chatRealPerson(id)));
+ real.slice().sort((a,b)=>(b.created||0)-(a.created||0)||String(a.name).localeCompare(String(b.name))).forEach(add);
  return out}
 function chatPreview(m){if(!m)return T4('ចុចដើម្បីឆាត','Tap to chat','点击聊天','Chạm để chat');
  return m.type==='voice'?T4('សារសំឡេង','Voice message','语音消息','Tin nhắn thoại'):m.type==='image'?T4('រូបភាព','Photo','图片','Hình ảnh'):m.text}
 function openChat(id){if(!me()){toast(T4('សូមចូលគណនីសិន','Please log in first','请先登录','Vui lòng đăng nhập'));return}
- document.body.classList.add('chatopen');document.getElementById('chatwrap').classList.add('open');
- if(id)chatThread(id);else chatList()}
+ document.body.classList.add('chatopen');document.getElementById('chatwrap').classList.add('open');fetchChatRealPeople();
+ if(id){const p=chatRealPerson(id);if(p)chatThread(p.id);else if(chatKeyIsReal(id))chatThread(id);else{chatList();fetchChatRealPeople(true).then(()=>{const q=chatRealPerson(id);if(q&&document.getElementById('chatwrap').classList.contains('open'))chatThread(q.id)})}}
+ else chatList()}
 function closeChat(){stopChatRec(true);if(chatAudio){chatAudio.pause();chatAudio=null;chatPlaying=null}
  chatWith=null;document.body.classList.remove('chatopen');document.getElementById('chatwrap').classList.remove('open');updateChatFab()}
-function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
+function chatList(){chatWith=null;fetchChatRealPeople();const q=chatQ.trim().toLowerCase();
  const people=chatPeople();
  const rows=people.filter(p=>!q||(p.name+' @'+p.user).toLowerCase().includes(q)).map(p=>{
   const a=chats[p.id]||[],last=a[a.length-1],un=a.filter(m=>m.from==='them'&&!m.read).length;
@@ -5480,11 +5495,11 @@ function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
  '<div class="chatsearch2">'+icon('search')+'<input type="text" placeholder="'+T4('ស្វែងរកឆាត','Search chats','搜索聊天','Tìm đoạn chat')+'" value="'+esc(chatQ)+'" oninput="chatQ=this.value;chatList();const i=document.querySelector(\'.chatsearch2 input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>'+
  '<svg class="wave" viewBox="0 0 400 30" preserveAspectRatio="none"><path d="M0 30 L0 18 Q110 0 220 14 T400 8 L400 30 Z" fill="#fff"/></svg></div>'+
  active+
- '<div class="chatlist">'+(rows||'<div class="empty">'+T4('មិនឃើញមិត្តភក្តិទេ','No friends found','没有找到朋友','Không tìm thấy bạn bè')+'</div>')+'</div>'+
+ '<div class="chatlist">'+(rows||'<div class="empty">'+T4('មិនទាន់មានមនុស្សពិតទេ','No real people yet','暂无真实用户','Chưa có người thật')+'</div>')+'</div>'+
  '<div class="chatcomp"><button class="cplus" onclick="closeChat();go(\'friends\')" aria-label="បន្ថែម">'+icon('plus')+'</button><input type="text" placeholder="'+T4('សរសេរសារ...','Message...','输入消息...','Nhắn tin...')+'" onfocus="this.blur();toast(T4(\'ជ្រើសមិត្តម្នាក់ដើម្បីឆាត\',\'Choose a friend to chat\',\'选择一位朋友聊天\',\'Chọn bạn để nhắn\'))"><button class="cbtn" aria-label="មីក្រូ">'+icon('mic')+'</button><button class="cbtn" aria-label="រូបភាព">'+icon('image')+'</button><button class="csend" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
  updateChatFab()}
 function setChatReply(id,i){const m=(chats[id]||[])[i];if(!m)return;chatReplyTo=m.type==='text'?m.text:(m.type==='voice'?'🎤 '+T4('សារសំឡេង','Voice','语音','Thoại'):'🖼️ '+T4('រូបភាព','Photo','图片','Ảnh'));let rb=document.getElementById('chatreplybar');if(rb)rb.remove();const comp=document.querySelector('.chatcomp');if(comp){rb=document.createElement('div');rb.id='chatreplybar';rb.style.cssText='display:flex;gap:8px;align-items:center;padding:8px 14px;background:rgba(34,197,94,.14);font-size:13px';rb.innerHTML='<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">↩️ '+esc(chatReplyTo)+'</span><button style="background:none;border:0;font-size:16px;cursor:pointer" onclick="chatReplyTo=null;this.parentElement.remove()">✕</button>';comp.parentElement.insertBefore(rb,comp)}const inp=document.getElementById('chatinput');if(inp)inp.focus()}
-function chatThread(id){chatWith=id;chatSyncPull();try{const pp=person(id);pandyApi('/chat/read',{method:'POST',body:JSON.stringify({peer_username:pp.user||''})}).catch(()=>{})}catch(e){}const p=person(id),a=chats[id]||[];
+function chatThread(id){const rp=chatRealPerson(id);if(rp)id=rp.id;if(!rp&&!chatKeyIsReal(id)){chatList();return}chatWith=id;chatSyncPull();try{const pp=rp||person(id);pandyApi('/chat/read',{method:'POST',body:JSON.stringify({peer_username:pp.user||''})}).catch(()=>{})}catch(e){}const p=rp||person(id),a=chats[id]||[];
  a.forEach(m=>m.read=true);save('chats',chats);
  document.getElementById('chatwrap').innerHTML=
  '<div class="chathero" style="padding-bottom:26px"><div class="hrow"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="pwrap" style="width:44px;height:44px">'+avatar(p,40)+'<span class="adot"></span></span></button>'+
@@ -5500,7 +5515,7 @@ function chatThread(id){chatWith=id;chatSyncPull();try{const pp=person(id);pandy
  '<button class="cbtn" onclick="document.getElementById(\'chatfile\').click()" aria-label="ផ្ញើរូបភាព">'+icon('image')+'</button>'+
  '<button class="csend" id="chatsendbtn" onclick="sendChatText()" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
  chatScroll();updateChatFab()}
-function chatMsgsHTML(id){const a=chats[id]||[],p=person(id);
+function chatMsgsHTML(id){const a=chats[id]||[],p=chatRealPerson(id)||person(id);
  if(!a.length)return '<div class="greet"><div style="display:flex;justify-content:center">'+avatar(p,84)+'</div><h3>'+esc(p.name)+vbadge(p)+'</h3><p>@'+esc(p.user)+'</p><p style="margin-top:8px">'+T4('ចាប់ផ្តើមសួរសុខទុក្ខគ្នា','Say hello to start chatting','打个招呼开始聊天','Chào nhau để bắt đầu')+'</p></div>';
  return a.map((m,i)=>{const t=new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   let bub;
@@ -5516,7 +5531,7 @@ function updateChatSend(){const inp=document.getElementById('chatinput'),sb=docu
 function chatScroll(){const e=document.getElementById('chatmsgs');if(e)e.scrollTop=e.scrollHeight}
 function chatRefresh(){if(chatWith&&document.getElementById('chatwrap').classList.contains('open')){
  const e=document.getElementById('chatmsgs');if(e){e.innerHTML=chatMsgsHTML(chatWith);chatScroll()}}updateChatFab()}
-function pushChat(id,m){if(!chats[id])chats[id]=[];if(!m.cid)m.cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(m.from==='me'&&!m.status)m.status='sending';chats[id].push(m);chats[id]=chats[id].slice(-100);save('chats',chats);queueAccountSync();if(m.from==='me')chatServerSend(id,m).then(delivered=>{if(!delivered)chatReply(id)});return m}
+function pushChat(id,m){if(!chats[id])chats[id]=[];if(!m.cid)m.cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(m.from==='me'&&!m.status)m.status='sending';chats[id].push(m);chats[id]=chats[id].slice(-100);save('chats',chats);queueAccountSync();if(m.from==='me')chatServerSend(id,m);return m}
 function sendChatText(){const inp=document.getElementById('chatinput');if(!inp||!chatWith)return;
  const text=inp.value.trim();if(!text)return;inp.value='';
  pushChat(chatWith,{from:'me',type:'text',text:text,reply:chatReplyTo||'',time:Date.now(),read:true});chatReplyTo=null;const rb=document.getElementById('chatreplybar');if(rb)rb.remove();chatRefresh()}
@@ -5555,10 +5570,6 @@ function playChatVoice(id,i,btn){const key=id+':'+i;
  chatAudio.onended=()=>{chatAudio=null;chatPlaying=null;chatRefresh()};
  chatAudio.play().catch(()=>toast(T4('ចាក់សំឡេងមិនបាន','Could not play voice','无法播放语音','Không phát được thoại')));
  chatRefresh()}
-function chatReplies(){return [T4('សួស្តី! 😊','Hi! 😊','你好！😊','Xin chào! 😊'),T4('បានឃើញហើយ អរគុណ!','Got it, thanks!','收到了，谢谢！','Đã thấy, cảm ơn!'),T4('ល្អណាស់!','Great!','太好了！','Tuyệt vời!'),'Ok 👍']}
-function chatReply(id){setTimeout(()=>{const open=document.getElementById('chatwrap').classList.contains('open');
- pushChat(id,{from:'them',type:'text',text:chatReplies()[Math.floor(Math.random()*4)],time:Date.now(),read:open&&chatWith===id});
- if(open&&chatWith===id)chatRefresh();else updateChatFab()},700)}
 updateChatFab();
 
 if(!handleGoogleHash())render();translateDOM();setTimeout(()=>{try{if(me())ensureServerSession()}catch(e){}},600);
