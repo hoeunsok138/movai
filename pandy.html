@@ -948,6 +948,17 @@ body.musicfullopen #langsel,body.musicfullopen #chatfab,body.musicfullopen nav{d
 .pmf-tool{border:1px solid var(--pm-accent);background:var(--pm-soft);color:var(--pm-fg);border-radius:999px;min-width:122px;height:44px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .pmf-tool svg{display:block}
 .pmf-tool.on{background:linear-gradient(135deg,var(--pm-accent),var(--pm-bg));color:var(--pm-on);box-shadow:0 8px 24px var(--pm-soft)}
+/* Oun 00:30: small iPhone 375x667 - EQ/Speaker/Remove fully visible, no cut, no scroll */
+@media (max-height:760px){#musicFull{padding-top:calc(env(safe-area-inset-top) + 4px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px);overflow:hidden}
+#musicFull .pmf-top{min-height:38px}#musicFull .pmf-back,#musicFull .pmf-like{width:38px;height:38px}
+#musicFull .pmf-genres{min-height:42px;padding:5px 2px 4px}#musicFull .pmf-genre{min-height:32px;padding:5px 11px}
+#musicFull .pmstage{padding:2px 0 0}#musicFull .pmstage img{width:min(215px,58vw);max-height:30vh}
+#musicFull .pmeq{height:52px;margin-top:3px;gap:7px}#musicFull .pmeqg .pmeqb{height:38px}#musicFull .pmeq i{height:38px!important;width:6px}
+#musicFull .pmf-title{font-size:15px;margin-top:3px;line-height:1.25}#musicFull .pmf-sub{font-size:12px;line-height:1.25}
+#musicFull .pmf-stats{margin-top:3px;font-size:12px;gap:10px}#musicFull .pmf-trial{margin-top:4px;padding:3px 12px;font-size:13px}
+#musicFull .pmf-seek{margin-top:4px}#musicFull .pmf-seek input{height:22px}
+#musicFull .pmf-controls{margin-top:1px;gap:10px}#musicFull .pmf-btn{width:42px;height:42px}#musicFull .pmf-play{width:56px;height:56px}
+#musicFull .pmf-tools{margin-top:7px;gap:7px}#musicFull .pmf-tool{min-width:0;flex:1;height:40px;padding:0 8px;font-size:14px}}
 .pm-eqwrap{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:rgba(0,0,0,.42);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
 .pm-eqwrap.open{display:flex}
 .pm-eqsheet{width:100%;max-height:84dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;border-radius:28px 28px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));color:var(--pm-fg);background:linear-gradient(165deg,var(--pm-bg) 0%,rgba(10,8,24,.96) 78%);border-top:1px solid var(--pm-accent);box-shadow:0 -18px 50px rgba(0,0,0,.45)}
@@ -1892,7 +1903,7 @@ function pmIcon(name,size){return '<svg width="'+(size||22)+'" height="'+(size||
 function musicStyle4Stage(){return '<div class="pmstage" id="pmStage" data-genre="pop" data-eq="2"><img id="pmStageImg" src="'+MUSIC_STYLE4+'" alt="PANDY Music">'
  +'<span class="pmnote" style="left:16%;bottom:34%">'+pmIcon('note',24)+'</span><span class="pmnote" style="right:15%;bottom:40%;animation-delay:.55s">'+pmIcon('note',24)+'</span>'
  +'<span class="pmnote" style="left:24%;bottom:52%;animation-delay:1.05s">'+pmIcon('heart',22)+'</span><span class="pmnote" style="right:23%;bottom:58%;animation-delay:1.4s">'+pmIcon('note',22)+'</span>'
- +'<div class="pmeq">'+[['Kick',4],['Solo',3],['Bass',4],['Voice',4],['Melody',3]].map(g=>'<div class="pmeqg"><div class="pmeqb">'+Array.from({length:g[1]},()=>'<i style="height:52px"></i>').join('')+'</div><span>'+g[0]+'</span></div>').join('')+'</div>'
+ +'<div class="pmeq">'+[['Kick',3],['Snare',2],['Hat',2],['Sub',3],['Bass',3],['Solo',2],['Voice',3],['Melody',2]].map(g=>'<div class="pmeqg"><div class="pmeqb">'+Array.from({length:g[1]},()=>'<i style="height:52px"></i>').join('')+'</div><span>'+g[0]+'</span></div>').join('')+'</div>'
  +'</div>'}
 function musicPriceBadge(w){return '<img src="'+MUSIC_STYLE4+'" alt="PANDY Music $2.99" style="width:'+(w||150)+'px;max-width:55vw;border-radius:18px;display:block;margin:0 auto">'}
 function musicGenreOf(x){const st=String(x.style||'').toLowerCase(),ti=String(x.title||'').toLowerCase(),s=st+' '+ti;
@@ -2446,11 +2457,11 @@ let musicAudioEl=null,musicPlainAudio=null,musicEqAudio=null,musicCurrent=null,m
    mini-player / Lock Screen / background, where iOS can suspend WebAudio.
    CORS is probed before the Analyser is ever attached, and any EQ error
    falls back to the plain element at the same position - never silence. */
-let musicCtx=null,musicAnalyser=null,musicSourceNode=null,musicFreqData=null;
+let musicCtx=null,musicAnalyser=null,musicSourceNode=null,musicFreqData=null,musicTimeData=null,musicLowPrev=0,musicChainRetryAt=0;
 let musicEqLive=false,musicEqDisabled=false,musicRaf=0,musicPlayToken=0,musicEqLast=0,musicEqPrevTs=0;
 let musicBassAvg=.1,musicBassSmooth=0,musicLevelSmooth=0,musicPunch=0;
 let musicDrum={env:0,prev:0,avg:.1,last:-9999}; /* drum onset envelope state */
-let musicGroups=Array.from({length:5},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0})); /* Kick Solo Bass Voice Melody */
+let musicGroups=Array.from({length:8},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0})); /* Kick Solo Bass Voice Melody */
 let musicBarEls=null,musicStageEl=null,musicStageImgEl=null,musicRingsEl=null,musicBarSmooth=[],musicBarPeak=[];
 const musicCorsCache={};
 function musicCleanUrl(x){return String((x&&x.url)||x||'').replace(/,fl_attachment(?::[^,\/]*)?/g,'').replace(/\/fl_attachment(?::[^\/]*)?\//g,'/')}
@@ -2475,7 +2486,7 @@ async function musicSetupEq(url){
   if(musicCtx.state==='suspended')await Promise.race([musicCtx.resume(),new Promise(r=>setTimeout(r,900))]);
   if(musicCtx.state!=='running')return false; /* do not capture audio into a suspended context */
   if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=4096 /* Oun 00:25: Kick needs real bins */;
-   musicAnalyser.smoothingTimeConstant=.15; /* Oun 23:24: hit up, fall fast, hit again - no staying up */musicAnalyser.minDecibels=-85;musicAnalyser.maxDecibels=-25;
+   musicAnalyser.smoothingTimeConstant=.15; /* Oun 23:24: hit up, fall fast, hit again - no staying up */musicAnalyser.minDecibels=-90;musicAnalyser.maxDecibels=-20;musicTimeData=new Uint8Array(musicAnalyser.fftSize)
    musicFreqData=new Uint8Array(musicAnalyser.frequencyBinCount)}
   if(!musicSourceNode){musicSourceNode=musicCtx.createMediaElementSource(musicEqAudio);
    musicSourceNode.connect(musicAnalyser);musicAnalyser.connect(musicCtx.destination)}
@@ -2529,7 +2540,7 @@ function musicEqEls(){
   musicRingsEl=null;musicBarEls=Array.from(st.querySelectorAll('.pmeq i'))}
  return st}
 function musicEqReset(){
- musicBassSmooth=0;musicLevelSmooth=0;musicPunch=0;musicDrum={env:0,prev:0,avg:.1,last:-9999};musicGroups=Array.from({length:5},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0}));
+ musicBassSmooth=0;musicLevelSmooth=0;musicPunch=0;musicDrum={env:0,prev:0,avg:.1,last:-9999};musicGroups=Array.from({length:8},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0}));
  const st=musicEqEls();if(!st)return;
  musicBarSmooth=[];musicBarPeak=[];
  if(musicBarEls)musicBarEls.forEach(b=>{b.style.transform='scaleY(.08)';b.style.opacity='.6'});
@@ -2548,12 +2559,12 @@ function drumStep(d,e,dt,now,o){ /* Oun 2026-12-27 00:07/00:19: jump per hit of 
  /* Oun 00:25 auto-gain: each group normalised to its own rolling peak
     (4s decay, floor .16) so a quiet Kick band still jumps full height
     beside a loud Bass band. */
- d.peak=Math.max(e,(d.peak||0)*Math.exp(-dt/4000));
- e=Math.min(1,e/Math.max(.16,d.peak));
- const rise=e-d.prev,over=e-d.avg;
+ d.peak=Math.max(e,(d.peak||0)*Math.exp(-dt/(o.peakDecay||1500))); /* Oun 00:30 faster auto-gain */
+ const en=Math.min(1,e/Math.max(.16,d.peak)); /* magnitude only */
+ const rise=e-d.prev,over=e-d.avg; /* onset on RAW: saturated Kick still rises per dub */
  const onset=e>th&&now-d.last>gap&&((rise>.035*sens&&over>.05*sens)||rise>.09*sens||(d.env<.3&&rise>.018*sens&&over>.10*sens));
  d.env*=Math.exp(-dt/decay);
- if(onset){d.env=Math.max(d.env,Math.min(1,Math.max(o.imp||.72,e*.85)));d.last=now}
+ if(onset){d.env=Math.max(d.env,Math.min(1,Math.max(o.imp||.72,en*.9)));d.last=now}
  d.avg+=(e-d.avg)*(e>d.avg?.015:.06);
  d.prev=e;return d.env}
 function musicEqFrame(ts){
@@ -2561,7 +2572,8 @@ function musicEqFrame(ts){
  const a=musicAudioEl,st=musicEqEls();
  if(!musicFullOpen||!a||a.paused||document.hidden||!st){musicEqReset();return}
  const bars=musicBarEls||[],n=bars.length;
- let vals=null,bass=0,level=0,groupE=[0,0,0,0,0];
+ let vals=null,bass=0,level=0,groupE=[0,0,0,0,0,0,0,0];
+ if(!musicEqLive&&musicFullOpen&&Date.now()-musicChainRetryAt>1500){musicChainRetryAt=Date.now();ensurePandyEqChain(true)} /* Oun 00:30: retry until analyser truly live, never flat Kick */
  if(musicEqLive&&a===musicPlainAudio&&musicAnalyser&&musicCtx&&musicCtx.state==='running'){
   musicAnalyser.getByteFrequencyData(musicFreqData);
   const binHz=musicCtx.sampleRate/musicAnalyser.fftSize;
@@ -2571,15 +2583,20 @@ function musicEqFrame(ts){
   /* Oun 00:19: 5 groups left->right Kick/Solo/Bass/Voice/Melody, each own band.
      Mixed song cannot perfectly isolate stems; bands + cross-subtraction approximate. */
   const bandPeak=(lo,hi)=>{let m=0;const i0=Math.max(1,Math.floor(lo/binHz)),i1=Math.min(musicFreqData.length-1,Math.ceil(hi/binHz));for(let i=i0;i<=i1;i++)if(musicFreqData[i]>m)m=musicFreqData[i];return m/255};
-  const bKick=bandPeak(35,120), /* Oun 00:25: Kick = peak bin, never averaged away */bBassRaw=band(110,280),bVoiceRaw=band(300,1000),bMelRaw=band(600,1800),bSoloRaw=band(1200,4000);
+  const bKick=bandPeak(35,120),bSub=bandPeak(30,70),bSnare=band(1800,5000),bHat=bandPeak(6000,12000),bBassRaw=band(110,280),bVoiceRaw=band(300,1000),bMelRaw=band(600,1800),bSoloRaw=band(1200,4000);
+  /* time-domain low transient: one-pole lowpass energy, dub hits spike it */
+  let tdKick=0;if(musicTimeData){musicAnalyser.getByteTimeDomainData(musicTimeData);let lp=0,acc=0;for(let i=0;i<musicTimeData.length;i+=4){const v=(musicTimeData[i]-128)/128;lp+=.08*(v-lp);acc+=lp*lp}const lowE=Math.sqrt(acc/(musicTimeData.length/4));tdKick=Math.max(0,Math.min(1,(lowE-musicLowPrev)*6+lowE*1.4));musicLowPrev=musicLowPrev*.7+lowE*.3}
   const cl=x=>Math.max(0,Math.min(1,x));
-  groupE=[cl(bKick*1.6), /* no pow shrink on Kick */
-          Math.pow(cl(bSoloRaw*1.2-bVoiceRaw*.22-bMelRaw*.12),1.15),
+  groupE=[cl(Math.max(bKick,tdKick)), /* Kick+Sub dub */
+          Math.pow(cl(bSnare*1.25-bHat*.25),1.1),
+          Math.pow(cl(bHat*1.35-bSnare*.15),1.1),
+          cl(Math.max(bSub,tdKick*.92)),
           Math.pow(cl(bBassRaw*1.12-bKick*.18),1.2),
+          Math.pow(cl(bSoloRaw*1.2-bVoiceRaw*.22-bMelRaw*.12),1.15),
           Math.pow(cl(bVoiceRaw*1.15-bBassRaw*.15-bMelRaw*.18),1.15),
           Math.pow(cl(bMelRaw*1.15-bVoiceRaw*.30-bSoloRaw*.18),1.15)];
   bass=groupE[0];level=Math.pow(Math.min(1,band(25,9000)),1.15);
-  const ranges=[[35,120],[1200,4000],[110,280],[300,1000],[600,1800]],counts=[4,3,4,4,3];
+  const ranges=[[35,120],[1800,5000],[6000,12000],[30,70],[110,280],[1200,4000],[300,1000],[600,1800]],counts=[3,2,2,3,3,2,3,2];
   vals=[];let gi=0,within=0;
   for(let k=0;k<n;k++){while(within>=counts[gi]){gi++;within=0}
    const r=ranges[gi],f=r[0]*Math.pow(r[1]/r[0],counts[gi]>1?within/(counts[gi]-1):0);
@@ -2587,21 +2604,21 @@ function musicEqFrame(ts){
  }else{
   const t=a.currentTime||0;
   bass=.16+.1*Math.sin(t*2.1);level=.2+.08*Math.sin(t*1.7);
-  groupE=[.2,.16,.2,.18,.16];
+  groupE=[.2,.16,.14,.2,.2,.16,.18,.16];
   vals=bars.map((_,i)=>.16+.11*(.5+.5*Math.sin(t*1.9+i*.55)));
  }
  const dtMs=ts&&musicEqPrevTs?ts-musicEqPrevTs:16;musicEqPrevTs=ts||0;
- if(!musicGroups||musicGroups.length!==5)musicGroups=Array.from({length:5},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0}));
- const opts=[{decay:105,gap:85,th:.10,sens:.55,imp:.82}, /* Kick: low threshold, full 78-88 jump per drum */{decay:140,gap:70,th:.13},{decay:180,gap:90,th:.15},{decay:160,gap:90,th:.13},{decay:150,gap:80,th:.13}];
+ if(!musicGroups||musicGroups.length!==8)musicGroups=Array.from({length:8},()=>({env:0,prev:0,avg:.1,last:-9999,peak:0}));
+ const opts=[{decay:105,gap:80,th:.08,sens:.45,imp:.84,peakDecay:1200},{decay:120,gap:70,th:.12,sens:.7,imp:.8},{decay:90,gap:55,th:.10,sens:.7,imp:.78},{decay:130,gap:80,th:.08,sens:.45,imp:.84,peakDecay:1200},{decay:180,gap:90,th:.15},{decay:140,gap:70,th:.13},{decay:160,gap:90,th:.13},{decay:150,gap:80,th:.13}];
  const envs=groupE.map((e,g)=>drumStep(musicGroups[g],e,dtMs,ts||performance.now(),opts[g]));
  const env=envs[0]; /* logo pulses per KICK hit only */
  musicPunch=env;
  const b=Math.min(.88,env),lv=Math.min(.88,env*pulseCap(level)),p=env;
- const counts2=[4,3,4,4,3],floors=[.12,.15,.18,.18,.15] /* Bass sustained floor lowered, not dominating */;
+ const counts2=[3,2,2,3,3,2,3,2],floors=[.12,.12,.10,.12,.18,.15,.18,.15] /* Bass sustained floor lowered, not dominating */;
  /* Oun 00:25: shape normalised inside its group - tallest bar of the
     group takes the full envelope, others vary but stay visible. Before,
     env x tiny Kick sub-band shape = flat Kick beside tall Bass. */
- const gMax=[0,0,0,0,0];{let gg=0,ww=0;for(let k=0;k<n;k++){while(ww>=counts2[gg]){gg++;ww=0}if(vals[k]>gMax[gg])gMax[gg]=vals[k];ww++}}
+ const gMax=[0,0,0,0,0,0,0,0];{let gg=0,ww=0;for(let k=0;k<n;k++){while(ww>=counts2[gg]){gg++;ww=0}if(vals[k]>gMax[gg])gMax[gg]=vals[k];ww++}}
  let g2=0,w2=0;
  for(let k=0;k<n;k++){while(w2>=counts2[g2]){g2++;w2=0}
   const shape=.55+.45*(gMax[g2]>0?Math.min(1,vals[k]/gMax[g2]):0);
@@ -2740,10 +2757,11 @@ async function ensurePandyEqChain(forVisual){
  if(pandyEqChain){pandyEqResume();pandyEqApply();return true}
  if(pandyEqFlat()&&!forVisual)return false; /* Normal flat chain only once player visual needs real beat */
  ensureMusicAudio();const a=musicPlainAudio;if(!a)return false;
- if(musicCurrent&&!(await musicProbeCors(musicCleanUrl(musicCurrent))))return false; /* never silence a non-CORS song */
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
  try{
   if(!musicCtx)musicCtx=new AC();const ctx=musicCtx;
+  if(ctx.state==='suspended'){try{const rp=ctx.resume();if(rp&&rp.catch)rp.catch(()=>{})}catch(e){}} /* resume inside tap gesture, before any await */
+  if(musicCurrent&&!(await musicProbeCors(musicCleanUrl(musicCurrent))))return false;
   if(ctx.state==='suspended'){try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,900))])}catch(e){}}
   if(ctx.state!=='running')return false; /* do not capture into a suspended context */
   const src=ctx.createMediaElementSource(a); /* SAME element, once, song keeps playing */
@@ -2757,11 +2775,11 @@ async function ensurePandyEqChain(forVisual){
   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=4200;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.24;
   const analyser=ctx.createAnalyser();analyser.fftSize=4096 /* Oun 00:25: 35-120Hz Kick = bins 3-10, was 1-2 flat */;analyser.smoothingTimeConstant=.12; /* Oun 23:24: low smoothing so bars fall fast between beats */
-  analyser.minDecibels=-84;analyser.maxDecibels=-27;
+  analyser.minDecibels=-90;analyser.maxDecibels=-20; /* Oun 00:30 real Remix: Kick saturated at old range, spread dB */
   src.connect(pre);pre.connect(sub);sub.connect(kick);kick.connect(bass);bass.connect(mud);mud.connect(mid);mid.connect(presence);presence.connect(treble);
   treble.connect(analyser); /* parallel tap: Pulse Bars read real beat, signal path untouched */
   treble.connect(comp);comp.connect(ctx.destination);
-  musicAnalyser=analyser;musicFreqData=new Uint8Array(analyser.frequencyBinCount);musicEqLive=true;
+  musicAnalyser=analyser;musicFreqData=new Uint8Array(analyser.frequencyBinCount);musicTimeData=new Uint8Array(analyser.fftSize);musicEqLive=true;
   pandyEqChain={ctx,src,pre,sub,kick,bass,mud,mid,presence,treble,comp,analyser};
   ctx.onstatechange=()=>pandyEqResume();
   pandyEqApply();musicEqStart();return true;
