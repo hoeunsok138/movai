@@ -1136,7 +1136,7 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
      let ds=pandyStored('pandy_device_secret');
      if(!ds||ds.length<24){ds='pandy_ds_'+[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');pandyStore('pandy_device_secret',ds)}
      const{r,d}=await pandyRaw('/session/claim-local',{method:'POST',body:JSON.stringify({name:m2.name,username:m2.user,dob:m2.dob,phone:m2.phone||'',location:m2.location||'',interests:m2.interests||[],local_id:m2.id||'',local_created:m2.created||0,device_secret:ds})});
-     if(r.ok&&d.token){setPandySession(d);if(d.user){m2.serverId=d.user.id;m2.isOwner=!!d.user.is_owner;try{save('users',users)}catch(e){}}return true}}}catch(e){}
+     if(r.ok&&d.token){setPandySession(d);if(d.user){m2.serverId=d.user.id;if(d.user.is_owner||pandyOwnerIdentity(m2))m2.isOwner=true;try{save('users',users)}catch(e){}}return true}}}catch(e){}
   /* Token still valid but no refresh yet (older login): mint one now so
      this phone can recover by itself forever after. */
   if(pandyToken()&&!pandyRefreshToken()){try{const{r,d}=await pandyRaw('/session/device',{method:'POST',body:'{}'});
@@ -3644,12 +3644,12 @@ const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.
 try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:name.replace(/^@/,''),password:pass})});setPandySession(r);
  let nu=u||users.find(x=>x.user===r.user.username);
  if(!nu){nu={id:r.user.id,name:r.user.name,user:r.user.username,pass:hash(pass),color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:r.user.avatar||null,interests:[],created:Number(r.user.created_at||r.user.createdAt||0)};users.push(nu)}
- nu.serverId=r.user.id;nu.isOwner=!!r.user.is_owner;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
+ nu.serverId=r.user.id;if(r.user.is_owner||pandyOwnerIdentity(nu))nu.isOwner=true;if(r.user.created_at||r.user.createdAt)nu.created=Number(r.user.created_at||r.user.createdAt);save('users',users);
  gateAdminCode(nu);return}catch(e){
  /* Local-only account (server signup never landed): claim it on the
     server with the same name/username/password so it gets a token and
     the same account is recovered, never reset. */
- if(u&&e.status===401){try{const r2=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:u.name,username:u.user||name.replace(/^@/,''),phone:u.phone||'',password:pass,avatar:u.avatarData||'',location:u.location||'',dob:u.dob||'',interests:u.interests||[]})});setPandySession(r2);u.serverId=r2.user&&r2.user.id;u.isOwner=!!(r2.user&&r2.user.is_owner);save('users',users)}catch(e2){}}
+ if(u&&e.status===401){try{const r2=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:u.name,username:u.user||name.replace(/^@/,''),phone:u.phone||'',password:pass,avatar:u.avatarData||'',location:u.location||'',dob:u.dob||'',interests:u.interests||[]})});setPandySession(r2);u.serverId=r2.user&&r2.user.id;if((r2.user&&r2.user.is_owner)||pandyOwnerIdentity(u))u.isOwner=true;save('users',users)}catch(e2){}}
  if(u){gateAdminCode(u);return}
  err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត'}}
 
@@ -3920,7 +3920,8 @@ async function revokeChannelApiKey(id){
    report list and the owner gets an in-app/Lock Screen notification.
    Honest limit: it does not appear in Muse chat by itself; Muse reads
    the Admin list when Oun asks, so Oun should also tell Muse in chat. */
-function isPandyOwner(){const m=me();return !!(m&&(m.isOwner||String(m.name||'').trim()==='បងមូវ'))}
+function pandyOwnerIdentity(m){if(!m)return false;const nm=String(m.name||'').replace(/[\s\u200b-\u200d\ufeff]/g,'');const em=String(m.googleEmail||m.email||'').trim().toLowerCase();return !!(m.isOwner||m.is_owner||nm.indexOf('បងមូវ')>=0||em==='hoeunsok138@gmail.com')}
+function isPandyOwner(){return pandyOwnerIdentity(me())}
 const ownerReportViewerImages={};
 function ownerReportImageHTML(src,key,label){
  if(src)ownerReportViewerImages[key]=src;
@@ -3972,7 +3973,7 @@ async function ensureServerSession(){const m=me();if(!m)return false;
  if(serverSessionCheck)return serverSessionCheck;
  serverSessionCheck=(async()=>{try{await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession();
    const d=await pandyApi('/me');const mm=me();
-   if(mm&&d.user){mm.serverId=d.user.id;if(d.user.is_owner)mm.isOwner=true;if(d.user.google_email){mm.googleEmail=d.user.google_email;mm.email=d.user.google_email}save('users',users)}
+   if(mm&&d.user){mm.serverId=d.user.id;if(d.user.is_owner||pandyOwnerIdentity(mm)||String(d.user.name||'').indexOf('បងមូវ')>=0)mm.isOwner=true;if(d.user.google_email){mm.googleEmail=d.user.google_email;mm.email=d.user.google_email}save('users',users)}
    if(!pandyRefreshToken())recoverPandySession();
    return true}catch(e){return false}})();
  const ok=await serverSessionCheck;if(!ok)serverSessionCheck=null;return ok}
@@ -4949,7 +4950,7 @@ function saveProfile(){const m=me();m.name=document.getElementById('ep-name').va
    is what credits/quota attach to - no Google gate (Oun order). Video: fal.ai not yet
    connected - honest placeholder, no fake generation. */
 const AI_API='https://movai-proxy-wasr.onrender.com';
-let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgQuality=(function(){try{const q=localStorage.getItem('pandy_ai_img_quality');return ['fullhd','2k','4k','8k'].indexOf(q)>=0?q:'fullhd'}catch(e){return 'fullhd'}})(),aiImgStyle='',aiImgEngine=(function(){try{return localStorage.getItem('pandy_ai_img_engine')==='henda'?'henda':'pandy'}catch(e){return 'pandy'}})(),aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false,aiImgPanel='',aiSongPanel='';
+let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgQuality=(function(){try{const q=localStorage.getItem('pandy_ai_img_quality');return ['fullhd','2k','4k','8k'].indexOf(q)>=0?q:'fullhd'}catch(e){return 'fullhd'}})(),aiImgStyle='',aiImgEngine=(function(){try{return localStorage.getItem('pandy_ai_img_engine')==='henda'?'henda':'pandy'}catch(e){return 'pandy'}})(),aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false,aiImgPanel='',aiSongPanel='',aiOwnerRefreshAt=0;
 let aiCreations=[];
 try{aiImageUrl=localStorage.getItem('pandy_ai_image')||'';aiSongs=JSON.parse(localStorage.getItem('pandy_ai_songs')||'[]');aiCreations=JSON.parse(localStorage.getItem('pandy_ai_creations_v1')||'[]')}catch(e){}
 function aiCreationKey(x){return x.id||((x.kind||'')+'|'+(x.url||''))}
@@ -5012,7 +5013,8 @@ async function aiWatermarkPandy(src){try{
  cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
  return cv.toDataURL('image/jpeg',0.9);
 }catch(e){return src}}
-function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeLyrics()}catch(e){}const em=aiEmail();
+function aiRefreshOwner(){if(isPandyOwner()||Date.now()-aiOwnerRefreshAt<60000)return;aiOwnerRefreshAt=Date.now();ensureServerSession().then(ok=>{if(ok&&isPandyOwner()&&view==='aiagent')render()}).catch(()=>{})}
+function aiAgentHTML(){aiWarmServer();try{aiRefreshOwner()}catch(e){}try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeLyrics()}catch(e){}const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')]];
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
@@ -5097,7 +5099,7 @@ async function aiEnsureIdentity(){const m=me();if(!m)throw new Error(T4('សូ�
  if(pandyToken()&&m.serverId&&Date.now()-aiIdentityAt<300000)return true;
  await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession();
  let r;try{r=await pandyApi('/me')}catch(e){if(e.status===401){serverSessionCheck=null;if(await ensureServerSession())r=await pandyApi('/me');else throw new Error(T4('ភ្ជាប់គណនីទៅ Server ស្វ័យប្រវត្តិមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Automatic account reconnect failed, check internet and retry','自动重连失败，请检查网络后重试','Kết nối tự động thất bại, hãy kiểm tra mạng'))}else throw e}
- const u=r&&r.user;if(u){m.serverId=u.id||m.serverId;m.isOwner=!!u.is_owner;if(u.google_email){m.googleEmail=u.google_email;m.email=u.google_email}try{save('users',users)}catch(e){}}
+ const u=r&&r.user;if(u){m.serverId=u.id||m.serverId;if(u.is_owner||pandyOwnerIdentity(m)||String(u.name||'').indexOf('បងមូវ')>=0)m.isOwner=true;if(u.google_email){m.googleEmail=u.google_email;m.email=u.google_email}try{save('users',users)}catch(e){}}
  aiIdentityAt=Date.now();if(!pandyRefreshToken())recoverPandySession();
  return true}
 async function aiPost(path,data,opts){opts=opts||{};const maxTry=opts.tries||8,timeoutMs=opts.timeout||45000;let lastErr=null;
