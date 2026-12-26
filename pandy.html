@@ -2,7 +2,7 @@
 <html lang="km">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="preconnect" href="https://movai-proxy-wasr.onrender.com" crossorigin><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>PANDY · Panda Social</title>
 <meta name="theme-color" content="#22C55E">
 <script>/* PANDY day/night (Oun 2026-12-25): auto follows phone, day/night saved */
@@ -88,6 +88,20 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 .aigo{width:100%;margin-top:16px;padding:15px;border:0;border-radius:999px;background:linear-gradient(100deg,#16a34a,#22c55e);color:#fff;font-weight:900;font-size:16px;cursor:pointer}
 .aigo:disabled{opacity:.55}
 .aistatus{margin-top:12px;font-size:13.5px;line-height:1.6;white-space:pre-wrap}
+.aiprogress{margin-top:14px;border:1px solid #bbf7c9;border-radius:20px;padding:14px;background:linear-gradient(160deg,#f0fdf4,#fff);overflow:hidden}
+.aicanvas{position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#dcfce7,#bbf7c9 45%,#86efac);display:grid;place-items:center;isolation:isolate}
+.aicanvas:before{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);transform:translateX(-70%);animation:aishimmer 1.6s ease-in-out infinite}
+.aicanvas:after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.9),rgba(34,197,94,.18) 62%,transparent 70%);animation:aipulse 1.8s ease-in-out infinite}
+.aipanda{position:relative;z-index:2;font-size:58px;filter:drop-shadow(0 10px 14px rgba(22,101,52,.25));animation:aibob 1.15s ease-in-out infinite}
+.aispark{position:absolute;z-index:2;color:#15803d;font-size:20px;animation:aispark 1.5s ease-in-out infinite}
+.aispark.s1{left:18%;top:22%}.aispark.s2{right:18%;top:28%;animation-delay:.45s}.aispark.s3{right:27%;bottom:20%;animation-delay:.9s}
+.aiprogmeta{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px}.aiprogmeta b{color:#166534}.aiprogmeta span{color:var(--mut);font-variant-numeric:tabular-nums}
+.aiprogbar{height:8px;border-radius:99px;background:#dcfce7;overflow:hidden;margin-top:9px}.aiprogbar i{display:block;height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#16a34a,#4ade80,#16a34a);background-size:200% 100%;animation:aibar 1.25s ease-in-out infinite}
+.aidots{display:flex;gap:6px;justify-content:center;margin-top:11px}.aidots i{width:7px;height:7px;border-radius:50%;background:#86efac;animation:aidot 1.2s ease-in-out infinite}.aidots i:nth-child(2){animation-delay:.2s}.aidots i:nth-child(3){animation-delay:.4s}
+@keyframes aishimmer{to{transform:translateX(70%)}}@keyframes aipulse{50%{transform:scale(1.18);opacity:.65}}@keyframes aibob{50%{transform:translateY(-9px) rotate(-2deg)}}@keyframes aispark{50%{transform:translateY(-8px) scale(1.35);opacity:.45}}@keyframes aibar{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}@keyframes aidot{50%{transform:translateY(-5px);background:#16a34a}}
+.airesult img{animation:aireveal .45s ease-out both}@keyframes aireveal{from{opacity:0;transform:scale(.985);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.aicanvas:before,.aicanvas:after,.aipanda,.aispark,.aiprogbar i,.aidots i,.airesult img{animation:none!important}}
+body.dark .aiprogress{background:linear-gradient(160deg,#10251a,#151515);border-color:#245c39}
 .airesult{margin-top:14px}.airesult img{width:100%;border-radius:16px;display:block}
 .airesult audio{width:100%;margin-top:8px}
 .aivideo{border:2px dashed #86c79b;border-radius:20px;padding:26px 18px;text-align:center}
@@ -4760,11 +4774,17 @@ function saveProfile(){const m=me();m.name=document.getElementById('ep-name').va
    is what credits/quota attach to - no Google gate (Oun order). Video: fal.ai not yet
    connected - honest placeholder, no fake generation. */
 const AI_API='https://movai-proxy-wasr.onrender.com';
-let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgStyle='',aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiInstrumental=false,aiVoice='auto',aiPendingAction='';
+let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgStyle='',aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image';
 try{aiImageUrl=localStorage.getItem('pandy_ai_image')||'';aiSongs=JSON.parse(localStorage.getItem('pandy_ai_songs')||'[]')}catch(e){}
 function aiEmail(){const m=me();if(!m)return '';if(m.googleEmail||m.email)return m.googleEmail||m.email;const slug=String(m.serverId||m.user||m.id||m.name||'user').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')||'user';return 'pandy.'+slug+'@pandy.movai.app'}
 let aiDraft={};function aiSaveDraft(){['aiImgPrompt','aiImgSize','aiSongTitle','aiSongLyrics','aiSongStyle','aiVidPrompt','aiVoiceCustom'].forEach(id=>{const e=document.getElementById(id);if(e)aiDraft[id]=e.value})}function aiSetTab(t){aiSaveDraft();aiTab=t;aiStatus='';render()}function aiPick(k,v){aiSaveDraft();if(k==='size')aiImgSizeVal=v;else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='voice')aiVoice=v;render()}function aiIdea(t){aiSaveDraft();aiDraft.aiVidPrompt=t;render()}
-function aiAgentHTML(){const em=aiEmail();
+
+function aiProgressHTML(){const ratio=aiProgKind==='image'?aiImgSizeVal.replace('x','/'):'16/9';return '<div class="aiprogress" role="status" aria-live="polite"><div class="aicanvas" style="aspect-ratio:'+ratio+';max-height:340px"><span class="aispark s1">✦</span><span class="aispark s2">✦</span><span class="aispark s3">✦</span><div class="aipanda">🐼</div></div><div class="aiprogmeta"><b id="aiStage">'+esc(aiStatus)+'</b><span id="aiElapsed">0s</span></div><div class="aiprogbar"><i></i></div><div class="aidots"><i></i><i></i><i></i></div></div>'}
+function aiProgTick(){const el=document.getElementById('aiElapsed'),st=document.getElementById('aiStage');if(!el)return;const sec=Math.max(0,Math.floor((Date.now()-aiProgStart)/1000));el.textContent=sec+'s';if(st&&aiProgKind==='image'){const stages=[T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…'),T4('AI កំពុងគូររូបភាព…','AI is drawing your image…','AI 正在绘制图片…','AI đang vẽ ảnh…'),T4('កំពុងដាក់ពណ៌ និងព័ត៌មានលម្អិត…','Adding colour and detail…','正在添加色彩和细节…','Đang thêm màu và chi tiết…'),T4('ជិតរួចហើយ កំពុងរៀបចំបង្ហាញ…','Almost ready, preparing preview…','快好了，正在准备预览…','Sắp xong, đang chuẩn bị xem trước…')];st.textContent=stages[sec<3?0:sec<12?1:sec<28?2:3]}}
+function aiStartProgress(kind){aiProgKind=kind;aiProgStart=Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
+function aiStopProgress(){clearInterval(aiProgTimer);aiProgTimer=null}
+function aiWarmServer(){const now=Date.now();if(now-aiWarmAt<240000)return;aiWarmAt=now;try{fetch(AI_API+'/api/health',{cache:'no-store'}).catch(()=>{})}catch(e){}}
+function aiAgentHTML(){aiWarmServer();const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')]];
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
@@ -4778,8 +4798,8 @@ function aiAgentHTML(){const em=aiEmail();
   +'<div class="ailab">'+T4('រចនាប័ទ្ម','Style','风格','Phong cách')+'</div><div class="aistyles">'
   +styles.slice(1).map(x=>'<button class="'+(aiImgStyle===x[0]?'on':'')+'" onclick="aiPick(\'istyle\',\''+x[0]+'\')"><div class="th" style="background:'+x[3]+'">'+x[1]+'</div>'+x[2]+'</button>').join('')+'</div>'
   +'<button class="aigo" '+(aiBusy?'disabled':'')+' onclick="aiGenImage()">✨ '+(aiBusy?T4('កំពុងបង្កើតរូបភាព…','Creating image…','生成图片中…','Đang tạo ảnh…'):T4('បង្កើតរូបភាព','Create','生成','Tạo ảnh'))+' ›</button>'
-  +(aiStatus?'<div class="aistatus">'+esc(aiStatus)+'</div>':'')
-  +(aiImageUrl?'<div class="airesult"><img src="'+esc(aiImageUrl)+'" alt="AI image"><button class="aigo" onclick="aiPostImage()">'+T4('ផុសរូបនេះទៅ Feed','Post this image to Feed','把这张图发到动态','Đăng ảnh này lên Feed')+'</button></div>':'')+'</div>';
+  +(aiBusy?aiProgressHTML():(aiStatus?'<div class="aistatus">'+esc(aiStatus)+'</div>':''))
+  +(!aiBusy&&aiImageUrl?'<div class="airesult"><img src="'+esc(aiImageUrl)+'" alt="AI image" decoding="async" fetchpriority="high"><button class="aigo" onclick="aiPostImage()">'+T4('ផុសរូបនេះទៅ Feed','Post this image to Feed','把这张图发到动态','Đăng ảnh này lên Feed')+'</button></div>':'')+'</div>';
  }else if(aiTab==='song'){
   const chips=['Pop','Khmer Traditional','Hip-Hop','R&B','Rock','Lo-Fi','EDM','Ballad','Sad','Love Song','Remix','Phonk','Acoustic','Piano','Jazz','Country','Dance','Chill','Epic','Cinematic'];
   const models=[['v6_1','V6.1 Ultra',99,62,T4('ថ្មីបំផុត ច្រៀងច្បាស់ជាងមុន','Newest, clearer vocals','最新，人声更清晰','Mới nhất, giọng rõ hơn')],['v6_1-wild','V6.1 Wild',96,66,T4('ថ្មី ទំនុកប្លែកៗរាល់ដង','Newest, varied melodies','最新，旋律多变','Mới, giai điệu đa dạng')],['v6','V6 Ultra',98,62,T4('ច្រៀងច្បាស់បំផុត សំឡេងស្អាតបំផុត','Clearest singing, best voice','人声最清晰','Giọng hát rõ nhất')],['v6-wild','V6 Pro',90,80,T4('គុណភាពខ្ពស់ លឿនជាង','High quality, faster','高质量，更快','Chất lượng cao, nhanh hơn')],['v6-mini','V6 Mini',82,95,T4('ស្រាល លឿនបំផុត សាកគំនិត','Light, fastest, for ideas','轻快，适合试想法','Nhẹ, nhanh nhất')],['v5.5','V5.5',86,70,T4('ម៉ូដែលចាស់ ទុកចិត្តបាន · My Voice','Classic, trusted · My Voice','经典可靠 · My Voice','Cổ điển, tin cậy · My Voice')]];
@@ -4798,8 +4818,8 @@ function aiAgentHTML(){const em=aiEmail();
   +'<input id="aiSongStyle" style="margin-top:2px" placeholder="'+T4('ដាក់ស្ទាយខ្លួនឯងបន្ថែម… ឧ. slow piano, emotional','Add your own style… e.g. slow piano, emotional','添加自己的风格…','Thêm phong cách của bạn…')+'" value="'+esc(aiDraft.aiSongStyle||'')+'">'
   +'<p class="aistatus">'+T4('បង្កើតម្ដងបាន 2 បទ ប្រើ 12 Song Credits ពីគណនីរបស់អ្នក។ បើបង្កើតមិនបាន Credit ត្រឡប់វិញ។','One creation makes 2 songs and uses 12 Song Credits from your account. If it fails, credits are refunded.','一次生成 2 首歌，使用 12 Song Credits。失败会退回。','Một lần tạo 2 bài, dùng 12 Song Credits. Nếu lỗi sẽ hoàn lại.')+'</p>'
   +'<button class="aigo" '+(aiBusy?'disabled':'')+' onclick="aiGenSong()">✨ '+(aiBusy?T4('កំពុងបង្កើតបទ…','Creating song…','生成歌曲中…','Đang tạo bài hát…'):T4('បង្កើតបទចម្រៀង','Create Song','生成歌曲','Tạo bài hát'))+'</button>'
-  +(aiStatus?'<div class="aistatus">'+esc(aiStatus)+'</div>':'')
-  +(aiSongs.length?'<div class="airesult"><div class="ailab">'+T4('បទចម្រៀងថ្មីៗ','Recent Songs','最近歌曲','Bài hát gần đây')+'</div>'+aiSongs.map(x=>'<b>♪ '+esc(x.title||'PANDY AI Song')+'</b><audio controls preload="none" src="'+esc(x.url)+'"></audio>').join('')+'</div>':'')+'</div>';
+  +(aiBusy?aiProgressHTML():(aiStatus?'<div class="aistatus">'+esc(aiStatus)+'</div>':''))
+  +(!aiBusy&&aiSongs.length?'<div class="airesult"><div class="ailab">'+T4('បទចម្រៀងថ្មីៗ','Recent Songs','最近歌曲','Bài hát gần đây')+'</div>'+aiSongs.map(x=>'<b>♪ '+esc(x.title||'PANDY AI Song')+'</b><audio controls preload="none" src="'+esc(x.url)+'"></audio>').join('')+'</div>':'')+'</div>';
  }else{
   const ideas=[T4('ហាងកាហ្វេពេលព្រឹក','Morning coffee shop','晨间咖啡馆','Quán cà phê buổi sáng'),T4('ឆ្នេរសមុទ្រពេលថ្ងៃលិច','Beach at sunset','海滩日落','Bãi biển hoàng hôn'),T4('ខ្លាឃ្មុំផេនដាក្នុងព្រៃឫស្សី','Panda in bamboo forest','竹林熊猫','Gấu trúc trong rừng tre')];
   body='<div class="aicard aisec"><h3>'+T4('បង្កើតវីដេអូ','Create Video','生成视频','Tạo video')+'</h3><p class="aisub">'+T4('តើអ្នកចង់បង្កើតវីដេអូអ្វី? ពណ៌នាគំនិតរបស់អ្នក AI នឹងបង្កើតឲ្យ។','What video do you want? Describe your idea and AI will create it for you.','你想生成什么视频？描述想法，AI 为你生成。','Bạn muốn video gì? Mô tả ý tưởng, AI sẽ tạo cho bạn.')+'</p>'
@@ -4824,10 +4844,11 @@ function aiAgentHTML(){const em=aiEmail();
   +'<div class="aitabs">'+tabs.map(t=>'<button class="'+(aiTab===t[0]?'on':'')+'" onclick="aiSetTab(\''+t[0]+'\')">'+icon(t[1])+'<span>'+t[2]+'</span></button>').join('')+'</div>'+body+recent+'</div>'}
 async function aiEnsureIdentity(){const m=me();if(!m)throw new Error(T4('សូមចូលគណនី PANDY ជាមុនសិន','Please sign in to PANDY first','请先登录 PANDY','Hãy đăng nhập PANDY trước'));
  /* Automatic session recovery - never a password prompt in AI Agent. */
+ if(pandyToken()&&m.serverId&&Date.now()-aiIdentityAt<300000)return true;
  await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession();
  let r;try{r=await pandyApi('/me')}catch(e){if(e.status===401){serverSessionCheck=null;if(await ensureServerSession())r=await pandyApi('/me');else throw new Error(T4('ភ្ជាប់គណនីទៅ Server ស្វ័យប្រវត្តិមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Automatic account reconnect failed, check internet and retry','自动重连失败，请检查网络后重试','Kết nối tự động thất bại, hãy kiểm tra mạng'))}else throw e}
  const u=r&&r.user;if(u){m.serverId=u.id||m.serverId;m.isOwner=!!u.is_owner;if(u.google_email){m.googleEmail=u.google_email;m.email=u.google_email}try{save('users',users)}catch(e){}}
- if(!pandyRefreshToken())recoverPandySession();
+ aiIdentityAt=Date.now();if(!pandyRefreshToken())recoverPandySession();
  return true}
 async function aiPost(path,data){let lastErr=null;
  for(let i=0;i<8;i++){const tok=pandyToken();
@@ -4836,24 +4857,24 @@ async function aiPost(path,data){let lastErr=null;
    if(j&&(r.ok||j.error))return j;
    lastErr=new Error('Server '+r.status);
   }catch(e){lastErr=e}
-  if(i<7){aiStatus=T4('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…','Server is waking up, please wait…','服务器正在唤醒，请稍等…','Server đang thức dậy, vui lòng chờ…');render();await new Promise(r=>setTimeout(r,6000))}}
+  if(i<7){aiStatus=T4('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…','Server is waking up, please wait…','服务器正在唤醒，请稍等…','Server đang thức dậy, vui lòng chờ…');const _st=document.getElementById('aiStage');if(_st)_st.textContent=aiStatus;else render();await new Promise(r=>setTimeout(r,6000))}}
  throw new Error(T4('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Could not reach the server, check internet and retry','无法连接服务器，请检查网络后重试','Không kết nối được server, hãy kiểm tra mạng')+' ('+((lastErr&&lastErr.message)||'')+')')}
-function aiFail(e){aiBusy=false;
+function aiFail(e){aiBusy=false;aiStopProgress();
  if(e&&e.message==='AI_RELOGIN'){aiStatus=T4('កំពុងភ្ជាប់គណនីទៅ Server ស្វ័យប្រវត្តិ សូមចុចបង្កើតម្ដងទៀត…','Reconnecting your account automatically, please tap create again…','正在自动重连，请再次点击生成…','Đang kết nối tự động, hãy nhấn tạo lại…');render();return}
  aiStatus=T4('បង្កើតមិនបាន៖ ','Creation failed: ','生成失败：','Tạo thất bại: ')+((e&&e.message)||e||'');render()}
 async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  const sz=aiImgSizeVal||'1024x1024',wh=sz.split('x');
- aiBusy=true;aiStatus=T4('កំពុងបង្កើតរូបភាព សូមរង់ចាំបន្តិច…','Creating your image, please wait…','正在生成图片，请稍等…','Đang tạo ảnh, vui lòng chờ…');render();
- try{await aiEnsureIdentity();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',width:+wh[0],height:+wh[1]});
-  if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',width:+wh[0],height:+wh[1]})}
+ aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
+ try{await aiEnsureIdentity();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',brand:'pandy',fast:true,width:+wh[0],height:+wh[1]});
+  if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',brand:'pandy',fast:true,width:+wh[0],height:+wh[1]})}
   if(!j.ok)throw new Error(j.error||'image failed')
-  for(let i=0;!j.imageUrl&&j.jobId&&i<40;i++){await new Promise(r=>setTimeout(r,4000));
+  for(let i=0;!j.imageUrl&&j.jobId&&i<90;i++){await new Promise(r=>setTimeout(r,i<8?1200:2500));
    const st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId});
    if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
   if(!j.imageUrl)throw new Error(T4('រូបភាពមិនទាន់រួច សូមសាកម្ដងទៀត','Image not ready yet, please retry','图片尚未完成，请重试','Ảnh chưa xong, hãy thử lại'));
-  aiImageUrl=j.imageUrl;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}
-  aiBusy=false;aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
+  aiImageUrl=j.imageUrl;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;await Promise.race([_im.decode(),new Promise(r=>setTimeout(r,8000))])}catch(e){}
+  aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
  }catch(e){aiFail(e)}}
 function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;
  const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:aiImageUrl,cat:'tech',time:Date.now(),type:'photo'};
@@ -4861,7 +4882,7 @@ function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;
  toast(T4('ផុសទៅ Feed ហើយ','Posted to Feed','已发到动态','Đã đăng lên Feed'));go('home')}
 async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDraft.aiSongTitle||'',lyrics=aiInstrumental?'':(aiDraft.aiSongLyrics||''),voiceCustom=(aiDraft.aiVoiceCustom||'').trim(),style=[aiSongChip,aiDraft.aiSongStyle||'',(!aiInstrumental&&aiVoice==='custom'&&voiceCustom)?voiceCustom:''].filter(Boolean).join(', ');
  if(!title.trim()&&!lyrics.trim()&&!style.trim()){toast(T4('សូមដាក់ចំណងជើង អត្ថបទ ឬស្ទាយបទជាមុនសិន','Add a title, lyrics or style first','请先填写标题、歌词或风格','Hãy nhập tên, lời hoặc phong cách trước'));return}
- aiBusy=true;aiStatus=T4('កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…','Creating your song, usually 1–3 minutes…','正在生成歌曲，通常 1–3 分钟…','Đang tạo bài hát, thường 1–3 phút…');render();
+ aiBusy=true;aiStatus=T4('កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…','Creating your song, usually 1–3 minutes…','正在生成歌曲，通常 1–3 分钟…','Đang tạo bài hát, thường 1–3 phút…');aiStartProgress('song');render();requestAnimationFrame(aiProgTick);
  try{await aiEnsureIdentity();let j=await aiPost('/api/gen/song',{email:aiEmail(),provider:'suno',title:title.trim(),lyrics:lyrics.trim(),style:style.trim(),prompt:lyrics.trim()?'':(title+' '+style).trim(),model:aiSongModel,instrumental:aiInstrumental,voice:aiInstrumental?'random':(aiVoice==='custom'?'myvoice':aiVoice),myVoice:(!aiInstrumental&&aiVoice==='custom')});
   if(!j.ok){if(j.needLogin){await recoverPandySession();throw new Error('AI_RELOGIN')}if(j.needMyVoice&&voiceCustom){j=await aiPost('/api/gen/song',{email:aiEmail(),provider:'suno',title:title.trim(),lyrics:lyrics.trim(),style:style.trim(),prompt:lyrics.trim()?'':(title+' '+style).trim(),model:aiSongModel,instrumental:false,voice:'random'});if(!j.ok)throw new Error(j.error||'song failed')}else throw new Error(j.error||'song failed')}
   let songs=[];
@@ -4872,7 +4893,7 @@ async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDr
   if(!songs.length)throw new Error(T4('បទមិនទាន់រួច សូមចូលមើលក្នុង MovAi Songs','Song not ready yet, check MovAi Songs','歌曲尚未完成，请查看 MovAi Songs','Bài hát chưa xong, hãy xem trong MovAi Songs'));
   aiSongs=songs.map(x=>({title:x.title||title||'PANDY AI Song',url:x.permanentMp3Url||x.audioUrl||x.url})).filter(x=>x.url);
   try{localStorage.setItem('pandy_ai_songs',JSON.stringify(aiSongs))}catch(e){}
-  aiBusy=false;aiStatus=T4('បទចម្រៀងបង្កើតហើយ ✅ ចុច Play ស្ដាប់បានភ្លាម','Song created ✅ Tap Play to listen','歌曲已生成 ✅ 点播放收听','Đã tạo bài hát ✅ Nhấn Play để nghe');render();
+  aiBusy=false;aiStopProgress();aiStatus=T4('បទចម្រៀងបង្កើតហើយ ✅ ចុច Play ស្ដាប់បានភ្លាម','Song created ✅ Tap Play to listen','歌曲已生成 ✅ 点播放收听','Đã tạo bài hát ✅ Nhấn Play để nghe');render();
  }catch(e){aiFail(e)}}
 
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
