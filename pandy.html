@@ -1052,14 +1052,22 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
   try{let m2=null;try{m2=(typeof me==='function')?me():null}catch(e){}
    if(m2&&m2.serverId&&m2.user&&m2.name&&m2.dob){
      const{r,d}=await pandyRaw('/session/claim-device',{method:'POST',body:JSON.stringify({user_id:m2.serverId,username:m2.user,name:m2.name,dob:m2.dob,phone:m2.phone||''})});
-     if(r.ok&&d.token){setPandySession(d);return true}}}catch(e){}
+     if(r.ok&&d.token){setPandySession(d);return true}}
+   /* Local-only account (never landed on the server, e.g. the owner):
+      claim/create it on the server automatically with a device secret
+      kept on this phone - no password prompt, same account. */
+   if(m2&&m2.user&&m2.name&&m2.dob){
+     let ds=pandyStored('pandy_device_secret');
+     if(!ds||ds.length<24){ds='pandy_ds_'+[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');pandyStore('pandy_device_secret',ds)}
+     const{r,d}=await pandyRaw('/session/claim-local',{method:'POST',body:JSON.stringify({name:m2.name,username:m2.user,dob:m2.dob,phone:m2.phone||'',location:m2.location||'',interests:m2.interests||[],local_id:m2.id||'',local_created:m2.created||0,device_secret:ds})});
+     if(r.ok&&d.token){setPandySession(d);if(d.user){m2.serverId=d.user.id;m2.isOwner=!!d.user.is_owner;try{save('users',users)}catch(e){}}return true}}}catch(e){}
   /* Token still valid but no refresh yet (older login): mint one now so
      this phone can recover by itself forever after. */
   if(pandyToken()&&!pandyRefreshToken()){try{const{r,d}=await pandyRaw('/session/device',{method:'POST',body:'{}'});
     if(r.ok&&d.refresh_token){pandyStore('pandy_refresh',d.refresh_token);return true}}catch(e){}}
   return !!pandyToken();
  }catch(e){return !!pandyToken()}finally{pandyRecovering=null}})();return pandyRecovering}
-const PANDY_AUTH_PATHS=['/login','/signup','/session/refresh','/session/recover-push','/session/claim-device','/session/device','/logout'];
+const PANDY_AUTH_PATHS=['/login','/signup','/session/refresh','/session/recover-push','/session/claim-device','/session/claim-local','/session/device','/logout'];
 async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)throw new Error('local mode');
  if(!retried&&!PANDY_AUTH_PATHS.includes(path)){await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession()}
  const{r,d}=await pandyRaw(path,opts);
@@ -4838,7 +4846,8 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
  const sz=aiImgSizeVal||'1024x1024',wh=sz.split('x');
  aiBusy=true;aiStatus=T4('កំពុងបង្កើតរូបភាព សូមរង់ចាំបន្តិច…','Creating your image, please wait…','正在生成图片，请稍等…','Đang tạo ảnh, vui lòng chờ…');render();
  try{await aiEnsureIdentity();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',width:+wh[0],height:+wh[1]});
-  if(!j.ok){if(j.needLogin){await recoverPandySession();throw new Error('AI_RELOGIN')}throw new Error(j.error||'image failed')}
+  if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:''),provider:'auto',width:+wh[0],height:+wh[1]})}
+  if(!j.ok)throw new Error(j.error||'image failed')
   for(let i=0;!j.imageUrl&&j.jobId&&i<40;i++){await new Promise(r=>setTimeout(r,4000));
    const st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId});
    if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
