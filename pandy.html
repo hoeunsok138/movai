@@ -2435,7 +2435,7 @@ async function musicSetupEq(url){
   if(musicCtx.state==='suspended')await Promise.race([musicCtx.resume(),new Promise(r=>setTimeout(r,900))]);
   if(musicCtx.state!=='running')return false; /* do not capture audio into a suspended context */
   if(!musicAnalyser){musicAnalyser=musicCtx.createAnalyser();musicAnalyser.fftSize=1024;
-   musicAnalyser.smoothingTimeConstant=.5;musicAnalyser.minDecibels=-85;musicAnalyser.maxDecibels=-25;
+   musicAnalyser.smoothingTimeConstant=.15; /* Oun 23:24: hit up, fall fast, hit again - no staying up */musicAnalyser.minDecibels=-85;musicAnalyser.maxDecibels=-25;
    musicFreqData=new Uint8Array(musicAnalyser.frequencyBinCount)}
   if(!musicSourceNode){musicSourceNode=musicCtx.createMediaElementSource(musicEqAudio);
    musicSourceNode.connect(musicAnalyser);musicAnalyser.connect(musicCtx.destination)}
@@ -2527,16 +2527,16 @@ function musicEqFrame(ts){
   vals=bars.map((_,i)=>.16+.11*(.5+.5*Math.sin(t*1.9+i*.55)));
  }
  musicBassAvg=musicBassAvg*.96+bass*.04;
- if(bass>Math.max(.2,musicBassAvg*1.4))musicPunch=1;else musicPunch*=.86;
- musicBassSmooth+=(bass-musicBassSmooth)*(bass>musicBassSmooth?.82:.2);
- musicLevelSmooth+=(level-musicLevelSmooth)*(level>musicLevelSmooth?.72:.22);
+ if(bass>Math.max(.2,musicBassAvg*1.4))musicPunch=1;else musicPunch*=.5; /* punch out fast, logo never stays enlarged */
+ musicBassSmooth+=(bass-musicBassSmooth)*(bass>musicBassSmooth?.92:.68); /* hit up instant, fall fast */
+ musicLevelSmooth+=(level-musicLevelSmooth)*(level>musicLevelSmooth?.88:.65);
  const b=Math.min(1,musicBassSmooth),lv=Math.min(1,musicLevelSmooth),p=musicPunch;
  for(let i=0;i<n;i++){const raw=Math.max(.04,Math.min(1,vals[i]));
   const prev=musicBarSmooth[i]||.04;
-  const v=prev+(raw-prev)*(raw>prev?.85:.24); /* fast attack, slow decay */
+  const v=prev+(raw-prev)*(raw>prev?.96:.68); /* Oun 23:24: hit up instant, fall FAST so next beat hits again - never stuck up */
   musicBarSmooth[i]=v;
-  musicBarPeak[i]=Math.max(v,(musicBarPeak[i]||0)*.93); /* peak hold glow */
-  const show=Math.max(v,musicBarPeak[i]*.9);
+  musicBarPeak[i]=v; /* no peak hold */
+  const show=v;
   bars[i].style.transform='scaleY('+show.toFixed(3)+')';
   bars[i].style.opacity=(.5+.5*show).toFixed(2)}
  if(musicStageImgEl){
@@ -2676,7 +2676,7 @@ async function ensurePandyEqChain(forVisual){
   const mid=ctx.createBiquadFilter();mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.8;
   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=4200;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.24;
-  const analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.38;
+  const analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.12; /* Oun 23:24: low smoothing so bars fall fast between beats */
   analyser.minDecibels=-84;analyser.maxDecibels=-27;
   src.connect(pre);pre.connect(bass);bass.connect(mid);mid.connect(treble);
   treble.connect(analyser); /* parallel tap: Pulse Bars read real beat, signal path untouched */
