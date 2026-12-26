@@ -4957,10 +4957,10 @@ function aiPick(k,v){aiSaveDraft();aiKeepScroll(()=>{if(k==='iengine'){aiImgEngi
 function aiSplashPandaSVG(){return '<svg class="sp-panda" width="118" height="118" viewBox="0 0 100 100" aria-label="PANDY logo"><circle cx="24" cy="24" r="15" fill="#111"/><circle cx="76" cy="24" r="15" fill="#111"/><ellipse cx="50" cy="56" rx="36" ry="34" fill="#fff" stroke="#111" stroke-width="3"/><ellipse cx="35" cy="50" rx="9" ry="12" fill="#111" transform="rotate(-18 35 50)"/><ellipse cx="65" cy="50" rx="9" ry="12" fill="#111" transform="rotate(18 65 50)"/><g class="eye"><circle cx="36" cy="48" r="3.4" fill="#fff"/></g><g class="eye"><circle cx="64" cy="48" r="3.4" fill="#fff"/></g><ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#111"/><path d="M42 72q8 6 16 0" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path class="leaf" d="M62 14q10-10 20-8-2 10-12 13-6 1-8-5z" fill="#22C55E"/><ellipse class="paw" cx="84" cy="78" rx="7" ry="9" fill="#111"/></svg>'}
 function aiProgressHTML(){const name=aiProgKind==='song'?'Create Song':aiProgKind==='video'?'Create Video':'Create Image';const letters=name.split('').map((c,i)=>'<span style="animation-delay:'+(i*0.09)+'s">'+(c===' '?'&nbsp;':c)+'</span>').join('');return '<div class="aiprogress" role="status" aria-live="polite"><div class="aicanvas"><div class="aicreate-logo">'+aiSplashPandaSVG()+'<h3 class="aicreate-name" aria-label="'+name+'">'+letters+'</h3></div></div><div class="aiprogmeta"><b id="aiStage">'+esc(aiStatus)+'</b><span id="aiElapsed">0s</span></div><div class="aiprogbar"><i></i></div><div class="aidots"><i></i><i></i><i></i></div></div>'}
 function aiProgTick(){const el=document.getElementById('aiElapsed'),st=document.getElementById('aiStage');if(!el)return;const sec=Math.max(0,Math.floor((Date.now()-aiProgStart)/1000));el.textContent=sec+'s';if(st&&(aiProgKind==='image'||aiProgKind==='song')){const stages=[T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…'),T4('AI កំពុងគូររូបភាព…','AI is drawing your image…','AI 正在绘制图片…','AI đang vẽ ảnh…'),T4('កំពុងដាក់ពណ៌ និងព័ត៌មានលម្អិត…','Adding colour and detail…','正在添加色彩和细节…','Đang thêm màu và chi tiết…'),T4('ជិតរួចហើយ កំពុងរៀបចំបង្ហាញ…','Almost ready, preparing preview…','快好了，正在准备预览…','Sắp xong, đang chuẩn bị xem trước…')];st.textContent=aiProgKind==='song'?[T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…'),T4('AI កំពុងនិពន្ធភ្លេង…','AI is composing the music…','AI 正在作曲…','AI đang sáng tác nhạc…'),T4('AI កំពុងច្រៀង និងរៀបសំឡេង…','AI is singing and mixing…','AI 正在演唱和混音…','AI đang hát và phối âm…'),T4('ជិតរួចហើយ កំពុងរៀបចំបទ…','Almost ready, preparing your songs…','快好了，正在准备歌曲…','Sắp xong, đang chuẩn bị bài hát…')][sec<3?0:sec<20?1:sec<60?2:3]:stages[sec<3?0:sec<12?1:sec<28?2:3]}}
-function aiStartProgress(kind){aiProgKind=kind;aiProgStart=Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
+function aiStartProgress(kind,startedAt){aiProgKind=kind;aiProgStart=startedAt||Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
 function aiStopProgress(){clearInterval(aiProgTimer);aiProgTimer=null}
 function aiWarmServer(){const now=Date.now();if(now-aiWarmAt<240000)return;aiWarmAt=now;try{fetch(AI_API+'/api/health',{cache:'no-store'}).catch(()=>{})}catch(e){}}
-function aiAgentHTML(){aiWarmServer();const em=aiEmail();
+function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')]];
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
@@ -5006,6 +5006,7 @@ function aiAgentHTML(){aiWarmServer();const em=aiEmail();
   +(aiSongSeries==='suno'?'<p class="aistatus">'+T4('Suno ស៊េរីបង្កើតម្ដងបាន 2 បទ ប្រើ 12 Song Credits ពីគណនីរបស់អ្នក។ បើបង្កើតមិនបាន Credit ត្រឡប់វិញ។','Suno series: one creation makes 2 songs and uses 12 Song Credits. If it fails, credits are refunded.','Suno 系列一次生成 2 首，使用 12 Song Credits。失败退回。','Suno: mỗi lần 2 bài, dùng 12 Song Credits. Lỗi hoàn lại.')+'</p>'
   :'<p class="aistatus">✨ Magic '+T4('ស៊េរី · ឥតគិតថ្លៃ មិនកាត់ Credit ទេ','Series · Free, no credits deducted','系列 · 免费，不扣积分','Series · Miễn phí, không trừ Credit')+'</p>')+'<button class="aigo" '+(aiBusy?'disabled':'')+' onclick="aiGenSong()">✨ '+(aiBusy?T4('កំពុងបង្កើតបទ…','Creating song…','生成歌曲中…','Đang tạo bài hát…'):T4('បង្កើតបទចម្រៀង','Create Song','生成歌曲','Tạo bài hát'))+'</button>'
   +(aiBusy?aiProgressHTML():(aiStatus?'<div class="aistatus">'+esc(aiStatus)+'</div>':''))
+  +(!aiBusy&&aiSongJobLoad()?'<button class="aigo" style="margin-top:10px" onclick="aiResumeSongJob(true)">'+T4('ពិនិត្យបទដែលកំពុងបង្កើតម្ដងទៀត (មិនកាត់ Credit ទេ)','Check the creating song again (no credits charged)','再次检查生成中的歌曲（不扣积分）','Kiểm tra lại bài đang tạo (không trừ Credit)')+'</button>':'')
   +(!aiBusy&&aiSongs.length?'<div class="airesult"><div class="ailab">'+T4('បទចម្រៀងថ្មីៗ','Recent Songs','最近歌曲','Bài hát gần đây')+'</div>'+aiSongs.map(x=>'<div style="display:flex;gap:10px;align-items:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:46px;height:54px;object-fit:contain;border-radius:10px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><b>♪ '+esc(x.title||'PANDY AI Song')+'</b></div><audio controls preload="none" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||'')).join('')+'</div>':'')+'</div>';
  }else{
   const ideas=[T4('ហាងកាហ្វេពេលព្រឹក','Morning coffee shop','晨间咖啡馆','Quán cà phê buổi sáng'),T4('ឆ្នេរសមុទ្រពេលថ្ងៃលិច','Beach at sunset','海滩日落','Bãi biển hoàng hôn'),T4('ខ្លាឃ្មុំផេនដាក្នុងព្រៃឫស្សី','Panda in bamboo forest','竹林熊猫','Gấu trúc trong rừng tre')];
@@ -5178,20 +5179,102 @@ async function aiGenLyrics(ideaInput){aiSaveDraft();
   throw new Error('Muse កំពុងសរសេរនៅឡើយ លើស 5 នាទីហើយ សូមរង់ចាំបន្តិច រួចចុច Ai អត្ថបទ ម្ដងទៀត');
  }catch(e){aiLyricsBusy=false;aiStatus='✨ Ai អត្ថបទ សរសេរមិនបាន៖ '+((e&&e.message)||e||'');render()}}
 
+
+/* Create Song stuck-at-300s fix (Oun report 2026-12-26, screenshot 296s):
+   the old poller waited exactly 60x5s=300s, threw the job away, never
+   called the server timeout/refund check, ignored the playable first
+   song the server already returns, and lost the job on close/reopen.
+   Now: the job is saved the moment the server accepts it, polling
+   resumes by itself, the first playable song goes to Recent at once,
+   transient network/server-wake errors keep polling instead of
+   aborting, and a Suno job with nothing playable after 5 minutes gets
+   the server's final fresh check + automatic exact refund. */
+let aiSongPolling=false;
+function aiSongJobLoad(){try{const j=JSON.parse(localStorage.getItem('pandy_ai_song_job_v1')||'null');return j&&j.jobId?j:null}catch(e){return null}}
+function aiSongJobSave(j){try{localStorage.setItem('pandy_ai_song_job_v1',JSON.stringify(j))}catch(e){}}
+function aiSongJobClear(){try{localStorage.removeItem('pandy_ai_song_job_v1')}catch(e){}}
+async function aiSongFetch(path,data,ms){const tok=pandyToken();let ctl=null,tm=null;
+ try{if(window.AbortController){ctl=new AbortController();tm=setTimeout(()=>{try{ctl.abort()}catch(e){}},ms||20000)}}catch(e){}
+ try{const r=await fetch(AI_API+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined});
+  const j=await r.json().catch(()=>null);if(j)return j;throw new Error('Server '+r.status)}
+ finally{if(tm)clearTimeout(tm)}}
+function aiSongMap(job,songs){return (songs||[]).map(x=>({title:(x&&x.title)||job.title||'PANDY AI Song',url:x&&(x.permanentMp3Url||x.audioUrl||x.url||x.streamAudioUrl),style:(x&&x.style)||job.style||'',provider:job.provider})).filter(x=>x.url)}
+function aiSongFinish(job,songs,note){const mapped=aiSongMap(job,songs);if(!mapped.length)return false;
+ aiCreations=aiCreations.filter(x=>!(x.jobId===job.jobId&&x.preview));
+ aiSongs=mapped;aiSongs.forEach(x=>aiAddCreation('song',x.url,x.title,job.title,{style:x.style,provider:job.provider,jobId:job.jobId}));
+ try{localStorage.setItem('pandy_ai_songs',JSON.stringify(aiSongs))}catch(e){}
+ aiSongJobClear();aiBusy=false;aiStopProgress();
+ aiStatus=note||T4('បទចម្រៀងបង្កើតហើយ ✅ ចុច Play ស្ដាប់បានភ្លាម','Song created ✅ Tap Play to listen','歌曲已生成 ✅ 点播放收听','Đã tạo bài hát ✅ Nhấn Play để nghe');
+ render();return true}
+function aiSongPreview(job,songs){const mapped=aiSongMap(job,songs);if(!mapped.length)return false;
+ let added=false;mapped.forEach(x=>{if(!aiCreations.some(y=>y.url===x.url)){aiAddCreation('song',x.url,x.title,job.title,{style:x.style,provider:job.provider,jobId:job.jobId,preview:true});added=true}});
+ if(added){aiStatus=T4('បទដំបូងចេញហើយ ស្ដាប់ក្នុង My Recent Songs បានភ្លាម កំពុងបញ្ចប់បទបន្ទាប់…','First song is ready — play it in My Recent Songs now, finishing the rest…','第一首已完成，可在 My Recent Songs 播放，正在完成其余…','Bài đầu đã xong — nghe trong My Recent Songs, đang hoàn thành phần còn lại…');
+  const st=document.getElementById('aiStage');if(st)st.textContent=aiStatus}
+ return true}
+async function aiPollSongJob(job){
+ if(aiSongPolling)return;aiSongPolling=true;
+ aiBusy=true;aiTab='song';aiStartProgress('song',job.started||Date.now());
+ aiStatus=T4('កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…','Creating your song, usually 1–3 minutes…','正在生成歌曲，通常 1–3 分钟…','Đang tạo bài hát, thường 1–3 phút…');
+ render();requestAnimationFrame(aiProgTick);
+ let previewSongs=null,timeoutChecked=false;
+ try{
+  while(true){
+   const elapsed=Date.now()-(job.started||Date.now());
+   /* Suno, nothing playable after 5 min: server final check + refund */
+   if(job.provider==='suno'&&!previewSongs&&elapsed>=300000&&!timeoutChecked){
+    timeoutChecked=true;
+    aiStatus=T4('លើស 5 នាទីហើយ កំពុងពិនិត្យចុងក្រោយជាមួយ Server…','Over 5 minutes — doing a final check with the server…','已超过 5 分钟，正在与服务器做最后检查…','Quá 5 phút — đang kiểm tra cuối với server…');
+    const stEl=document.getElementById('aiStage');if(stEl)stEl.textContent=aiStatus;
+    let t=null;try{t=await aiSongFetch('/api/gen/song/timeout',{email:job.email||aiEmail(),provider:'suno',jobId:job.jobId},45000)}catch(e){}
+    if(t&&t.status==='done'&&t.songs&&t.songs.length){aiSongFinish(job,t.songs);return}
+    if(t&&t.ok){aiSongJobClear();aiBusy=false;aiStopProgress();
+     aiStatus=(t.refunded||t.alreadyRefunded)
+      ?T4('អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ ដូច្នេះ Server បានសង Song Credits វិញឱ្យអ្នកហើយ។ សូមចុចបង្កើតម្ដងទៀត។','The provider took over 5 minutes with no song, so the server has refunded your Song Credits. Please create again.','服务商超过 5 分钟未出歌，服务器已退回 Song Credits。请重新生成。','Nhà cung cấp quá 5 phút không có bài, server đã hoàn Song Credits. Hãy tạo lại.')
+      :T4('អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ។ សូមចុចបង្កើតម្ដងទៀត។','The provider took over 5 minutes with no song. Please create again.','服务商超过 5 分钟未出歌。请重新生成。','Nhà cung cấp quá 5 phút không có bài. Hãy tạo lại.');
+     render();return}
+    /* timeout check itself unreachable: keep the job and keep polling */
+   }
+   if(elapsed>=600000){
+    if(previewSongs&&aiSongFinish(job,previewSongs,T4('បទចេញហើយ ✅ ចុច Play ស្ដាប់បានភ្លាម','Song is ready ✅ Tap Play to listen','歌曲已完成 ✅ 点播放收听','Bài hát đã xong ✅ Nhấn Play để nghe')))return;
+    aiBusy=false;aiStopProgress();
+    aiStatus=job.provider==='suno'
+     ?T4('បទនៅមិនទាន់ចេញទេ ប៉ុន្តែការងារត្រូវបានរក្សាទុកហើយ មិនបាត់ទេ។ ចុចប៊ូតុងពិនិត្យម្ដងទៀតខាងក្រោម (មិនកាត់ Credit ទេ) កុំចុចបង្កើតថ្មី។','The song is not out yet, but the job is saved and not lost. Tap the check-again button below (no credits charged) — do not create a new one.','歌曲尚未完成，但任务已保存。点下方再次检查按钮（不扣积分），不要重新生成。','Bài chưa xong nhưng công việc đã được lưu. Nhấn nút kiểm tra lại bên dưới (không trừ Credit), đừng tạo mới.')
+     :T4('បទ Magic នៅមិនទាន់ចេញទេ ប៉ុន្តែការងារត្រូវបានរក្សាទុកហើយ មិនបាត់ និងមិនកាត់ Credit ទេ។ ចុចប៊ូតុងពិនិត្យម្ដងទៀតខាងក្រោម។','The Magic song is not out yet, but the job is saved, not lost, and no credits were charged. Tap the check-again button below.','Magic 歌曲尚未完成，但任务已保存，未扣积分。点下方再次检查按钮。','Bài Magic chưa xong nhưng đã được lưu, không mất và không trừ Credit. Nhấn nút kiểm tra lại bên dưới.');
+    render();return}
+   await new Promise(r=>setTimeout(r,elapsed<120000?4000:7000));
+   let st=null;
+   try{st=await aiSongFetch('/api/gen/song/status',{provider:job.provider,jobId:job.jobId},25000)}
+   catch(e){continue} /* server waking / network blip: keep polling */
+   if(!st)continue;
+   if(st.ok&&st.status==='done'&&st.songs&&st.songs.length){aiSongFinish(job,st.songs);return}
+   if(st.ok===false&&st.status==='failed'){
+    aiSongJobClear();
+    throw new Error((st.error||'song failed')+(st.refunded?T4(' · Song Credits បានសងវិញហើយ',' · Song Credits refunded',' · Song Credits 已退回',' · Đã hoàn Song Credits'):''))}
+   if(st.ok&&st.songs&&st.songs.length){previewSongs=st.songs;aiSongPreview(job,st.songs)}
+   else if(st.ok&&st.streamUrl){previewSongs=[{title:job.title,url:st.streamUrl}];aiSongPreview(job,previewSongs)}
+  }
+ }catch(e){aiFail(e)}
+ finally{aiSongPolling=false}
+}
+function aiResumeSongJob(force){if(aiSongPolling||aiBusy)return false;const job=aiSongJobLoad();if(!job)return false;
+ if(!force&&Date.now()-(job.started||0)>3600000)return false;
+ /* Check-again after the 10-minute stop must really check once more,
+    not instantly hit the same cutoff: rewind the clock to just before
+    the Suno 5-minute final check so the server re-checks (and refunds
+    if still nothing) instead of showing the same message forever. */
+ if(force&&Date.now()-(job.started||0)>=600000){job.started=Date.now()-299000;aiSongJobSave(job)}
+ aiPollSongJob(job);return true}
+
 async function aiGenSong(){aiSaveDraft();aiPendingAction='song';const title=aiDraft.aiSongTitle||'',lyrics=aiInstrumental?'':(aiDraft.aiSongLyrics||''),voiceCustom=(aiDraft.aiVoiceCustom||'').trim(),style=[aiSongChip,aiDraft.aiSongStyle||'',(!aiInstrumental&&aiVoice==='custom'&&voiceCustom)?voiceCustom:''].filter(Boolean).join(', ');
  if(!title.trim()&&!lyrics.trim()&&!style.trim()){toast(T4('សូមដាក់ចំណងជើង អត្ថបទ ឬស្ទាយបទជាមុនសិន','Add a title, lyrics or style first','请先填写标题、歌词或风格','Hãy nhập tên, lời hoặc phong cách trước'));return}
  aiBusy=true;aiStatus=T4('កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…','Creating your song, usually 1–3 minutes…','正在生成歌曲，通常 1–3 分钟…','Đang tạo bài hát, thường 1–3 phút…');aiStartProgress('song');render();requestAnimationFrame(aiProgTick);
  try{await aiEnsureIdentity();const _prov=aiSongSeries==='magichour'?'magichour':'suno';let j=await aiPost('/api/gen/song',{email:aiEmail(),provider:_prov,duration:aiMagicDur,title:title.trim(),lyrics:lyrics.trim(),style:style.trim(),prompt:lyrics.trim()?'':(title+' '+style).trim(),model:aiSongModel,instrumental:aiInstrumental,voice:aiInstrumental?'random':(aiVoice==='custom'?(_prov==='suno'?'myvoice':'random'):aiVoice),myVoice:(_prov==='suno'&&!aiInstrumental&&aiVoice==='custom')});
   if(!j.ok){if(j.needLogin){await recoverPandySession();throw new Error('AI_RELOGIN')}if(j.needMyVoice&&voiceCustom){j=await aiPost('/api/gen/song',{email:aiEmail(),provider:'suno',title:title.trim(),lyrics:lyrics.trim(),style:style.trim(),prompt:lyrics.trim()?'':(title+' '+style).trim(),model:aiSongModel,instrumental:false,voice:'random'});if(!j.ok)throw new Error(j.error||'song failed')}else throw new Error(j.error||'song failed')}
-  let songs=[];
-  for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,5000));
-   const st=await aiPost('/api/gen/song/status',{provider:_prov,jobId:j.jobId});
-   if(st.ok&&st.status==='done'&&st.songs&&st.songs.length){songs=st.songs;break}
-   if(st.ok===false&&st.status==='failed')throw new Error(st.error||'song failed')}
-  if(!songs.length)throw new Error(T4('បទមិនទាន់រួច សូមចូលមើលក្នុង MovAi Songs','Song not ready yet, check MovAi Songs','歌曲尚未完成，请查看 MovAi Songs','Bài hát chưa xong, hãy xem trong MovAi Songs'));
-  aiSongs=songs.map(x=>({title:x.title||title||'PANDY AI Song',url:x.permanentMp3Url||x.audioUrl||x.url,style:x.style||style,provider:_prov})).filter(x=>x.url);
-  aiSongs.forEach(x=>aiAddCreation('song',x.url,x.title,title,{style:x.style||style,provider:x.provider||_prov}));try{localStorage.setItem('pandy_ai_songs',JSON.stringify(aiSongs))}catch(e){}
-  aiBusy=false;aiStopProgress();aiStatus=T4('បទចម្រៀងបង្កើតហើយ ✅ ចុច Play ស្ដាប់បានភ្លាម','Song created ✅ Tap Play to listen','歌曲已生成 ✅ 点播放收听','Đã tạo bài hát ✅ Nhấn Play để nghe');render();
+  if(j.songs&&j.songs.length){const _job0={jobId:j.jobId||('done'+Date.now()),provider:_prov,title:title.trim(),style:style.trim(),email:aiEmail(),started:Date.now()};aiSongFinish(_job0,j.songs);return}
+  if(!j.jobId)throw new Error(T4('Server មិនបានផ្តល់លេខការងារបទទេ សូមសាកម្ដងទៀត','The server gave no song job number, please retry','服务器未返回歌曲任务号，请重试','Server không trả mã công việc, hãy thử lại'));
+  const _job={jobId:j.jobId,provider:_prov,title:title.trim(),style:style.trim(),email:aiEmail(),started:Date.now()};
+  aiSongJobSave(_job);aiBusy=false;aiStopProgress();
+  await aiPollSongJob(_job);
  }catch(e){aiFail(e)}}
 
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
