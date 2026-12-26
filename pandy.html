@@ -993,7 +993,15 @@ body.musicfullopen #langsel,body.musicfullopen #chatfab,body.musicfullopen nav{d
 #musicFull .pmf-btn{width:46px;height:46px}
 #musicFull .pmf-play{width:62px;height:62px}
 }
-#musicMini{cursor:pointer}
+#musicMini{cursor:pointer;box-sizing:border-box;overflow:hidden;transition:left .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),height .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1)}
+#musicMiniInner{transition:opacity .3s ease}
+#musicMiniRound{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .35s ease}
+#musicMiniRound img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#musicMiniRound .mmr-ic{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;line-height:0}
+#musicMiniRound .mmr-ic svg{display:block;margin:auto}
+#musicMini.collapsed{left:calc(100% - 66px)!important;width:54px;height:54px;padding:0!important;border-radius:50%!important}
+#musicMini.collapsed #musicMiniInner{opacity:0;pointer-events:none}
+#musicMini.collapsed #musicMiniRound{opacity:1}
 audio::-webkit-media-controls-download-button,video::-webkit-media-controls-download-button{display:none!important}
 
 /* Heat/performance (Oun 2026-12-25): off-screen posts/cards skip paint,
@@ -2660,20 +2668,27 @@ async function musicResumePlay(){
  if(musicCtx&&musicCtx.state==='suspended'){try{await musicCtx.resume()}catch(e){}}
  try{await a.play()}catch(e){if(a===musicEqAudio)musicEqRecover()}
  syncMusicPlayIcons();if(musicFullOpen)ensurePandyEqChain(true);musicEqStart()}
+let musicMiniCollapsed=false,musicMiniTimer=0,musicMiniKey='';
+function musicMiniLayout(){try{if(typeof buyBannerRender==='function')buyBannerRender()}catch(e){}setTimeout(()=>{try{if(typeof buyBannerRender==='function')buyBannerRender()}catch(e){}},620)}
+function musicMiniApply(){const bar=document.getElementById('musicMini');if(bar)bar.classList.toggle('collapsed',musicMiniCollapsed);musicMiniLayout()}
+function musicMiniCollapse(){if(!musicCurrent||musicFullOpen)return;musicMiniCollapsed=true;musicMiniApply()}
+function musicMiniExpand(){musicMiniCollapsed=false;clearTimeout(musicMiniTimer);musicMiniTimer=setTimeout(musicMiniCollapse,6000);musicMiniApply()}
+function musicMiniPoke(){if(musicCurrent&&!musicFullOpen)musicMiniExpand()}
 function ensureMusicAudio(){if(musicAudioEl&&document.body.contains(musicAudioEl))return musicAudioEl;
  const bar=document.createElement('div');bar.id='musicMini';
  bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:140;background:#3b071f;color:#fff;border-radius:16px;padding:8px 10px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.35)';
- bar.innerHTML='<div style="display:flex;gap:9px;align-items:center"><img id="musicMiniImg" alt="PANDY Music" style="width:42px;height:42px;border-radius:10px;object-fit:contain;background:#fff">'
+ bar.innerHTML='<div id="musicMiniInner" style="display:flex;gap:9px;align-items:center"><img id="musicMiniImg" alt="PANDY Music" style="width:42px;height:42px;border-radius:10px;object-fit:contain;background:#fff">'
   +'<div style="flex:1;min-width:0"><b id="musicMiniTitle" style="display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b>'
   +'<small id="musicMiniSub" style="opacity:.9"></small></div>'
-  +'<button onclick="event.stopPropagation();musicPrev()" aria-label="previous" style="border:0;background:var(--pm-soft,rgba(255,255,255,.18));color:inherit;border-radius:50%;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('prev',19)+'</button>'
-  +'<button id="musicMiniPlay" onclick="event.stopPropagation();musicTogglePlay()" aria-label="play pause" style="border:0;background:var(--pm-accent,#ec4899);color:var(--pm-on,#fff);border-radius:50%;width:40px;height:40px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('pause',20)+'</button>'
-  +'<button onclick="event.stopPropagation();musicNext()" aria-label="next" style="border:0;background:var(--pm-soft,rgba(255,255,255,.18));color:inherit;border-radius:50%;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('next',19)+'</button>'
+  +'<button onclick="event.stopPropagation();musicMiniPoke();musicPrev()" aria-label="previous" style="border:0;background:var(--pm-soft,rgba(255,255,255,.18));color:inherit;border-radius:50%;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('prev',19)+'</button>'
+  +'<button id="musicMiniPlay" onclick="event.stopPropagation();musicMiniPoke();musicTogglePlay()" aria-label="play pause" style="border:0;background:var(--pm-accent,#ec4899);color:var(--pm-on,#fff);border-radius:50%;width:40px;height:40px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('pause',20)+'</button>'
+  +'<button onclick="event.stopPropagation();musicMiniPoke();musicNext()" aria-label="next" style="border:0;background:var(--pm-soft,rgba(255,255,255,.18));color:inherit;border-radius:50%;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;padding:0">'+pmIcon('next',19)+'</button>'
   +'<button onclick="event.stopPropagation();stopMusic()" aria-label="close" style="border:0;background:var(--pm-soft,rgba(255,255,255,.18));color:inherit;border-radius:50%;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;padding:0"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>'
+  +'<div id="musicMiniRound"><img id="musicMiniRoundImg" alt="PANDY Music"><span class="mmr-ic" id="musicMiniRoundIcon">'+pmIcon('pause',16)+'</span></div>'
   +'<audio id="musicAudio" crossorigin="anonymous" playsinline preload="auto" controlsList="nodownload" disablePictureInPicture oncontextmenu="return false" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></audio>'
   +'<audio id="musicAudioEq" crossorigin="anonymous" playsinline preload="auto" controlsList="nodownload" disablePictureInPicture oncontextmenu="return false" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></audio>';
  document.body.appendChild(bar);
- bar.addEventListener('click',()=>openMusicFull());
+ bar.addEventListener('click',()=>{if(musicMiniCollapsed)musicMiniExpand();else openMusicFull()});
  musicPlainAudio=bar.querySelector('#musicAudio');
  musicEqAudio=bar.querySelector('#musicAudioEq');
  musicAudioEl=musicPlainAudio;
@@ -2731,6 +2746,8 @@ function syncMusicPlayerUI(){const x=musicCurrent;if(!x)return;ensureMusicAudio(
  if(bar){bar.style.display=musicFullOpen?'none':'block';bar.style.background=th.bg;bar.style.color=th.fg;
   bar.style.setProperty('--pm-accent',th.accent);bar.style.setProperty('--pm-on',th.on);bar.style.setProperty('--pm-soft',th.soft)}
  const img=document.getElementById('musicMiniImg');if(img&&img.dataset.g!==g){img.dataset.g=g;img.src=genreLogo(x)}
+ const rimg=document.getElementById('musicMiniRoundImg');if(rimg&&rimg.dataset.g!==g){rimg.dataset.g=g;rimg.src=genreLogo(x)}
+ if(!musicFullOpen&&musicMiniKey!==x.url){musicMiniKey=x.url;musicMiniExpand()}
  const t=document.getElementById('musicMiniTitle');if(t)t.textContent=x.title||'MovAi';
  const sub=document.getElementById('musicMiniSub');if(sub){sub.textContent=(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+' · PANDY Music';sub.style.color=th.accent}
  const el=document.getElementById('musicFull');
@@ -2887,14 +2904,14 @@ function ensureMusicFull(){let el=document.getElementById('musicFull');if(el)ret
  sk.addEventListener('input',()=>{const a=musicAudioEl;if(a&&isFinite(a.duration)&&a.duration>0){a.currentTime=a.duration*(+sk.value/1000);updateMusicSeekUI()}});
  return el}
 function openMusicFull(){if(!musicCurrent)return;ensureMusicAudio();const el=ensureMusicFull();
- musicFullOpen=true;el.classList.add('open');document.body.classList.add('musicfullopen');document.body.style.overflow='hidden';
+ musicFullOpen=true;clearTimeout(musicMiniTimer);el.classList.add('open');document.body.classList.add('musicfullopen');document.body.style.overflow='hidden';
  const bar=document.getElementById('musicMini');if(bar)bar.style.display='none';
  syncMusicPlayerUI();ensurePandyEqChain(true);musicEqStart();musicTrialWatch()} /* open player: same element, flat chain tap for real Pulse Bars */
 function closeMusicFull(){closePandyEq();musicFullOpen=false;const el=document.getElementById('musicFull');
  if(el)el.classList.remove('open');document.body.classList.remove('musicfullopen');document.body.style.overflow='';
  applyMusicChrome();
  musicEqStop(); /* back tap: same audio element keeps playing, no pause/load/seek */
- syncMusicPlayerUI()}
+ syncMusicPlayerUI();musicMiniExpand()}
 function musicFullGenre(g){const pool=g==='all'?(musicCache||[]):(musicCache||[]).filter(x=>musicGenreOf(x)===g);
  if(g!=='all'&&!pool.length){toast(T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.'));return}
  musicGenre=g;musicRecoPick=g==='all'?null:g;
@@ -2920,13 +2937,14 @@ function syncMusicPlayIcons(){const playing=!!(musicAudioEl&&!musicAudioEl.pause
   else if(b.querySelector('svg'))b.querySelector('svg').outerHTML=ic;
   else b.innerHTML=ic});
  const mp=document.getElementById('musicMiniPlay');if(mp&&mp.dataset.st!==(playing?'p':'s')){mp.dataset.st=playing?'p':'s';mp.innerHTML=pmIcon(playing?'pause':'play',20)}
+ const ri=document.getElementById('musicMiniRoundIcon');if(ri&&ri.dataset.st!==(playing?'p':'s')){ri.dataset.st=playing?'p':'s';ri.innerHTML=pmIcon(playing?'pause':'play',16)}
  const fp=document.getElementById('pmfPlay');if(fp&&fp.dataset.st!==(playing?'p':'s')){fp.dataset.st=playing?'p':'s';fp.innerHTML=pmIcon(playing?'pause':'play',30)}}
 function updateMusicSeekUI(){const a=musicAudioEl;if(!a)return;
  const cur=document.getElementById('pmfCur'),dur=document.getElementById('pmfDur'),sk=document.getElementById('pmfSeek');
  if(cur)cur.textContent=musicFmtTime(a.currentTime);
  if(dur)dur.textContent=musicFmtTime(isFinite(a.duration)?a.duration:0);
  if(sk&&!musicSeekDrag&&isFinite(a.duration)&&a.duration>0)sk.value=Math.round(1000*(a.currentTime||0)/a.duration)}
-function stopMusic(){musicPlayToken++;musicUserPaused=true;musicEqStop();
+function stopMusic(){musicPlayToken++;musicUserPaused=true;musicEqStop();clearTimeout(musicMiniTimer);musicMiniCollapsed=false;musicMiniKey='';{const _b=document.getElementById('musicMini');if(_b)_b.classList.remove('collapsed')}
  [musicPlainAudio,musicEqAudio].forEach(a=>{if(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}}});
  if(musicPlainAudio)musicAudioEl=musicPlainAudio;
  musicCurrent=null;musicRecoPick=null;musicIdx=-1;musicQueue=[];musicHistory=[];[musicPlainAudio,musicEqAudio].forEach(a=>{if(a)a.loop=false});
@@ -2939,7 +2957,7 @@ function musicEnded(){const x=musicCurrent||musicList[musicIdx];if(x){tasteLearn
  if(musicRepeatOne&&x&&musicSongFree(x)){const a=ensureMusicAudio();applyMusicRepeatLoop();try{a.currentTime=0}catch(e){}musicStartedAt=Date.now();musicLearned30=false;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>musicResumePlay());syncMusicPlayerUI();updateMusicSeekUI();return}
  musicNext()}
 async function playMusic(i,openFull){const x=musicList[i];if(!x)return;musicUserPaused=false;musicResumeTries=0;
- if(musicCurrent&&musicCurrent.url===x.url&&musicAudioEl&&musicAudioEl.getAttribute('src')){musicIdx=i;if(openFull)openMusicFull();if(musicAudioEl.paused)musicResumePlay();syncMusicPlayIcons();return} /* same song: untouched */
+ if(musicCurrent&&musicCurrent.url===x.url&&musicAudioEl&&musicAudioEl.getAttribute('src')){musicIdx=i;if(openFull)openMusicFull();else musicMiniExpand();if(musicAudioEl.paused)musicResumePlay();syncMusicPlayIcons();return} /* same song: untouched */
  if(musicCurrent&&musicCurrent!==x&&musicStartedAt&&Date.now()-musicStartedAt<15000)tasteLearn(musicCurrent,-2);
  if(musicCurrent&&musicCurrent!==x&&!musicNavBack)musicHistory.push(musicCurrent);
  musicNavBack=false;
@@ -2995,7 +3013,7 @@ function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600)
 function buyBannerSave(){try{if(buyBannerState)localStorage.setItem('pandy_buy_banner',JSON.stringify(buyBannerState));else localStorage.removeItem('pandy_buy_banner')}catch(e){}}
 function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;const st=document.createElement('style');st.id='buyFlowStyle';st.textContent=
 '#buyBanner{position:fixed;left:12px;width:calc(100% - 24px);bottom:calc(76px + env(safe-area-inset-bottom));z-index:146;display:flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 14px;border-radius:999px;background:linear-gradient(90deg,#facc15,#eab308);color:#422006;font-weight:900;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.85);cursor:pointer;overflow:hidden;white-space:nowrap;box-sizing:border-box;transition:left .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),bottom .45s cubic-bezier(.22,1,.36,1),height .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),gap .3s ease}'+
-'#buyBanner.collapsed{left:calc(100% - 60px);width:48px;height:48px;padding:0;gap:0;justify-content:center;border-radius:50%}'+
+'#buyBanner.collapsed{left:calc(100% - 63px);width:48px;height:48px;padding:0;gap:0;justify-content:center;border-radius:50%}'+
 '#buyBanner.ok{background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff}'+
 '#buyBanner.bad{background:linear-gradient(90deg,#ef4444,#dc2626);color:#fff}'+
 '#buyBanner .bb-ic{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;line-height:0}'+
