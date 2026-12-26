@@ -2889,15 +2889,15 @@ function socialAccount(provider,prof){
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
 if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture)wiz.avatarData=prof.picture;
-wiz.provider=provider;wiz.providerId=prof.id;if(prof.email)wiz.email=prof.email}
+wiz.provider=provider;wiz.providerId=prof.id;if(prof.email)wiz.email=prof.email;if(provider==='google'){wiz.otpVerified=true;wiz.googleEmail=prof.email||''}}
 else{const base=(prof.email?prof.email.split('@')[0]:(prof.name||'pandy')).toLowerCase().replace(/[^a-z0-9.]+/g,'.').replace(/^\.|\.$/g,'')||'pandy';
 let user=base,n=1;while(users.some(x=>x.user===user))user=base+(++n);
 wiz=newWiz();wiz.step=2;wiz.name=prof.name||'PANDY';wiz.user=user;wiz.avatarData=prof.picture||null;
-wiz.provider=provider;wiz.providerId=prof.id;wiz.email=prof.email||''}
-view='home';renderAuth();toast('សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ')}
+wiz.provider=provider;wiz.providerId=prof.id;wiz.email=prof.email||'';if(provider==='google'){wiz.otpVerified=true;wiz.googleEmail=prof.email||''}}
+view='home';renderAuth();toast(provider==='google'?'✅ Google ផ្ទៀងផ្ទាត់ហើយ មិនត្រូវការ Code 6 ខ្ទង់ទេ':'សូមបំពេញជំហានទាំងអស់ មិនអាចរំលងបានទេ')}
 function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.async=true;t.onload=res;t.onerror=rej;document.head.appendChild(t)})}
 function decodeJWT(t){return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}
-function gisCallback(r){try{const j=decodeJWT(r.credential);
+function gisCallback(r){try{const j=decodeJWT(r.credential);try{sessionStorage.setItem('pandy_g_cred',r.credential)}catch(e){}if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(r.credential,{name:j.name,email:j.email});return}
 socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
 catch(e){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត')}}
 let gisReady=false;
@@ -2919,10 +2919,10 @@ location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString()}
 function googleLogin(){googleRedirect()}
 function handleGoogleHash(){if(!location.hash||location.hash.indexOf('id_token=')<0)return false;
 try{const h=new URLSearchParams(location.hash.slice(1)),tok=h.get('id_token');if(!tok)return false;
-const j=decodeJWT(tok);let saved='';try{saved=sessionStorage.getItem('pandy_g_nonce')||'';sessionStorage.removeItem('pandy_g_nonce')}catch(e){}
+const j=decodeJWT(tok);try{sessionStorage.setItem('pandy_g_cred',tok)}catch(e){}let saved='';try{saved=sessionStorage.getItem('pandy_g_nonce')||'';sessionStorage.removeItem('pandy_g_nonce')}catch(e){}
 history.replaceState(null,'',location.pathname+location.search);
 if(saved&&j.nonce!==saved){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត');return true}
-socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
+if(localStorage.getItem('pandy_link_google')==='1'&&me()){linkGoogleWithToken(tok,{name:j.name,email:j.email});return true}socialAccount('google',{id:j.sub,name:j.name,email:j.email,picture:j.picture});return true}
 catch(e){history.replaceState(null,'',location.pathname+location.search);return false}}
 async function facebookLogin(){
 if(!FB_APP_ID){toast('Facebook កំពុងភ្ជាប់…');return}
@@ -3022,7 +3022,7 @@ wiz.dob=document.getElementById('w-dob').value;
 if(!wiz.dob)return wizErr('សូមដាក់ថ្ងៃខែឆ្នាំកំណើត');
 if(new Date(wiz.dob)>new Date())return wizErr('ថ្ងៃកំណើតមិនត្រឹមត្រូវ');
 if(wiz.interests.length<4)return wizErr('សូមជ្រើសចំណូលចិត្តយ៉ាងតិច 4 (បានជ្រើស '+wiz.interests.length+')');
-wiz.step=4;renderAuth()}
+wiz.step=(wiz.provider==='google'?5:4);renderAuth()}
 function otpIdentity(){const ph=(wiz.phone||'').replace(/\D/g,'');if(ph)return 'phone:'+((COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]||'')+ph;if(wiz.email)return wiz.provider+':'+wiz.email.toLowerCase();if(wiz.providerId)return wiz.provider+':'+wiz.providerId;return 'user:'+wiz.user}
 async function sendOTP(again){const ph=document.getElementById('w-phone');
 if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
@@ -3266,7 +3266,7 @@ await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await ask
 if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){
-if(!wiz||!wiz.otpVerified){if(wiz){wiz.step=4;renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
+if(!wiz||(!wiz.otpVerified&&wiz.provider!=='google')){if(wiz){wiz.step=(wiz.provider==='google'?5:4);renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
 if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
@@ -4416,7 +4416,7 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);closeSheet();render();toast('រក្សាទុកហើយ')}
 function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+
 (isPandyOwner()?'<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><b style="font-size:17px">📩 Report ទៅ Muse</b><div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">មានបញ្ហាអ្វីក្នុង PANDY សរសេរ Report ផ្ញើទៅ Server ក្នុងបញ្ជី Admin ហើយទទួលដំណឹងភ្លាម។</div><button class="btn" style="width:100%;min-height:52px;font-size:16px;font-weight:900" onclick="openOwnerReport()">📩 សរសេរ Report ទៅ Muse</button></div>':'')+
-'<button class="menurow" onclick="go(\'friends\')"><span class="mic">'+icon('friends')+'</span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'<span class="chev">›</span></button>'+
+'<div class="notif" style="display:block;border:2px solid #22c55e;border-radius:18px;padding:16px"><b style="font-size:16px">👤 '+T4('គណនី និងការភ្ជាប់ Google','Account & Google link','账户与 Google 绑定','Tài khoản & liên kết Google')+'</b><div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">'+accountLinkText()+'</div><button class="btn" style="width:100%;min-height:50px;font-weight:900" onclick="connectGoogleAccount()">'+T4('ភ្ជាប់ Google Account','Connect Google Account','绑定 Google 账户','Liên kết Google')+'</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="pullAccountSync(true);chatSyncPull(true)">☁️ '+T4('Sync ទិន្នន័យគណនីឥឡូវ','Sync account data now','立即同步账户数据','Đồng bộ ngay')+'</button><div id="acctPurchases" style="font-size:13px;margin-top:10px;line-height:1.7"></div></div>'+'<button class="menurow" onclick="go(\'friends\')"><span class="mic">'+icon('friends')+'</span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'<span class="chev">›</span></button>'+
 '<div class="notif"><b>'+T4('ភាសា','Language','语言','Ngôn ngữ')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+flagLang(l[0])+' '+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>'+T4('ថ្ងៃ / យប់','Day / Night','日间 / 夜间','Ngày / Đêm')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+[['day',T4('☀️ ថ្ងៃ','☀️ Day','☀️ 日间','☀️ Ngày')],['night',T4('🌙 យប់','🌙 Night','🌙 夜间','🌙 Đêm')],['auto',T4('ស្វ័យប្រវត្តិ','Auto','自动','Tự động')]].map(x=>'<button class="btn '+(themeMode()===x[0]?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setThemeMode(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>ដំណឹងទូរស័ព្ទ</b><div style="color:#6b7280;font-size:13px;margin:6px 0">កណ្ដឹងលោតក្រៅ App និងលើ Lock Screen ពេលបើកពី Home Screen ហើយចុច Allow</div><button class="btn ghost" onclick="testSystemNotif()">សាកដំណឹងទូរស័ព្ទ</button></div>'+
@@ -4425,6 +4425,85 @@ function settingsHTML(){return '<div class="page"><h2>ការកំណត់</
 '<div class="notif"><b>គុណភាពវីដេអូ</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+QUALS.map(q=>'<button class="btn '+(q===qualityPref?'':'ghost')+'" style="width:auto;padding:8px 12px" onclick="setQuality(\''+q+'\');render()">'+q+'</button>').join('')+'</div></div>'+
 '<div class="notif"><b>សញ្ញា Verify · $2.99/ខែ</b><div style="color:#6b7280;font-size:13px;margin:6px 0">ស្កេន QR បង់ប្រាក់ ថត Screenshot ផ្ញើទៅ Admin អនុម័ត។ ផុត 1 ខែ សញ្ញាបាត់វិញ។</div><button class="btn" onclick="openVerify()">ទិញសញ្ញា Verify</button></div><button class="btn ghost" onclick="editProfile()">កែប្រូហ្វាល</button><button class="btn ghost" onclick="showNotifs()">ការជូនដំណឹង</button><button class="btn ghost" onclick="logout()">ចាកចេញពីគណនី</button></div>'}
 
+
+
+/* ---------- Account sync + Telegram-fast server chat (Oun 2026-12-26) ----------
+   Data lives on the phone instantly AND on the server tied to the account
+   (Google-linked or normal account alike): chats, follows, playlist,
+   music taste/subscription, profile, purchases. Same account on another
+   phone pulls the same data. Chat sends optimistically (instant bubble),
+   then confirms with the server; real recipients get push + fast sync,
+   starter people keep their friendly auto-reply. */
+let acctSyncBusy=false,acctSyncTimer=null,chatSyncBusy=false,chatReplyTo=null,acctPurchases=[];
+function acctStamps(){try{return JSON.parse(localStorage.getItem('pandy_acct_stamps')||'{}')}catch(e){return{}}}
+function acctStamp(k,t){const st=acctStamps();st[k]=t||Date.now();try{localStorage.setItem('pandy_acct_stamps',JSON.stringify(st))}catch(e){}}
+function accountLinkText(){const m=me();if(!m)return '';
+ if(m.googleEmail||m.provider==='google')return '✅ Google: '+esc(m.googleEmail||m.email||m.name)+' · '+T4('ទិន្នន័យគណនី Sync ជាប់ Google Account នេះ','Account data syncs with this Google account','数据与此 Google 账户同步','Dữ liệu đồng bộ với Google này');
+ return T4('គណនីធម្មតាក៏មានទិន្នន័យ Sync លើ Server ដែរ។ ភ្ជាប់ Google ដើម្បីចូលគណនីដដែលនេះពីទូរស័ព្ទផ្សេងបានងាយ។','Your normal account already syncs to the server. Link Google to open this same account easily on another phone.','普通账户也会同步到服务器。绑定 Google 可在其他手机打开同一账户。','Tài khoản thường cũng đồng bộ. Liên kết Google để mở cùng tài khoản trên máy khác.')}
+function connectGoogleAccount(){if(!me()){toast(T4('សូមចូលគណនីសិន','Please log in first','请先登录','Vui lòng đăng nhập'));return}
+ try{localStorage.setItem('pandy_link_google','1')}catch(e){}googleRedirect()}
+async function linkGoogleWithToken(tok,prof){try{localStorage.removeItem('pandy_link_google')}catch(e){}
+ try{const r=await pandyApi('/account/link-google',{method:'POST',body:JSON.stringify({id_token:tok})});
+  const m=me();if(m){m.googleEmail=r.email||(prof&&prof.email)||'';m.email=m.googleEmail;save('users',users)}
+  toast('✅ '+T4('ភ្ជាប់ Google ហើយ ទិន្នន័យគណនីជាប់ Google នេះ','Google linked. Account data is tied to this Google account','Google 已绑定','Đã liên kết Google'));
+  queueAccountSync(true);render()}catch(e){toast(T4('ភ្ជាប់ Google មិនបាន: ','Could not link Google: ','绑定失败：','Không liên kết được: ')+(e.message||e))}}
+function collectAccountItems(){const m=me();const st=acctStamps();const it={};
+ const put=(k,v)=>{it[k]={value:v,updated_at:st[k]||Date.now()}};
+ try{put('chats',chats)}catch(e){}
+ put('follows',follows);put('interest',interest);put('quality',qualityPref);
+ try{put('playlist',JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]'))}catch(e){}
+ try{put('music_taste',JSON.parse(localStorage.getItem('pandy_music_taste')||'{}'))}catch(e){}
+ put('music_sub',localStorage.getItem('pandy_music_sub')||'');
+ if(m)put('profile',{name:m.name,user:m.user,bio:m.bio||'',location:m.location||'',avatarData:m.avatarData||null,avatarIdx:m.avatarIdx,email:m.email||'',googleEmail:m.googleEmail||''});
+ return it}
+function applyAccountItems(items){if(!items)return;const st=acctStamps();let changed=false;
+ const newer=k=>items[k]&&(items[k].updated_at||0)>(st[k]||0);
+ if(newer('chats')&&items.chats.value&&typeof items.chats.value==='object'){Object.keys(items.chats.value).forEach(id=>{const srv=items.chats.value[id]||[],loc=chats[id]||[];const seen={};loc.forEach(m=>{seen[m.cid||m.sid||(m.time+m.text)]=1});srv.forEach(m=>{if(!seen[m.cid||m.sid||(m.time+m.text)])loc.push(m)});loc.sort((a,b)=>(a.time||0)-(b.time||0));chats[id]=loc.slice(-100)});save('chats',chats);changed=true}
+ if(newer('follows')&&Array.isArray(items.follows.value)){follows=items.follows.value;save('follows',follows);changed=true}
+ if(newer('interest')&&items.interest.value){interest=items.interest.value;save('interest',interest)}
+ if(newer('quality')&&items.quality.value){qualityPref=items.quality.value;save('quality',qualityPref)}
+ if(newer('playlist')){try{localStorage.setItem('pandy_my_playlist',JSON.stringify(items.playlist.value||[]))}catch(e){}}
+ if(newer('music_taste')){try{localStorage.setItem('pandy_music_taste',JSON.stringify(items.music_taste.value||{}))}catch(e){}}
+ if(newer('music_sub')&&items.music_sub.value==='1'){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+ if(newer('profile')&&items.profile.value){const m=me(),pr=items.profile.value;if(m){['bio','location','googleEmail'].forEach(k=>{if(pr[k])m[k]=pr[k]});if(pr.avatarData)m.avatarData=pr.avatarData;save('users',users);changed=true}}
+ Object.keys(items).forEach(k=>{if((items[k].updated_at||0)>(st[k]||0))acctStamp(k,items[k].updated_at)});
+ if(changed){updateChatFab();if(typeof render==='function'&&view==='settings')render()}}
+async function pullAccountSync(force){if(acctSyncBusy||!me()||!localStorage.getItem('pandy_token'))return;acctSyncBusy=true;
+ try{const d=await pandyApi('/account/sync',{method:'POST',body:JSON.stringify({items:collectAccountItems()})});
+  applyAccountItems(d.items);acctPurchases=d.purchases||[];
+  if(d.links&&d.links.length){const g=d.links.find(l=>l.provider==='google'),m=me();if(g&&m&&!m.googleEmail){m.googleEmail=g.email;save('users',users)}}
+  if((d.purchases||[]).some(x=>x.package==='music'&&x.status==='approved')){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+  const el=document.getElementById('acctPurchases');
+  if(el){const pl=(()=>{try{return JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]').length}catch(e){return 0}})();
+   el.innerHTML='🎵 '+T4('បទក្នុង Playlist របស់អ្នក','Songs in your playlist','你的歌单歌曲','Bài trong playlist')+': <b>'+pl+'</b><br>🛒 '+T4('ការទិញកញ្ចប់ជាប់គណនី','Purchases tied to this account','与账户绑定的购买','Mua hàng theo tài khoản')+': <b>'+acctPurchases.length+'</b>'+acctPurchases.slice(0,5).map(x=>'<br>· '+esc(x.package)+' $'+x.amount+' — '+esc(x.status)).join('')+'<br>☁️ '+T4('Sync ហើយ','Synced','已同步','Đã đồng bộ')+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+ }catch(e){}acctSyncBusy=false}
+function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','profile'].forEach(k=>acctStamp(k));
+ clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?300:2500)}
+async function chatServerSend(id,m){if(!localStorage.getItem('pandy_token'))return false;
+ try{const p=person(id);const r=await pandyApi('/chat/send',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.id||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})});
+  m.sid=r.id;m.status=r.delivered?'delivered':'sent';save('chats',chats);chatRefresh();return !!r.delivered}catch(e){m.status='queued';save('chats',chats);return false}}
+async function chatSyncPull(force){if(chatSyncBusy||!me()||!localStorage.getItem('pandy_token')||document.hidden)return;chatSyncBusy=true;
+ try{const since=Number(localStorage.getItem('pandy_chat_since')||0);
+  const d=await pandyApi('/chat/sync?since='+Math.max(0,since-1000));let maxT=since,changed=false;
+  (d.messages||[]).forEach(sm=>{maxT=Math.max(maxT,sm.created_at||0);
+   const peerUser=sm.from_me?sm.recipient_username:sm.sender_username;if(!peerUser)return;
+   let peer=PEOPLE_ALL.find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);
+   const pid=peer?peer.id:peerUser;if(!chats[pid])chats[pid]=[];
+   const ex=chats[pid].find(m=>(sm.client_id&&m.cid===sm.client_id)||m.sid===sm.id);
+   if(ex){if(sm.read_at&&ex.from==='me'&&ex.status!=='read'){ex.status='read';changed=true}return}
+   const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
+   chats[pid].push({from:sm.from_me?'me':'them',type:sm.type||'text',text:sm.text||'',data:sm.data||'',dur:sm.dur||0,reply:sm.reply_text||'',time:sm.created_at,read:sm.from_me||(open&&chatWith===pid),cid:sm.client_id,sid:sm.id,status:sm.from_me?(sm.read_at?'read':'delivered'):''});
+   chats[pid].sort((a,b)=>(a.time||0)-(b.time||0));chats[pid]=chats[pid].slice(-100);changed=true});
+  try{localStorage.setItem('pandy_chat_since',String(maxT))}catch(e){}
+  if(changed){save('chats',chats);chatRefresh();updateChatFab()}
+ }catch(e){}chatSyncBusy=false}
+let chatPollN=0;
+setInterval(()=>{if(document.hidden||!me())return;chatPollN++;
+ const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
+ if(open)chatSyncPull();else if(chatPollN%7===0)chatSyncPull()},3000);
+window.addEventListener('focus',()=>{chatSyncPull();pullAccountSync()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){chatSyncPull();pullAccountSync()}});
+setTimeout(()=>{pullAccountSync();chatSyncPull()},1800);
 
 /* ---------- Chat: fixed top-right button, fast compact list + thread,
    text / voice record-play / clear image. Messages saved on this phone. ---------- */
@@ -4464,7 +4543,8 @@ function chatList(){chatWith=null;const q=chatQ.trim().toLowerCase();
  '<div class="chatlist">'+(rows||'<div class="empty">'+T4('មិនឃើញមិត្តភក្តិទេ','No friends found','没有找到朋友','Không tìm thấy bạn bè')+'</div>')+'</div>'+
  '<div class="chatcomp"><button class="cplus" onclick="closeChat();go(\'friends\')" aria-label="បន្ថែម">'+icon('plus')+'</button><input type="text" placeholder="'+T4('សរសេរសារ...','Message...','输入消息...','Nhắn tin...')+'" onfocus="this.blur();toast(T4(\'ជ្រើសមិត្តម្នាក់ដើម្បីឆាត\',\'Choose a friend to chat\',\'选择一位朋友聊天\',\'Chọn bạn để nhắn\'))"><button class="cbtn" aria-label="មីក្រូ">'+icon('mic')+'</button><button class="cbtn" aria-label="រូបភាព">'+icon('image')+'</button><button class="csend" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
  updateChatFab()}
-function chatThread(id){chatWith=id;const p=person(id),a=chats[id]||[];
+function setChatReply(id,i){const m=(chats[id]||[])[i];if(!m)return;chatReplyTo=m.type==='text'?m.text:(m.type==='voice'?'🎤 '+T4('សារសំឡេង','Voice','语音','Thoại'):'🖼️ '+T4('រូបភាព','Photo','图片','Ảnh'));let rb=document.getElementById('chatreplybar');if(rb)rb.remove();const comp=document.querySelector('.chatcomp');if(comp){rb=document.createElement('div');rb.id='chatreplybar';rb.style.cssText='display:flex;gap:8px;align-items:center;padding:8px 14px;background:rgba(34,197,94,.14);font-size:13px';rb.innerHTML='<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">↩️ '+esc(chatReplyTo)+'</span><button style="background:none;border:0;font-size:16px;cursor:pointer" onclick="chatReplyTo=null;this.parentElement.remove()">✕</button>';comp.parentElement.insertBefore(rb,comp)}const inp=document.getElementById('chatinput');if(inp)inp.focus()}
+function chatThread(id){chatWith=id;chatSyncPull();try{const pp=person(id);pandyApi('/chat/read',{method:'POST',body:JSON.stringify({peer_username:pp.user||''})}).catch(()=>{})}catch(e){}const p=person(id),a=chats[id]||[];
  a.forEach(m=>m.read=true);save('chats',chats);
  document.getElementById('chatwrap').innerHTML=
  '<div class="chathero" style="padding-bottom:26px"><div class="hrow"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="pwrap" style="width:44px;height:44px">'+avatar(p,40)+'<span class="adot"></span></span></button>'+
@@ -4486,27 +4566,27 @@ function chatMsgsHTML(id){const a=chats[id]||[],p=person(id);
   let bub;
   if(m.type==='image')bub='<div class="bub '+m.from+'"><img class="cimg" src="'+m.data+'" onclick="openSheet(\'<img src=&quot;'+m.data+'&quot; style=&quot;width:100%;border-radius:16px&quot;>\')" alt=""><span class="btime">'+t+'</span></div>';
   else if(m.type==='voice')bub='<div class="bub voice '+m.from+'"><button onclick="playChatVoice(\''+id+'\','+i+',this)">'+icon(chatPlaying===id+':'+i?'pause':'play')+'</button><span class="vwave"><i id="vw-'+i+'"></i></span><b style="font-size:12px">'+Math.max(1,Math.round(m.dur||1))+'s</b></div>';
-  else bub='<div class="bub '+m.from+'">'+esc(m.text)+'<span class="btime">'+t+'</span></div>';
-  return '<div class="bubrow '+m.from+'">'+(m.from==='them'?avatar(p,28):'')+bub+'</div>'}).join('')}
+  else bub='<div class="bub '+m.from+'">'+(m.reply?'<div style="border-left:3px solid #22c55e;padding:2px 8px;margin-bottom:4px;opacity:.75;font-size:12px">'+esc(m.reply)+'</div>':'')+esc(m.text)+'<span class="btime">'+t+(m.from==='me'?' '+(m.status==='read'?'<span style="color:#38bdf8">✓✓</span>':m.status==='delivered'?'✓✓':m.status==='sent'?'✓':'⏳'):'')+'</span></div>';
+  return '<div class="bubrow '+m.from+'" ontouchstart="this._tx=event.touches[0].clientX" ontouchend="if(event.changedTouches[0].clientX-this._tx>55)setChatReply(\''+id+'\','+i+')">'+(m.from==='them'?avatar(p,28):'')+bub+'<button aria-label="Reply" style="background:none;border:0;cursor:pointer;opacity:.55;font-size:15px;padding:4px" onclick="setChatReply(\''+id+'\','+i+')">↩️</button></div>'}).join('')}
 function sendChatQuick(text){if(!chatWith||!text)return;
- pushChat(chatWith,{from:'me',type:'text',text:text.trim(),time:Date.now(),read:true});chatRefresh();chatReply(chatWith)}
+ pushChat(chatWith,{from:'me',type:'text',text:text.trim(),reply:chatReplyTo||'',time:Date.now(),read:true});chatReplyTo=null;chatRefresh()}
 function updateChatSend(){const inp=document.getElementById('chatinput'),sb=document.getElementById('chatsendbtn'),lk=document.getElementById('chatlike');
  const has=inp&&inp.value.trim().length>0;
  if(sb)sb.style.display=has?'grid':'none';if(lk)lk.style.display=has?'none':'grid'}
 function chatScroll(){const e=document.getElementById('chatmsgs');if(e)e.scrollTop=e.scrollHeight}
 function chatRefresh(){if(chatWith&&document.getElementById('chatwrap').classList.contains('open')){
  const e=document.getElementById('chatmsgs');if(e){e.innerHTML=chatMsgsHTML(chatWith);chatScroll()}}updateChatFab()}
-function pushChat(id,m){if(!chats[id])chats[id]=[];chats[id].push(m);chats[id]=chats[id].slice(-100);save('chats',chats)}
+function pushChat(id,m){if(!chats[id])chats[id]=[];if(!m.cid)m.cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(m.from==='me'&&!m.status)m.status='sending';chats[id].push(m);chats[id]=chats[id].slice(-100);save('chats',chats);queueAccountSync();if(m.from==='me')chatServerSend(id,m).then(delivered=>{if(!delivered)chatReply(id)});return m}
 function sendChatText(){const inp=document.getElementById('chatinput');if(!inp||!chatWith)return;
  const text=inp.value.trim();if(!text)return;inp.value='';
- pushChat(chatWith,{from:'me',type:'text',text:text,time:Date.now(),read:true});chatRefresh();chatReply(chatWith)}
+ pushChat(chatWith,{from:'me',type:'text',text:text,reply:chatReplyTo||'',time:Date.now(),read:true});chatReplyTo=null;const rb=document.getElementById('chatreplybar');if(rb)rb.remove();chatRefresh()}
 function sendChatImage(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f||!chatWith)return;
  const img=new Image(),url=URL.createObjectURL(f);
  img.onload=()=>{URL.revokeObjectURL(url);const sc=Math.min(1,1080/Math.max(img.width,img.height));
   const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   pushChat(chatWith,{from:'me',type:'image',data:c.toDataURL('image/jpeg',.85),time:Date.now(),read:true});
-  chatRefresh();chatReply(chatWith)};
+  chatRefresh()};
  img.onerror=()=>{URL.revokeObjectURL(url);toast(T4('បើករូបមិនបាន សូមជ្រើសរូបផ្សេង','Could not open that photo','无法打开图片','Không mở được ảnh'))};
  img.src=url}
 async function toggleChatRec(){if(chatRec){stopChatRec();return}
@@ -4518,7 +4598,7 @@ async function toggleChatRec(){if(chatRec){stopChatRec();return}
    const b=document.getElementById('chatmic');if(b){b.classList.remove('rec');b.innerHTML=icon('mic')}
    if(rec._cancel||dur<.4||!chatWith)return;
    const blob=new Blob(chatChunks,{type:rec.mimeType||'audio/mp4'}),r=new FileReader();
-   r.onload=()=>{pushChat(chatWith,{from:'me',type:'voice',data:r.result,dur:dur,time:Date.now(),read:true});chatRefresh();chatReply(chatWith)};
+   r.onload=()=>{pushChat(chatWith,{from:'me',type:'voice',data:r.result,dur:dur,time:Date.now(),read:true});chatRefresh()};
    r.readAsDataURL(blob)};
   chatRec.start();const b=document.getElementById('chatmic');
   if(b){b.classList.add('rec');b.innerHTML=icon('stop')}
@@ -4538,7 +4618,7 @@ function playChatVoice(id,i,btn){const key=id+':'+i;
 function chatReplies(){return [T4('សួស្តី! 😊','Hi! 😊','你好！😊','Xin chào! 😊'),T4('បានឃើញហើយ អរគុណ!','Got it, thanks!','收到了，谢谢！','Đã thấy, cảm ơn!'),T4('ល្អណាស់!','Great!','太好了！','Tuyệt vời!'),'Ok 👍']}
 function chatReply(id){setTimeout(()=>{const open=document.getElementById('chatwrap').classList.contains('open');
  pushChat(id,{from:'them',type:'text',text:chatReplies()[Math.floor(Math.random()*4)],time:Date.now(),read:open&&chatWith===id});
- if(open&&chatWith===id)chatRefresh();else updateChatFab()},1100)}
+ if(open&&chatWith===id)chatRefresh();else updateChatFab()},700)}
 updateChatFab();
 
 if(!handleGoogleHash())render();translateDOM();
