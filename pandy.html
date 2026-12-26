@@ -2717,7 +2717,7 @@ function closeMusicBanner(){if(musicBannerTimer){clearTimeout(musicBannerTimer);
  const w=document.getElementById('pmBannerWrap');if(!w||w.classList.contains('closing'))return;
  w.classList.add('closing');w.classList.remove('show');
  setTimeout(()=>{const el=document.getElementById('pmBannerWrap');if(el)el.remove()},460)}
-function showMusicBanner(){if(musicPaid()||document.getElementById('pmBannerWrap'))return;
+function showMusicBanner(){if((musicPaid()&&!(typeof isPandyOwner==='function'&&isPandyOwner()))||document.getElementById('pmBannerWrap'))return false;
  const coverSet=[['sad',T4('បទសេត','Sad','伤感','Buồn')],['hiphop','Hip Hop'],['pop','Pop'],['rock','Rock'],['edm','EDM'],['love',T4('បទស្នេហា','Love','爱情','Tình yêu')]];
  const coverHTML=coverSet.map(c=>'<div class="pmb-cover"><img src="'+(MUSIC_GENRE_LOGOS[c[0]]||MUSIC_STYLE4)+'" alt="PANDY Music '+c[1]+'"><span>'+c[1]+'</span></div>').join('');
  const w=document.createElement('div');w.id='pmBannerWrap';
@@ -2733,7 +2733,7 @@ function showMusicBanner(){if(musicPaid()||document.getElementById('pmBannerWrap
  document.body.appendChild(w);
  requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add('show')));
  let left=25;musicBannerSecTimer=setInterval(()=>{left--;const el=document.getElementById('pmbSec');if(el&&left>0)el.textContent=left;if(left<=0&&musicBannerSecTimer){clearInterval(musicBannerSecTimer);musicBannerSecTimer=0}},1000);
- musicBannerTimer=setTimeout(closeMusicBanner,25000)}
+ musicBannerTimer=setTimeout(closeMusicBanner,25000);return true}
 async function requestMusicPackage(){try{await pandyApi('/purchase/request',{method:'POST',body:JSON.stringify({package:'music',receipt:buyReceipt})});notify(T4('សំណើទិញកញ្ចប់ PANDY Music បានផ្ញើទៅម្ចាស់ហើយ','PANDY Music package request sent to the owner','PANDY Music 包月申请已发送给所有者','Đã gửi yêu cầu gói PANDY Music tới chủ'),true,{kind:'purchase'});closeSheet();toast(T4('ផ្ញើទៅម្ចាស់ហើយ កំពុងពិនិត្យការបង់ប្រាក់','Sent to the owner, payment under review','已发送给所有者，正在核对付款','Đã gửi tới chủ, đang kiểm tra thanh toán'))}catch(e){toast(T4('ផ្ញើមិនបាន សូមចូលគណនី ហើយសាកម្ដងទៀត','Could not send. Please sign in and try again','发送失败，请登录后重试','Gửi không được, hãy đăng nhập rồi thử lại'))}}
 
 
@@ -3050,7 +3050,7 @@ if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){pushLinkedUser=String(m0.id||m0.user||'');setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
 let body='';
-if(view==='home'){body=homeHTML();setTimeout(loadFeedMusic,60);if(!homeMusicBannerShown){homeMusicBannerShown=true;setTimeout(()=>{if(view==='home'&&me())showMusicBanner()},document.getElementById('splash')?2950:450)}}
+if(view==='home'){body=homeHTML();setTimeout(loadFeedMusic,60);if(!homeMusicBannerShown){homeMusicBannerShown=true;const tryBanner=(n)=>{if(view==='home'&&me()&&showMusicBanner())return;if(n<20)setTimeout(()=>tryBanner(n+1),700)};setTimeout(()=>tryBanner(0),document.getElementById('splash')?2950:450)}}
 else if(view==='channel'){body=channelHTML();setTimeout(loadChannelSongs,60);setTimeout(loadChannelApiVideos,60)}
 else if(view==='music'){body=musicHTML();setTimeout(loadMusic,60)}
  else if(view==='video'){body=videoHTML();setTimeout(loadChannelApiVideos,60)}
