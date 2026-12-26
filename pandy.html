@@ -3933,10 +3933,24 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
   if(ta&&ta.value.trim().length>=3)sendOwnerReport();
  }catch(e){if(btn){btn.disabled=false;btn.textContent='🔐 ភ្ជាប់ស្វ័យប្រវត្តិ ហើយផ្ញើ Report'}
   if(err)err.textContent=(e&&e.message==='not owner')?'គណនីនេះមិនមែនម្ចាស់ PANDY ទេ':'ភ្ជាប់ស្វ័យប្រវត្តិមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត'}}
-async function loadOwnerReports(){const el=document.getElementById('ownerReportList');if(!el)return false;
- if(!(await ensureServerSession())){el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
- try{const d=await pandyApi('/admin/reports');el.innerHTML=ownerReportListHTML(d.reports||[]);return true}
- catch(e){el.innerHTML='<div class="empty">ផ្ទុក Report មិនបាន៖ '+esc(e.message||e)+'</div>';if(e.status===401)showOwnerReportRelogin();return false}}
+/* Report list race (Oun screenshot 2026-12-26 15:12): the list load that
+   started when the sheet opened can resolve AFTER the post-send reload and
+   overwrite the fresh list with its stale empty result, so a sent report
+   looked lost while it was already pending on the server. Only the newest
+   load may write, the element is re-queried after every await (the sheet
+   may have re-rendered), the GET is cache-busted, and a just-sent report is
+   shown immediately from the POST response until the server list confirms. */
+let ownerReportLoadSeq=0,ownerReportJustSent=null;
+async function loadOwnerReports(){const seq=++ownerReportLoadSeq;
+ if(!document.getElementById('ownerReportList'))return false;
+ if(!(await ensureServerSession())){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML='<div class="empty">ត្រូវភ្ជាប់គណនីម្ចាស់ទៅ Server ម្ដងសិន ទើបឃើញបញ្ជី Report</div>';showOwnerReportRelogin();return false}
+ try{const d=await pandyApi('/admin/reports?t='+Date.now());
+  if(seq!==ownerReportLoadSeq)return false;
+  let reports=d.reports||[];
+  if(ownerReportJustSent&&!reports.some(r=>r.id===ownerReportJustSent.id))reports=[ownerReportJustSent,...reports];
+  else ownerReportJustSent=null;
+  const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportListHTML(reports);return true}
+ catch(e){if(seq!==ownerReportLoadSeq)return false;const el=document.getElementById('ownerReportList');if(el)el.innerHTML=ownerReportJustSent?ownerReportListHTML([ownerReportJustSent]):'<div class="empty">ផ្ទុក Report មិនបាន៖ '+esc(e.message||e)+'</div>';if(e.status===401)showOwnerReportRelogin();return false}}
 async function sendOwnerReport(){const ta=document.getElementById('ownerReportText'),btn=document.getElementById('ownerReportBtn'),msg=document.getElementById('ownerReportMsg');
  const text=ta?ta.value.trim():'';
  if(text.length<3){toast('សូមសរសេរបញ្ហាសិន');if(ta)ta.focus();return}
@@ -3946,7 +3960,9 @@ async function sendOwnerReport(){const ta=document.getElementById('ownerReportTe
   if(ta)ta.value='';
   if(msg)msg.innerHTML='<b style="color:#16a34a">✅ ផ្ញើ Report ទៅ Server ហើយ</b> · នៅក្នុងបញ្ជី PANDY Admin ហើយ Oun ទទួលដំណឹងហើយ។ សូមប្រាប់ Muse ក្នុង Chat ថា «មាន Report ថ្មី» ដើម្បីឲ្យ Muse អាន និងជួសជុល។';
   toast('✅ ផ្ញើ Report ទៅ Muse ហើយ');
-  loadOwnerReports();
+  ownerReportJustSent={id:d.id||('just-'+Date.now()),name:(me()&&me().name)||'បងមូវ',message:text,view:(typeof view!=='undefined'?view:''),status:d.status||'pending',created_at:d.created_at||Date.now()};
+  const _el=document.getElementById('ownerReportList');if(_el)_el.innerHTML=ownerReportListHTML([ownerReportJustSent]);
+  await loadOwnerReports();
  }catch(e){if(e.status===401){serverSessionCheck=null;showOwnerReportRelogin();toast('កំពុងភ្ជាប់ Server ស្វ័យប្រវត្តិ មិនត្រូវការពាក្យសម្ងាត់ទេ')}
   else{if(msg)msg.innerHTML='<b style="color:#dc2626">ផ្ញើ Report មិនបាន៖ '+esc(e.message||e)+'</b> សូមសាកម្ដងទៀត';toast('ផ្ញើ Report មិនបាន សូមសាកម្ដងទៀត')}}
  finally{if(btn){btn.disabled=false;btn.textContent='📩 ផ្ញើ Report ទៅ Muse'}}}
