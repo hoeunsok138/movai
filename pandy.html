@@ -2446,8 +2446,9 @@ let musicAudioEl=null,musicPlainAudio=null,musicEqAudio=null,musicCurrent=null,m
    CORS is probed before the Analyser is ever attached, and any EQ error
    falls back to the plain element at the same position - never silence. */
 let musicCtx=null,musicAnalyser=null,musicSourceNode=null,musicFreqData=null;
-let musicEqLive=false,musicEqDisabled=false,musicRaf=0,musicPlayToken=0,musicEqLast=0;
+let musicEqLive=false,musicEqDisabled=false,musicRaf=0,musicPlayToken=0,musicEqLast=0,musicEqPrevTs=0;
 let musicBassAvg=.1,musicBassSmooth=0,musicLevelSmooth=0,musicPunch=0;
+let musicDrum={env:0,prev:0,avg:.1,last:-9999}; /* drum onset envelope state */
 let musicBarEls=null,musicStageEl=null,musicStageImgEl=null,musicRingsEl=null,musicBarSmooth=[],musicBarPeak=[];
 const musicCorsCache={};
 function musicCleanUrl(x){return String((x&&x.url)||x||'').replace(/,fl_attachment(?::[^,\/]*)?/g,'').replace(/\/fl_attachment(?::[^\/]*)?\//g,'/')}
@@ -2526,7 +2527,7 @@ function musicEqEls(){
   musicRingsEl=null;musicBarEls=Array.from(st.querySelectorAll('.pmeq i'))}
  return st}
 function musicEqReset(){
- musicBassSmooth=0;musicLevelSmooth=0;musicPunch=0;
+ musicBassSmooth=0;musicLevelSmooth=0;musicPunch=0;musicDrum={env:0,prev:0,avg:.1,last:-9999};
  const st=musicEqEls();if(!st)return;
  musicBarSmooth=[];musicBarPeak=[];
  if(musicBarEls)musicBarEls.forEach(b=>{b.style.transform='scaleY(.08)';b.style.opacity='.6'});
@@ -2539,8 +2540,16 @@ function musicEqStart(){
  if(!musicFullOpen||!musicAudioEl||musicAudioEl.paused||document.hidden)return;
  musicRaf=requestAnimationFrame(musicEqFrame)}
 function pulseCap(x){x=Math.max(0,Math.min(1,x));if(x<=.7)return x;return .7+.18*(1-Math.exp(-(x-.7)/.10))} /* Oun 23:57: strongest hit only 78-88% of bar height, never 100/stuck at top - soft knee above .7, asymptote .88 */
+function drumStep(d,e,dt,now){ /* Oun 2026-12-27 00:07: jump per DRUM hit, not sustained level. Onset = bass energy rising fast above its rolling average; each hit fires one impulse decaying ~105ms to a low floor, so between drums bars clearly fall and frequent drums re-jump continuously. Sustained constant bass fires once then falls - no plateau. */
+ e=Math.max(0,Math.min(1,e));dt=Math.max(1,Math.min(100,dt||16));
+ const rise=e-d.prev,over=e-d.avg;
+ const onset=e>.16&&now-d.last>85&&((rise>.035&&over>.05)||rise>.09||(d.env<.3&&rise>.018&&over>.10));
+ d.env*=Math.exp(-dt/105);
+ if(onset){d.env=Math.max(d.env,Math.min(1,Math.max(.5,e*1.05)));d.last=now}
+ d.avg+=(e-d.avg)*(e>d.avg?.015:.06);
+ d.prev=e;return d.env}
 function musicEqFrame(ts){
- musicRaf=0;if(ts&&ts-musicEqLast<32){musicRaf=requestAnimationFrame(musicEqFrame);return}musicEqLast=ts||0;
+ musicRaf=0;if(ts&&ts-musicEqLast<16){musicRaf=requestAnimationFrame(musicEqFrame);return}musicEqLast=ts||0;
  const a=musicAudioEl,st=musicEqEls();
  if(!musicFullOpen||!a||a.paused||document.hidden||!st){musicEqReset();return}
  const bars=musicBarEls||[],n=bars.length;
@@ -2564,17 +2573,15 @@ function musicEqFrame(ts){
   bass=.16+.1*Math.sin(t*2.1);level=.2+.08*Math.sin(t*1.7);
   vals=bars.map((_,i)=>.16+.11*(.5+.5*Math.sin(t*1.9+i*.55)));
  }
- musicBassAvg=musicBassAvg*.96+bass*.04;
- if(bass>Math.max(.2,musicBassAvg*1.4))musicPunch=1;else musicPunch*=.5; /* punch out fast, logo never stays enlarged */
- musicBassSmooth+=(bass-musicBassSmooth)*(bass>musicBassSmooth?.92:.68); /* hit up instant, fall fast */
- musicLevelSmooth+=(level-musicLevelSmooth)*(level>musicLevelSmooth?.88:.65);
- const b=pulseCap(musicBassSmooth),lv=pulseCap(musicLevelSmooth),p=musicPunch; /* logo pulse capped the same, never maxed/stuck */
- for(let i=0;i<n;i++){const raw=Math.max(.04,pulseCap(vals[i])); /* cap before smoothing so display can never reach 100 */
-  const prev=musicBarSmooth[i]||.04;
-  const v=prev+(raw-prev)*(raw>prev?.96:.68); /* Oun 23:24: hit up instant, fall FAST so next beat hits again - never stuck up */
+ const dtMs=ts&&musicEqPrevTs?ts-musicEqPrevTs:16;musicEqPrevTs=ts||0;
+ const env=drumStep(musicDrum,bass,dtMs,ts||performance.now()); /* one jump per drum hit */
+ musicPunch=env;
+ const b=Math.min(.88,env),lv=Math.min(.88,env*pulseCap(level)),p=env; /* logo pulses per drum onset, capped 78-88, never stuck */
+ for(let i=0;i<n;i++){const shape=Math.max(.04,pulseCap(vals[i])); /* per-bar frequency shape, cap 88 */
+  const v=shape*(.22+.78*env); /* impulse x shape + low sustained floor (22%): between drums bars fall low, each drum re-jumps */
   musicBarSmooth[i]=v;
   musicBarPeak[i]=v; /* no peak hold */
-  const show=Math.min(.88,v);
+  const show=Math.min(.88,Math.max(.04,v));
   bars[i].style.transform='scaleY('+show.toFixed(3)+')';
   bars[i].style.opacity=(.5+.5*show).toFixed(2)}
  if(musicStageImgEl){
