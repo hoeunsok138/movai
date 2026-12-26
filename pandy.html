@@ -4963,7 +4963,7 @@ function aiProgTick(){const el=document.getElementById('aiElapsed'),st=document.
 function aiStartProgress(kind,startedAt){aiProgKind=kind;aiProgStart=startedAt||Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
 function aiStopProgress(){clearInterval(aiProgTimer);aiProgTimer=null}
 function aiWarmServer(){const now=Date.now();if(now-aiWarmAt<240000)return;aiWarmAt=now;try{fetch(AI_API+'/api/health',{cache:'no-store'}).catch(()=>{})}catch(e){}}
-function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}const em=aiEmail();
+function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')]];
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
@@ -5039,14 +5039,14 @@ async function aiEnsureIdentity(){const m=me();if(!m)throw new Error(T4('សូ�
  const u=r&&r.user;if(u){m.serverId=u.id||m.serverId;m.isOwner=!!u.is_owner;if(u.google_email){m.googleEmail=u.google_email;m.email=u.google_email}try{save('users',users)}catch(e){}}
  aiIdentityAt=Date.now();if(!pandyRefreshToken())recoverPandySession();
  return true}
-async function aiPost(path,data){let lastErr=null;
- for(let i=0;i<8;i++){const tok=pandyToken();
-  try{const r=await fetch(AI_API+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})},body:JSON.stringify(data)});
+async function aiPost(path,data,opts){opts=opts||{};const maxTry=opts.tries||8,timeoutMs=opts.timeout||45000;let lastErr=null;
+ for(let i=0;i<maxTry;i++){const tok=pandyToken();
+  try{const ctl=('AbortController' in window)?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),timeoutMs):null;let r;try{r=await fetch(AI_API+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})}finally{if(tm)clearTimeout(tm)}
    const j=await r.json().catch(()=>null);
    if(j&&(r.ok||j.error))return j;
    lastErr=new Error('Server '+r.status);
   }catch(e){lastErr=e}
-  if(i<7){aiStatus=T4('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…','Server is waking up, please wait…','服务器正在唤醒，请稍等…','Server đang thức dậy, vui lòng chờ…');const _st=document.getElementById('aiStage');if(_st)_st.textContent=aiStatus;else render();await new Promise(r=>setTimeout(r,6000))}}
+  if(i<maxTry-1){aiStatus=T4('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…','Server is waking up, please wait…','服务器正在唤醒，请稍等…','Server đang thức dậy, vui lòng chờ…');const _st=document.getElementById('aiStage');if(_st)_st.textContent=aiStatus;else render();await new Promise(r=>setTimeout(r,opts.wait||6000))}}
  throw new Error(T4('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Could not reach the server, check internet and retry','无法连接服务器，请检查网络后重试','Không kết nối được server, hãy kiểm tra mạng')+' ('+((lastErr&&lastErr.message)||'')+')')}
 function aiFail(e){aiBusy=false;aiStopProgress();
  if(e&&e.message==='AI_RELOGIN'){aiStatus=T4('កំពុងភ្ជាប់គណនីទៅ Server ស្វ័យប្រវត្តិ សូមចុចបង្កើតម្ដងទៀត…','Reconnecting your account automatically, please tap create again…','正在自动重连，请再次点击生成…','Đang kết nối tự động, hãy nhấn tạo lại…');render();return}
@@ -5060,6 +5060,12 @@ function aiFail(e){aiBusy=false;aiStopProgress();
    finished image pops back right here in Create Image + Recent, with
    no need to open Report. Honest speed: Muse is woken in ~5 seconds,
    then image creation itself takes a few more seconds. */
+
+function aiHendaJobSave(j){try{if(j)localStorage.setItem('pandy_ai_pro_image_job_v1',JSON.stringify(j));else localStorage.removeItem('pandy_ai_pro_image_job_v1')}catch(e){}}
+function aiHendaJobLoad(){try{return JSON.parse(localStorage.getItem('pandy_ai_pro_image_job_v1')||'null')}catch(e){return null}}
+let aiHendaPolling=false;
+async function aiHendaCheck(job){const d=await pandyApi('/admin/reports?t='+Date.now());const r=(d.reports||[]).find(x=>x.id===job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
+function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<40;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,3000))}aiHendaPolling=false})()}
 async function aiGenImageHenda(prompt){
  if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');aiImgEngine='pandy';render();return}
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
@@ -5075,8 +5081,8 @@ async function aiGenImageHenda(prompt){
    catch(e){lastErr=e;if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*1000))}}
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើទៅ Muse មិនបាន');
   aiStatus='⚡ ផ្ញើទៅ Muse ហើយ កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
-  const started=Date.now();
-  for(let i=0;i<200;i++){
+  const started=Date.now();aiHendaJobSave({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started});
+  for(let i=0;i<70;i++){
    await new Promise(r=>setTimeout(r,1500));
    let d=null;try{d=await pandyApi('/admin/reports?t='+Date.now())}catch(e){continue}
    const r=(d.reports||[]).find(x=>x.id===sent.id);
@@ -5085,12 +5091,12 @@ async function aiGenImageHenda(prompt){
     let img=r.result_image||'';
     if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}
     if(img){
-     aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
+     aiHendaJobSave(null);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
      try{const _im=new Image();_im.src=img;await Promise.race([_im.decode(),new Promise(r2=>setTimeout(r2,5000))])}catch(e){}
      aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
     throw new Error(r.result_text||'Muse ធ្វើរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
-   if(Date.now()-started>300000)break}
-  throw new Error('Muse កំពុងបង្កើតនៅឡើយ លើស 5 នាទីហើយ សូមរង់ចាំបន្តិច រួចចូល Create Image មើលម្ដងទៀត');
+   if(Date.now()-started>90000)break}
+  aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return;
  }catch(e){aiFail(e)}}
 
 async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
@@ -5098,13 +5104,13 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
  if(aiImgEngine==='henda'){return aiGenImageHenda(prompt)}
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
- try{await aiEnsureIdentity();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality});
-  if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality})}
+ try{await aiEnsureIdentity();const imgStarted=Date.now();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:3,timeout:35000,wait:3000});
+  if(!j.ok&&j.needLogin){serverSessionCheck=null;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:3000})}
   if(!j.ok)throw new Error(j.error||'image failed')
-  for(let i=0;!j.imageUrl&&j.jobId&&i<90;i++){await new Promise(r=>setTimeout(r,i<8?1200:2500));
-   const st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true});
+  for(let i=0;!j.imageUrl&&j.jobId&&i<60&&Date.now()-imgStarted<90000;i++){await new Promise(r=>setTimeout(r,i<8?1200:2000));
+   let st=null;try{st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true},{tries:1,timeout:10000})}catch(e){continue}
    if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
-  if(!j.imageUrl)throw new Error(T4('រូបភាពមិនទាន់រួច សូមសាកម្ដងទៀត','Image not ready yet, please retry','图片尚未完成，请重试','Ảnh chưa xong, hãy thử lại'));
+  if(!j.imageUrl)throw new Error(T4('រូបភាពយូរជាង 90 វិនាទី ខ្ញុំបញ្ឈប់ការរង់ចាំហើយ សូមចុចបង្កើតម្ដងទៀត ឬប្ដូរទៅ PANDY AI Pro','Image took over 90 seconds, stopped waiting — tap create again or switch to PANDY AI Pro','图片超过90秒，已停止等待，请重试','Ảnh quá 90 giây, đã dừng chờ, hãy thử lại'));
   aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;await Promise.race([_im.decode(),new Promise(r=>setTimeout(r,8000))])}catch(e){}
   aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
  }catch(e){aiFail(e)}}
@@ -5165,7 +5171,7 @@ async function aiGenLyrics(ideaInput){aiSaveDraft();
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើទៅ Muse មិនបាន');
   aiStatus='✨ ផ្ញើទៅ Muse ហើយ កំពុងសរសេរទំនុកច្រៀង…';render();
   const started=Date.now();
-  for(let i=0;i<200;i++){
+  for(let i=0;i<70;i++){
    await new Promise(r=>setTimeout(r,1500));
    let d=null;try{d=await pandyApi('/admin/reports?t='+Date.now())}catch(e){continue}
    const r=(d.reports||[]).find(x=>x.id===sent.id);
@@ -5176,8 +5182,8 @@ async function aiGenLyrics(ideaInput){aiSaveDraft();
     if(tm){aiDraft.aiSongTitle=tm[1].trim().slice(0,60);if(tm[2])aiDraft.aiSongStyle=tm[2].trim().slice(0,240);lyrics=tm[3].trim()}
     if(lyrics){aiDraft.aiSongLyrics=lyrics;aiLyricsBusy=false;aiStatus='✨ Ai អត្ថបទ · Muse សរសេរចំណងជើង + អត្ថបទពេញ + ស្ទាយចូល Custom Style ហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី) ចុចបង្កើតបទចម្រៀងបានភ្លាម';render();toast('✨ Muse សរសេរទំនុកច្រៀងហើយ');return}
     throw new Error('Muse ធ្វើរួច តែអត្ថបទមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
-   if(Date.now()-started>300000)break}
-  throw new Error('Muse កំពុងសរសេរនៅឡើយ លើស 5 នាទីហើយ សូមរង់ចាំបន្តិច រួចចុច Ai អត្ថបទ ម្ដងទៀត');
+   if(Date.now()-started>90000)break}
+  throw new Error('Muse កំពុងសរសេរនៅឡើយ លើស 90 វិនាទីហើយ សូមរង់ចាំបន្តិច រួចចុច Ai អត្ថបទ ម្ដងទៀត');
  }catch(e){aiLyricsBusy=false;aiStatus='✨ Ai អត្ថបទ សរសេរមិនបាន៖ '+((e&&e.message)||e||'');render()}}
 
 
