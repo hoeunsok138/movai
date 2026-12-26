@@ -2029,7 +2029,7 @@ async function ownerRemoveSong(url,title){if(!isPandyOwner()||!url)return;closeS
    Unpaid accounts (owner included) get ONE 24h full-listening trial with a
    live ticking countdown in the player; after it ends only 5 songs are
    free in full, the rest are 100s previews until $2.99/month is paid. */
-function musicPaid(){try{return localStorage.getItem('pandy_music_sub')==='1'}catch(e){return false}}
+function musicPaid(){try{if(localStorage.getItem('pandy_music_sub')!=='1')return false;const until=Number(localStorage.getItem('pandy_music_until')||0);return !until||until>Date.now()}catch(e){return false}}
 function musicTrialKey(){const m=me();return 'pandy_music_trial_end_'+String((m&&(m.user||m.name))||'guest').toLowerCase()}
 function musicTrialEnd(){if(musicPaid())return 0;const key=musicTrialKey();let end=0;
  try{end=Number(localStorage.getItem(key)||0)}catch(e){}
@@ -2965,7 +2965,7 @@ function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyB
 function buyApplyStatus(row){if(!row)return;
  const prev=buyBannerState;
  const next={id:row.id,pkg:row.package,label:buyPkgLabel(row.package),amount:row.amount,status:row.status,created_at:row.created_at,decided_at:row.decided_at||0,spinning:0};
- if(row.status==='approved'&&row.package==='music'){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+ if(row.status==='approved'&&row.package==='music'&&prev&&prev.id===row.id&&prev.status==='pending'){try{localStorage.setItem('pandy_music_sub','1');if(row.until)localStorage.setItem('pandy_music_until',String(row.until))}catch(e){}}
  if(row.status==='approved'&&prev&&prev.id===row.id&&prev.status==='pending'&&!prev.spun){
   next.spinning=1;next.spun=1;buyBannerState=next;buyBannerSave();buyBannerRender();
   setTimeout(()=>{if(buyBannerState&&buyBannerState.id===row.id){buyBannerState.spinning=0;buyBannerSave();buyBannerRender()}},1400);return}
@@ -5682,7 +5682,7 @@ function collectAccountItems(){const m=me();const st=acctStamps();const it={};
  put('follows',follows);put('interest',interest);put('quality',qualityPref);
  try{put('playlist',JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]'))}catch(e){}
  try{put('music_taste',JSON.parse(localStorage.getItem('pandy_music_taste')||'{}'))}catch(e){}
- put('music_sub',localStorage.getItem('pandy_music_sub')||'');
+ 
  try{put('ai_creations',aiCreations)}catch(e){}
  if(m)put('profile',{name:m.name,user:m.user,bio:m.bio||'',location:m.location||'',avatarData:m.avatarData||null,avatarIdx:m.avatarIdx,email:m.email||'',googleEmail:m.googleEmail||''});
  return it}
@@ -5695,7 +5695,7 @@ function applyAccountItems(items){if(!items)return;const st=acctStamps();let cha
  if(newer('playlist')){try{_plCache=null;localStorage.setItem('pandy_my_playlist',JSON.stringify(items.playlist.value||[]))}catch(e){}}
  if(newer('music_taste')){try{_tasteCache=null;localStorage.setItem('pandy_music_taste',JSON.stringify(items.music_taste.value||{}))}catch(e){}}
  if(items.ai_creations&&Array.isArray(items.ai_creations.value)&&aiMergeCreations(items.ai_creations.value))changed=true;
- if(newer('music_sub')&&items.music_sub.value==='1'){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+ if(items.music_sub){try{if(String(items.music_sub.value)==='1')localStorage.setItem('pandy_music_sub','1');else localStorage.removeItem('pandy_music_sub')}catch(e){}} if(items.music_until){try{localStorage.setItem('pandy_music_until',String(Number(items.music_until.value)||0))}catch(e){}}
  if(newer('profile')&&items.profile.value){const m=me(),pr=items.profile.value;if(m){['bio','location','googleEmail'].forEach(k=>{if(pr[k])m[k]=pr[k]});if(pr.avatarData)m.avatarData=pr.avatarData;save('users',users);changed=true}}
  Object.keys(items).forEach(k=>{if((items[k].updated_at||0)>(st[k]||0))acctStamp(k,items[k].updated_at)});
  if(changed){updateChatFab();if(typeof render==='function'&&(view==='settings'||view==='aiagent'))render()}}
@@ -5703,7 +5703,7 @@ async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())retu
  try{const d=await pandyApi('/account/sync',{method:'POST',body:JSON.stringify({items:collectAccountItems()})});
   applyAccountItems(d.items);acctPurchases=d.purchases||[];
   if(d.links&&d.links.length){const g=d.links.find(l=>l.provider==='google'),m=me();if(g&&m&&!m.googleEmail){m.googleEmail=g.email;save('users',users)}}
-  if((d.purchases||[]).some(x=>x.package==='music'&&x.status==='approved')){try{localStorage.setItem('pandy_music_sub','1')}catch(e){}}
+  
   const el=document.getElementById('acctPurchases');
   if(el){const pl=(()=>{try{return JSON.parse(localStorage.getItem('pandy_my_playlist')||'[]').length}catch(e){return 0}})();
    el.innerHTML='🎵 '+T4('បទក្នុង Playlist របស់អ្នក','Songs in your playlist','你的歌单歌曲','Bài trong playlist')+': <b>'+pl+'</b><br>🛒 '+T4('ការទិញកញ្ចប់ជាប់គណនី','Purchases tied to this account','与账户绑定的购买','Mua hàng theo tài khoản')+': <b>'+acctPurchases.length+'</b>'+acctPurchases.slice(0,5).map(x=>'<br>· '+esc(x.package)+' $'+x.amount+' — '+esc(x.status)).join('')+'<br>☁️ '+T4('Sync ហើយ','Synced','已同步','Đã đồng bộ')+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
