@@ -3042,6 +3042,11 @@ function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist
 let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBannerState=null,buyBannerCollapsed=false,buyBannerCollapseTimer=0,buyBannerKey='',buyBannerShattering='',buyBannerSeenKey='';
 try{buyBannerState=JSON.parse(localStorage.getItem('pandy_buy_banner')||'null')}catch(e){}
 function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds','image-pro-7':'PANDY AI Pro','image-unlimited':'PANDY AI Pro','lyrics-pro':'Ai អត្ថបទ Pro'}[pkg]||pkg}
+function buyPricePeriod(pkg,amount){const a='$'+Number(amount||2.99).toFixed(2);if(pkg==='image-pro-7')return a+'/7 ថ្ងៃ';if(['music','verify','lyrics-pro','image-unlimited'].includes(pkg))return a+'/ខែ';return a}
+function buyPresetText(kind,pkg,amount){const price=buyPricePeriod(pkg,amount);
+ if(kind==='pending')return '🙏សូមអរគុណសម្រាប់ការបញ្ជាទិញកញ្ចប់ '+price+' នេះ 😊 សំណើរបស់អ្នកបានទទួលហើយ Admin កំពុងពិនិត្យវិក្កយបត្ររបស់អ្នកដោយយកចិត្តទុកដាក់ 🥹 សូមរង់ចាំបន្តិច Admin នឹង Approve និងអនុញ្ញាតឲ្យអ្នកប្រើបានឆាប់ៗនេះ 🙏សូមអរគុណសម្រាប់ការរង់ចាំ 😊';
+ if(kind==='approved')return '🎉សូមអបអរសាទរ! 🙏សូមអរគុណសម្រាប់ការបញ្ជាទិញកញ្ចប់ '+price+' នេះ 😊 សំណើរបស់អ្នកត្រូវបាន Admin Approve និងអនុញ្ញាតរួចរាល់ហើយ ✅ ឥឡូវអ្នកអាចប្រើកញ្ចប់នេះបានពេញលេញ សូមរីករាយជាមួយ PANDY 🙏សូមអរគុណ 😊';
+ return '🥹ការទីញរបស់អ្នកមិនពិតប្រាកដ ខ្ញុំត្រូវបិទសិធ ការបញ្ជាទីញកញ្ចប់ '+price+' នេះ 🙏សូមព្យាយាមម្ដងទៀត សង្ឃឹមថាអ្នកធ្វើត្រឹមត្រូវ 🙏សូមអរគុណ 😊'}
 function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=(h?String(m).padStart(2,'0'):m),ss=String(x).padStart(2,'0');return h?h+':'+mm+':'+ss:mm+':'+ss}
 function buyBannerSave(){try{if(buyBannerState)localStorage.setItem('pandy_buy_banner',JSON.stringify(buyBannerState));else localStorage.removeItem('pandy_buy_banner')}catch(e){}}
 function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;const st=document.createElement('style');st.id='buyFlowStyle';st.textContent=
@@ -3063,7 +3068,7 @@ function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;cons
 '@keyframes bbShardFall{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}25%{opacity:1}100%{transform:translate(var(--dx,0px),var(--dy,120px)) rotate(var(--rot,220deg)) scale(.55);opacity:0}}'+
 '#buyBanner .bb-stage{position:relative;flex:1;min-width:0;height:26px;overflow:hidden}'+
 '#buyBanner .bb-pkg{position:absolute;left:0;top:0;height:26px;line-height:26px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
-'#buyBanner.bad .bb-pkg{animation:bbPkgRoll var(--bb-dur,10s) ease-in-out infinite}'+
+'#buyBanner .bb-pkg{animation:bbPkgRoll var(--bb-dur,10s) ease-in-out infinite}'+
 '#buyBanner .bb-reason{position:absolute;inset:0;overflow:hidden;white-space:nowrap}'+
 '#buyBanner .bb-reason span{display:inline-block;padding-left:100%;height:26px;line-height:26px;white-space:nowrap;animation:bbReasonWalk var(--bb-dur,10s) linear infinite}'+
 '@keyframes bbPkgRoll{0%,12%{transform:translateY(0) rotate(0deg);opacity:1}20%,78%{transform:translateY(-170%) rotate(-7deg);opacity:0}86%{transform:translateY(-170%) rotate(5deg);opacity:0}94%,100%{transform:translateY(0) rotate(0deg);opacity:1}}'+
@@ -3161,10 +3166,10 @@ function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyB
  else{const nav=document.querySelector('nav');if(nav&&getComputedStyle(nav).display!=='none'&&nav.getBoundingClientRect().height>0)bbBottom=Math.round(window.innerHeight-nav.getBoundingClientRect().top)+10}
  el.style.bottom=bbBottom===null?'':bbBottom+'px';
  const pkgTxt=(st.label||buyPkgLabel(st.pkg))+' · $'+Number(st.amount||2.99).toFixed(2);
- const reasonTxt=st.status==='rejected'?String(st.reason||'ការបញ្ជាទិញមិនជោគជ័យ'):'';
+ const reasonTxt=st.status==='rejected'?String(st.reason||buyPresetText('rejected',st.pkg,st.amount)):buyPresetText(st.status,st.pkg,st.amount);
  const dur=Math.min(22,Math.max(9,reasonTxt.length*.28+7));
  el.style.setProperty('--bb-dur',dur+'s');
- const html='<span class="bb-ic'+(st.spinning?' bb-spin':'')+'">'+buyBannerIcon(st)+'</span>'+(st.status==='rejected'?'<span class="bb-stage"><span class="bb-pkg">'+esc(pkgTxt)+'</span><span class="bb-reason"><span>'+esc(reasonTxt)+'</span></span></span>':'<span class="bb-label">'+esc(pkgTxt)+'</span>')+'<span class="bb-time">'+buyFmt(left)+'</span>';
+ const html='<span class="bb-ic'+(st.spinning?' bb-spin':'')+'">'+buyBannerIcon(st)+'</span><span class="bb-stage"><span class="bb-pkg">'+esc(pkgTxt)+'</span><span class="bb-reason"><span>'+esc(reasonTxt)+'</span></span></span><span class="bb-time">'+buyFmt(left)+'</span>';
  if(el._bbHtml!==html.replace(/<span class="bb-time">[^<]*<\/span>/,'')){el.innerHTML=html;el._bbHtml=html.replace(/<span class="bb-time">[^<]*<\/span>/,'')}
  else{const t=el.querySelector('.bb-time');if(t)t.textContent=buyFmt(left)}
  clearInterval(buyBannerTimer);buyBannerTimer=setInterval(buyBannerRender,1000)}
