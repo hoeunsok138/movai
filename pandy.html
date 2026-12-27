@@ -3038,7 +3038,7 @@ function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist
    banner above bottom bar with 24h countdown, auto-delete at 0.
    Admin approve -> banner spins -> green check + 5:00 countdown -> gone.
    Labels/price/countdowns/buttons only. Song playback untouched. */
-let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBannerState=null,buyBannerCollapsed=false,buyBannerCollapseTimer=0,buyBannerKey='';
+let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBannerState=null,buyBannerCollapsed=false,buyBannerCollapseTimer=0,buyBannerKey='',buyBannerShattering='',buyBannerSeenKey='';
 try{buyBannerState=JSON.parse(localStorage.getItem('pandy_buy_banner')||'null')}catch(e){}
 function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds','image-pro-7':'PANDY AI Pro','image-unlimited':'PANDY AI Pro','lyrics-pro':'Ai អត្ថបទ Pro'}[pkg]||pkg}
 function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=(h?String(m).padStart(2,'0'):m),ss=String(x).padStart(2,'0');return h?h+':'+mm+':'+ss:mm+':'+ss}
@@ -3056,6 +3056,10 @@ function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;cons
 '#buyBanner .bb-label{overflow:hidden;text-overflow:ellipsis;transition:opacity .3s ease}'+
 '#buyBanner .bb-time{margin-left:auto;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.16);padding:2px 9px;border-radius:999px;transition:opacity .3s ease}'+
 '#buyBanner.collapsed .bb-label,#buyBanner.collapsed .bb-time{display:none}'+
+'#buyBanner.shattering{animation:bbCrack 1.45s ease-in forwards;pointer-events:none}'+
+'@keyframes bbCrack{0%{transform:scale(1) rotate(0deg);opacity:1;filter:none}18%{transform:scale(.985) rotate(-.7deg);opacity:.96}38%{transform:scale(.96) rotate(.9deg) translateY(3px);opacity:.82}65%{transform:scale(.9) rotate(-1.6deg) translateY(12px);opacity:.45}100%{transform:scale(.82) rotate(2deg) translateY(30px);opacity:0}}'+
+'.bb-shard{position:fixed;z-index:147;font-weight:900;line-height:1;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.35);animation:bbShardFall 1.45s cubic-bezier(.3,.7,.4,1) forwards}'+
+'@keyframes bbShardFall{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}25%{opacity:1}100%{transform:translate(var(--dx,0px),var(--dy,120px)) rotate(var(--rot,220deg)) scale(.55);opacity:0}}'+
 '#buyBanner .bb-stage{position:relative;flex:1;min-width:0;height:26px;overflow:hidden}'+
 '#buyBanner .bb-pkg{position:absolute;left:0;top:0;height:26px;line-height:26px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '#buyBanner.bad .bb-pkg{animation:bbPkgRoll var(--bb-dur,10s) ease-in-out infinite}'+
@@ -3111,22 +3115,43 @@ function buyBannerIcon(st){const a='width="24" height="24" viewBox="0 0 24 24" f
  if(st.status==='approved')return '<svg '+a+'><path d="M4.5 12.5l5 5L19.5 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  if(st.status==='rejected')return '<svg '+a+'><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
  return '<svg '+a+'><path d="M6 3h12M6 21h12M7.5 3c0 4.5 9 5.2 9 9s-9 4.5-9 9M16.5 3c0 4.5-9 5.2-9 9s9 4.5 9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.2 6.2h5.6L12 10.4zM9.4 17.8h5.2L12 14.6z" fill="currentColor"/></svg>'}
+function buyBannerShatter(el,st){
+ const key=(st.id||'')+'|'+st.status;
+ if(buyBannerShattering===key)return;buyBannerShattering=key;
+ try{
+  const r=el.getBoundingClientRect(),ok=st.status==='approved';
+  el.classList.add('shattering');el.classList.remove('collapsed');
+  for(let i=0;i<22;i++){
+   const sh=document.createElement('span');sh.className='bb-shard';sh.textContent=ok?'✓':'✕';
+   const x=r.left+8+Math.random()*Math.max(10,r.width-16),y=r.top+4+Math.random()*Math.max(8,r.height-10);
+   sh.style.left=x+'px';sh.style.top=y+'px';
+   sh.style.fontSize=(11+Math.random()*15)+'px';
+   sh.style.color=ok?(i%3?'#22c55e':'#bbf7d0'):(i%3?'#ef4444':'#fecaca');
+   sh.style.setProperty('--dx',((Math.random()*90)-45)+'px');
+   sh.style.setProperty('--dy',(90+Math.random()*110)+'px');
+   sh.style.setProperty('--rot',((Math.random()*420)-210)+'deg');
+   sh.style.animationDelay=(Math.random()*.22)+'s';
+   document.body.appendChild(sh);setTimeout(()=>sh.remove(),1900);
+  }
+ }catch(e){}
+ setTimeout(()=>{buyBannerShattering='';buyBannerClear()},1500);
+}
 function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyBanner');
  const st=buyBannerState;if(!st){if(el)el.remove();return}
  const now=Date.now();let left=0,cls='';
  if(st.status==='pending'){cls='pending';left=(Number(st.created_at)+864e5-now)/1000;
   if(left<=0){buyBannerClear();return}}
  else if(st.status==='approved'){left=(Number(st.decided_at)+300000-now)/1000;cls='ok';
-  if(left<=0){buyBannerClear();return}}
+  if(left<=0){if(el&&buyBannerSeenKey===(st.id||'')+'|approved')buyBannerShatter(el,st);else buyBannerClear();return}}
  else if(st.status==='rejected'){left=(Number(st.decided_at)+119000-now)/1000;cls='bad';
-  if(left<=0){buyBannerClear();return}}
+  if(left<=0){if(el&&buyBannerSeenKey===(st.id||'')+'|rejected')buyBannerShatter(el,st);else buyBannerClear();return}}
  else{buyBannerClear();return}
- const key=(st.id||'')+'|'+st.status+'|'+(st.spinning?'s':'');
+ const key=(st.id||'')+'|'+st.status+'|'+(st.spinning?'s':'');buyBannerSeenKey=(st.id||'')+'|'+st.status;
  if(key!==buyBannerKey){buyBannerKey=key;buyBannerCollapsed=false;clearTimeout(buyBannerCollapseTimer);buyBannerCollapseTimer=setTimeout(()=>pandyCollapseOneByOne(()=>{buyBannerCollapsed=true;buyBannerRender()}),6000)}
  if(!el){el=document.createElement('div');el.id='buyBanner';el.onclick=()=>{if(buyBannerCollapsed)buyBannerExpand()};document.body.appendChild(el)}
  const mini=document.getElementById('musicMini');
  const miniOn=!!(mini&&mini.style.display!=='none'&&getComputedStyle(mini).display!=='none'&&mini.getBoundingClientRect().height>0);
- el.className=cls+(buyBannerCollapsed?' collapsed':'');
+ if(buyBannerShattering!==(st.id||'')+'|'+st.status)el.className=cls+(buyBannerCollapsed?' collapsed':'');
  /* Oun IMG_1038: measure the real mini player / bottom bar top edge and sit
     fully above it with a clear 10px gap - never overlap, any phone height. */
  let bbBottom=null;
