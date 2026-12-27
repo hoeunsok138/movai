@@ -5829,7 +5829,7 @@ function aiBuilderOpenHTML(html,title){
  let url='';try{url=URL.createObjectURL(new Blob([html],{type:'text/html'}))}catch(e){}
  openSheet('<h3>'+esc(title||'Bate Ai Builder')+'</h3><iframe class="aibframe" sandbox="allow-scripts allow-forms" src="'+esc(url)+'"></iframe><div class="aibacts"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+T4('បើកពេញអេក្រង់','Open full screen','全屏打开','Mở toàn màn hình')+'</a><a href="'+esc(url)+'" download="pandy-website.html">'+T4('ទាញយក HTML','Download HTML','下载 HTML','Tải HTML')+'</a></div>');translateDOM()}
 function aiBuilderPreview(id){const tpl=AI_BUILDER_TEMPLATES.find(x=>x.id===id)||AI_BUILDER_TEMPLATES[0];aiBuilderOpenHTML(aiBuilderPreviewHTML(tpl,tpl.name,tpl.sub),tpl.name)}
-async function aiBuilderUseTemplate(id){
+async function aiBuilderUseTemplate(id){if(!aiFeatureOn('builder')){aiLoadFeatureFlags(true);return}
  const tpl=AI_BUILDER_TEMPLATES.find(x=>x.id===id)||AI_BUILDER_TEMPLATES[0];
  aiSaveDraft();const prompt=String(aiDraft.aiBuilderPrompt||'').trim();
  const title=prompt?prompt.slice(0,60):tpl.name;
@@ -5853,7 +5853,7 @@ async function aiBuilderCheck(job){
  return true}
 let aiBuilderPolling=false;
 function aiResumeBuilder(){if(aiBuilderPolling)return;const jobs=aiBuilderJobsLoad();if(!jobs.length)return;aiBuilderPolling=true;aiBuilderBusy=true;(async()=>{for(let i=0;i<240;i++){const left=aiBuilderJobsLoad();if(!left.length)break;for(const job of left){try{await aiBuilderCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,1000))}aiBuilderPolling=false;if(!aiBuilderJobsLoad().length){aiBuilderBusy=false;if(view==='aiagent')render()}})()}
-async function aiBuilderSubmit(tplId){
+async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureFlags(true);return}
  aiSaveDraft();
  const tpl=AI_BUILDER_TEMPLATES.find(x=>x.id===tplId)||null;
  const prompt=String(aiDraft.aiBuilderPrompt||'').trim();
@@ -5878,6 +5878,12 @@ async function aiBuilderSubmit(tplId){
   aiBuilderStatus=T4('Muse កំពុងសាងវេបសាយ…','Muse is building your website…','Muse 正在建站…','Muse đang tạo website…');render();
   aiResumeBuilder();
  }catch(e){aiBuilderBusy=false;aiBuilderStatus=T4('ផ្ញើមិនបាន៖ ','Could not send: ','发送失败：','Không gửi được: ')+((e&&e.message)||e);render()}}
+/* Bate Ai Admin On/Off (Oun 2026-12-27): server flags; Off = tab/section
+   disappears from the website. Last known state cached on phone. */
+let aiFeatureFlags=(()=>{try{const f=JSON.parse(localStorage.getItem('pandy_ai_features')||'null');if(f&&typeof f==='object')return{bate_ai_builder:f.bate_ai_builder!==false,bate_ai_create_games:f.bate_ai_create_games!==false}}catch(e){}return{bate_ai_builder:true,bate_ai_create_games:true}})();
+let aiFeatureFlagsAt=0,aiFeatureFlagsLoading=false;
+function aiFeatureOn(tab){return tab==='builder'?aiFeatureFlags.bate_ai_builder!==false:tab==='game'?aiFeatureFlags.bate_ai_create_games!==false:true}
+async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<10000)return;aiFeatureFlagsLoading=true;try{const r=await fetch(PANDY_API_BASE+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
 function aiBuilderHTML(){
  const jobs=aiBuilderJobsLoad();
  return '<div class="aicard aisec aibuildercard"><h3 class="aibuildertitle">Bate Ai Builder</h3>'
@@ -5924,7 +5930,7 @@ function aiGameDemoHTML(){
  +'if(over){x.fillStyle="rgba(0,0,0,.62)";x.fillRect(0,0,W,H);x.fillStyle="#fff";x.textAlign="center";x.font="900 "+34*devicePixelRatio+"px system-ui";x.fillText("GAME OVER · "+P.score,W/2,H/2);x.font="700 "+17*devicePixelRatio+"px system-ui";x.fillText("Tap / Enter = Play again",W/2,H/2+42*devicePixelRatio);c.onclick=()=>location.reload()}'
  +'requestAnimationFrame(loop)}loop();'
  +'<\/script></body></html>'}
-async function aiGamePlayDemo(){
+async function aiGamePlayDemo(){if(!aiFeatureOn('game')){aiLoadFeatureFlags(true);return}
  const html=aiGameDemoHTML();const url='data:text/html;charset=utf-8;base64,'+btoa(unescape(encodeURIComponent(html)));
  try{await aiEnsureIdentity();aiAddCreation('game',url,'Bate Ai Create Games',aiDraft.aiGamePrompt||'Playable demo',{platform:aiDraft.aiGamePlatform||'phone',style:aiDraft.aiGameStyle||'animated'})}catch(e){}
  aiBuilderOpenHTML(html,'Bate Ai Create Games')}
@@ -5940,7 +5946,7 @@ async function aiGameCheck(job){
  return true}
 let aiGamePolling=false;
 function aiResumeGame(){if(aiGamePolling)return;const jobs=aiGameJobsLoad();if(!jobs.length)return;aiGamePolling=true;aiGameBusy=true;(async()=>{for(let i=0;i<240;i++){const left=aiGameJobsLoad();if(!left.length)break;for(const job of left){try{await aiGameCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,1000))}aiGamePolling=false;if(!aiGameJobsLoad().length){aiGameBusy=false;if(view==='aiagent')render()}})()}
-async function aiGameSubmit(){
+async function aiGameSubmit(){if(!aiFeatureOn('game')){aiLoadFeatureFlags(true);return}
  aiSaveDraft();
  const prompt=String(aiDraft.aiGamePrompt||'').trim();
  const platform=aiDraft.aiGamePlatform||'phone',style=aiDraft.aiGameStyle||'animated';
@@ -5984,8 +5990,8 @@ function aiGameHTML(){
  +aiPctSuccessHTML('game')+((jobs.length||aiGameBusy)?'<div class="airecent"><div class="airgrid">'+(jobs.length?jobs.map((j,i)=>aiPctTileHTML('game',j.started,T4('កំពុងបង្កើតហ្គេម…','Creating game…','创建游戏中…','Đang tạo game…')+' '+esc(j.title||''),i)).join(''):aiPctTileHTML('game',Date.now(),T4('កំពុងបង្កើតហ្គេម…','Creating game…','创建游戏中…','Đang tạo game…'),0))+'</div></div>':'')
  +'</div>'}
 
-function aiAgentHTML(){aiPctTickInit();aiLoadPlan();aiWarmServer();try{aiQueueCreationsSync()}catch(e){}try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeLyrics()}catch(e){}try{aiResumeBuilder()}catch(e){}try{aiResumeGame()}catch(e){}const em=aiEmail();
- const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')],['builder','globe','Bate Ai Builder'],['game','globe','Bate Ai Create Games']];
+function aiAgentHTML(){aiPctTickInit();aiLoadFeatureFlags();if(!aiFeatureOn(aiTab))aiTab='image';aiLoadPlan();aiWarmServer();try{aiQueueCreationsSync()}catch(e){}try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeLyrics()}catch(e){}try{if(aiFeatureOn('builder'))aiResumeBuilder()}catch(e){}try{if(aiFeatureOn('game'))aiResumeGame()}catch(e){}const em=aiEmail();
+ const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')],['builder','globe','Bate Ai Builder'],['game','globe','Bate Ai Create Games']].filter(t=>aiFeatureOn(t[0]));
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
  if(aiTab==='image'){
