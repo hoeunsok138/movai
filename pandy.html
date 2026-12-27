@@ -6511,14 +6511,17 @@ async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())retu
  }catch(e){}acctSyncBusy=false}
 function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','profile'].forEach(k=>acctStamp(k));try{aiQueueCreationsSync()}catch(e){}
  clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?300:2500)}
-async function chatServerSend(id,m){if(m._sending)return false;m._sending=true;
- try{const p=(typeof chatRealPerson==='function'&&chatRealPerson(id))||person(id);
-  const r=await pandyApi('/chat/send',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.serverId||p.id||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})});
-  m.sid=r.id;m.status=r.delivered?'delivered':'sent';m._err='';save('chats',chats);chatRefresh();return !!r.delivered}
- catch(e){m.status='queued';m._err=(e&&e.message)||'';save('chats',chats);chatRefresh();
+const chatSendingNow=new Set();
+async function chatServerSend(id,m){const key=id+'|'+(m.cid||'');if(chatSendingNow.has(key))return false;chatSendingNow.add(key);delete m._sending;
+ try{let p=(typeof chatRealPerson==='function'&&chatRealPerson(id))||person(id);
+  if(!p.serverId&&typeof fetchChatRealPeople==='function'){await fetchChatRealPeople(true);p=chatRealPerson(id)||chatRealPerson(p.user)||chatRealPerson(p.name)||p}
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),20000):null;
+  let r;try{r=await pandyApi('/chat/send',{method:'POST',signal:ctl?ctl.signal:undefined,body:JSON.stringify({to_username:p.user||p.name||'',to_user_id:p.serverId||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})})}finally{if(tm)clearTimeout(tm)}
+  m.sid=r.id;m.status=r.delivered?'delivered':'sent';delete m._err;delete m._toasted;save('chats',chats);queueAccountSync();chatRefresh();return !!r.delivered}
+ catch(e){m.status='queued';m._err=(e&&e.message)||'';delete m._sending;save('chats',chats);chatRefresh();
   if(!m._toasted){m._toasted=true;try{toast(T4('ផ្ញើសារមិនទាន់បាន កំពុងសាកផ្ញើម្ដងទៀតស្វ័យប្រវត្តិ','Message not sent yet, retrying automatically','消息未发送，正在自动重试','Tin nhắn chưa gửi, đang tự thử lại'))}catch(x){}}
   setTimeout(()=>chatRetryQueued(),4000);return false}
- finally{m._sending=false}}
+ finally{chatSendingNow.delete(key);delete m._sending}}
 /* Chat send fix (Oun 2026-12-27): a failed/queued message used to sit
    forever with only a clock icon. Now every queued/sending message is
    retried automatically (on open, on sync, every few seconds) until
@@ -6526,7 +6529,7 @@ async function chatServerSend(id,m){if(m._sending)return false;m._sending=true;
 let chatRetryBusy=false;
 async function chatRetryQueued(){if(chatRetryBusy||!me()||document.hidden)return;chatRetryBusy=true;
  try{for(const id of Object.keys(chats)){for(const m of (chats[id]||[])){
-   if(m.from==='me'&&!m.sid&&(m.status==='queued'||m.status==='sending'||!m.status)&&m.type!=='call')await chatServerSend(id,m)}}}catch(e){}
+   if(m.from==='me'&&!m.sid&&(m.status==='queued'||m.status==='sending'||!m.status)&&m.type!=='call'){delete m._sending;await chatServerSend(id,m)}}}}catch(e){}
  chatRetryBusy=false}
 function chatRetryOne(id,i){const m=(chats[id]||[])[i];if(m){m._toasted=false;chatServerSend(id,m)}}
 async function chatSyncPull(force){chatRetryQueued();if(chatSyncBusy||!me()||document.hidden)return;chatSyncBusy=true;
