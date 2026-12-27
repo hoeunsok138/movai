@@ -5429,7 +5429,25 @@ function aiMergeCreations(list){if(!Array.isArray(list)||!list.length)return fal
 /* Oun 2026-12-27: small overlay on created image — Post + Download SVG bottom-left, Logo PANDY badge bottom-right */
 function aiDownloadSVG(){return '<svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Download"><path d="M12 3v11"/><path d="M6.5 9.5 12 15l5.5-5.5"/><path d="M4 19.5h16"/></svg>'}
 function aiImageOverlayHTML(url,postCall){return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\')">'+aiDownloadSVG()+'</button></div><div class="aiimgbadge">'+panda(16)+'<span class="aiimgbadge-tx"><b>PAN<i>DY</i></b><small>Yem Sokhoeun</small></span></div></div>'}
-async function aiDownloadImage(url){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){window.open(url,'_blank')}}
+/* Oun 2026-12-27: Banner sticks on the image file itself — Download/Post bake Logo+PANDY+Yem Sokhoeun style6 badge bottom-right into the pixels */
+const aiBakeCache={};
+async function aiBakeBanner(url,maxW){const key=url+'|'+(maxW||0);if(aiBakeCache[key])return aiBakeCache[key];
+ const img=await new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=url});
+ let W=img.naturalWidth||1024,H=img.naturalHeight||1024;const cap=maxW||2560;if(W>cap){H=Math.round(H*cap/W);W=cap}
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(img,0,0,W,H);
+ const u=Math.max(1,W/340),bh=34*u,fs=11*u,pad=8*u,logo=16*u,gap=4*u,mar=10*u;
+ x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';const wPan=x.measureText('PAN').width,wDy=x.measureText('DY').width;
+ x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';const wName=x.measureText('Yem Sokhoeun').width;
+ const bw=5*u+logo+gap+Math.max(wPan+wDy+2*u,wName)+pad,bx=W-mar-bw,by=H-mar-bh,r=bh/2;
+ x.save();x.shadowColor='rgba(0,0,0,.22)';x.shadowBlur=10*u;x.shadowOffsetY=3*u;
+ x.beginPath();x.moveTo(bx+r,by);x.arcTo(bx+bw,by,bx+bw,by+bh,r);x.arcTo(bx+bw,by+bh,bx,by+bh,r);x.arcTo(bx,by+bh,bx,by,r);x.arcTo(bx,by,bx+bw,by,r);x.closePath();
+ x.fillStyle='rgba(255,255,255,.55)';x.fill();x.shadowColor='transparent';x.lineWidth=Math.max(1,u);x.strokeStyle='rgba(255,255,255,.7)';x.stroke();x.restore();
+ try{const svg=new Blob([panda(100)],{type:'image/svg+xml'});const su=URL.createObjectURL(svg);const pi=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=su});x.drawImage(pi,bx+5*u,by+(bh-logo)/2,logo,logo);URL.revokeObjectURL(su)}catch(e){}
+ const tx=bx+5*u+logo+gap;x.textBaseline='middle';
+ x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';x.fillStyle='#111';x.fillText('PAN',tx,by+bh/2-fs*0.58);x.fillStyle='#16a34a';x.fillText('DY',tx+wPan+1*u,by+bh/2-fs*0.58);
+ x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';x.fillStyle='#374151';x.fillText('Yem Sokhoeun',tx,by+bh/2+fs*0.58);
+ const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));if(!blob)throw 0;aiBakeCache[key]=blob;return blob}
+async function aiDownloadImage(url){try{let b;try{b=await aiBakeBanner(url)}catch(e){const r=await fetch(url);if(!r.ok)throw 0;b=await r.blob()}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-Yem-Sokhoeun.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){window.open(url,'_blank')}}
 function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()')+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function aiShareSong(url,title){try{if(navigator.share){await navigator.share({title:title||'PANDY AI Song',url:url});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast(T4('ចម្លងលីង់បទចម្រៀងហើយ','Song link copied','已复制歌曲链接','Đã sao chép liên kết bài hát'))}catch(e){toast(url)}}
@@ -5684,8 +5702,9 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
   aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
   aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
  }catch(e){aiFail(e)}}
-function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;
- const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:aiImageUrl,cat:'tech',time:Date.now(),type:'photo'};
+async function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;let src=aiImageUrl;
+ try{const b=await aiBakeBanner(aiImageUrl,1280);src=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(aiImageUrl);fr.readAsDataURL(b)})}catch(e){}
+ const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:src,cat:'tech',time:Date.now(),type:'photo'};
  try{myPosts.unshift(post);save('posts',myPosts)}catch(e){}
  toast(T4('ផុសទៅ Feed ហើយ','Posted to Feed','已发到动态','Đã đăng lên Feed'));go('home')}
 /* Oun order 2026-12-26: a created image can be sent straight into the
