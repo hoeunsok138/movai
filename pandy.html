@@ -755,6 +755,8 @@ header .iconbtn svg{width:24px;height:24px}
 .bubrow{display:flex;align-items:flex-end;gap:6px}
 .bubrow.me{justify-content:flex-end}
 .bubrow .bub{max-width:74%}
+.bub.call{display:flex;align-items:center;gap:9px;font-weight:700}.bub.call svg{width:19px;height:19px;flex:none}.bub.call.missed{background:#fee2e2!important;color:#b91c1c!important}
+.bub.call.ended{background:#dcfce7!important;color:#15803d!important}.bub.call small{display:block;font-weight:600;opacity:.75;font-size:12px}
 .greet{text-align:center;padding:26px 20px 10px}
 .greet h3{margin:10px 0 2px;font-size:19px}
 .greet p{margin:0;color:var(--mut);font-size:13px}
@@ -6206,7 +6208,7 @@ async function chatSyncPull(force){if(chatSyncBusy||!me()||!pandyToken()||docume
    let peer=(typeof chatRealPeople!=='undefined'?chatRealPeople:[]).find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);
    const pid=peer?peer.id:peerUser;if(!chats[pid])chats[pid]=[];
    const ex=chats[pid].find(m=>(sm.client_id&&m.cid===sm.client_id)||m.sid===sm.id);
-   if(ex){if(sm.read_at&&ex.from==='me'&&ex.status!=='read'){ex.status='read';changed=true}return}
+   if(ex){if(sm.type==='call'&&(ex.text!==sm.text||ex.dur!==sm.dur)){ex.text=sm.text;ex.dur=sm.dur;changed=true}if(sm.read_at&&ex.from==='me'&&ex.status!=='read'){ex.status='read';changed=true}return}
    const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
    chats[pid].push({from:sm.from_me?'me':'them',type:sm.type||'text',text:sm.text||'',data:sm.data||'',dur:sm.dur||0,reply:sm.reply_text||'',time:sm.created_at,read:sm.from_me||(open&&chatWith===pid),cid:sm.client_id,sid:sm.id,status:sm.from_me?(sm.read_at?'read':'delivered'):''});
    chats[pid].sort((a,b)=>(a.time||0)-(b.time||0));chats[pid]=chats[pid].slice(-100);changed=true});
@@ -6249,7 +6251,7 @@ function chatPeople(){chatNormalizeKeys();const real=chatAllRealPeople(),seen={}
  real.slice().sort((a,b)=>(b.created||0)-(a.created||0)||String(a.name).localeCompare(String(b.name))).forEach(add);
  return out}
 function chatPreview(m){if(!m)return T4('ចុចដើម្បីឆាត','Tap to chat','点击聊天','Chạm để chat');
- return m.type==='voice'?T4('សារសំឡេង','Voice message','语音消息','Tin nhắn thoại'):m.type==='image'?T4('រូបភាព','Photo','图片','Hình ảnh'):m.text}
+ return m.type==='call'?callHistLabel(m):m.type==='voice'?T4('សារសំឡេង','Voice message','语音消息','Tin nhắn thoại'):m.type==='image'?T4('រូបភាព','Photo','图片','Hình ảnh'):m.text}
 function openChat(id){if(!me()){toast(T4('សូមចូលគណនីសិន','Please log in first','请先登录','Vui lòng đăng nhập'));return}
  document.body.classList.add('chatopen');document.getElementById('chatwrap').classList.add('open');fetchChatRealPeople();
  if(id){const p=chatRealPerson(id);if(p)chatThread(p.id);else if(chatKeyIsReal(id))chatThread(id);else{chatList();fetchChatRealPeople(true).then(()=>{const q=chatRealPerson(id);if(q&&document.getElementById('chatwrap').classList.contains('open'))chatThread(q.id)})}}
@@ -6296,9 +6298,10 @@ function chatMsgsHTML(id){const a=chats[id]||[],p=chatRealPerson(id)||person(id)
  return a.map((m,i)=>{const t=new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   let bub;
   if(m.type==='image')bub='<div class="bub '+m.from+'"><img class="cimg" src="'+m.data+'" onclick="openSheet(\'<img src=&quot;'+m.data+'&quot; style=&quot;width:100%;border-radius:16px&quot;>\')" alt=""><span class="btime">'+t+'</span></div>';
+  else if(m.type==='call'){const cm=callHistMeta(m);bub='<div class="bub call '+m.from+(cm.status==='missed'||cm.status==='declined'||cm.status==='busy'||cm.status==='failed'?' missed':cm.status==='ended'?' ended':'')+'">'+icon(cm.video?'videocam':'phone')+'<span>'+esc(callHistLabel(m))+'<small>'+t+'</small></span></div>'}
   else if(m.type==='voice')bub='<div class="bub voice '+m.from+'"><button onclick="playChatVoice(\''+id+'\','+i+',this)">'+icon(chatPlaying===id+':'+i?'pause':'play')+'</button><span class="vwave"><i id="vw-'+i+'"></i></span><b style="font-size:12px">'+Math.max(1,Math.round(m.dur||1))+'s</b></div>';
   else bub='<div class="bub '+m.from+'">'+(m.reply?'<div style="border-left:3px solid #22c55e;padding:2px 8px;margin-bottom:4px;opacity:.75;font-size:12px">'+esc(m.reply)+'</div>':'')+esc(m.text)+'<span class="btime">'+t+(m.from==='me'?' '+(m.status==='read'?'<span style="color:#38bdf8">✓✓</span>':m.status==='delivered'?'✓✓':m.status==='sent'?'✓':'⏳'):'')+'</span></div>';
-  return '<div class="bubrow '+m.from+'" ontouchstart="this._tx=event.touches[0].clientX" ontouchend="if(event.changedTouches[0].clientX-this._tx>55)setChatReply(\''+id+'\','+i+')">'+(m.from==='them'?avatar(p,28):'')+bub+'<button aria-label="Reply" style="background:none;border:0;cursor:pointer;opacity:.55;font-size:15px;padding:4px" onclick="setChatReply(\''+id+'\','+i+')">↩️</button></div>'}).join('')}
+  return '<div class="bubrow '+m.from+'" ontouchstart="this._tx=event.touches[0].clientX" ontouchend="if(event.changedTouches[0].clientX-this._tx>55)setChatReply(\''+id+'\','+i+')">'+(m.from==='them'?avatar(p,28):'')+bub+(m.type==='call'?'':'<button aria-label="Reply" style="background:none;border:0;cursor:pointer;opacity:.55;font-size:15px;padding:4px" onclick="setChatReply(\''+id+'\','+i+')">↩️</button>')+'</div>'}).join('')}
 function sendChatQuick(text){if(!chatWith||!text)return;
  pushChat(chatWith,{from:'me',type:'text',text:text.trim(),reply:chatReplyTo||'',time:Date.now(),read:true});chatReplyTo=null;chatRefresh()}
 function updateChatSend(){const inp=document.getElementById('chatinput'),sb=document.getElementById('chatsendbtn'),lk=document.getElementById('chatlike');
@@ -6352,6 +6355,34 @@ function playChatVoice(id,i,btn){const key=id+':'+i;
    Clear voice: echo-cancel + noise-suppress + auto-gain, Opus.
    Clear video: 720p ideal, adaptive bitrate, no fan/heavy loops. */
 let pcCall=null;
+
+/* Call history in chat thread (Oun 2026-12-27): tapping call shows an
+   entry in the thread immediately, like a message; ending the call
+   updates that same entry (missed/declined/ended + duration). Saved in
+   chats (phone + account sync) and on the server as type 'call', so it
+   never disappears after the call ends. */
+function callHistMeta(m){try{return JSON.parse(m.text||'{}')}catch(e){return{}}}
+function callDurText(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+function callHistLabel(m){const c=callHistMeta(m),v=!!c.video,out=m.from==='me';
+ const kind=v?T4('ខលវីដេអូ','Video call','视频通话','Gọi video'):T4('ខលសំឡេង','Voice call','语音通话','Gọi thoại');
+ if(c.status==='calling')return kind+' · '+T4('កំពុងហៅ…','Calling…','正在呼叫…','Đang gọi…');
+ if(c.status==='incoming')return kind+' · '+T4('កំពុងខលមក…','Incoming…','来电…','Đang gọi đến…');
+ if(c.status==='missed')return (out?kind+' · '+T4('គេមិនទទួល','No answer','无人接听','Không trả lời'):T4('ខលខក','Missed call','未接来电','Cuộc gọi nhỡ')+' · '+kind);
+ if(c.status==='declined')return kind+' · '+(out?T4('គេបដិសេធ','Declined','已拒绝','Bị từ chối'):T4('បានបដិសេធ','You declined','你已拒绝','Bạn đã từ chối'));
+ if(c.status==='busy')return kind+' · '+T4('គេកំពុងរវល់','Busy','对方忙','Đang bận');
+ if(c.status==='failed')return kind+' · '+T4('ភ្ជាប់មិនបាន','Could not connect','连接失败','Không kết nối được');
+ return (out?T4('ខលចេញ','Outgoing','拨出','Gọi đi'):T4('ខលចូល','Incoming','呼入','Gọi đến'))+' · '+kind+(m.dur?' · '+callDurText(m.dur):'')}
+function callHistAdd(peer,callId,video,dir){const pid=peer.id;if(!chats[pid])chats[pid]=[];
+ if(chats[pid].some(m=>m.cid===callId))return;
+ const m={from:dir==='out'?'me':'them',type:'call',text:JSON.stringify({video:!!video,status:dir==='out'?'calling':'incoming'}),dur:0,time:Date.now(),read:true,cid:callId};
+ if(dir==='out'){pushChat(pid,m)}else{chats[pid].push(m);chats[pid]=chats[pid].slice(-100);save('chats',chats);queueAccountSync()}
+ chatRefresh()}
+function callHistUpdate(peer,callId,video,status,dur){const pid=peer.id,a=chats[pid]||[];
+ let m=a.find(x=>x.cid===callId);
+ if(!m){callHistAdd(peer,callId,video,status==='missed'?'in':'out');m=(chats[pid]||[]).find(x=>x.cid===callId);if(!m)return}
+ m.text=JSON.stringify({video:!!video,status:status});if(dur!=null)m.dur=dur;
+ save('chats',chats);queueAccountSync();chatRefresh();
+ pandyApi('/chat/call-update',{method:'POST',body:JSON.stringify({client_id:callId,text:m.text,dur:m.dur||0})}).catch(()=>{})}
 function callEsc(s){return esc(String(s||''))}
 function callSignal(kind,data){if(!pcCall)return Promise.resolve();
  const p=pcCall.peer;return pandyApi('/call/signal',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.serverId||p.id||'',call_id:pcCall.id,kind:kind,data:typeof data==='string'?data:JSON.stringify(data||{})})}).catch(()=>{})}
@@ -6397,7 +6428,7 @@ function callPeer(){
  pc.onconnectionstatechange=()=>{if(!pcCall)return;
   if(pc.connectionState==='connected'){if(!pcCall.startedAt)pcCall.startedAt=Date.now();pcCall.state='connected';stopCallRing();callUI()}
   else if(pc.connectionState==='disconnected'){pcCall.state='connecting';callUI()}
-  else if(pc.connectionState==='failed'){toast(T4('ភ្ជាប់ខលមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Call could not connect. Check internet and try again','通话连接失败，请检查网络','Không kết nối được cuộc gọi'));endCall(true)}};
+  else if(pc.connectionState==='failed'){toast(T4('ភ្ជាប់ខលមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Call could not connect. Check internet and try again','通话连接失败，请检查网络','Không kết nối được cuộc gọi'));endCall(true,'failed')}};
  return pc}
 function callTuneSenders(pc){
  try{pc.getSenders().forEach(s=>{if(!s.track)return;const pr=s.getParameters();pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}];
@@ -6409,17 +6440,17 @@ async function startCall(video){
  if(!p){toast(T4('ជ្រើសមិត្តម្នាក់ដើម្បីខល','Choose a friend to call','选择一位朋友通话','Chọn bạn để gọi'));return}
  if(pcCall)return;
  if(!navigator.mediaDevices||!window.RTCPeerConnection){toast(T4('ទូរស័ព្ទនេះខលក្នុង App មិនបានទេ','Calls are not supported here','此设备不支持通话','Thiết bị không hỗ trợ gọi'));return}
- pcCall={id:'call'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),peer:p,video:!!video,state:'calling',muted:false,camOff:false,startedAt:0,localStream:null,remoteStream:null,pc:null,timer:null,timeout:null};
- callUI();
+ pcCall={id:'call'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),peer:p,video:!!video,state:'calling',dir:'out',muted:false,camOff:false,startedAt:0,localStream:null,remoteStream:null,pc:null,timer:null,timeout:null};
+ callHistAdd(p,pcCall.id,video,'out');callUI();
  try{
   pcCall.localStream=await callMedia(video);
   pcCall.pc=callPeer();
   pcCall.localStream.getTracks().forEach(t=>pcCall.pc.addTrack(t,pcCall.localStream));
   callTuneSenders(pcCall.pc);callUI();
   await callSignal('invite',{video:!!video,name:(me()||{}).name||'',username:(me()||{}).user||''});
-  pcCall.timeout=setTimeout(()=>{if(pcCall&&!pcCall.startedAt){toast(T4('គេមិនទាន់ទទួលខលទេ','No answer yet','对方未接听','Chưa có người trả lời'));endCall(true)}},45000);
+  pcCall.timeout=setTimeout(()=>{if(pcCall&&!pcCall.startedAt){toast(T4('គេមិនទាន់ទទួលខលទេ','No answer yet','对方未接听','Chưa có người trả lời'));endCall(true,'missed')}},45000);
   pcCall.timer=setInterval(callTick,1000);
- }catch(e){toast(video?T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'):T4('មិនបានអនុញ្ញាតមីក្រូទេ សូមចុច Allow មីក្រូសិន','Microphone not allowed. Please allow the microphone','未允许麦克风','Chưa cho phép micro'));endCall(false)}}
+ }catch(e){toast(video?T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'):T4('មិនបានអនុញ្ញាតមីក្រូទេ សូមចុច Allow មីក្រូសិន','Microphone not allowed. Please allow the microphone','未允许麦克风','Chưa cho phép micro'));endCall(false,'failed')}}
 async function acceptCall(){
  if(!pcCall||pcCall.state!=='incoming')return;
  stopCallRing();pcCall.state='connecting';callUI();
@@ -6430,10 +6461,13 @@ async function acceptCall(){
   callTuneSenders(pcCall.pc);callUI();
   await callSignal('accept',{video:pcCall.video});
   pcCall.timer=setInterval(callTick,1000);
- }catch(e){toast(T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'));await callSignal('reject',{});endCall(false)}}
-function declineCall(){if(!pcCall)return;stopCallRing();callSignal('reject',{});endCall(false)}
-function endCall(notify){
+ }catch(e){toast(T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'));await callSignal('reject',{});endCall(false,'declined')}}
+function declineCall(){if(!pcCall)return;stopCallRing();callSignal('reject',{});endCall(false,'declined')}
+function endCall(notify,reason){
  const c=pcCall;if(!c)return;pcCall=null;stopCallRing();
+ const dur=c.startedAt?Math.max(1,Math.round((Date.now()-c.startedAt)/1000)):0;
+ const fin=reason||(dur?'ended':(c.dir==='in'?'missed':'missed'));
+ callHistUpdate(c.peer,c.id,c.video,fin,dur);
  if(notify){const p=c.peer;pandyApi('/call/signal',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.serverId||p.id||'',call_id:c.id,kind:'end',data:'{}'})}).catch(()=>{})}
  if(c.timer)clearInterval(c.timer);if(c.timeout)clearTimeout(c.timeout);
  if(c.localStream)c.localStream.getTracks().forEach(t=>t.stop());
@@ -6471,8 +6505,8 @@ async function handleCallSignal(s){
   if(pcCall){const p={user:s.sender_username,id:s.sender_id};
    pandyApi('/call/signal',{method:'POST',body:JSON.stringify({to_username:p.user,to_user_id:p.id,call_id:s.call_id,kind:'busy',data:'{}'})}).catch(()=>{});return}
   const peer=chatRealPerson(s.sender_username)||{id:s.sender_id,serverId:s.sender_id,name:s.sender_name||s.sender_username,user:s.sender_username,avatarData:s.sender_avatar||null};
-  pcCall={id:s.call_id,peer:peer,video:!!data.video,state:'incoming',muted:false,camOff:false,startedAt:0,localStream:null,remoteStream:null,pc:null,timer:null,timeout:setTimeout(()=>{if(pcCall&&pcCall.state==='incoming')endCall(false)},45000)};
-  callUI();startCallRing();return}
+  pcCall={id:s.call_id,peer:peer,video:!!data.video,state:'incoming',dir:'in',muted:false,camOff:false,startedAt:0,localStream:null,remoteStream:null,pc:null,timer:null,timeout:setTimeout(()=>{if(pcCall&&pcCall.state==='incoming')endCall(false)},45000)};
+  callHistAdd(peer,s.call_id,!!data.video,'in');callUI();startCallRing();return}
  if(!pcCall||s.call_id!==pcCall.id)return;
  if(s.kind==='accept'&&pcCall.pc){
   pcCall.state='connecting';callUI();
@@ -6486,8 +6520,8 @@ async function handleCallSignal(s){
   try{await pcCall.pc.setRemoteDescription(new RTCSessionDescription(data))}catch(e){}}
  else if(s.kind==='ice'&&pcCall.pc){
   try{await pcCall.pc.addIceCandidate(new RTCIceCandidate(data))}catch(e){}}
- else if(s.kind==='reject'){toast(T4('គេបដិសេធខល','Call declined','对方已拒绝','Cuộc gọi bị từ chối'));endCall(false)}
- else if(s.kind==='busy'){toast(T4('គេកំពុងខលជាមួយអ្នកផ្សេង','They are on another call','对方正在通话中','Họ đang gọi với người khác'));endCall(false)}
+ else if(s.kind==='reject'){toast(T4('គេបដិសេធខល','Call declined','对方已拒绝','Cuộc gọi bị từ chối'));endCall(false,'declined')}
+ else if(s.kind==='busy'){toast(T4('គេកំពុងខលជាមួយអ្នកផ្សេង','They are on another call','对方正在通话中','Họ đang gọi với người khác'));endCall(false,'busy')}
  else if(s.kind==='end'){endCall(false)}}
 setInterval(()=>{if(document.hidden||!me())return;
  const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
