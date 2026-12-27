@@ -5422,9 +5422,40 @@ function aiMergeCreations(list){if(!Array.isArray(list)||!list.length)return fal
 
 /* Oun 2026-12-27: small overlay on created image — Post + Download SVG bottom-left only, no badge */
 function aiDownloadSVG(){return '<svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Download"><path d="M12 3v11"/><path d="M6.5 9.5 12 15l5.5-5.5"/><path d="M4 19.5h16"/></svg>'}
-function aiImageOverlayHTML(url,postCall){return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
-async function aiDownloadImage(url){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){window.open(url,'_blank')}}
-function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()')+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
+function aiQualityWidth(q){return {fullhd:1920,'2k':2560,'4k':3840,'8k':7680}[q]||1920}
+function aiQualityLabel(q){return {fullhd:'Full HD','2k':'2K','4k':'4K','8k':'8K Ultra'}[q]||'Full HD'}
+/* Oun 2026-12-27: selected quality must be the real file size, not only a
+   label. Providers often return Full HD even for 2K/4K/8K, so the result
+   is high-quality multi-step upscaled in the browser to the exact target
+   width (Full HD 1920 / 2K 2560 / 4K 3840 / 8K Ultra 7680), keeping the
+   aspect ratio, before download. Stored creations keep their quality so
+   Recent downloads upscale the same way. */
+function aiLoadImageForResize(url){return new Promise((res,rej)=>{const im=new Image();if(/^https?:/i.test(url))im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=url})}
+async function aiResizeImageBlob(url,quality){
+ const targetW=aiQualityWidth(quality);
+ const img=await aiLoadImageForResize(url);
+ const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
+ if(!sw||!sh)throw new Error('image size');
+ const targetH=Math.max(1,Math.round(sh*targetW/sw));
+ let cur=document.createElement('canvas');cur.width=sw;cur.height=sh;
+ let cx=cur.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,sw,sh);
+ let cw=sw,ch=sh,guard=0;
+ while(cw!==targetW&&guard++<12){
+  const step=cw<targetW?Math.min(targetW,Math.ceil(cw*1.5)):targetW;
+  const stepH=Math.max(1,Math.round(sh*step/sw));
+  const next=document.createElement('canvas');next.width=step;next.height=stepH;
+  const nx=next.getContext('2d');nx.imageSmoothingEnabled=true;nx.imageSmoothingQuality='high';
+  nx.drawImage(cur,0,0,cw,ch,0,0,step,stepH);
+  cur=next;cw=step;ch=stepH;
+ }
+ if(cur.width!==targetW||cur.height!==targetH)throw new Error('resize size');
+ const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',0.92));
+ if(!blob)throw new Error('resize blob');
+ return {blob:blob,width:targetW,height:targetH};
+}
+function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
+async function aiDownloadImage(url,quality){const q=quality||aiImgQuality;try{toast('⬇ '+aiQualityLabel(q)+' '+aiQualityWidth(q)+'px…');const out=await aiResizeImageBlob(url,q);const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download='PANDY-image-'+aiQualityLabel(q).replace(/\s+/g,'-')+'-'+out.width+'x'+out.height+'.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('⬇ '+out.width+'×'+out.height)}catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e2){window.open(url,'_blank')}}}
+function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()',x.quality||aiImgQuality)+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function aiShareSong(url,title){try{if(navigator.share){await navigator.share({title:title||'PANDY AI Song',url:url});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast(T4('ចម្លងលីង់បទចម្រៀងហើយ','Song link copied','已复制歌曲链接','Đã sao chép liên kết bài hát'))}catch(e){toast(url)}}
 function aiSongPosted(url){const c=aiCreations.find(x=>x.kind==='song'&&x.url===url);return !!((c&&c.postedMusic)||(typeof musicCache!=='undefined'&&musicCache&&musicCache.some(x=>x.url===url)))}
@@ -5444,7 +5475,7 @@ function aiShowSelected(k){const btn=aiSelBtn(k);if(!btn)return;const row=btn.pa
 function aiSetTab(t){aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
 function aiImgTogglePanel(v){aiSaveDraft();aiImgPanel=aiImgPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiSongTogglePanel(v){aiSaveDraft();aiSongPanel=aiSongPanel===v?'':v;aiKeepScroll(()=>render())}
-function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine=v;try{localStorage.setItem('pandy_ai_img_engine',v)}catch(e){}}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality=v;try{localStorage.setItem('pandy_ai_img_quality',v)}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return {fullhd:['Full HD',1920,'Full HD quality, ultra detailed, sharp focus'], '2k':['2K',2048,'2K quality, ultra detailed, sharp focus'], '4k':['4K',3840,'4K quality, extremely detailed, tack-sharp focus'], '8k':['8K Ultra',7680,'8K Ultra quality, extremely detailed, maximum detail, tack-sharp focus']}[aiImgQuality]||['Full HD',1920,'Full HD quality, ultra detailed, sharp focus']}
+function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine=v;try{localStorage.setItem('pandy_ai_img_engine',v)}catch(e){}}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality=v;try{localStorage.setItem('pandy_ai_img_quality',v)}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return {fullhd:['Full HD',1920,'Full HD quality, ultra detailed, sharp focus'], '2k':['2K',2560,'2K quality, ultra detailed, sharp focus'], '4k':['4K',3840,'4K quality, extremely detailed, tack-sharp focus'], '8k':['8K Ultra',7680,'8K Ultra quality, extremely detailed, maximum detail, tack-sharp focus']}[aiImgQuality]||['Full HD',1920,'Full HD quality, ultra detailed, sharp focus']}
 function aiImgDims(){const b=(aiImgSizeVal||'1024x1024').split('x').map(Number),long=Math.max(b[0]||1024,b[1]||1024),target=aiImgQualityInfo()[1],sc=target/long;return [Math.max(64,Math.round((b[0]||1024)*sc/2)*2),Math.max(64,Math.round((b[1]||1024)*sc/2)*2)]}
 function aiIdea(t){aiSaveDraft();aiDraft.aiVidPrompt=t;render()}
 
@@ -5573,7 +5604,7 @@ function aiHendaJobSave(j){try{if(j)localStorage.setItem('pandy_ai_pro_image_job
 function aiHendaJobLoad(){try{return JSON.parse(localStorage.getItem('pandy_ai_pro_image_job_v1')||'null')}catch(e){return null}}
 let aiHendaPolling=false;
 async function aiReportOne(id){try{const d=await pandyApi('/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now());return d.report||null}catch(e){if(e.status===404){const d=await pandyApi('/admin/reports?t='+Date.now());return (d.reports||[]).find(x=>x.id===id)||null}throw e}}
-async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
+async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
 function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<340;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,350))}aiHendaPolling=false})()}
 async function aiGenImageHenda(prompt){
  if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');aiImgEngine='pandy';render();return}
@@ -5603,7 +5634,7 @@ async function aiGenImageHenda(prompt){
     if(img){
      img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality,watermark:true});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
      try{const _im=new Image();_im.src=img;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
-     aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
+     aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
     throw new Error(r.result_text||'បង្កើតរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
    if(Date.now()-started>90000)break}
   aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return;
@@ -5658,7 +5689,7 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
    if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
   if(!j.imageUrl)throw new Error(T4('រូបភាពយូរជាង 90 វិនាទី ខ្ញុំបញ្ឈប់ការរង់ចាំហើយ សូមចុចបង្កើតម្ដងទៀត ឬប្ដូរទៅ PANDY AI Pro','Image took over 90 seconds, stopped waiting — tap create again or switch to PANDY AI Pro','图片超过90秒，已停止等待，请重试','Ảnh quá 90 giây, đã dừng chờ, hãy thử lại'));
   aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
-  aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
+  aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅')+' · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px';render();
  }catch(e){aiFail(e)}}
 async function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;let src=aiImageUrl;
  const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:src,cat:'tech',time:Date.now(),type:'photo'};
