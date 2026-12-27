@@ -5437,10 +5437,13 @@ function aiLoadImageForResize(url){return new Promise((res,rej)=>{const im=new I
    sharpen, detail and colour — never generate the image. Full HD =
    normal enhancement; 2K = strong enhancement, very clear colour/detail,
    plus upscale to 2560px. */
-function aiEnhanceParams(q){return q==='2k'?{contrast:1.22,saturate:1.72,brightness:1.03,sharpen:1.25,passes:2,vibrance:0.62}:{contrast:1.06,saturate:1.10,brightness:1.01,sharpen:0.38,passes:1,vibrance:0.12}}
+function aiEnhanceParams(q){return q==='2k'?{contrast:1.10,saturate:1.58,brightness:1.02,sharpen:0.28,passes:1,vibrance:0.48,smooth:0.55}:{contrast:1.03,saturate:1.06,brightness:1.01,sharpen:0.16,passes:1,vibrance:0.06,smooth:0.25}}
 function aiEnhanceCanvas(canvas,quality){
  const prm=aiEnhanceParams(quality),w=canvas.width,h=canvas.height;
  const cx=canvas.getContext('2d');
+ /* clean smooth pass first: blend a softly blurred copy to remove grain/noise
+    before colour, so 2K stays vivid but clean, never grainy over-sharpened */
+ try{if(prm.smooth>0){const sm=document.createElement('canvas');sm.width=w;sm.height=h;const sx=sm.getContext('2d');sx.filter='blur(1.1px)';sx.drawImage(canvas,0,0);cx.save();cx.globalAlpha=prm.smooth;cx.drawImage(sm,0,0);cx.restore();}}catch(e){}
  /* colour/contrast pass */
  try{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;const tx=tmp.getContext('2d');
   tx.filter='contrast('+prm.contrast+') saturate('+prm.saturate+') brightness('+prm.brightness+')';
@@ -5484,7 +5487,7 @@ async function aiResizeImageBlob(url,quality,skipEnhance){
  }
  if(cur.width!==targetW||cur.height!==targetH)throw new Error('resize size');
  if(!skipEnhance)aiEnhanceCanvas(cur,quality);
- const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',quality==='2k'?0.96:0.93));
+ const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',quality==='2k'?0.97:0.94));
  if(!blob)throw new Error('resize blob');
  return {blob:blob,width:targetW,height:targetH};
 }
@@ -5500,10 +5503,10 @@ async function aiProcessResultImage(url,quality){
   const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
   cx.drawImage(img,0,0,w,h);
   aiEnhanceCanvas(c,'2k');
-  return c.toDataURL('image/jpeg',0.94);
+  return c.toDataURL('image/jpeg',0.96);
  }catch(e){return url}
 }
-function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;const ef=q==='2k'?'filter:contrast(1.22) saturate(1.72) brightness(1.03)':'filter:contrast(1.06) saturate(1.10) brightness(1.01)';return '<div class="aiimgwrap"><img style="'+ef+'" src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
+function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;const ef=q==='2k'?'filter:contrast(1.10) saturate(1.58) brightness(1.02)':'filter:contrast(1.03) saturate(1.06) brightness(1.01)';return '<div class="aiimgwrap"><img style="'+ef+'" src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
 async function aiDownloadImage(url,quality){const q=quality||aiImgQuality;try{toast('⬇ '+aiQualityLabel(q)+' '+aiQualityWidth(q)+'px…');const already=aiCreations.some(x=>x.url===url&&x.enhanced);const out=await aiResizeImageBlob(url,q,already);const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download='PANDY-image-'+aiQualityLabel(q).replace(/\s+/g,'-')+'-'+out.width+'x'+out.height+'.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('⬇ '+out.width+'×'+out.height)}catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e2){window.open(url,'_blank')}}}
 function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()',x.quality||aiImgQuality)+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
@@ -5615,7 +5618,7 @@ function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResu
  }
  aiSortCreations();const aiRecentList=aiCreations.filter(x=>x.kind===aiTab);
  const recent='<div class="airecent"><div class="airh"><b>'+(aiTab==='song'?T4('បទចម្រៀងថ្មីៗរបស់ខ្ញុំ','My Recent Songs','我的最近歌曲','Bài hát gần đây của tôi'):aiTab==='video'?T4('វីដេអូថ្មីៗរបស់ខ្ញុំ','My Recent Videos','我的最近视频','Video gần đây của tôi'):T4('រូបភាពថ្មីៗរបស់ខ្ញុំ','My Recent Images','我的最近图片','Ảnh gần đây của tôi'))+'</b><span>'+aiCreations.length+' · '+T4('ថ្មីនៅឆ្វេង ចាស់ទៅស្ដាំ','Newest left, older right','最新在左，旧的在右','Mới bên trái, cũ bên phải')+'</span></div><div class="airgrid">'
-  +(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='image'?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async"'+(x.quality==='2k'&&!x.enhanced?' style="filter:contrast(1.22) saturate(1.72) brightness(1.03)"':'')+'>':'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
+  +(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='image'?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async"'+(x.quality==='2k'&&!x.enhanced?' style="filter:contrast(1.10) saturate(1.58) brightness(1.02)"':'')+'>':'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
   +'</div></div>';
  return '<div class="aipg" data-aitab="'+aiTab+'"><div class="aiwave"></div>'
   + '<div class="aitop"><button class="aiback" onclick="goBack()" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button><div class="ailogo">🐼</div><div><b>PAND<i>Y</i></b><small>AI Agent</small></div><button class="aibell" onclick="showNotifs()" aria-label="Notifications">'+icon('bell')+'</button><button class="aisellcredit" onclick="aiSellCredits()" aria-label="'+T4('ទិញ Credit','Buy Credit','购买积分','Mua Credit')+'">💎 Credit</button></div>'
