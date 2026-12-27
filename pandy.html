@@ -3040,7 +3040,7 @@ function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist
    Labels/price/countdowns/buttons only. Song playback untouched. */
 let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBannerState=null,buyBannerCollapsed=false,buyBannerCollapseTimer=0,buyBannerKey='';
 try{buyBannerState=JSON.parse(localStorage.getItem('pandy_buy_banner')||'null')}catch(e){}
-function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds'}[pkg]||pkg}
+function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds','image-pro-7':'PANDY AI Pro','image-unlimited':'PANDY AI Pro','lyrics-pro':'Ai អត្ថបទ Pro'}[pkg]||pkg}
 function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=(h?String(m).padStart(2,'0'):m),ss=String(x).padStart(2,'0');return h?h+':'+mm+':'+ss:mm+':'+ss}
 function buyBannerSave(){try{if(buyBannerState)localStorage.setItem('pandy_buy_banner',JSON.stringify(buyBannerState));else localStorage.removeItem('pandy_buy_banner')}catch(e){}}
 function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;const st=document.createElement('style');st.id='buyFlowStyle';st.textContent=
@@ -3056,6 +3056,13 @@ function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;cons
 '#buyBanner .bb-label{overflow:hidden;text-overflow:ellipsis;transition:opacity .3s ease}'+
 '#buyBanner .bb-time{margin-left:auto;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.16);padding:2px 9px;border-radius:999px;transition:opacity .3s ease}'+
 '#buyBanner.collapsed .bb-label,#buyBanner.collapsed .bb-time{display:none}'+
+'#buyBanner .bb-stage{position:relative;flex:1;min-width:0;height:26px;overflow:hidden}'+
+'#buyBanner .bb-pkg{position:absolute;left:0;top:0;height:26px;line-height:26px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'#buyBanner.bad .bb-pkg{animation:bbPkgRoll var(--bb-dur,10s) ease-in-out infinite}'+
+'#buyBanner .bb-reason{position:absolute;inset:0;overflow:hidden;white-space:nowrap}'+
+'#buyBanner .bb-reason span{display:inline-block;padding-left:100%;height:26px;line-height:26px;white-space:nowrap;animation:bbReasonWalk var(--bb-dur,10s) linear infinite}'+
+'@keyframes bbPkgRoll{0%,12%{transform:translateY(0) rotate(0deg);opacity:1}20%,78%{transform:translateY(-170%) rotate(-7deg);opacity:0}86%{transform:translateY(-170%) rotate(5deg);opacity:0}94%,100%{transform:translateY(0) rotate(0deg);opacity:1}}'+
+'@keyframes bbReasonWalk{0%,16%{transform:translateX(0);opacity:0}19%{opacity:1}78%{transform:translateX(-100%);opacity:1}80%,100%{transform:translateX(-100%);opacity:0}}'+
 'body.musicfullopen #buyBanner{bottom:calc(14px + env(safe-area-inset-bottom))}'+
 '.buyprice{width:100%;border:0;border-radius:20px;padding:20px 14px;background:linear-gradient(100deg,#00e676,#00a152);color:#fff;font-weight:900;font-size:26px;cursor:pointer;box-shadow:0 10px 26px rgba(0,161,82,.4)}'+
 '.buyspin{display:inline-block;width:17px;height:17px;border-radius:50%;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;animation:tapspin .65s linear infinite;vertical-align:-3px}';
@@ -3111,7 +3118,7 @@ function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyB
   if(left<=0){buyBannerClear();return}}
  else if(st.status==='approved'){left=(Number(st.decided_at)+300000-now)/1000;cls='ok';
   if(left<=0){buyBannerClear();return}}
- else if(st.status==='rejected'){left=(Number(st.decided_at)+60000-now)/1000;cls='bad';
+ else if(st.status==='rejected'){left=(Number(st.decided_at)+119000-now)/1000;cls='bad';
   if(left<=0){buyBannerClear();return}}
  else{buyBannerClear();return}
  const key=(st.id||'')+'|'+st.status+'|'+(st.spinning?'s':'');
@@ -3127,13 +3134,17 @@ function buyBannerRender(){buyEnsureStyle();let el=document.getElementById('buyB
  else if(miniOn)bbBottom=Math.round(window.innerHeight-mini.getBoundingClientRect().top)+10;
  else{const nav=document.querySelector('nav');if(nav&&getComputedStyle(nav).display!=='none'&&nav.getBoundingClientRect().height>0)bbBottom=Math.round(window.innerHeight-nav.getBoundingClientRect().top)+10}
  el.style.bottom=bbBottom===null?'':bbBottom+'px';
- const html='<span class="bb-ic'+(st.spinning?' bb-spin':'')+'">'+buyBannerIcon(st)+'</span><span class="bb-label">'+esc(st.label||buyPkgLabel(st.pkg))+' · $'+Number(st.amount||2.99).toFixed(2)+'</span><span class="bb-time">'+buyFmt(left)+'</span>';
+ const pkgTxt=(st.label||buyPkgLabel(st.pkg))+' · $'+Number(st.amount||2.99).toFixed(2);
+ const reasonTxt=st.status==='rejected'?String(st.reason||'ការបញ្ជាទិញមិនជោគជ័យ'):'';
+ const dur=Math.min(22,Math.max(9,reasonTxt.length*.28+7));
+ el.style.setProperty('--bb-dur',dur+'s');
+ const html='<span class="bb-ic'+(st.spinning?' bb-spin':'')+'">'+buyBannerIcon(st)+'</span>'+(st.status==='rejected'?'<span class="bb-stage"><span class="bb-pkg">'+esc(pkgTxt)+'</span><span class="bb-reason"><span>'+esc(reasonTxt)+'</span></span></span>':'<span class="bb-label">'+esc(pkgTxt)+'</span>')+'<span class="bb-time">'+buyFmt(left)+'</span>';
  if(el._bbHtml!==html.replace(/<span class="bb-time">[^<]*<\/span>/,'')){el.innerHTML=html;el._bbHtml=html.replace(/<span class="bb-time">[^<]*<\/span>/,'')}
  else{const t=el.querySelector('.bb-time');if(t)t.textContent=buyFmt(left)}
  clearInterval(buyBannerTimer);buyBannerTimer=setInterval(buyBannerRender,1000)}
 function buyApplyStatus(row){if(!row)return;
  const prev=buyBannerState;
- const next={id:row.id,pkg:row.package,label:buyPkgLabel(row.package),amount:row.amount,status:row.status,created_at:row.created_at,decided_at:row.decided_at||0,spinning:0};
+ const next={id:row.id,pkg:row.package,label:buyPkgLabel(row.package),amount:row.amount,status:row.status,created_at:row.created_at,decided_at:row.decided_at||0,reason:row.reason||'',spinning:0};
  if(row.status==='approved'&&row.package==='music'&&prev&&prev.id===row.id&&prev.status==='pending'){try{localStorage.setItem('pandy_music_sub','1');if(row.until)localStorage.setItem('pandy_music_until',String(row.until))}catch(e){}}
  if(row.status==='approved'&&prev&&prev.id===row.id&&prev.status==='pending'&&!prev.spun){
   next.spinning=1;next.spun=1;buyBannerState=next;buyBannerSave();buyBannerRender();
@@ -3147,11 +3158,11 @@ async function buyPoll(){try{if(!me()||!pandyToken())return;
  if(buyBannerState&&buyBannerState.id)row=rows.find(x=>x.id===buyBannerState.id);
  if(!row)row=rows.find(x=>x.status==='pending'&&now-Number(x.created_at)<864e5)||
   rows.find(x=>x.status==='approved'&&now-Number(x.decided_at||0)<300000)||
-  rows.find(x=>x.status==='rejected'&&now-Number(x.decided_at||0)<60000);
+  rows.find(x=>x.status==='rejected'&&now-Number(x.decided_at||0)<119000);
  if(row)buyApplyStatus(row);
  else if(buyBannerState&&buyBannerState.status==='pending'&&now-Number(buyBannerState.created_at)>=864e5)buyBannerClear();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(buyBannerState&&buyBannerState.status==='pending')buyPoll()},20000)}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{buyPoll()},20000)}
 setTimeout(()=>{try{buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
