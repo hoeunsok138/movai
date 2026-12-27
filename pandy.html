@@ -494,7 +494,7 @@ html[data-theme="dark"] .watch4-bottom{background:#0d1710;border-top-color:#2235
 .sheet h3{margin:2px 0 14px;font-size:18px}
 /* Edit Profile sheet (Oun 2026-12-25): stacked beautiful fields, never inline */
 .epform{display:block}
-.epcover{position:relative;display:block;width:100%;aspect-ratio:1200/450;min-height:118px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#14532d,#22C55E 55%,#86efac);background-size:cover;background-position:center;box-shadow:0 10px 26px rgba(20,83,45,.20);cursor:pointer}
+.epcover{position:relative;display:block;width:100%;aspect-ratio:16/12;min-height:118px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#14532d,#22C55E 55%,#86efac);background-size:cover;background-position:center;box-shadow:0 10px 26px rgba(20,83,45,.20);cursor:pointer}
 .epcover input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .epcover .epcoverbtn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;max-width:calc(100% - 24px);padding:9px 15px;border-radius:999px;background:rgba(255,255,255,.94);color:#15803d;font-size:13.5px;font-weight:900;line-height:1.25;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.20);pointer-events:none}
 .epcover .epcoverbtn svg{width:18px;height:18px;flex:none}
@@ -547,7 +547,10 @@ select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px
 .stats>div{flex:1;text-align:center}.stats>div+div{border-left:1px solid #eef2f0}
 .stats b{display:block;font-size:20px;font-weight:900;color:#111827}.stats span{font-size:11px;color:var(--mut);font-weight:700}
 .pactions{display:flex;gap:8px;max-width:520px;margin:12px auto 2px;padding:0 2px}.pactions button{flex:1;padding:12px 6px;border-radius:14px;font-weight:800;font-size:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer}.pactions .primary{background:var(--green);color:#fff;border-color:var(--green)}
-.cover{height:calc(168px + env(safe-area-inset-top));margin:0;width:100%;border-radius:0 0 28px 28px;background:linear-gradient(135deg,#14532d,#22C55E 55%,#86efac);position:relative}
+.cover{height:calc(168px + env(safe-area-inset-top));}
+/* Profile banner bigger 16:12 (Oun 2026-12-28): taller, full-bleed top */
+.cover.profilecover{height:auto;aspect-ratio:16/12;max-height:62dvh;min-height:calc(190px + env(safe-area-inset-top))}
+.cover{margin:0;width:100%;border-radius:0 0 28px 28px;background:linear-gradient(135deg,#14532d,#22C55E 55%,#86efac);position:relative}
 .cover .gearbtn,.cover .coverback{position:absolute;top:calc(env(safe-area-inset-top) + 12px);width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:2}.cover .gearbtn{right:14px}.cover .coverback{left:14px}.cover .coverback svg{width:20px;height:20px}
 .menu{max-width:560px;margin:6px auto 4px;padding:0 14px}
 .menugroup{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:10px 0}
@@ -946,7 +949,7 @@ body.chatopen #langsel{display:none!important}
 
 
 /* Banner editor: drag + zoom then Save (Oun 2026-12-25) */
-.bedit{position:relative;width:100%;aspect-ratio:1200/450;border-radius:18px;overflow:hidden;background:#111;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.bedit{position:relative;width:100%;aspect-ratio:16/12;border-radius:18px;overflow:hidden;background:#111;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .bedit:active{cursor:grabbing}
 .bedit img{position:absolute;left:0;top:0;max-width:none;pointer-events:none;will-change:transform}
 .bedit .bframe{position:absolute;inset:0;border:2px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:inset 0 0 0 999px rgba(0,0,0,0);pointer-events:none}
@@ -1559,6 +1562,17 @@ const AUTO_TEXT={nature:'ធម្មជាតិធ្វើឲ្យចិត�
 const AUTO_EPOCH=Date.UTC(2026,11,20)-7*36e5,DAY_MS=864e5; /* midnight Cambodia time */
 const AUTO_BIG_DAY=5; /* 2026-12-25 Cambodia: 1K starter accounts/day from here, 50% KH */
 const AUTO_PER_DAY=1000,AUTO_KH_SHARE=0.5;
+/* Oun 2026-12-28: each NEW auto/starter account Adds/Follows only 1-3
+   per day (gradual, never many at once). Owner/Admin + Channel are in
+   every account's first adds, so with ~1,000 new/day the owner still
+   receives many Adds daily in total. Starter data only: never touches
+   real Google ads, never pops outside-app notifications. */
+const AUTO_ADD_MAX_PER_DAY=3;
+function autoAddPlan(day,i){const rnd=rng32(20261228+day*100003+i*104729);
+ const count=1+Math.floor(rnd()*AUTO_ADD_MAX_PER_DAY);
+ const first=i%2===0?'owner':'channel',second=first==='owner'?'channel':'owner';
+ const targets=[first,second,'suggested'].slice(0,count);
+ return {count:count,targets:targets,ownerDay:targets.includes('owner')?0:1,channelDay:targets.includes('channel')?0:1}}
 const AUTO_KH_SURNAMES=['សុខ','ចាន់','ម៉ៅ','ហេង','លី','គឹម','វង្ស','សេង','ទូច','អ៊ុក','ពេជ្រ','នួន','ខៀវ','ម៉ែន','ស៊ុន','ឆាយ','ប៊ុន','ឡុង','ស៊្រី','តាំង'];
 const AUTO_LANG={KH:'kh',VN:'vi',LA:'lo',MM:'my',CN:'zh',TW:'zh',HK:'zh',JP:'ja',KR:'ko',ID:'id',MY:'ms',IN:'hi',NP:'ne',LK:'si',BD:'bn',PK:'ur',AE:'ar',SA:'ar',EG:'ar',TR:'tr',DE:'de',AT:'de',CH:'de',FR:'fr',BE:'fr',ES:'es',MX:'es',AR:'es',CL:'es',CO:'es',PE:'es',IT:'it',PT:'pt',BR:'pt',NL:'nl',SE:'sv',NO:'no',DK:'da',FI:'fi',PL:'pl',CZ:'cs',HU:'hu',RO:'ro',GR:'el',UA:'uk'};
 const AUTO_COMMENTS={
@@ -1709,10 +1723,10 @@ function autoPersonAt(day,i){
  const rnd=rng32(20261220+day*100003+i*7919),cats=Object.keys(CATS),cat=cats[Math.floor(rnd()*cats.length)];
  const joined=AUTO_EPOCH+day*DAY_MS+Math.floor(((i+rnd()*0.9)/AUTO_PER_DAY)*DAY_MS*0.995);
  if(i%2===0){const nm=AUTO_NAMES[Math.floor(rnd()*AUTO_NAMES.length)],gender=nm[2]||'f';
-  return {id:'auto'+day+'_'+i,name:nm[0]+' '+AUTO_KH_SURNAMES[Math.floor(rnd()*AUTO_KH_SURNAMES.length)],user:nm[0].toLowerCase()+'.kh'+(day*1000+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:'កម្ពុជា · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:'KH',countryName:'កម្ពុជា',location:'កម្ពុជា',lang:'kh',followsOwner:true}}
+  return {id:'auto'+day+'_'+i,name:nm[0]+' '+AUTO_KH_SURNAMES[Math.floor(rnd()*AUTO_KH_SURNAMES.length)],user:nm[0].toLowerCase()+'.kh'+(day*1000+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:'កម្ពុជា · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:'KH',countryName:'កម្ពុជា',location:'កម្ពុជា',lang:'kh',followsOwner:true,addPlan:autoAddPlan(day,i)}}
  const fc=AUTO_FOREIGN[Math.floor(rnd()*AUTO_FOREIGN.length)],names=fc[2],nidx=Math.floor(rnd()*names.length),gender=foreignGender(fc[0],nidx);
  const nm=names[nidx]+' '+AUTO_SURNAMES[Math.floor(rnd()*AUTO_SURNAMES.length)];
- return {id:'auto'+day+'_'+i,name:nm,user:nm.split(' ')[0].toLowerCase()+'.'+fc[0].toLowerCase()+(day*1000+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:fc[1]+' · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:fc[0],countryName:fc[1],location:fc[1],foreign:true,lang:AUTO_LANG[fc[0]]||'en',followsOwner:true};
+ return {id:'auto'+day+'_'+i,name:nm,user:nm.split(' ')[0].toLowerCase()+'.'+fc[0].toLowerCase()+(day*1000+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:fc[1]+' · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:fc[0],countryName:fc[1],location:fc[1],foreign:true,lang:AUTO_LANG[fc[0]]||'en',followsOwner:true,addPlan:autoAddPlan(day,i)};
 }
 function autoPeopleForDay(day){
  if(day>=AUTO_BIG_DAY){const out=[],SAMPLE=80; /* cap: materialise sample only, totals by formula */
@@ -1723,7 +1737,7 @@ function autoPeopleForDay(day){
   const fc=AUTO_FOREIGN[Math.floor(rnd()*AUTO_FOREIGN.length)],names=fc[2],nidx=Math.floor(rnd()*names.length),gender=foreignGender(fc[0],nidx);
   const nm=names[nidx],cat=cats[Math.floor(rnd()*cats.length)];
   const joined=AUTO_EPOCH+day*DAY_MS+Math.floor((7+rnd()*13)*36e5);
-  out.push({id:'auto'+day+'_'+i,name:nm,user:nm.split(' ')[0].toLowerCase()+'.'+fc[0].toLowerCase()+(day*100+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:fc[1]+' · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:fc[0],countryName:fc[1],location:fc[1],foreign:true,lang:AUTO_LANG[fc[0]]||'en',followsOwner:true});
+  out.push({id:'auto'+day+'_'+i,name:nm,user:nm.split(' ')[0].toLowerCase()+'.'+fc[0].toLowerCase()+(day*100+i+1),color:AUTO_COLORS[Math.floor(rnd()*AUTO_COLORS.length)],bio:fc[1]+' · ចូលចិត្ត'+CATS[cat][0],gender,avatarIdx:genderAvatarIdx(gender,rnd),cat,joined,auto:true,country:fc[0],countryName:fc[1],location:fc[1],foreign:true,lang:AUTO_LANG[fc[0]]||'en',followsOwner:true,addPlan:autoAddPlan(day,i)});
  }
  return out;
 }
@@ -3518,34 +3532,61 @@ function channelHTML(){const p=person('pandy'),on=follows.includes('pandy');
  '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'+
  '<div style="padding:8px 10px"><b style="font-size:13px;line-height:1.35;display:block">'+esc(v.title)+'</b><small style="color:#92400e">🙏 '+esc(v.by)+'</small></div></button>').join('')+'</div>'+
  (posts.length?'<div style="margin:2px 12px 4px"><b style="font-size:17px">'+T4('ការផុសពី PANDY','Posts from PANDY','PANDY 的帖子','Bài viết từ PANDY')+'</b></div><div class="feed" style="padding-bottom:16px">'+posts.map(postHTML).join('')+'</div>':'')}
-/* Channel PANDY daily schedule (Oun 2026-12-25): auto-posts 3 videos every
-   day at 17:00 Cambodia time, rotating automatically through the large
-   legal pool (movies + dharma + music videos) - no manual posting.
-   Today's 3 appear only from 17:00; earlier days stay in feed/channel. */
+/* Channel PANDY schedule (Oun 2026-12-28): NEW story/video LINKS only,
+   3x/day at 07:00, 12:00, 17:00 Cambodia. Sources may be YouTube,
+   Facebook, TikTok or other: LINK / official EMBED only, never download
+   or repost another person's video, source name shown small, copyright
+   removal request place stays. Dedupe by source+ID/URL forever: a link
+   already used (channel, dharma, movie, auto or seed) never repeats;
+   when the verified pool runs out posting pauses rather than repeating
+   until new real links are added (never invent IDs/URLs). */
+const CHANNEL_SLOTS=[7,12,17];
+function channelSourceKey(v){if(!v)return '';
+ if(v.yt)return 'youtube:'+v.yt;
+ const u=String(v.link||v.src||'').trim().toLowerCase().replace(/[?#].*$/,'').replace(/\/$/,'');
+ return u?((v.source||'link')+':'+u):''}
+function channelSourceUrl(v){if(v.yt)return 'https://www.youtube.com/watch?v='+v.yt;
+ return /^https:\/\//.test(String(v.link||''))?v.link:(v.src||'')}
 const CHANNEL_POOL=[]
- .concat(CHANNEL_MOVIES.map(v=>({kind:'film',label:'🎬',cat:'film',yt:v.yt,src:v.src,poster:v.poster,dur:v.dur,title:v.title,by:v.by})))
- .concat(DHARMA_VIDEOS.map(v=>({kind:'dharma',label:'🪷',cat:'dharma',yt:v.yt,title:v.title,by:v.by})))
- .concat(AUTO_VIDEOS.map((v,i)=>({kind:'music',label:'🎵',cat:'music',src:v.src,poster:v.poster,dur:v.dur,title:AUTO_TITLES.music[i%AUTO_TITLES.music.length],by:'PANDY'})))
- /* Oun 2026-12-28: Channel always NEW, never repeats. Pool expanded with
-    every category's YouTube LINK (official embed only, never downloaded
-    or reposted), deduped by video ID below. */
- .concat((typeof YT_ALL!=='undefined'?YT_ALL:[]).map(v=>({kind:v.cat,label:'▶️',cat:v.cat,yt:v.yt,title:v.title,by:v.by})));
-{const seenPool={};for(let i=CHANNEL_POOL.length-1;i>=0;i--){const v=CHANNEL_POOL[i],k=v.yt?('yt:'+v.yt):v.src?('src:'+v.src):'';if(k&&seenPool[k])CHANNEL_POOL.splice(i,1);else if(k)seenPool[k]=1}}
+ .concat(CHANNEL_MOVIES.map(v=>({kind:'film',label:'🎬',cat:'film',source:v.yt?'youtube':'archive',yt:v.yt,src:v.src,poster:v.poster,dur:v.dur,title:v.title,by:v.by})))
+ .concat(DHARMA_VIDEOS.map(v=>({kind:'dharma',label:'🪷',cat:'dharma',source:'youtube',yt:v.yt,title:v.title,by:v.by})))
+ .concat((typeof YT_ALL!=='undefined'?YT_ALL:[]).map(v=>({kind:v.cat,label:'▶️',cat:v.cat,source:'youtube',yt:v.yt,title:v.title,by:v.by})))
+ .concat((typeof YT_MUSIC!=='undefined'?YT_MUSIC:[]).map(v=>({kind:'music',label:'🎵',cat:'music',source:'youtube',yt:v.yt,title:v.title,by:v.artist||v.by})));
+{const seenPool={};
+ [].concat(typeof DHARMA_POSTS!=='undefined'?DHARMA_POSTS:[],typeof MOVIE_POSTS!=='undefined'?MOVIE_POSTS:[],typeof AUTO_POSTS!=='undefined'?AUTO_POSTS:[],typeof SEED!=='undefined'?SEED:[])
+  .forEach(p=>{const k=channelSourceKey(p);if(k)seenPool[k]=1});
+ for(let i=CHANNEL_POOL.length-1;i>=0;i--){const k=channelSourceKey(CHANNEL_POOL[i]);
+  if(!k||seenPool[k])CHANNEL_POOL.splice(i,1);else seenPool[k]=1}}
+/* Mix every category (country stories, cartoon/animation, kids, movies,
+   series, dharma, music...) round-robin so the 3 daily slots rotate
+   through all kinds instead of one kind for weeks. Original thumbnail,
+   title and branding/logo/watermark stay exactly as the source made
+   them: nothing covers or hides them; tap Play watches inside PANDY. */
+{const groups={},order=[];CHANNEL_POOL.forEach(v=>{const c=v.cat||'other';
+  if(!groups[c]){groups[c]=[];order.push(c)}groups[c].push(v)});
+ const mixed=[];let left=CHANNEL_POOL.length;
+ while(left>0)for(const c of order){if(groups[c].length){mixed.push(groups[c].shift());left--}}
+ CHANNEL_POOL.length=0;CHANNEL_POOL.push.apply(CHANNEL_POOL,mixed)}
 function channelDailyPosts(){
- const out=[],usedDaily={};
+ const out=[],used={};
  for(let back=6;back>=0;back--){
   const day=AUTO_TODAY-back;if(day<0)continue;
-  const time=AUTO_EPOCH+day*DAY_MS+17*36e5; /* 17:00 Cambodia */
-  if(time>Date.now())continue; /* today's 3 appear automatically at 17:00 */
-  for(let k=0;k<3;k++){
-   let vi=(day*3+k)%CHANNEL_POOL.length,v=CHANNEL_POOL[vi],guard=0;
-   while(v&&usedDaily[v.yt?('yt:'+v.yt):('src:'+v.src)]&&guard<CHANNEL_POOL.length){vi=(vi+1)%CHANNEL_POOL.length;v=CHANNEL_POOL[vi];guard++}
-   if(!v)continue;usedDaily[v.yt?('yt:'+v.yt):('src:'+v.src)]=1;
-   const base={id:'channel-daily-'+day+'-'+k,author:'pandy',cat:v.cat,
-    title:v.label+' '+v.title,
-    text:v.label+' Channel PANDY · '+v.by+' · ផុសអូតូម៉ោង 17:00 រាល់ថ្ងៃ',
-    time:time+k*6e4,seed:true,auto:true,scheduled:true,channelDaily:true};
+  for(let slot=0;slot<CHANNEL_SLOTS.length;slot++){
+   const hour=CHANNEL_SLOTS[slot];
+   const time=AUTO_EPOCH+day*DAY_MS+hour*36e5;
+   if(time>Date.now())continue;
+   const vi=day*3+slot;
+   if(vi>=CHANNEL_POOL.length)continue;
+   const v=CHANNEL_POOL[vi],key=channelSourceKey(v);
+   if(!v||!key||used[key])continue;used[key]=1;
+   const hh=String(hour).padStart(2,'0')+':00';
+   const base={id:'channel-daily-'+day+'-'+slot,author:'pandy',cat:v.cat,
+    title:v.title, /* original title only, never renamed */
+    text:v.by+' · '+hh,
+    time:time,seed:true,auto:true,scheduled:true,channelDaily:true,
+    source:v.source||(v.yt?'youtube':'link'),sourceName:v.by,sourceUrl:channelSourceUrl(v)};
    if(v.yt)out.push(Object.assign(base,{type:'youtube',yt:v.yt}));
+   else if(v.link||v.embed)out.push(Object.assign(base,{type:'link',link:channelSourceUrl(v),embed:/^https:\/\//.test(String(v.embed||''))?v.embed:''}));
    else out.push(Object.assign(base,{type:'video',src:v.src,poster:v.poster,dur:v.dur}));
   }
  }
@@ -3553,12 +3594,14 @@ function channelDailyPosts(){
 }
 const CHANNEL_DAILY_POSTS=channelDailyPosts();
 function channelNextPostText(){
- const today17=AUTO_EPOCH+AUTO_TODAY*DAY_MS+17*36e5;
- return Date.now()<today17
-  ?T4('ផុសអូតូថ្ងៃនេះម៉ោង 17:00 · 3 វីដេអូ','Auto-posts today at 17:00 · 3 videos','今天 17:00 自动发布 · 3 个视频','Tự động đăng hôm nay lúc 17:00 · 3 video')
-  :T4('ផុសអូតូរាល់ថ្ងៃម៉ោង 17:00 · 3 វីដេអូ','Auto-posts daily at 17:00 · 3 videos','每天 17:00 自动发布 · 3 个视频','Tự động đăng mỗi ngày lúc 17:00 · 3 video');
+ const now=Date.now();
+ for(let d=0;d<2;d++)for(const hour of CHANNEL_SLOTS){
+  const t=AUTO_EPOCH+(AUTO_TODAY+d)*DAY_MS+hour*36e5;
+  if(t>now){const hh=String(hour).padStart(2,'0')+':00';
+   return T4('ផុសអូតូម៉ោង 07:00 · 12:00 · 17:00 · បន្ទាប់ '+hh,'Auto-posts 07:00 · 12:00 · 17:00 · next '+hh,'自动发布 07:00 · 12:00 · 17:00 · 下一次 '+hh,'Tự động đăng 07:00 · 12:00 · 17:00 · tiếp theo '+hh)}}
+ return T4('ផុសអូតូម៉ោង 07:00 · 12:00 · 17:00','Auto-posts 07:00 · 12:00 · 17:00','自动发布 07:00 · 12:00 · 17:00','Tự động đăng 07:00 · 12:00 · 17:00');
 }
-function allPosts(){const seenSeed={};return myPosts.concat(CHANNEL_DAILY_POSTS,DHARMA_POSTS,MOVIE_POSTS,AUTO_POSTS,SEED).filter(p=>{if(!p||!p.seed)return true;const k=p.yt?('yt:'+p.yt):p.src?('src:'+p.src):'';if(!k)return true;if(seenSeed[k])return false;seenSeed[k]=1;return true})}
+function allPosts(){const seenSeed={};return myPosts.concat(CHANNEL_DAILY_POSTS,DHARMA_POSTS,MOVIE_POSTS,AUTO_POSTS,SEED).filter(p=>{if(!p||!p.seed)return true;const k=(typeof channelSourceKey==='function'&&channelSourceKey(p))||(p.yt?('yt:'+p.yt):p.src?('src:'+p.src):'');if(!k)return true;if(seenSeed[k])return false;seenSeed[k]=1;return true})}
 
 function interOf(id){let v=inter[id];if(!v||typeof v!=='object')v=inter[id]={likes:[],comments:[],saves:[]};['likes','comments','saves'].forEach(f=>{if(!Array.isArray(v[f]))v[f]=[]});return v}
 /* Saved posts (Oun 2026-12-25): keep a full snapshot keyed by the stable
@@ -3625,8 +3668,7 @@ function checkAutoFollowers(){const m=me();if(!m)return;
  const now=Date.now(),due=!st.lastSummaryAt||now-st.lastSummaryAt>=6*36e5;
  if(pending>0&&due){
   const msg='សមាជិកថ្មី '+fmtCount(pending)+' នាក់ បាន Add/Follow បងមូវ និង Channel PANDY';
-  notify(msg,true,{kind:'follow'});notifPop(msg,'follow');
-  if(typeof playEventSound==='function')playEventSound('follow');
+  notify(msg,false,{kind:'follow'}); /* starter summary: in-app bell only, never outside pop/sound */
   pending=0;st.lastSummaryAt=now;
   if(typeof render==='function'&&view==='profile')render();
  }
@@ -4465,6 +4507,9 @@ return stories+tabs+why+dharmaSectionHTML()+'<div class="feed" id="feedList">'+f
 function viewsBadge(p){return '<span class="viewbadge">'+icon('eye')+fmtCount(autoEngage(p).views)+'</span>'}
 function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
 if(p.type==='youtube')return '<div class="media land" style="background:#000">'+ytFacade(p.yt,p.title)+'</div>';
+if(p.type==='link'){const u=/^https:\/\//.test(String(p.link||p.sourceUrl||''))?(p.link||p.sourceUrl):'';
+ if(/^https:\/\//.test(String(p.embed||'')))return '<div class="media land" style="background:#000"><iframe src="'+esc(p.embed)+'" style="width:100%;height:100%;border:0" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+ return u?'<a class="media land" href="'+esc(u)+'" target="_blank" rel="noopener" style="display:grid;place-items:center;background:linear-gradient(135deg,#14532d,#22C55E);color:#fff;text-decoration:none"><b>▶ '+esc(p.sourceName||p.source||'Link')+'</b></a>':''}
 if(p.type==='video')return '<div class="media '+((p.vert||p.short)?'vert':'land')+'" ondblclick="dblLike(\''+p.id+'\',this)">'+
 '<video id="v-'+p.id+'" '+(p.src?'data-src="'+p.src+'"':'data-blob="'+p.mediaId+'"')+(origPoster(p)?' poster="'+origPoster(p)+'"':'')+' playsinline preload="metadata" onloadedmetadata="vMeta(\''+p.id+'\')" ontimeupdate="vWatch(\''+p.id+'\',this)" onplay="vSync(\''+p.id+'\')" onpause="vSync(\''+p.id+'\')" onclick="vTap(\''+p.id+'\',event)"></video>'+
 '<span class="vbadge">▶ '+T4('វីដេអូ','Video','视频','Video')+'</span>'+
@@ -5256,7 +5301,7 @@ coverEdit.ox=drag.ox+(e.clientX-drag.x);coverEdit.oy=drag.oy+(e.clientY-drag.y);
 const end=e=>{if(drag&&e.pointerId===drag.id)drag=null;pinch=null};
 el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 function cancelCoverEdit(){if(coverEdit)URL.revokeObjectURL(coverEdit.url);coverEdit=null;closeSheet()}
-function saveCoverEdit(){if(!coverEdit)return;try{const W=1200,H=450,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+function saveCoverEdit(){if(!coverEdit)return;try{const W=1200,H=900,c=document.createElement('canvas') /* 16:12 */;c.width=W;c.height=H;const x=c.getContext('2d');
 const b=coverEditBox(),k=W/(b?b.w:W);
 x.drawImage(coverEdit.img,coverEdit.ox*k,coverEdit.oy*k,coverEdit.dw*k,coverEdit.dh*k);
 const d=x.getImageData(0,0,W,26).data;let r=0,g=0,bl=0,n=0;
@@ -5267,7 +5312,7 @@ URL.revokeObjectURL(coverEdit.url);coverEdit=null;closeSheet();render()}catch(e)
 function removeCover(){const m=me();if(m){delete m.cover;delete m.coverColor;save('users',users);setTopColor('#22C55E');try{queueAccountSync(true)}catch(e){}}closeSheet();render()}
 function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.author===session),
 saved=savedPostsList();queueSavedSync(false);
-return '<div class="cover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
+return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><label class="profava"><input type="file" accept="image/*" onchange="pickProfilePhoto(this)"><span>'+avatar(m,92)+'</span><span class="epcam">'+icon('image')+'</span></label><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
