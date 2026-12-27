@@ -6285,13 +6285,13 @@ function aiLyricsJobLoad(){try{const j=JSON.parse(localStorage.getItem('pandy_ai
 function aiLyricsApply(r){let lyrics=String((r&&r.result_text)||'').trim();if(!lyrics)return false;
  const tm=lyrics.match(/^TITLE:\s*(.+)\n(?:STYLE:\s*(.+)\n)?---\n([\s\S]+)$/);
  if(tm){aiDraft.aiSongTitle=tm[1].trim().slice(0,60);if(tm[2])aiDraft.aiSongStyle=tm[2].trim().slice(0,240);lyrics=tm[3].trim()}
- if(!lyrics)return false;aiDraft.aiSongLyrics=lyrics;return true}
+ if(!lyrics)return false;aiDraft.aiSongLyrics=lyrics;aiPersistDraft();return true}
 async function aiLyricsPoll(id){if(aiLyricsPolling)return false;aiLyricsPolling=true;aiLyricsBusy=true;
  const started=Date.now();
- try{while(Date.now()-started<600000){const el=Date.now()-started;
-   await new Promise(r=>setTimeout(r,el<30000?600:el<120000?1000:2000));
+ try{let first=true;while(Date.now()-started<600000){const el=Date.now()-started;
+   if(first)first=false;else await new Promise(r=>setTimeout(r,el<30000?500:el<120000?800:1500));
    let r=null;try{r=await aiReportOne(id)}catch(e){continue}
-   if(r&&r.status==='done'){if(aiLyricsApply(r)){aiLyricsBusy=false;aiStatus='';if(view==='aiagent'){aiLyricsJobSave(null);render()}return true}
+   if(r&&r.status==='done'){if(aiLyricsApply(r)){aiLyricsBusy=false;aiStatus='';aiLyricsJobSave(null);if(view==='aiagent')render();return true}
     aiLyricsJobSave(null);aiLyricsBusy=false;aiStatus='';if(view==='aiagent')render();toast('Ai អត្ថបទ មិនបាន សាកម្ដងទៀត');return false}}
   /* Still writing after 10 min: keep the job saved, spinner stops for now,
      entering AI Agent again resumes receiving it - result is never lost. */
@@ -6308,7 +6308,7 @@ async function aiGenLyrics(ideaInput){aiSaveDraft();
  try{
   if(!(await aiUse('lyrics'))){aiLyricsBusy=false;render();return}
   if(!pandyToken()&&!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
-  const message='[AI_LYRICS]\nបង្កើតអត្ថបទចម្រៀងដោយ Muse ផ្ទាល់ភ្លាមៗ លឿនបំផុត។ Oun ចុចប៊ូតុង Ai អត្ថបទ នៅកន្លែងចំណងជើងក្នុង Create Song ហើយដាក់ចំណងជើង ឬអត្ថន័យមក មិនមែន Suno ឬ Magic Hour ទេ។\nអ្វីដែល Oun ដាក់ (ចំណងជើង ឬអត្ថន័យ រហូតដល់ 500 ពាក្យ):\n'+idea+'\nរចនាប័ទ្ម: '+(style||'ធម្មតា')+'\nភាសាអត្ថបទដែលជ្រើស: '+lyricsLang+'\nច្បាប់ភាសាដាច់ខាត: ចំណងជើងបទ និងទំនុកច្រៀងទាំងមូលត្រូវសរសេរជាភាសា '+lyricsLang+' តែមួយប៉ុណ្ណោះ ទោះអ្វីដែល Oun ដាក់មកជាភាសាខ្មែរ ឬភាសាផ្សេងក៏ដោយ ត្រូវយកអត្ថន័យនោះបង្កើតចេញជាភាសាដែលជ្រើសនេះទាំងអស់ កុំលាយភាសាផ្សេងចូលក្នុងទំនុកច្រៀង (លើកលែងតែ STYLE ជាភាសាអង់គ្លេសតាមទម្រង់ខាងក្រោម)។\nសូមទាញយក ឬបង្កើតចំណងជើងបទដែលល្អបំផុតពីអត្ថន័យនេះ (បើ Oun ដាក់ចំណងជើងស្រាប់ ប្រើចំណងជើងនោះ ឬកែលម្អបន្តិចឲ្យស្អាត ហើយបម្លែងចំណងជើងទៅភាសាដែលជ្រើស) រួចសរសេរទំនុកច្រៀងពេញលេញភ្លាម តាមអត្ថន័យទាំងមូល មាន Verse, Pre-Chorus, Chorus, Verse 2, Bridge និង Chorus ចុងក្រោយ ពាក្យចួនគ្នា ច្រៀងបានពិត សមនឹងរចនាប័ទ្ម។ រួចរៀបស្ទាយបទចម្រៀងជាភាសាអង់គ្លេសខ្លីៗ សមនឹងអត្ថន័យ និងរចនាប័ទ្មដែល Oun ជ្រើស (បើ Oun ដាក់ស្ទាយខ្លួនឯងស្រាប់ កែលម្អបន្ថែមឲ្យពេញលេញ) ដើម្បីបញ្ចូល Auto ទៅប្រអប់ស្ទាយខ្លួនឯង (Custom Style)។\nអត្ថបទចម្រៀងត្រូវមាន 2,000–4,000 ពាក្យ។ បើការពណ៌នារបស់អ្នកប្រើវែងលម្អិត សរសេរឲ្យច្បាស់លម្អិតតាមគ្រប់ចំណុច។ បើការពណ៌នាខ្លី យកអត្ថន័យខ្លីនោះពង្រីកជាអត្ថបទវែង 2,000–4,000 ពាក្យដដែល មានរឿងរ៉ាវពេញលេញ។\nដាក់ក្នុង result_text តាមទម្រង់នេះតែប៉ុណ្ណោះ៖\nTITLE: <ចំណងជើងបទ>\nSTYLE: <custom style in English, e.g. sad Khmer hip-hop rap, slow piano, deep 808, emotional male vocal>\n---\n<អត្ថបទចម្រៀងពេញ>\nគ្មានពាក្យពន្យល់ផ្សេងទេ ហើយសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
+  const message='[AI_LYRICS] FAST: write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\nIdea (title/meaning, up to 500 words): '+idea+'\nStyle: '+(style||'Pop')+'\nLyrics language: '+lyricsLang+' — title and ALL lyrics only in this language, even if idea is Khmer/other. STYLE line in English.\nWrite a complete singable song: Verse, Pre-Chorus, Chorus, Verse 2, Bridge, Final Chorus. Rhyming, true to the whole idea and style. Length 800-1,200 words (fast, complete story; if idea is detailed follow every point).\nresult_text ONLY in this exact format:\nTITLE: <title>\nSTYLE: <short English custom style>\n---\n<full lyrics>';
   let sent=null,lastErr=null;
   const clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('lyrics-'+Date.now());
   for(let attempt=1;attempt<=5&&!sent;attempt++){
