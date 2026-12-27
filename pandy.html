@@ -5475,7 +5475,7 @@ function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResu
   body='<div class="aicard aisec"><h3>'+T4('បង្កើតរូបភាព','Create Image','生成图片','Tạo ảnh')+'</h3>'
   +'<div class="ailab">🤖 '+T4('ជ្រើស AI បង្កើតរូបភាព','Choose image AI','选择图片 AI','Chọn AI tạo ảnh')+'<span>'+aiEngines.length+' AI</span></div><div class="aimodels">'
   +aiEngines.map(x=>'<button class="'+(x[0]==='henda'?'aieng-pro':'aieng-free')+(aiImgEngine===x[0]?' on':'')+'" onclick="aiPick(\'iengine\',\''+x[0]+'\')"><b>'+(aiImgEngine===x[0]?'✓ ':'')+x[1]+'</b></button>').join('')+'</div>'
-  +'<div class="aiprompt aiimgprompt"><textarea id="aiImgPrompt" maxlength="500" oninput="aiWarmServer()" onfocus="aiWarmServer()" placeholder="'+T4('សូមពណ៌នារូបភាពដែលអ្នកចង់បង្កើត…','Describe what you want to create…','描述你想生成的图片…','Mô tả ảnh bạn muốn tạo…')+'">'+esc(aiDraft.aiImgPrompt||'')+'</textarea>'
+  +'<div class="aiprompt aiimgprompt"><textarea id="aiImgPrompt" maxlength="500" oninput="aiWarmServer();aiImgPreTranslate()" onfocus="aiWarmServer()" placeholder="'+T4('សូមពណ៌នារូបភាពដែលអ្នកចង់បង្កើត…','Describe what you want to create…','描述你想生成的图片…','Mô tả ảnh bạn muốn tạo…')+'">'+esc(aiDraft.aiImgPrompt||'')+'</textarea>'
   +(aiImgPanel==='size'?'<div class="aiimgpanel"><div class="aisizes">'+sizes.map(x=>'<button class="'+(aiImgSizeVal===x[0]?'on':'')+'" onclick="aiPick(\'size\',\''+x[0]+'\')">'+x[1]+'<div class="box"></div><small>'+x[2]+'</small></button>').join('')+'</div></div>':'')
   +(aiImgPanel==='quality'?'<div class="aiimgpanel"><div class="aisizes aiqualities">'+[['fullhd','Full HD'],['2k','2K'],['4k','4K'],['8k','8K Ultra']].map(x=>'<button class="'+(aiImgQuality===x[0]?'on':'')+'" onclick="aiPick(\'iquality\',\''+x[0]+'\')">'+(aiImgQuality===x[0]?'✓ ':'')+x[1]+'</button>').join('')+'</div></div>':'')
   +(aiImgPanel==='style'?'<div class="aiimgpanel"><div class="aistyles">'+styles.map(x=>'<button class="'+(aiImgStyle===x[0]?'on':'')+'" onclick="aiPick(\'istyle\',\''+x[0]+'\')"><div class="th" style="background:'+x[3]+'">'+x[1]+'</div>'+x[2]+'</button>').join('')+'</div></div>':'')
@@ -5611,13 +5611,49 @@ async function aiGenImageHenda(prompt){
   aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return;
  }catch(e){aiFail(e)}}
 
+/* Oun 2026-12-27 IMG_1042: PANDY AI Free image came out wrong (turtle
+   reading a book) because the Khmer prompt reached the image provider
+   untranslated — the server-side translate inside /api/gen/image is
+   raced at 6s in fast mode and silently falls back to raw Khmer.
+   Fix: translate Khmer/non-English to a detailed English image prompt
+   BEFORE sending, using Oun's existing server AI (/api/chat short
+   mode, JSON-only reply). Pre-translates while typing (debounced,
+   cached) so SUPER SPEED+++ stays fast; on tap it runs in parallel
+   with identity check, capped at 8s, and any failure falls back to
+   the original text so creation never blocks. The user's visible
+   text and stored prompt stay exactly as typed. PANDY AI Pro path
+   is untouched. */
+let aiImgTrCache={},aiImgTrTimer=0,aiImgTrInflight={};
+function aiImgNeedsTranslate(t){return /[\u1780-\u17FF]/.test(t||'')||(/[^\x00-\x7F]/.test(t||'')&&!/^[\x00-\x7F]*$/.test(t||''))}
+async function aiImgTranslatePrompt(prompt){
+ const key=prompt.trim();if(!key||!aiImgNeedsTranslate(key))return prompt;
+ if(aiImgTrCache[key])return aiImgTrCache[key];
+ if(aiImgTrInflight[key])return aiImgTrInflight[key];
+ const job=(async()=>{
+  try{
+   const msg='JSON only. You are a Khmer-to-English image prompt translator. Read the Khmer carefully word by word (for example តុក្កតា means doll/toy figure, never an animal). Translate to a vivid detailed English visual prompt preserving every subject, count/plural, action, emotion, setting, style and detail exactly; if many subjects, say a group of many; do not invent a setting, style, animal or object that is not written. Reply ONLY JSON {"prompt":"..."} no other text.\nKhmer: '+key;
+   const j=await aiPost('/api/chat',{email:aiEmail(),wt:1,message:msg,history:[]},{tries:1,timeout:12000});
+   let out=(j&&j.ok&&typeof j.reply==='string')?j.reply.trim():'';
+   if(out){const m=out.match(/\{[\s\S]*\}/);if(m){try{const o=JSON.parse(m[0]);if(o&&typeof o.prompt==='string')out=o.prompt.trim()}catch(e){}}}
+   out=out.replace(/^["'“”]+|["'“”]+$/g,'').trim();
+   /* Accept only a real English prompt: mostly ASCII, no Khmer left. */
+   if(out&&out.length>=8&&!/[\u1780-\u17FF]/.test(out)&&(out.replace(/[^\x00-\x7F]/g,'').length/out.length)>0.85){aiImgTrCache[key]=out.slice(0,900);return aiImgTrCache[key]}
+  }catch(e){}
+  return prompt;
+ })();
+ aiImgTrInflight[key]=job;try{return await job}finally{delete aiImgTrInflight[key]}
+}
+function aiImgPreTranslate(){if(aiImgEngine==='henda')return;clearTimeout(aiImgTrTimer);aiImgTrTimer=setTimeout(()=>{const e=document.getElementById('aiImgPrompt');const t=e?e.value.trim():'';if(t.length>=6&&aiImgNeedsTranslate(t))aiImgTranslatePrompt(t).catch(()=>{})},1200)}
 async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  if(aiImgEngine==='henda'){return aiGenImageHenda(prompt)}
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus='⚡ SUPER SPEED+++ '+T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
- try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:3,timeout:35000,wait:800});
-  if(!j.ok&&j.needLogin){serverSessionCheck=null;await _idP;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:prompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2],provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:800})}
+ try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
+  const enPrompt=await Promise.race([aiImgTranslatePrompt(prompt),new Promise(r=>setTimeout(()=>r(prompt),8000))]);
+  const sendPrompt=enPrompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2];
+  let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:3,timeout:35000,wait:800});
+  if(!j.ok&&j.needLogin){serverSessionCheck=null;await _idP;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:800})}
   if(!j.ok)throw new Error(j.error||'image failed')
   for(let i=0;!j.imageUrl&&j.jobId&&i<220&&Date.now()-imgStarted<90000;i++){await new Promise(r=>setTimeout(r,i<40?300:500));
    let st=null;try{st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true},{tries:1,timeout:6000})}catch(e){continue}
