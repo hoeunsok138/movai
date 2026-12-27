@@ -6931,8 +6931,8 @@ function callUI(){const old=document.getElementById('callwrap');
    +(c.video?'<button class="callbtn'+(c.camOff?' off':'')+'" onclick="toggleCallCam()" aria-label="camera">'+icon('videocam')+'</button>':'')
    +'<button class="callbtn decline" onclick="endCall(true)" aria-label="end">'+icon('phone')+'</button>';
  const html='<div class="callbg">'
-  +(c.video?'<video id="callremote" autoplay playsinline></video>':'')
-  +'<audio id="callremoteaudio" autoplay></audio>'
+  +(c.video?'<video id="callremote" autoplay playsinline muted></video>':'')
+  +'<audio id="callremoteaudio" autoplay playsinline></audio>'
   +(c.video&&c.localStream?'<video id="calllocal" autoplay playsinline muted></video>':'')
   +'<div class="calltop"><div class="callava">'+avatar(p,96)+'</div><h2>'+esc(p.name||p.user||'PANDY')+'</h2>'
   +'<p id="callstatus">'+esc(status)+'</p></div>'
@@ -6941,22 +6941,61 @@ function callUI(){const old=document.getElementById('callwrap');
  if(!w){w=document.createElement('div');w.id='callwrap';document.body.appendChild(w)}
  w.innerHTML=html;
  try{const lv=document.getElementById('calllocal');if(lv&&c.localStream){lv.srcObject=c.localStream;lv.play().catch(()=>{})}
-  const rv=document.getElementById('callremote');if(rv&&c.remoteStream){rv.srcObject=c.remoteStream;rv.play().catch(()=>{})}
-  const ra=document.getElementById('callremoteaudio');if(ra&&c.remoteStream){ra.srcObject=c.remoteStream;ra.play().catch(()=>{})}}catch(e){}}
+  const rv=document.getElementById('callremote');if(rv&&c.remoteStream){rv.srcObject=c.remoteStream;rv.muted=true;rv.volume=1;rv.play().catch(()=>{})}
+  const ra=document.getElementById('callremoteaudio');if(ra&&c.remoteStream){ra.srcObject=c.remoteStream;ra.volume=1;if(ra.setSinkId)ra.setSinkId('').catch(()=>{});ra.play().catch(()=>{})}}catch(e){}}
 let pcCall=null;
 function callDur(){if(!pcCall||!pcCall.startedAt)return '00:00';const s=Math.floor((Date.now()-pcCall.startedAt)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function callTick(){const e=document.getElementById('callstatus');if(e&&pcCall&&pcCall.startedAt)e.textContent=callDur()}
 async function callMedia(video){
- const cons={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000},
-  video:video?{facingMode:'user',width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:30,max:30}}:false};
- return navigator.mediaDevices.getUserMedia(cons)}
+ /* Facebook/Messenger-style call voice: echo/noise cleanup + auto gain,
+    48kHz mono speech. All ideal, never exact, and plain-audio fallback
+    so a device that rejects a constraint never fails the call. */
+ const vid=video?{facingMode:'user',width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:30,max:30}}:false;
+ const tries=[
+  {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1},sampleRate:{ideal:48000}},video:vid},
+  {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:vid},
+  {audio:true,video:video?true:false}];
+ let lastErr=null;
+ for(const cons of tries){
+  try{const st=await navigator.mediaDevices.getUserMedia(cons);
+   st.getAudioTracks().forEach(t=>{try{t.contentHint='speech'}catch(e){}});
+   st.getVideoTracks().forEach(t=>{try{t.contentHint='motion'}catch(e){}});
+   return st}catch(e){lastErr=e;
+   if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))throw e}}
+ throw lastErr||new Error('no media')}
+function callTuneSdp(desc){
+ /* Opus voice tuning like Messenger: 64kbps clear speech, in-band FEC
+    repairs lost packets, DTX off so voice never clips/cuts. Guarded:
+    any parse problem returns the untouched SDP. */
+ try{
+  if(!desc||!desc.sdp||!/opus/i.test(desc.sdp))return desc;
+  const lines=desc.sdp.split(/\r\n|\n/);
+  let pt=null;
+  for(const l of lines){const m=l.match(/^a=rtpmap:(\d+) opus\/48000/i);if(m){pt=m[1];break}}
+  if(!pt)return desc;
+  const want={maxaveragebitrate:'64000',useinbandfec:'1',usedtx:'0',stereo:'0','sprop-stereo':'0'};
+  let done=false;
+  for(let i=0;i<lines.length;i++){
+   if(lines[i].indexOf('a=fmtp:'+pt+' ')===0){
+    const parts=lines[i].slice(('a=fmtp:'+pt+' ').length).split(';').map(x=>x.trim()).filter(Boolean);
+    const map={};parts.forEach(x=>{const j=x.indexOf('=');if(j>0)map[x.slice(0,j)]=x.slice(j+1);else map[x]='1'});
+    Object.keys(want).forEach(k=>{map[k]=want[k]});
+    lines[i]='a=fmtp:'+pt+' '+Object.keys(map).map(k=>k+'='+map[k]).join(';');
+    done=true;break}}
+  if(!done){
+   const idx=lines.findIndex(l=>l.indexOf('a=rtpmap:'+pt+' ')===0);
+   if(idx<0)return desc;
+   lines.splice(idx+1,0,'a=fmtp:'+pt+' '+Object.keys(want).map(k=>k+'='+want[k]).join(';'))}
+  return{type:desc.type,sdp:lines.join('\r\n')+'\r\n'}
+ }catch(e){return desc}}
 function callPeer(){
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
  pc.onicecandidate=e=>{if(e.candidate)callSignal('ice',e.candidate.toJSON()).catch(()=>{})};
  pc.ontrack=e=>{if(!pcCall)return;pcCall.remoteStream=e.streams[0]||pcCall.remoteStream||new MediaStream([e.track]);
   if(!pcCall.startedAt){pcCall.startedAt=Date.now();pcCall.state='connected';stopCallRing()}
   callUI();const rv=document.getElementById('callremote'),ra=document.getElementById('callremoteaudio');
-  if(rv)rv.play().catch(()=>{});if(ra)ra.play().catch(()=>{})};
+  if(rv){rv.muted=true;rv.volume=1;rv.play().catch(()=>{})}
+  if(ra){ra.volume=1;if(ra.setSinkId)ra.setSinkId('').catch(()=>{});ra.play().catch(()=>{})}};
  pc.onconnectionstatechange=()=>{if(!pcCall)return;
   if(pc.connectionState==='connected'){if(!pcCall.startedAt)pcCall.startedAt=Date.now();pcCall.state='connected';stopCallRing();callUI()}
   else if(pc.connectionState==='disconnected'){pcCall.state='connecting';callUI()}
@@ -6964,8 +7003,8 @@ function callPeer(){
  return pc}
 function callTuneSenders(pc){
  try{pc.getSenders().forEach(s=>{if(!s.track)return;const pr=s.getParameters();pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}];
-  if(s.track.kind==='video'){pr.encodings[0].maxBitrate=1800000;pr.encodings[0].maxFramerate=30;pr.degradationPreference='maintain-resolution'}
-  if(s.track.kind==='audio'){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high'}
+  if(s.track.kind==='video'){pr.encodings[0].maxBitrate=1500000;pr.encodings[0].maxFramerate=30;pr.encodings[0].priority='medium';try{pr.encodings[0].networkPriority='medium'}catch(e){}pr.degradationPreference='balanced'}
+  if(s.track.kind==='audio'){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high';try{pr.encodings[0].networkPriority='high'}catch(e){}}
   s.setParameters(pr).catch(()=>{})})}catch(e){}}
 async function startCall(video){
  const p=chatWith?(chatRealPerson(chatWith)||person(chatWith)):null;
@@ -7044,11 +7083,11 @@ async function handleCallSignal(s){
  if(!pcCall||s.call_id!==pcCall.id)return;
  if(s.kind==='accept'&&pcCall.pc&&pcCall.state==='calling'){
   pcCall.state='connecting';callUI();
-  try{const offer=await pcCall.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:pcCall.video});
+  try{const offer=callTuneSdp(await pcCall.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:pcCall.video}));
    await pcCall.pc.setLocalDescription(offer);await callSignal('offer',offer)}catch(e){toast(T4('ភ្ជាប់ខលមិនបាន សូមសាកម្ដងទៀត','Call could not connect, please try again','通话连接失败，请重试','Không kết nối được, hãy thử lại'));endCall(true,'failed')}}
  else if(s.kind==='offer'&&pcCall.pc&&!pcCall.pc.remoteDescription){
   try{await pcCall.pc.setRemoteDescription(new RTCSessionDescription(data));
-   const ans=await pcCall.pc.createAnswer();await pcCall.pc.setLocalDescription(ans);
+   const ans=callTuneSdp(await pcCall.pc.createAnswer());await pcCall.pc.setLocalDescription(ans);
    await callSignal('answer',ans)}catch(e){toast(T4('ភ្ជាប់ខលមិនបាន សូមសាកម្ដងទៀត','Call could not connect, please try again','通话连接失败，请重试','Không kết nối được, hãy thử lại'));endCall(true,'failed')}}
  else if(s.kind==='answer'&&pcCall.pc&&pcCall.pc.signalingState==='have-local-offer'){
   try{await pcCall.pc.setRemoteDescription(new RTCSessionDescription(data))}catch(e){}}
