@@ -4053,7 +4053,7 @@ async function fetchServerNotifications(pop){
   const since=notifs.reduce((a,n)=>n.sid?Math.max(a,+n.time||0):a,0);
   const d=await pandyApi('/notifications?since='+Math.max(0,since-1000));
   const rows=(d.notifications||[]).slice().reverse();let fresh=[];
-  rows.forEach(r=>{if(notify(r.body,false,{sid:r.id,kind:r.kind,time:r.created_at,read:!!r.read_at})&&!r.read_at)fresh.push(r)});
+  rows.forEach(r=>{if(r.kind==='owner_report'&&String(r.body||'').includes('[HENDA_AI_IMAGE]'))return;if(notify(r.body,false,{sid:r.id,kind:r.kind,time:r.created_at,read:!!r.read_at})&&!r.read_at)fresh.push(r)});
   if(fresh.length){
    const last=fresh[fresh.length-1];
    if(pop!==false){notifPop(fresh.length>1?('មានដំណឹងថ្មី '+fresh.length+' · '+last.body):last.body,last.kind);
@@ -4072,7 +4072,7 @@ function startServerNotifications(){
  setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},(typeof isPandyOwner==='function'&&isPandyOwner())?30000:180000);
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   const d=e.data||{};if(d.type==='pandy-push-resubscribe'){pushLinkedUser='';if('Notification' in window&&Notification.permission==='granted')ensurePushSubscription();return}if(d.type!=='pandy-push')return;
-  if(d.body&&notify(d.body,false,{sid:d.notification_id||'',kind:d.kind||''})){notifPop(d.body,d.kind);if(typeof render==='function')render()}
+  if(d.kind==='owner_report'&&String(d.body||'').includes('[HENDA_AI_IMAGE]'))return;if(d.body&&notify(d.body,false,{sid:d.notification_id||'',kind:d.kind||''})){notifPop(d.body,d.kind);if(typeof render==='function')render()}
   fetchServerNotifications(false);
  });
 }
@@ -5815,9 +5815,12 @@ function aiHendaJobSave(j){if(j)aiHendaJobAdd(j);else aiHendaJobsSave([])}
 function aiHendaJobLoad(){return aiHendaJobsLoad()[0]||null}
 let aiHendaPolling=false;
 async function aiReportOne(id){try{const d=await pandyApi('/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now());return d.report||null}catch(e){if(e.status===404){const d=await pandyApi('/admin/reports?t='+Date.now());return (d.reports||[]).find(x=>x.id===id)||null}throw e}}
-async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiProcessResultImage(await aiWatermarkPandy(img),job.quality);aiHendaJobRemove(job.id);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{id:'report-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiPendingDone();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
-function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<340;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,250))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;if(view==='aiagent')render()}})()}
-async function aiGenImageHenda(prompt,batchIdx,batchTotal){batchIdx=batchIdx||1;batchTotal=batchTotal||1;
+function aiBatchDoneNotify(count,batchId){count=Math.max(1,+count||1);const key=batchId||('batch-'+Date.now());try{const seen=JSON.parse(localStorage.getItem('pandy_ai_batch_notified')||'[]');if(seen.includes(key))return;seen.push(key);localStorage.setItem('pandy_ai_batch_notified',JSON.stringify(seen.slice(-30)))}catch(e){}
+ const text=T4('រូបភាពរបស់អ្នក '+count+' រូបបង្កើតរួចហើយ','Your '+count+' image'+(count>1?'s are':' is')+' ready','您的 '+count+' 张图片已生成',''+count+' hình ảnh của bạn đã tạo xong');
+ if(typeof notify==='function')notify(text,true,{kind:'ai_image'});if(typeof notifPop==='function')notifPop(text,'ai_image');if(typeof playEventSound==='function')try{playEventSound('follow')}catch(e){}}
+async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiProcessResultImage(await aiWatermarkPandy(img),job.quality);aiHendaJobRemove(job.id);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{id:'report-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiPendingDone();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();return true}
+function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;const batches={};jobs.forEach(j=>{const k=j.batchId||'legacy';batches[k]=Math.max(batches[k]||0,+j.batchTotal||jobs.length)});aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<340;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,250))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;Object.keys(batches).forEach(k=>aiBatchDoneNotify(batches[k],k));if(view==='aiagent')render()}})()}
+async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batchIdx||1;batchTotal=batchTotal||1;batchId=batchId||('batch-'+Date.now());
  
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();
@@ -5826,7 +5829,7 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal){batchIdx=batchIdx||1;
   if(!pandyToken()&&!(await ensureServerSession()))throw new Error('ភ្ជាប់គណនីម្ចាស់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
   /* Oun 2026-12-27 IMG_1042: Pro must create EXACTLY Oun's text —
      verbatim prompt, Khmer read word by word, no invented animal/object. */
-  const message='[HENDA_AI_IMAGE] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបទី '+batchIdx+' ក្នុងចំណោម '+batchTotal+' សន្លឹកក្នុងពេលតែមួយ — បង្កើតមួយសន្លឹកនេះឲ្យខុសប្លែកពីសន្លឹកផ្សេងបន្តិច (មុំ/ពន្លឺ/ការរៀបចំ) តែប្រធានបទ និងអត្ថបទនៅដដែល។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+sizeLabel+'\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nច្បាប់ដាច់ខាត: អានអត្ថបទខ្មែររបស់ Oun មួយពាក្យៗឲ្យយល់ន័យពិត (ឧ. តុក្កតា = doll/toy figure មិនមែនសត្វទេ) ហើយបង្កើតរូបតាមអត្ថបទនោះតែប៉ុណ្ណោះ — ប្រធានបទ ចំនួន (ច្រើន = ក្រុមច្រើន) សកម្មភាព អារម្មណ៍ កន្លែង និងរចនាប័ទ្មត្រូវដូចអត្ថបទ។ ហាមបន្ថែមសត្វ មនុស្ស វត្ថុ ឬកន្លែងដែល Oun មិនបានសរសេរ ហាមដូរប្រធានបទទៅជាសត្វផ្សេង។ មុនដាក់ result_image ត្រូវមើលរូបផ្ទាល់ផ្ទៀងនឹងអត្ថបទ Oun បើរូបមិនត្រូវអត្ថបទ (ប្រធានបទខុស ចំនួនខុស សកម្មភាពខុស) ត្រូវបង្កើតម្ដងទៀតឲ្យត្រូវ សឹមដាក់ result_image + result_text (ប្រាប់ទំហំរូបពិត) ក្នុង Report នេះវិញ រួចសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
+  const message='[HENDA_AI_IMAGE batch='+batchId+' idx='+batchIdx+' total='+batchTotal+'] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបទី '+batchIdx+' ក្នុងចំណោម '+batchTotal+' សន្លឹកក្នុងពេលតែមួយ — បង្កើតមួយសន្លឹកនេះឲ្យខុសប្លែកពីសន្លឹកផ្សេងបន្តិច (មុំ/ពន្លឺ/ការរៀបចំ) តែប្រធានបទ និងអត្ថបទនៅដដែល។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+sizeLabel+'\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nច្បាប់ដាច់ខាត: អានអត្ថបទខ្មែររបស់ Oun មួយពាក្យៗឲ្យយល់ន័យពិត (ឧ. តុក្កតា = doll/toy figure មិនមែនសត្វទេ) ហើយបង្កើតរូបតាមអត្ថបទនោះតែប៉ុណ្ណោះ — ប្រធានបទ ចំនួន (ច្រើន = ក្រុមច្រើន) សកម្មភាព អារម្មណ៍ កន្លែង និងរចនាប័ទ្មត្រូវដូចអត្ថបទ។ ហាមបន្ថែមសត្វ មនុស្ស វត្ថុ ឬកន្លែងដែល Oun មិនបានសរសេរ ហាមដូរប្រធានបទទៅជាសត្វផ្សេង។ មុនដាក់ result_image ត្រូវមើលរូបផ្ទាល់ផ្ទៀងនឹងអត្ថបទ Oun បើរូបមិនត្រូវអត្ថបទ (ប្រធានបទខុស ចំនួនខុស សកម្មភាពខុស) ត្រូវបង្កើតម្ដងទៀតឲ្យត្រូវ សឹមដាក់ result_image + result_text (ប្រាប់ទំហំរូបពិត) ក្នុង Report នេះវិញ រួចសម្គាល់ done។ មិនបាច់កែ code ឬ deploy ទេ។';
   let sent=null,lastErr=null;
   const clientId=((typeof ownerReportNewId==='function')?ownerReportNewId():('henda-'+Date.now()))+'-'+batchIdx+'-'+Math.random().toString(36).slice(2,8);
   for(let attempt=1;attempt<=5&&!sent;attempt++){
@@ -5834,7 +5837,7 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal){batchIdx=batchIdx||1;
    catch(e){lastErr=e;if(e.status===401&&attempt<5){serverSessionCheck=null;await ensureServerSession();continue}if(e.status&&e.status<500&&e.status!==429)throw e;if(attempt<5)await new Promise(r=>setTimeout(r,attempt*150))}}
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើបង្កើតរូបភាពមិនបាន');
   aiStatus='កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
-  const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal});
+  const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal,batchId:batchId});
   for(let i=0;i<320;i++){
    await new Promise(r=>setTimeout(r,250));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
@@ -5845,11 +5848,11 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal){batchIdx=batchIdx||1;
     if(img){
      img=await aiProcessResultImage(await aiWatermarkPandy(img),aiImgQuality);aiHendaJobRemove(sent.id);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{id:'report-'+sent.id,engine:'henda',quality:'fullhd',enhanced:false});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
      try{const _im=new Image();_im.src=img;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
-     aiPendingDone();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
+     aiPendingDone();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();return true}
     throw new Error(r.result_text||'បង្កើតរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
    if(Date.now()-started>90000)break}
-  aiPendingDone();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return;
- }catch(e){aiPendingDone();aiStatus=T4('បង្កើតមិនបាន៖ ','Creation failed: ','生成失败：','Tạo thất bại: ')+((e&&e.message)||e||'');render()}}
+  aiPendingDone();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return false;
+ }catch(e){aiPendingDone();aiStatus=T4('បង្កើតមិនបាន៖ ','Creation failed: ','生成失败：','Tạo thất bại: ')+((e&&e.message)||e||'');render();return false}}
 
 /* Oun 2026-12-27 IMG_1042: PANDY AI Free image came out wrong (turtle
    reading a book) because the Khmer prompt reached the image provider
@@ -5887,7 +5890,7 @@ function aiImgPreTranslate(){if(aiImgEngine==='henda')return;clearTimeout(aiImgT
 async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  let finalPrompt=prompt;if(aiThumbMode){const tt=(aiDraft.aiThumbTitle||'').trim(),ch=(aiDraft.aiThumbChannel||'').trim();if(!tt){toast(T4('សូមដាក់ចំណងជើង Thumbnail ជាមុនសិន','Add the thumbnail title first','请先填写缩略图标题','Hãy nhập tiêu đề thumbnail trước'));return}finalPrompt='បង្កើត Thumbnail មួយផ្ទាំងគត់ បែប YouTube thumbnail ទាក់ទាញខ្លាំង ដោយកាត់ និងផ្គុំរូបភាពតាមការពណ៌នានេះចូលគ្នាក្នុងផ្ទាំងតែមួយ៖ '+prompt+'។ ដាក់អក្សរចំណងជើងធំច្បាស់លើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+tt+'"'+(ch?'។ ដាក់ឈ្មោះ Channel នៅលើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+ch+'"':'។ មិនបាច់ដាក់ឈ្មោះ Channel ទេ')+'។ អក្សរត្រូវធំ ច្បាស់ អានបានភ្លាម ពណ៌ផ្ទុយគ្នាខ្លាំង មិនកាត់ មិនខុសអក្ខរាវិរុទ្ធ។'}
- const batchCount=Math.min(aiImgCount,aiBatchMax());if(!(await aiUse('image',batchCount)))return;aiPendingTile=batchCount;aiBusy=true;render();aiScrollGallery();return Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount)));
+ const batchCount=Math.min(aiImgCount,aiBatchMax());if(!(await aiUse('image',batchCount)))return;aiPendingTile=batchCount;aiBusy=true;render();aiScrollGallery();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);return results;
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
