@@ -6873,6 +6873,76 @@ async function playChatVoice(id,i,btn){const key=id+':'+i;
  chatAudio.onerror=()=>{chatAudio=null;chatPlaying=null;chatRefresh();toast(T4('ចាក់សំឡេងមិនបាន សូមចុចម្ដងទៀត','Could not play voice, tap again','无法播放语音，请再点一次','Không phát được, chạm lại'))};
  try{await chatAudio.play()}catch(e){chatAudio=null;chatPlaying=null;chatRefresh();toast(T4('ចាក់សំឡេងមិនបាន សូមចុចម្ដងទៀត','Could not play voice, tap again','无法播放语音，请再点一次','Không phát được, chạm lại'))}
  chatRefresh()}
+
+/* ---- Voice/video calls: history bubble + call screen + signalling ----
+   Restored 2026-12-27: these six functions were missing from the file
+   while startCall/acceptCall/endCall/handleCallSignal still called them,
+   so every call died instantly with "Can't find variable: callHistAdd".
+   History lives in the chat thread (type 'call', text = JSON meta) and
+   syncs through the server, so both sides keep the same bubble. */
+function callHistMeta(m){let d={};try{d=JSON.parse((m&&m.text)||'{}')}catch(e){d={}}
+ return{video:!!d.video,dir:d.dir||((m&&m.from)==='them'?'in':'out'),status:d.status||'calling'}}
+function callHistText(video,dir,status){return JSON.stringify({v:1,video:!!video,dir:dir,status:status})}
+function callHistLabel(m){const cm=callHistMeta(m),dur=Math.max(0,Math.round((m&&m.dur)||0));
+ const mm=String(Math.floor(dur/60)).padStart(2,'0')+':'+String(dur%60).padStart(2,'0');
+ const kind=cm.video?T4('ខលវីដេអូ','Video call','视频通话','Gọi video'):T4('ខលសំឡេង','Voice call','语音通话','Gọi thoại');
+ if(cm.status==='ended')return kind+' · '+mm;
+ if(cm.status==='missed')return T4('ខលខកខាន','Missed call','未接来电','Cuộc gọi nhỡ')+' · '+kind;
+ if(cm.status==='declined')return T4('ខលត្រូវបានបដិសេធ','Call declined','通话被拒绝','Cuộc gọi bị từ chối')+' · '+kind;
+ if(cm.status==='busy')return T4('គេកំពុងខលជាមួយអ្នកផ្សេង','They were on another call','对方正在通话中','Họ đang gọi với người khác')+' · '+kind;
+ if(cm.status==='failed')return T4('ខលមិនបាន','Call failed','通话失败','Gọi không được')+' · '+kind;
+ return kind+' · '+(cm.dir==='in'?T4('ខលចូល','Incoming','呼入','Gọi đến'):T4('ខលចេញ','Outgoing','呼出','Gọi đi'))}
+function callHistAdd(peer,callId,video,dir){try{
+ const key=(peer&&(peer.id||peer.user))||chatWith;if(!key||!callId)return null;
+ if(!chats[key])chats[key]=[];
+ let m=chats[key].find(x=>x.cid===callId);
+ if(!m){m={from:dir==='out'?'me':'them',type:'call',text:callHistText(video,dir,dir==='in'?'incoming':'calling'),
+   dur:0,time:Date.now(),read:true,cid:callId,status:dir==='out'?'sending':''};
+  chats[key].push(m);chats[key]=chats[key].slice(-100)}
+ save('chats',chats);chatRefresh();
+ /* Caller sends the bubble to the server once; the recipient's copy
+    arrives by chat sync with the same client_id and dedupes. */
+ if(dir==='out'&&!m.sid)chatServerSend(key,m);
+ return m}catch(e){return null}}
+function callHistUpdate(peer,callId,video,status,dur){try{
+ const key=(peer&&(peer.id||peer.user))||chatWith;if(!key||!callId)return;
+ if(!chats[key])chats[key]=[];
+ let m=chats[key].find(x=>x.cid===callId);
+ const dir=m?callHistMeta(m).dir:'out';
+ if(!m){m={from:'me',type:'call',text:'',dur:0,time:Date.now(),read:true,cid:callId,status:''};chats[key].push(m)}
+ m.text=callHistText(video,dir,status);m.dur=Math.max(0,Math.round(dur||0));
+ save('chats',chats);chatRefresh();
+ const send=()=>pandyApi('/chat/call-update',{method:'POST',body:JSON.stringify({client_id:callId,text:m.text,dur:m.dur})});
+ send().catch(()=>setTimeout(()=>send().catch(()=>{}),3000));
+ }catch(e){}}
+async function callSignal(kind,data){const c=pcCall;if(!c)throw new Error('no call');
+ const p=c.peer||{};
+ return pandyApi('/call/signal',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.serverId||p.id||'',call_id:c.id,kind:kind,data:JSON.stringify(data||{})})})}
+function callUI(){const old=document.getElementById('callwrap');
+ if(!pcCall){if(old)old.remove();return}
+ const c=pcCall,p=c.peer||{};
+ const status=c.startedAt?callDur():c.state==='incoming'?(c.video?T4('កំពុងខលវីដេអូមកអ្នក…','Incoming video call…','视频来电…','Cuộc gọi video đến…'):T4('កំពុងខលសំឡេងមកអ្នក…','Incoming voice call…','语音来电…','Cuộc gọi thoại đến…'))
+  :c.state==='connecting'?T4('កំពុងភ្ជាប់…','Connecting…','正在连接…','Đang kết nối…')
+  :T4('កំពុងខល…','Calling…','正在呼叫…','Đang gọi…');
+ const btns=c.state==='incoming'
+  ?'<button class="callbtn decline" onclick="declineCall()" aria-label="decline">'+icon('phone')+'</button>'
+   +'<button class="callbtn accept" onclick="acceptCall()" aria-label="accept">'+icon(c.video?'videocam':'phone')+'</button>'
+  :'<button class="callbtn'+(c.muted?' off':'')+'" onclick="toggleCallMute()" aria-label="mute">'+icon('mic')+'</button>'
+   +(c.video?'<button class="callbtn'+(c.camOff?' off':'')+'" onclick="toggleCallCam()" aria-label="camera">'+icon('videocam')+'</button>':'')
+   +'<button class="callbtn decline" onclick="endCall(true)" aria-label="end">'+icon('phone')+'</button>';
+ const html='<div class="callbg">'
+  +(c.video?'<video id="callremote" autoplay playsinline></video>':'')
+  +'<audio id="callremoteaudio" autoplay></audio>'
+  +(c.video&&c.localStream?'<video id="calllocal" autoplay playsinline muted></video>':'')
+  +'<div class="calltop"><div class="callava">'+avatar(p,96)+'</div><h2>'+esc(p.name||p.user||'PANDY')+'</h2>'
+  +'<p id="callstatus">'+esc(status)+'</p></div>'
+  +'<div class="callbtns">'+btns+'</div></div>';
+ let w=old;
+ if(!w){w=document.createElement('div');w.id='callwrap';document.body.appendChild(w)}
+ w.innerHTML=html;
+ try{const lv=document.getElementById('calllocal');if(lv&&c.localStream){lv.srcObject=c.localStream;lv.play().catch(()=>{})}
+  const rv=document.getElementById('callremote');if(rv&&c.remoteStream){rv.srcObject=c.remoteStream;rv.play().catch(()=>{})}
+  const ra=document.getElementById('callremoteaudio');if(ra&&c.remoteStream){ra.srcObject=c.remoteStream;ra.play().catch(()=>{})}}catch(e){}}
 let pcCall=null;
 function callDur(){if(!pcCall||!pcCall.startedAt)return '00:00';const s=Math.floor((Date.now()-pcCall.startedAt)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function callTick(){const e=document.getElementById('callstatus');if(e&&pcCall&&pcCall.startedAt)e.textContent=callDur()}
@@ -6882,7 +6952,7 @@ async function callMedia(video){
  return navigator.mediaDevices.getUserMedia(cons)}
 function callPeer(){
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
- pc.onicecandidate=e=>{if(e.candidate)callSignal('ice',e.candidate.toJSON())};
+ pc.onicecandidate=e=>{if(e.candidate)callSignal('ice',e.candidate.toJSON()).catch(()=>{})};
  pc.ontrack=e=>{if(!pcCall)return;pcCall.remoteStream=e.streams[0]||pcCall.remoteStream||new MediaStream([e.track]);
   if(!pcCall.startedAt){pcCall.startedAt=Date.now();pcCall.state='connected';stopCallRing()}
   callUI();const rv=document.getElementById('callremote'),ra=document.getElementById('callremoteaudio');
@@ -6909,7 +6979,8 @@ async function startCall(video){
   pcCall.pc=callPeer();
   pcCall.localStream.getTracks().forEach(t=>pcCall.pc.addTrack(t,pcCall.localStream));
   callTuneSenders(pcCall.pc);callUI();
-  await callSignal('invite',{video:!!video,name:(me()||{}).name||'',username:(me()||{}).user||''});
+  try{await callSignal('invite',{video:!!video,name:(me()||{}).name||'',username:(me()||{}).user||''})}
+  catch(e){toast(T4('ផ្ញើខលមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Call could not be sent. Check internet and try again','呼叫发送失败，请检查网络','Không gửi được cuộc gọi'));endCall(false,'failed');return}
   pcCall.timeout=setTimeout(()=>{if(pcCall&&!pcCall.startedAt){toast(T4('គេមិនទាន់ទទួលខលទេ','No answer yet','对方未接听','Chưa có người trả lời'));endCall(true,'missed')}},45000);
   pcCall.timer=setInterval(callTick,1000);
  }catch(e){toast(video?T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'):T4('មិនបានអនុញ្ញាតមីក្រូទេ សូមចុច Allow មីក្រូសិន','Microphone not allowed. Please allow the microphone','未允许麦克风','Chưa cho phép micro'));endCall(false,'failed')}}
@@ -6921,10 +6992,11 @@ async function acceptCall(){
   pcCall.pc=callPeer();
   pcCall.localStream.getTracks().forEach(t=>pcCall.pc.addTrack(t,pcCall.localStream));
   callTuneSenders(pcCall.pc);callUI();
-  await callSignal('accept',{video:pcCall.video});
+  try{await callSignal('accept',{video:pcCall.video})}
+  catch(e){toast(T4('ទទួលខលមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត','Could not answer. Check internet and try again','接听失败，请检查网络','Không trả lời được'));endCall(false,'failed');return}
   pcCall.timer=setInterval(callTick,1000);
  }catch(e){toast(T4('មិនបានអនុញ្ញាតកាមេរ៉ា/មីក្រូទេ សូមចុច Allow សិន','Camera/microphone not allowed. Please allow them','未允许摄像头/麦克风','Chưa cho phép camera/micro'));await callSignal('reject',{});endCall(false,'declined')}}
-function declineCall(){if(!pcCall)return;stopCallRing();callSignal('reject',{});endCall(false,'declined')}
+function declineCall(){if(!pcCall)return;stopCallRing();callSignal('reject',{}).catch(()=>{});endCall(false,'declined')}
 function endCall(notify,reason){
  const c=pcCall;if(!c)return;pcCall=null;stopCallRing();
  const dur=c.startedAt?Math.max(1,Math.round((Date.now()-c.startedAt)/1000)):0;
@@ -6970,15 +7042,15 @@ async function handleCallSignal(s){
   pcCall={id:s.call_id,peer:peer,video:!!data.video,state:'incoming',dir:'in',muted:false,camOff:false,startedAt:0,localStream:null,remoteStream:null,pc:null,timer:null,timeout:setTimeout(()=>{if(pcCall&&pcCall.state==='incoming')endCall(false)},45000)};
   callHistAdd(peer,s.call_id,!!data.video,'in');callUI();startCallRing();return}
  if(!pcCall||s.call_id!==pcCall.id)return;
- if(s.kind==='accept'&&pcCall.pc){
+ if(s.kind==='accept'&&pcCall.pc&&pcCall.state==='calling'){
   pcCall.state='connecting';callUI();
   try{const offer=await pcCall.pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:pcCall.video});
-   await pcCall.pc.setLocalDescription(offer);await callSignal('offer',offer)}catch(e){}}
- else if(s.kind==='offer'&&pcCall.pc){
+   await pcCall.pc.setLocalDescription(offer);await callSignal('offer',offer)}catch(e){toast(T4('ភ្ជាប់ខលមិនបាន សូមសាកម្ដងទៀត','Call could not connect, please try again','通话连接失败，请重试','Không kết nối được, hãy thử lại'));endCall(true,'failed')}}
+ else if(s.kind==='offer'&&pcCall.pc&&!pcCall.pc.remoteDescription){
   try{await pcCall.pc.setRemoteDescription(new RTCSessionDescription(data));
    const ans=await pcCall.pc.createAnswer();await pcCall.pc.setLocalDescription(ans);
-   await callSignal('answer',ans)}catch(e){}}
- else if(s.kind==='answer'&&pcCall.pc){
+   await callSignal('answer',ans)}catch(e){toast(T4('ភ្ជាប់ខលមិនបាន សូមសាកម្ដងទៀត','Call could not connect, please try again','通话连接失败，请重试','Không kết nối được, hãy thử lại'));endCall(true,'failed')}}
+ else if(s.kind==='answer'&&pcCall.pc&&pcCall.pc.signalingState==='have-local-offer'){
   try{await pcCall.pc.setRemoteDescription(new RTCSessionDescription(data))}catch(e){}}
  else if(s.kind==='ice'&&pcCall.pc){
   try{await pcCall.pc.addIceCandidate(new RTCIceCandidate(data))}catch(e){}}
