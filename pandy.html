@@ -110,7 +110,7 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdro
 @media(prefers-reduced-motion:reduce){.aicanvas:before,.aicanvas:after,.aipanda,.aispark,.aiprogbar i,.aidots i,.airesult img{animation:none!important}}
 body.dark .aiprogress{background:linear-gradient(160deg,#10251a,#151515);border-color:#245c39}
 .airesult{margin-top:14px}.airesult img{width:100%;border-radius:16px;display:block}
-/* Oun 2026-12-27: image result small overlay Post + Download SVG left, Logo PANDY badge right; big buttons removed */
+/* Oun 2026-12-27: image result small overlay Post + Download SVG left, badge removed entirely */
 .aiimgwrap{position:relative;border-radius:16px;overflow:hidden;line-height:0}
 .aiimgwrap{container-type:inline-size}.aiimgwrap>img{width:100%;border-radius:16px;display:block}
 .aiimgctl{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;align-items:center;line-height:1;z-index:3}
@@ -118,12 +118,6 @@ body.dark .aiprogress{background:linear-gradient(160deg,#10251a,#151515);border-
 .aiimgpost:active,.aiimgdl:active{transform:scale(.95)}
 .aiimgdl{width:34px;height:34px;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;padding:0}
 .aiimgdl svg{width:18px;height:18px}
-.aiimgbadge{position:absolute;right:1.2%;bottom:1.2%;z-index:3;display:flex;align-items:center;gap:1cqw;width:25%;max-width:25%;box-sizing:border-box;padding:.8cqw 1.8cqw .8cqw 1.4cqw;border-radius:999px;background:rgba(255,255,255,.38);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,.45);box-shadow:0 4px 18px rgba(0,0,0,.18);line-height:1}
-.aiimgbadge>svg{display:block;width:4.8cqw;height:4.8cqw;flex:0 0 auto}.aiimgbadge-tx svg{display:block;width:100%;height:auto}
-.aiimgbadge .aiimgbadge-tx{display:block;flex:1;min-width:0;line-height:1}
-.aiimgbadge b{font-size:2.55cqw;font-weight:900;letter-spacing:1.02cqw;color:#111;white-space:nowrap}
-.aiimgbadge small{font-size:2.55cqw;white-space:nowrap;font-weight:800;letter-spacing:0;color:#374151;transform:scaleX(.8);transform-origin:left center}
-.aiimgbadge b i{font-style:normal;color:#16a34a}
 
 .airesult audio{width:100%;margin-top:8px}
 .aivideo{border:2px dashed #86c79b;border-radius:20px;padding:26px 18px;text-align:center}
@@ -5426,38 +5420,10 @@ function aiAddCreation(kind,url,title,prompt,extra){if(!url)return;const now=Dat
 function aiMergeCreations(list){if(!Array.isArray(list)||!list.length)return false;const before=aiCreations.length;aiCreations=aiCreations.concat(list);aiSaveCreations(false);return aiCreations.length!==before}
 (function(){let migrated=false;if(aiImageUrl&&!aiCreations.some(x=>x.url===aiImageUrl)){aiCreations.push({id:'legacy-img-'+aiImageUrl.slice(-24),kind:'image',url:aiImageUrl,title:'Create Image',prompt:'',time:Date.now()-2000});migrated=true}(aiSongs||[]).forEach((x,i)=>{if(x&&x.url&&!aiCreations.some(y=>y.url===x.url)){aiCreations.push({id:'legacy-song-'+x.url.slice(-24),kind:'song',url:x.url,title:x.title||'PANDY AI Song',prompt:'',style:x.style||'',provider:x.provider||'',time:Date.now()-1000-i});migrated=true}});aiSortCreations();if(migrated)aiSaveCreations(false)})();
 
-/* Oun 2026-12-27: small overlay on created image — Post + Download SVG bottom-left, Logo PANDY badge bottom-right */
+/* Oun 2026-12-27: small overlay on created image — Post + Download SVG bottom-left only, no badge */
 function aiDownloadSVG(){return '<svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Download"><path d="M12 3v11"/><path d="M6.5 9.5 12 15l5.5-5.5"/><path d="M4 19.5h16"/></svg>'}
-function aiImageOverlayHTML(url,postCall){return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\')">'+aiDownloadSVG()+'</button></div><div class="aiimgbadge">'+panda(16)+'<span class="aiimgbadge-tx"><svg viewBox="0 0 50 34" xmlns="http://www.w3.org/2000/svg" aria-label="PANDY Yem Sokhoeun"><text x="0" y="13" font-size="13" font-weight="900" font-family="system-ui,-apple-system,sans-serif"><tspan fill="#111">PAN</tspan><tspan fill="#16a34a">DY</tspan></text><text x="0" y="30" font-size="13" font-weight="800" font-family="system-ui,-apple-system,sans-serif" fill="#374151" textLength="50" lengthAdjust="spacingAndGlyphs">Yem Sokhoeun</text></svg></span></div></div>'}
-/* Oun 2026-12-27: Banner sticks on the image file itself — Download/Post bake Logo+PANDY+Yem Sokhoeun style6 badge bottom-right into the pixels */
-const aiBakeCache={};
-async function aiBakeBanner(url,maxW){const key=url+'|'+(maxW||0);if(aiBakeCache[key])return aiBakeCache[key];
- const img=await new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=url});
- let W=img.naturalWidth||1024,H=img.naturalHeight||1024;const cap=maxW||2560;if(W>cap){H=Math.round(H*cap/W);W=cap}
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(img,0,0,W,H);
- /* badge ~30% of image width so Yem Sokhoeun full visible, opaque to cover old watermark spot */
- const bw=Math.round(Math.min(W*0.24,H*0.34)),mar=Math.max(6,Math.round(W*0.012)),logo=bw*0.22,gap=bw*0.04,padL=bw*0.05,padR=bw*0.08;
- const avail=bw-padL-logo-gap-padR;
- let fs=bw*0.105;x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';
- const wP0=x.measureText('PANDY').width;if(wP0>0)fs*=avail/wP0;
- const bh=Math.round(fs*2.75),u=fs/11;
- x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';const wPan=x.measureText('PAN').width,wDy=x.measureText('DY').width;
- const bx=W-mar-bw,by=H-mar-bh,r=bh/2;
- const pill=()=>{x.beginPath();x.moveTo(bx+r,by);x.arcTo(bx+bw,by,bx+bw,by+bh,r);x.arcTo(bx+bw,by+bh,bx,by+bh,r);x.arcTo(bx,by+bh,bx,by,r);x.arcTo(bx,by,bx+bw,by,r);x.closePath()};
- x.save();pill();x.clip();try{x.filter='blur('+Math.max(8,Math.round(18*u))+'px) saturate(1.4)'}catch(e){}
- x.drawImage(cv,Math.max(0,bx-bw*0.2),Math.max(0,by-bh),Math.min(W,bw*1.4),bh*3,bx-bw*0.2,by-bh,bw*1.4,bh*3);
- try{x.filter='none'}catch(e){}x.fillStyle='rgba(255,255,255,.38)';x.fillRect(bx,by,bw,bh);x.restore();
- x.save();pill();x.lineWidth=Math.max(1,u);x.strokeStyle='rgba(255,255,255,.45)';x.stroke();x.restore();
- try{const svg=new Blob([panda(200).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')],{type:'image/svg+xml'});const su=URL.createObjectURL(svg);const pi=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=su});x.drawImage(pi,bx+padL,by+(bh-logo)/2,logo,logo);URL.revokeObjectURL(su)}catch(e){}
- const tx=bx+padL+logo+gap;x.textBaseline='middle';
- /* Oun: PANDY natural spacing NOT stretched; Yem Sokhoeun shrunk condensed to exactly PANDY width */
- x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';
- const target=x.measureText('PANDY').width;
- x.fillStyle='#111';x.fillText('PAN',tx,by+bh/2-fs*0.58);x.fillStyle='#16a34a';x.fillText('DY',tx+x.measureText('PAN').width,by+bh/2-fs*0.58);
- x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';const wY=x.measureText('Yem Sokhoeun').width;
- x.save();x.translate(tx,0);x.scale(target/wY,1);x.fillStyle='#374151';x.fillText('Yem Sokhoeun',0,by+bh/2+fs*0.58);x.restore();
- const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));if(!blob)throw 0;aiBakeCache[key]=blob;return blob}
-async function aiDownloadImage(url){try{let b;try{b=await aiBakeBanner(url)}catch(e){const r=await fetch(url);if(!r.ok)throw 0;b=await r.blob()}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-Yem-Sokhoeun.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){window.open(url,'_blank')}}
+function aiImageOverlayHTML(url,postCall){return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
+async function aiDownloadImage(url){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.'+((b.type||'').includes('png')?'png':'jpg');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){window.open(url,'_blank')}}
 function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()')+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function aiShareSong(url,title){try{if(navigator.share){await navigator.share({title:title||'PANDY AI Song',url:url});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast(T4('ចម្លងលីង់បទចម្រៀងហើយ','Song link copied','已复制歌曲链接','Đã sao chép liên kết bài hát'))}catch(e){toast(url)}}
@@ -5492,25 +5458,7 @@ function aiWarmServer(){const now=Date.now();if(now-aiWarmAt<60000)return;aiWarm
    embedded into the image file itself (bottom-right pill), so it stays after
    download/post. Applied to PANDY AI Pro (Muse) results here; the existing
    PANDY AI system already embeds the same mark on the server. */
-async function aiWatermarkPandy(src){try{
- const img=await new Promise((res,rej)=>{const i=new Image();if(/^https?:/.test(src))i.crossOrigin='anonymous';const t=setTimeout(()=>rej(new Error('wm timeout')),3000);i.onload=()=>{clearTimeout(t);res(i)};i.onerror=e=>{clearTimeout(t);rej(e)};i.src=src});
- const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;if(!W||!H)return src;
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(img,0,0,W,H);
- const ph=Math.max(40,Math.min(96,Math.round(W*0.075))),fs=Math.round(ph*0.44);
- cx.font='900 '+fs+'px system-ui,-apple-system,sans-serif';
- const tw=cx.measureText('PANDY').width,pad=Math.round(ph*0.22),pw=Math.round(ph+pad+tw+pad*1.4),m=Math.round(ph*0.28);
- const x=W-pw-m,y=H-ph-m,r=ph/2;
- cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=ph*0.18;cx.shadowOffsetY=2;
- cx.fillStyle='rgba(255,255,255,.48)';cx.beginPath();
- if(cx.roundRect)cx.roundRect(x,y,pw,ph,r);else cx.rect(x,y,pw,ph);
- cx.fill();cx.restore();
- try{const svg=aiSplashPandaSVG();const pi=await new Promise((res,rej)=>{const i=new Image();const t=setTimeout(()=>rej(new Error('panda timeout')),1500);i.onload=()=>{clearTimeout(t);res(i)};i.onerror=e=>{clearTimeout(t);rej(e)};i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
-  cx.drawImage(pi,x+pad*0.4,y+ph*0.06,ph*0.92,ph*0.92)}catch(e){cx.font=Math.round(ph*0.62)+'px system-ui';cx.fillText('🐼',x+pad*0.4,y+ph*0.78);cx.font='900 '+fs+'px system-ui,-apple-system,sans-serif'}
- const tx=x+ph+pad*0.6,ty=y+ph/2+fs*0.36;
- cx.fillStyle='#111827';cx.fillText('PAN',tx,ty);
- cx.fillStyle='#16a34a';cx.fillText('DY',tx+cx.measureText('PAN').width,ty);
- return cv.toDataURL('image/jpeg',0.85);
-}catch(e){return src}}
+async function aiWatermarkPandy(src){return src}
 function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeLyrics()}catch(e){}const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')]];
  let body='';
@@ -5713,7 +5661,6 @@ async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(
   aiBusy=false;aiStopProgress();aiStatus=T4('រូបភាពបង្កើតហើយ ✅','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅');render();
  }catch(e){aiFail(e)}}
 async function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;let src=aiImageUrl;
- try{const b=await aiBakeBanner(aiImageUrl,1280);src=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(aiImageUrl);fr.readAsDataURL(b)})}catch(e){}
  const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:src,cat:'tech',time:Date.now(),type:'photo'};
  try{myPosts.unshift(post);save('posts',myPosts)}catch(e){}
  toast(T4('ផុសទៅ Feed ហើយ','Posted to Feed','已发到动态','Đã đăng lên Feed'));go('home')}
