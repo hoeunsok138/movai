@@ -3637,8 +3637,19 @@ return '<nav>'+items.map(i=>i[0]==='create'
 :'<button class="'+(view===i[0]?'on ':'')+(i[0]==='aiagent'?'navaibtn':'')+'" onclick="go(\''+i[0]+'\')">'+(i[0]==='aiagent'?'':icon(i[1],view===i[0]&&i[0]==='home'))+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+(i[0]==='aiagent'?'<span class="navai">Ai</span>':'<span>'+i[2]+'</span>')+'<i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
 let _navRaf=0;function _navRender(){if(_navRaf)return;_navRaf=requestAnimationFrame(()=>{_navRaf=0;render();window.scrollTo(0,0)})}
-function go(v){if(v!==view)viewStack.push(view);if(v==='home'){feedOrderIds=null;feedShown=12}view=v;_navRender()}
-function goBack(){view=viewStack.pop()||'home';_navRender()}
+function go(v){if(v!==view){viewStack.push(view);try{history.pushState({pandyView:v,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}}if(v==='home'){feedOrderIds=null;feedShown=12}view=v;_navRender()}
+function goBack(){if(viewStack.length){try{history.back();return}catch(e){}}view='home';_navRender()}
+/* Android phone Back button = PANDY back one step (Oun 2026-12-27):
+   every in-app move pushes one history entry, so the phone's own
+   back/home/recents bar back key walks PANDY back page by page
+   (chat thread -> chat list -> close chat -> previous page -> Home)
+   instead of leaving the website/app. */
+try{history.replaceState({pandyView:view,depth:0},'',location.pathname+location.search)}catch(e){}
+window.addEventListener('popstate',()=>{
+ const cw=document.getElementById('chatwrap');
+ if(cw&&cw.classList.contains('open')){if(typeof chatWith!=='undefined'&&chatWith){chatList();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}closeChat();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}
+ const sh=document.getElementById('sheetwrap');if(sh&&sh.classList.contains('open')){closeSheet();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}
+ view=viewStack.pop()||'home';_navRender()});
 const VIEW_TITLES={channel:'PANDY Channel',music:'PANDY Music',video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',aiagent:'AI Agent',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ'};
 function backBar(){if(view==='home'||view==='video')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
 
@@ -4612,6 +4623,23 @@ async function ensureServerSession(){const m=me();if(!m)return false;
    if(!pandyRefreshToken())recoverPandySession();
    return true}catch(e){return false}})();
  const ok=await serverSessionCheck;if(!ok)serverSessionCheck=null;return ok}
+/* Same account Browser -> Add to Home Screen app (Oun 2026-12-27):
+   if this device holds a valid server session (cookie/localStorage/
+   IndexedDB shared by Chrome Android install, or restored here) but
+   no local session yet, enter THAT same account automatically from
+   /me - never a new account, never signup again. */
+async function restoreSameAccount(){try{await restoreAuthFromIdb();
+ if(!pandyToken()&&!pandyRefreshToken())return;
+ if(!pandyToken())await recoverPandySession();if(!pandyToken())return;
+ const d=await pandyApi('/me');const su=d&&d.user;if(!su)return;
+ let nu=users.find(u=>u.serverId===su.id||u.user===su.username);
+ if(!nu){nu={id:su.id,serverId:su.id,name:su.name||su.username,user:su.username,pass:'',color:'#16A34A',bio:'',avatarIdx:0,avatarData:su.avatar||null,interests:[],created:Number(su.created_at||0)||Date.now()};users.push(nu)}
+ nu.serverId=su.id;if(su.avatar)nu.avatarData=su.avatar;if(su.is_owner)nu.isOwner=true;
+ if(su.google_email){nu.googleEmail=su.google_email;nu.email=su.google_email}
+ if(session!==nu.id){session=nu.id;save('session',session)}
+ save('users',users);if(typeof render==='function')render();queueAccountSync(true);
+ }catch(e){}}
+setTimeout(restoreSameAccount,600);
 function showOwnerReportRelogin(){const msg=document.getElementById('ownerReportMsg');if(!msg)return;
  msg.innerHTML='<div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:14px;padding:12px">'
  +'<b>🔐 ភ្ជាប់គណនីម្ចាស់ទៅ Server ស្វ័យប្រវត្តិ</b><div style="margin:6px 0">គណនី <b>បងមូវ</b> នៅក្នុងទូរស័ព្ទនៅដដែល។ ចុចប៊ូតុងខាងក្រោម វាភ្ជាប់ឡើងវិញដោយស្វ័យប្រវត្តិ មិនត្រូវការពាក្យសម្ងាត់ទេ ហើយ Report ដែលសរសេររួចមិនបាត់ទេ។</div>'
@@ -6483,10 +6511,25 @@ async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())retu
  }catch(e){}acctSyncBusy=false}
 function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','profile'].forEach(k=>acctStamp(k));try{aiQueueCreationsSync()}catch(e){}
  clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?300:2500)}
-async function chatServerSend(id,m){if(!pandyToken())return false;
- try{const p=person(id);const r=await pandyApi('/chat/send',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.id||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})});
-  m.sid=r.id;m.status=r.delivered?'delivered':'sent';save('chats',chats);chatRefresh();return !!r.delivered}catch(e){m.status='queued';save('chats',chats);return false}}
-async function chatSyncPull(force){if(chatSyncBusy||!me()||!pandyToken()||document.hidden)return;chatSyncBusy=true;
+async function chatServerSend(id,m){if(m._sending)return false;m._sending=true;
+ try{const p=(typeof chatRealPerson==='function'&&chatRealPerson(id))||person(id);
+  const r=await pandyApi('/chat/send',{method:'POST',body:JSON.stringify({to_username:p.user||'',to_user_id:p.serverId||p.id||'',client_id:m.cid,type:m.type||'text',text:m.text||'',data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,reply_text:m.reply||''})});
+  m.sid=r.id;m.status=r.delivered?'delivered':'sent';m._err='';save('chats',chats);chatRefresh();return !!r.delivered}
+ catch(e){m.status='queued';m._err=(e&&e.message)||'';save('chats',chats);chatRefresh();
+  if(!m._toasted){m._toasted=true;try{toast(T4('ផ្ញើសារមិនទាន់បាន កំពុងសាកផ្ញើម្ដងទៀតស្វ័យប្រវត្តិ','Message not sent yet, retrying automatically','消息未发送，正在自动重试','Tin nhắn chưa gửi, đang tự thử lại'))}catch(x){}}
+  setTimeout(()=>chatRetryQueued(),4000);return false}
+ finally{m._sending=false}}
+/* Chat send fix (Oun 2026-12-27): a failed/queued message used to sit
+   forever with only a clock icon. Now every queued/sending message is
+   retried automatically (on open, on sync, every few seconds) until
+   the server accepts it; tapping the clock retries immediately. */
+let chatRetryBusy=false;
+async function chatRetryQueued(){if(chatRetryBusy||!me()||document.hidden)return;chatRetryBusy=true;
+ try{for(const id of Object.keys(chats)){for(const m of (chats[id]||[])){
+   if(m.from==='me'&&!m.sid&&(m.status==='queued'||m.status==='sending'||!m.status)&&m.type!=='call')await chatServerSend(id,m)}}}catch(e){}
+ chatRetryBusy=false}
+function chatRetryOne(id,i){const m=(chats[id]||[])[i];if(m){m._toasted=false;chatServerSend(id,m)}}
+async function chatSyncPull(force){chatRetryQueued();if(chatSyncBusy||!me()||document.hidden)return;chatSyncBusy=true;
  try{const since=Number(localStorage.getItem('pandy_chat_since')||0);
   const d=await pandyApi('/chat/sync?since='+Math.max(0,since-1000));let maxT=since,changed=false;
   (d.messages||[]).forEach(sm=>{maxT=Math.max(maxT,sm.created_at||0);
@@ -6525,7 +6568,7 @@ function chatKeyIsReal(id){if(chatRealPerson(id))return true;const a=chats[id]||
 function isRealChatPerson(p){return !!(p&&(chatRealPerson(p.id)||chatRealPerson(p.user)))}
 function chatNormalizeKeys(){let changed=false;chatAllRealPeople().forEach(p=>{[p.user,p.localId,p.serverId].filter(Boolean).forEach(k=>{if(k!==p.id&&Array.isArray(chats[k])&&chats[k].length){chats[p.id]=(chats[p.id]||[]).concat(chats[k]);const seen={};chats[p.id]=chats[p.id].filter(m=>{const key=m.cid||m.sid||((m.time||0)+'|'+(m.text||''));if(seen[key])return false;seen[key]=1;return true}).sort((a,b)=>(a.time||0)-(b.time||0)).slice(-100);delete chats[k];changed=true}})});if(changed)save('chats',chats)}
 async function fetchChatRealPeople(force){if(chatRealBusy||!me()||!pandyToken())return chatRealPeople;if(!force&&Date.now()-chatRealAt<30000)return chatRealPeople;chatRealBusy=true;
- try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.avatar||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true}));chatRealAt=Date.now();chatNormalizeKeys();
+ try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.avatar||(users.find(u=>u.user===x.username)||{}).avatarData||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true}));chatRealAt=Date.now();chatNormalizeKeys();
   const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab()}catch(e){}chatRealBusy=false;return chatRealPeople}
 function chatUnread(){let n=0;Object.keys(chats).forEach(id=>{if(!chatKeyIsReal(id))return;(chats[id]||[]).forEach(m=>{if(m.from==='them'&&!m.read)n++})});return n}
 function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=(me()&&view==='home')?'grid':'none';
@@ -6586,7 +6629,7 @@ function chatMsgsHTML(id){const a=chats[id]||[],p=chatRealPerson(id)||person(id)
   if(m.type==='image')bub='<div class="bub '+m.from+'"><img class="cimg" src="'+m.data+'" onclick="openSheet(\'<img src=&quot;'+m.data+'&quot; style=&quot;width:100%;border-radius:16px&quot;>\')" alt=""><span class="btime">'+t+'</span></div>';
   else if(m.type==='call'){const cm=callHistMeta(m);bub='<div class="bub call '+m.from+(cm.status==='missed'||cm.status==='declined'||cm.status==='busy'||cm.status==='failed'?' missed':cm.status==='ended'?' ended':'')+'">'+icon(cm.video?'videocam':'phone')+'<span>'+esc(callHistLabel(m))+'<small>'+t+'</small></span></div>'}
   else if(m.type==='voice')bub='<div class="bub voice '+m.from+'"><button onclick="playChatVoice(\''+id+'\','+i+',this)">'+icon(chatPlaying===id+':'+i?'pause':'play')+'</button><span class="vwave"><i id="vw-'+i+'"></i></span><b style="font-size:12px">'+Math.max(1,Math.round(m.dur||1))+'s</b></div>';
-  else bub='<div class="bub '+m.from+'">'+(m.reply?'<div style="border-left:3px solid #22c55e;padding:2px 8px;margin-bottom:4px;opacity:.75;font-size:12px">'+esc(m.reply)+'</div>':'')+esc(m.text)+'<span class="btime">'+t+(m.from==='me'?' '+(m.status==='read'?'<span style="color:#38bdf8">✓✓</span>':m.status==='delivered'?'✓✓':m.status==='sent'?'✓':'⏳'):'')+'</span></div>';
+  else bub='<div class="bub '+m.from+'">'+(m.reply?'<div style="border-left:3px solid #22c55e;padding:2px 8px;margin-bottom:4px;opacity:.75;font-size:12px">'+esc(m.reply)+'</div>':'')+esc(m.text)+'<span class="btime">'+t+(m.from==='me'?' '+(m.status==='read'?'<span style="color:#38bdf8">✓✓</span>':m.status==='delivered'?'✓✓':m.status==='sent'?'✓':'<span onclick="chatRetryOne(\''+id+'\','+i+')" style="cursor:pointer">⏳</span>'):'')+'</span></div>';
   return '<div class="bubrow '+m.from+'" ontouchstart="this._tx=event.touches[0].clientX" ontouchend="if(event.changedTouches[0].clientX-this._tx>55)setChatReply(\''+id+'\','+i+')">'+(m.from==='them'?avatar(p,28):'')+bub+(m.type==='call'?'':'<button aria-label="Reply" style="background:none;border:0;cursor:pointer;opacity:.55;font-size:15px;padding:4px" onclick="setChatReply(\''+id+'\','+i+')">↩️</button>')+'</div>'}).join('')}
 function sendChatQuick(text){if(!chatWith||!text)return;
  pushChat(chatWith,{from:'me',type:'text',text:text.trim(),reply:chatReplyTo||'',time:Date.now(),read:true});chatReplyTo=null;chatRefresh()}
