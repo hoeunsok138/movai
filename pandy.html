@@ -3362,7 +3362,7 @@ async function buyPoll(){try{if(!me()||!pandyToken())return;
  rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<300000)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
  buyBannerRender();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{buyPoll()},20000)}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},60000)}
 setTimeout(()=>{try{if(buyBanners.length)buyBannersShow();buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);/* Oun: every first app open the banner pops out and marquee runs right-to-left regularly */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
@@ -4201,8 +4201,8 @@ async function notifyOwnerPush(kind,personObj){
  }catch(e){return null}
 }
 let serverNotifBusy=false,serverNotifStarted=false;
-async function fetchServerNotifications(pop){
- if(serverNotifBusy||!me()||!pandyToken())return;
+let _notifLastAt=0;async function fetchServerNotifications(pop){
+ if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<45000)return;_notifLastAt=Date.now();
  serverNotifBusy=true;
  try{
   const since=notifs.reduce((a,n)=>n.sid?Math.max(a,+n.time||0):a,0);
@@ -4224,7 +4224,7 @@ function startServerNotifications(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchServerNotifications(true)});
  window.addEventListener('focus',()=>fetchServerNotifications(true));
  window.addEventListener('online',()=>fetchServerNotifications(true));
- setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},(typeof isPandyOwner==='function'&&isPandyOwner())?30000:180000);
+ setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},(typeof isPandyOwner==='function'&&isPandyOwner())?120000:300000);
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   const d=e.data||{};if(d.type==='pandy-push-resubscribe'){pushLinkedUser='';if('Notification' in window&&Notification.permission==='granted')ensurePushSubscription();return}if(d.type!=='pandy-push')return;
   if(d.kind==='owner_report'&&String(d.body||'').includes('[HENDA_AI_IMAGE]'))return;if(d.body&&notify(d.body,false,{sid:d.notification_id||'',kind:d.kind||''})){notifPop(d.body,d.kind);if(typeof render==='function')render()}
@@ -4729,7 +4729,7 @@ async function recoverOwnerReportSession(btn){const err=document.getElementById(
    may have re-rendered), the GET is cache-busted, and a just-sent report is
    shown immediately from the POST response until the server list confirms. */
 let ownerReportLoadSeq=0,ownerReportJustSent=null,ownerReportPollTimer=null;
-function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'||r.approval_status==='waiting'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},2000)}
+function scheduleOwnerReportPoll(reports){clearTimeout(ownerReportPollTimer);if(reports&&reports.some(r=>r.status!=='done'||r.approval_status==='waiting'))ownerReportPollTimer=setTimeout(()=>{if(document.getElementById('ownerReportList'))loadOwnerReports()},6000)}
 const ownerReportImgCache={};
 async function loadOwnerReportImages(reports){for(const r of (reports||[])){
  for(const kind of ['result','report']){
@@ -5847,7 +5847,7 @@ function aiPctSuccess(kind){aiPctDoneAt[kind]=Date.now();aiPctTickInit();setTime
 function aiPctSuccessHTML(kind){if(!aiPctDoneAt[kind]||Date.now()-aiPctDoneAt[kind]>4000)return '';return '<div class="airecent"><div class="airgrid"><div class="airtile airpending airdone">'+aiShadowsHTML()+'<span class="aircheck"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6.5" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="airpct">100<small>%</small></span><span class="airbar"><i style="width:100%"></i></span><span class="airlab">'+T4('ជោគជ័យ','Success','成功','Thành công')+'</span></div></div></div>'}
 function aiPctTick(){document.querySelectorAll('[data-aipct]').forEach(el=>{const pct=aiPct(el.getAttribute('data-aipct'),+el.getAttribute('data-started'));el.innerHTML=pct+'<small>%</small>';const tile=el.closest('.airtile,.aiprogress');const bar=tile&&tile.querySelector('[data-aipctbar]');if(bar)bar.style.width=pct+'%'})}
 function aiPctTickInit(){if(window.__aiPctTimer)return;window.__aiPctTimer=setInterval(aiPctTick,500)}
-function aiWarmServer(){const now=Date.now();if(now-aiWarmAt<60000)return;aiWarmAt=now;try{fetch(AI_API+'/api/health',{cache:'no-store'}).catch(()=>{})}catch(e){}}
+function aiWarmServer(){}
 /* Oun 2026-12-26: every generated image carries the PANDY panda logo + name,
    embedded into the image file itself (bottom-right pill), so it stays after
    download/post. Applied to PANDY AI Pro (Muse) results here; the existing
@@ -5859,7 +5859,7 @@ function aiBatchMax(){return aiImageIsPro()?10:2} /* Oun: Free badge (incl. owne
 function aiPickCount(n){aiSaveDraft();n=Math.min(10,Math.max(1,+n||1));if(n>aiBatchMax()){toast(T4('Free បង្កើតបានត្រឹម 2 សន្លឹកក្នុងពេលតែមួយ សូមទិញកញ្ចប់ Pro ដើម្បីបង្កើតដល់ 10 សន្លឹក','Free can create up to 2 images at once. Buy Pro to create up to 10 at once','Free 一次最多 2 张，购买 Pro 可一次最多 10 张','Free tạo tối đa 2 ảnh một lần. Mua Pro để tạo tối đa 10 ảnh'));aiSellCredits();return}aiImgCount=n;try{localStorage.setItem('pandy_ai_img_count',String(n))}catch(e){}aiImgPanel='';aiKeepScroll(()=>render())}
 function aiCountPanelHTML(){const max=aiBatchMax();if(aiImgCount>max)aiImgCount=max;const lockSvg='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="10.5" rx="2.5" fill="currentColor"/><circle cx="12" cy="14.6" r="1.7" fill="#f3f4f6"/><path d="M12 15.8v1.9" stroke="#f3f4f6" stroke-width="1.7" stroke-linecap="round"/></svg>';return '<div class="aiimgpanel"><div class="aicounts">'+Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="'+(aiImgCount===n?'on':'')+(n>max?' locked':'')+'" aria-label="'+n+' '+T4('សន្លឹក','images','张','ảnh')+'" onclick="aiPickCount('+n+')">'+(n>max?lockSvg:'')+n+'</button>').join('')+'</div></div>'}
 function aiPendingDone(){aiPendingTile=Math.max(0,(+aiPendingTile||0)-1);if(!aiPendingTile){aiBusy=false;aiStopProgress()}}
-async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<30000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();if(view==='aiagent')render()}catch(e){}return aiPlan}
+async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<300000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();if(view==='aiagent')render()}catch(e){}return aiPlan}
 function aiDayResetLeft(){const off=7*36e5,now=Date.now();return Math.max(0,Math.ceil((Math.floor((now+off)/864e5)*864e5+864e5-off-now)/1000))}
 function aiDayResetText(){let n=aiDayResetLeft();const h=Math.floor(n/3600),m=Math.floor(n%3600/60),x=n%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')}
 function aiDayResetWatch(){if(window.__aiDayResetTimer)return;window.__aiDayResetTimer=setInterval(()=>{const e=document.getElementById('aiDayReset');if(!e)return;if(aiDayResetLeft()<=1){e.textContent='00:00:00';aiLoadPlan(true).then(()=>{try{aiSaveDraft()}catch(_){}if(view==='aiagent')render()})}else e.textContent=aiDayResetText()},1000)}
@@ -5960,7 +5960,7 @@ async function aiBuilderCheck(job){
  if(x&&x.url)aiOpenCreation(aiCreationKey(x));
  return true}
 let aiBuilderPolling=false;
-function aiResumeBuilder(){if(aiBuilderPolling)return;const jobs=aiBuilderJobsLoad();if(!jobs.length)return;aiBuilderPolling=true;aiBuilderBusy=true;(async()=>{for(let i=0;i<240;i++){const left=aiBuilderJobsLoad();if(!left.length)break;for(const job of left){try{await aiBuilderCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,1000))}aiBuilderPolling=false;if(!aiBuilderJobsLoad().length){aiBuilderBusy=false;if(view==='aiagent')render()}})()}
+function aiResumeBuilder(){if(aiBuilderPolling)return;const jobs=aiBuilderJobsLoad();if(!jobs.length)return;aiBuilderPolling=true;aiBuilderBusy=true;(async()=>{for(let i=0;i<160;i++){const left=aiBuilderJobsLoad();if(!left.length)break;for(const job of left){try{await aiBuilderCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,3000))}aiBuilderPolling=false;if(!aiBuilderJobsLoad().length){aiBuilderBusy=false;if(view==='aiagent')render()}})()}
 async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureFlags(true);return}
  aiSaveDraft();
  const tpl=AI_BUILDER_TEMPLATES.find(x=>x.id===tplId)||null;
@@ -5991,7 +5991,7 @@ async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureF
 let aiFeatureFlags=(()=>{try{const f=JSON.parse(localStorage.getItem('pandy_ai_features')||'null');if(f&&typeof f==='object')return{bate_ai_builder:f.bate_ai_builder!==false,bate_ai_create_games:f.bate_ai_create_games!==false}}catch(e){}return{bate_ai_builder:true,bate_ai_create_games:true}})();
 let aiFeatureFlagsAt=0,aiFeatureFlagsLoading=false;
 function aiFeatureOn(tab){return tab==='builder'?aiFeatureFlags.bate_ai_builder!==false:tab==='game'?aiFeatureFlags.bate_ai_create_games!==false:true}
-async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<10000)return;aiFeatureFlagsLoading=true;try{const r=await fetch(PANDY_API_BASE+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
+async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<300000)return;aiFeatureFlagsLoading=true;try{const r=await fetch(PANDY_API_BASE+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
 
 /* Oun 2026-12-27: + face upload in creation text boxes. Hand-written SVG
    image+plus logo only. Uploaded own photo (male/female) is sent with the
@@ -6069,7 +6069,7 @@ async function aiGameCheck(job){
  if(x&&x.url)aiOpenCreation(aiCreationKey(x));
  return true}
 let aiGamePolling=false;
-function aiResumeGame(){if(aiGamePolling)return;const jobs=aiGameJobsLoad();if(!jobs.length)return;aiGamePolling=true;aiGameBusy=true;(async()=>{for(let i=0;i<240;i++){const left=aiGameJobsLoad();if(!left.length)break;for(const job of left){try{await aiGameCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,1000))}aiGamePolling=false;if(!aiGameJobsLoad().length){aiGameBusy=false;if(view==='aiagent')render()}})()}
+function aiResumeGame(){if(aiGamePolling)return;const jobs=aiGameJobsLoad();if(!jobs.length)return;aiGamePolling=true;aiGameBusy=true;(async()=>{for(let i=0;i<160;i++){const left=aiGameJobsLoad();if(!left.length)break;for(const job of left){try{await aiGameCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,3000))}aiGamePolling=false;if(!aiGameJobsLoad().length){aiGameBusy=false;if(view==='aiagent')render()}})()}
 async function aiGameSubmit(){if(!aiFeatureOn('game')){aiLoadFeatureFlags(true);return}
  aiSaveDraft();
  const prompt=String(aiDraft.aiGamePrompt||'').trim();
@@ -6238,7 +6238,7 @@ function aiBatchDoneNotify(count,batchId){count=Math.max(1,+count||1);const key=
  const text=T4('រូបភាពរបស់អ្នក '+count+' រូបបង្កើតរួចហើយ','Your '+count+' image'+(count>1?'s are':' is')+' ready','您的 '+count+' 张图片已生成',''+count+' hình ảnh của bạn đã tạo xong');
  if(typeof notify==='function')notify(text,true,{kind:'ai_image'});if(typeof notifPop==='function')notifPop(text,'ai_image');if(typeof playEventSound==='function')try{playEventSound('follow')}catch(e){}}
 async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiProcessResultImage(await aiWatermarkPandy(img),job.quality);aiHendaJobRemove(job.id);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{id:'report-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiPendingDone();if(!aiPendingTile)aiPctSuccess('image');aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100% · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();return true}
-function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;const batches={};jobs.forEach(j=>{const k=j.batchId||'legacy';batches[k]=Math.max(batches[k]||0,+j.batchTotal||jobs.length)});aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<340;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,250))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;Object.keys(batches).forEach(k=>aiBatchDoneNotify(batches[k],k));if(view==='aiagent')render()}})()}
+function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;const batches={};jobs.forEach(j=>{const k=j.batchId||'legacy';batches[k]=Math.max(batches[k]||0,+j.batchTotal||jobs.length)});aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<150;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,2000))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;Object.keys(batches).forEach(k=>aiBatchDoneNotify(batches[k],k));if(view==='aiagent')render()}})()}
 async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batchIdx||1;batchTotal=batchTotal||1;batchId=batchId||('batch-'+Date.now());
  
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
@@ -6257,8 +6257,8 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batc
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើបង្កើតរូបភាពមិនបាន');
   aiStatus='កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal,batchId:batchId});
-  for(let i=0;i<320;i++){
-   await new Promise(r=>setTimeout(r,250));
+  for(let i=0;i<180;i++){
+   await new Promise(r=>setTimeout(r,2000));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
@@ -6573,7 +6573,7 @@ async function pullAccountSync(force){if(acctSyncBusy||!me()||!pandyToken())retu
    el.innerHTML='🎵 '+T4('បទក្នុង Playlist របស់អ្នក','Songs in your playlist','你的歌单歌曲','Bài trong playlist')+': <b>'+pl+'</b><br>🛒 '+T4('ការទិញកញ្ចប់ជាប់គណនី','Purchases tied to this account','与账户绑定的购买','Mua hàng theo tài khoản')+': <b>'+acctPurchases.length+'</b>'+acctPurchases.slice(0,5).map(x=>'<br>· '+esc(x.package)+' $'+x.amount+' — '+esc(x.status)).join('')+'<br>☁️ '+T4('Sync ហើយ','Synced','已同步','Đã đồng bộ')+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
  }catch(e){}acctSyncBusy=false}
 function queueAccountSync(now){['chats','follows','interest','playlist','music_taste','music_sub','profile'].forEach(k=>acctStamp(k));try{aiQueueCreationsSync()}catch(e){}
- clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?300:2500)}
+ clearTimeout(acctSyncTimer);acctSyncTimer=setTimeout(()=>pullAccountSync(),now?1500:6000)}
 const chatSendingNow=new Set();
 async function chatServerSend(id,m){const key=id+'|'+(m.cid||'');if(chatSendingNow.has(key))return false;chatSendingNow.add(key);delete m._sending;
  try{let p=(typeof chatRealPerson==='function'&&chatRealPerson(id))||person(id);
@@ -6613,7 +6613,7 @@ async function chatSyncPull(force){chatRetryQueued();if(chatSyncBusy||!me()||doc
 let chatPollN=0;
 setInterval(()=>{if(document.hidden||!me())return;chatPollN++;
  const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
- const _playing=typeof musicAudioEl!=='undefined'&&musicAudioEl&&!musicAudioEl.paused;if(open)chatSyncPull();else if(chatPollN%(_playing?20:7)===0)chatSyncPull()},3000);
+ const _playing=typeof musicAudioEl!=='undefined'&&musicAudioEl&&!musicAudioEl.paused;if(open&&chatPollN%2===0)chatSyncPull();else if(!open&&chatPollN%(_playing?40:20)===0)chatSyncPull()},3000);
 window.addEventListener('focus',()=>{chatSyncPull();pullAccountSync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){chatSyncPull();pullAccountSync()}});
 setTimeout(()=>{pullAccountSync();chatSyncPull()},1800);
@@ -6882,10 +6882,9 @@ async function handleCallSignal(s){
  else if(s.kind==='reject'){toast(T4('គេបដិសេធខល','Call declined','对方已拒绝','Cuộc gọi bị từ chối'));endCall(false,'declined')}
  else if(s.kind==='busy'){toast(T4('គេកំពុងខលជាមួយអ្នកផ្សេង','They are on another call','对方正在通话中','Họ đang gọi với người khác'));endCall(false,'busy')}
  else if(s.kind==='end'){endCall(false)}}
-setInterval(()=>{if(document.hidden||!me())return;
+let _callPollN=0;setInterval(()=>{if(document.hidden||!me())return;_callPollN++;
  const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
- if(pcCall||open)callPoll()},1200);
-setInterval(()=>{if(!document.hidden&&me()&&!pcCall)callPoll()},4000);
+ if(pcCall)callPoll();else if(open&&_callPollN%5===0)callPoll();else if(_callPollN%8===0)callPoll()},1200);
 
 updateChatFab();
 
@@ -6965,7 +6964,7 @@ if(!handleGoogleHash())render();translateDOM();setTimeout(()=>{try{if(me())ensur
    });
   }catch(e){}
  }
- setTimeout(health,6000);setInterval(health,300000);
+ setTimeout(health,6000);setInterval(health,900000);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)health()});
  window.PANDY_REPORT_ERROR=report;
 })();
