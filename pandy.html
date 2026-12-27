@@ -112,17 +112,17 @@ body.dark .aiprogress{background:linear-gradient(160deg,#10251a,#151515);border-
 .airesult{margin-top:14px}.airesult img{width:100%;border-radius:16px;display:block}
 /* Oun 2026-12-27: image result small overlay Post + Download SVG left, Logo PANDY badge right; big buttons removed */
 .aiimgwrap{position:relative;border-radius:16px;overflow:hidden;line-height:0}
-.aiimgwrap>img{width:100%;border-radius:16px;display:block}
+.aiimgwrap{container-type:inline-size}.aiimgwrap>img{width:100%;border-radius:16px;display:block}
 .aiimgctl{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;align-items:center;line-height:1;z-index:3}
 .aiimgpost{height:34px;padding:0 16px;border:1px solid rgba(255,255,255,.65);border-radius:999px;background:linear-gradient(100deg,rgba(22,163,74,.92),rgba(34,197,94,.92));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-weight:900;font-size:13px;letter-spacing:.3px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
 .aiimgpost:active,.aiimgdl:active{transform:scale(.95)}
 .aiimgdl{width:34px;height:34px;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;padding:0}
 .aiimgdl svg{width:18px;height:18px}
-.aiimgbadge{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:4px;min-height:34px;padding:2px 8px 2px 5px;border-radius:999px;background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.68);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.75);line-height:1}
-.aiimgbadge svg{display:block}
+.aiimgbadge{position:absolute;right:1.2%;bottom:1.2%;z-index:3;display:flex;align-items:center;gap:1cqw;width:24%;max-width:24%;box-sizing:border-box;padding:.7cqw 2cqw .7cqw 1.2cqw;border-radius:999px;background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.85);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);box-shadow:0 4px 14px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9);line-height:1}
+.aiimgbadge svg{display:block;width:4.2cqw;height:4.2cqw;flex:0 0 auto}
 .aiimgbadge .aiimgbadge-tx{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.05}
-.aiimgbadge b{font-size:11px;font-weight:900;letter-spacing:1px;color:#111}
-.aiimgbadge small{font-size:11px;font-weight:800;letter-spacing:.2px;color:#374151}
+.aiimgbadge b{font-size:2.55cqw;font-weight:900;letter-spacing:1px;color:#111}
+.aiimgbadge small{font-size:2.55cqw;white-space:nowrap;font-weight:800;letter-spacing:.2px;color:#374151}
 .aiimgbadge b i{font-style:normal;color:#16a34a}
 
 .airesult audio{width:100%;margin-top:8px}
@@ -5435,15 +5435,19 @@ async function aiBakeBanner(url,maxW){const key=url+'|'+(maxW||0);if(aiBakeCache
  const img=await new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=url});
  let W=img.naturalWidth||1024,H=img.naturalHeight||1024;const cap=maxW||2560;if(W>cap){H=Math.round(H*cap/W);W=cap}
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(img,0,0,W,H);
- const u=Math.max(1,W/340),bh=34*u,fs=11*u,pad=8*u,logo=16*u,gap=4*u,mar=10*u;
+ /* small like old badge: width 24% of image max, opaque to cover old watermark spot */
+ const bw=Math.round(Math.min(W*0.24,H*0.26)),mar=Math.max(6,Math.round(W*0.012)),logo=bw*0.175,gap=bw*0.04,padL=bw*0.05,padR=bw*0.08;
+ let fs=bw*0.105;x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';
+ const avail=bw-padL-logo-gap-padR,wName0=x.measureText('Yem Sokhoeun').width;
+ if(wName0>avail)fs*=avail/wName0;
+ const bh=Math.round(fs*2.75),u=fs/11;
  x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';const wPan=x.measureText('PAN').width,wDy=x.measureText('DY').width;
- x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';const wName=x.measureText('Yem Sokhoeun').width;
- const bw=5*u+logo+gap+Math.max(wPan+wDy+2*u,wName)+pad,bx=W-mar-bw,by=H-mar-bh,r=bh/2;
+ const bx=W-mar-bw,by=H-mar-bh,r=bh/2;
  x.save();x.shadowColor='rgba(0,0,0,.22)';x.shadowBlur=10*u;x.shadowOffsetY=3*u;
  x.beginPath();x.moveTo(bx+r,by);x.arcTo(bx+bw,by,bx+bw,by+bh,r);x.arcTo(bx+bw,by+bh,bx,by+bh,r);x.arcTo(bx,by+bh,bx,by,r);x.arcTo(bx,by,bx+bw,by,r);x.closePath();
- x.fillStyle='rgba(255,255,255,.55)';x.fill();x.shadowColor='transparent';x.lineWidth=Math.max(1,u);x.strokeStyle='rgba(255,255,255,.7)';x.stroke();x.restore();
- try{const svg=new Blob([panda(100)],{type:'image/svg+xml'});const su=URL.createObjectURL(svg);const pi=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=su});x.drawImage(pi,bx+5*u,by+(bh-logo)/2,logo,logo);URL.revokeObjectURL(su)}catch(e){}
- const tx=bx+5*u+logo+gap;x.textBaseline='middle';
+ x.fillStyle='rgba(255,255,255,.95)';x.fill();x.shadowColor='transparent';x.lineWidth=Math.max(1,u);x.strokeStyle='rgba(255,255,255,.7)';x.stroke();x.restore();
+ try{const svg=new Blob([panda(100)],{type:'image/svg+xml'});const su=URL.createObjectURL(svg);const pi=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=su});x.drawImage(pi,bx+padL,by+(bh-logo)/2,logo,logo);URL.revokeObjectURL(su)}catch(e){}
+ const tx=bx+padL+logo+gap;x.textBaseline='middle';
  x.font='900 '+fs+'px system-ui,-apple-system,sans-serif';x.fillStyle='#111';x.fillText('PAN',tx,by+bh/2-fs*0.58);x.fillStyle='#16a34a';x.fillText('DY',tx+wPan+1*u,by+bh/2-fs*0.58);
  x.font='800 '+fs+'px system-ui,-apple-system,sans-serif';x.fillStyle='#374151';x.fillText('Yem Sokhoeun',tx,by+bh/2+fs*0.58);
  const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));if(!blob)throw 0;aiBakeCache[key]=blob;return blob}
