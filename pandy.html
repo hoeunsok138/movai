@@ -3702,6 +3702,9 @@ function backBar(){if(view==='home'||view==='video')return '';return '<div class
 
 let fpSkipGPS=false;let fpState={notif:'',location:'',camera:'',mic:'',home:''};let fpAsked=false;
 function permsGateDone(){return !!localStorage.getItem('pandy_perms_first_v3')}
+let _oldAcctRestoreTried=false;
+function hasOldAccount(){try{return !!(me()||(typeof users!=='undefined'&&users&&users.length)||pandyToken()||pandyRefreshToken())}catch(e){return false}}
+function markPermsGateDone(){try{const v=JSON.stringify({notif:'seen',location:'skipped',camera:'seen',mic:'seen',home:'seen'});localStorage.setItem('pandy_perms_first_v3',v);localStorage.setItem('pandy_perms_first_v2',v)}catch(e){}}
 function fpStatus(v){return v==='granted'?'អនុញ្ញាតហើយ':v==='denied'?'មិនអនុញ្ញាត':v==='skipped'?'រំលងហើយ':v==='unsupported'?'មិនគាំទ្រ':v==='seen'?'បានមើលហើយ':v==='asking'?'កំពុងសុំ…':'មិនទាន់សុំ'}
 function fpRow(k,title,sub,extra){return '<div class="permrow"><div class="grow"><b>'+title+'</b></div>'+(extra||'')+'<span class="permstat" id="fp-'+k+'">'+fpStatus(fpState[k])+'</span></div>'}
 function renderFirstPerms(){const can=fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home;
@@ -3723,7 +3726,7 @@ fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();co
 finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function renderInner(){document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function renderInner(){document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()&&hasOldAccount()){markPermsGateDone();if(!m0&&(pandyToken()||pandyRefreshToken())&&!_oldAcctRestoreTried){_oldAcctRestoreTried=true;app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div></div>';restoreSameAccount().then(()=>{if(!me())render()});return}}else if(!permsGateDone()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){pushLinkedUser=String(m0.id||m0.user||'');setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
@@ -3979,7 +3982,7 @@ else toast('ចូលដោយ Facebook មិនបាន')});
 else toast('អ្នកមិនបានអនុញ្ញាត Facebook ទេ')},{scope:'public_profile,email'});
 }catch(e){toast('ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}}
 function renderAuth(){
-if(!permsGateDone()){renderFirstPerms();return}
+if(!permsGateDone()){if(hasOldAccount())markPermsGateDone();else{renderFirstPerms();return}}
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
 '<label>ពាក្យសម្ងាត់</label><input id="a-pass" type="password" autocomplete="current-password" placeholder="••••••••">'+
@@ -4359,7 +4362,7 @@ async function pandyRestoreSameAccount(){try{
  if(u&&(u.username||u.user||u.name)){
    let local=users.find(x=>x.user===(u.username||u.user)||x.name===u.name);
    if(!local){local={id:'srv-'+(u.id||u.username||u.user),name:u.name||u.username,user:u.username||u.user,color:'#16A34A',avatarIdx:0,interests:u.interests||[],serverId:u.id||''};users.push(local)}
-   if(u.id)local.serverId=u.id;if(u.avatar)local.avatarData=u.avatar;
+   if(u.id)local.serverId=u.id;if(u.avatar)local.avatarData=u.avatar;local.permsDone=true;local.otpVerified=true;markPermsGateDone();view='home';
    session=local.id;save('session',session);save('users',users);render();return true}
 }catch(e){}return false}
 try{setTimeout(()=>{pandyRestoreSameAccount()},600)}catch(e){}
@@ -4697,7 +4700,7 @@ async function restoreSameAccount(){try{await restoreAuthFromIdb();
  const d=await pandyApi('/me');const su=d&&d.user;if(!su)return;
  let nu=users.find(u=>u.serverId===su.id||u.user===su.username);
  if(!nu){nu={id:su.id,serverId:su.id,name:su.name||su.username,user:su.username,pass:'',color:'#16A34A',bio:'',avatarIdx:0,avatarData:su.avatar||null,interests:[],created:Number(su.created_at||0)||Date.now()};users.push(nu)}
- nu.serverId=su.id;if(su.avatar)nu.avatarData=su.avatar;if(su.is_owner)nu.isOwner=true;
+ nu.serverId=su.id;if(su.avatar)nu.avatarData=su.avatar;if(su.is_owner)nu.isOwner=true;nu.permsDone=true;nu.otpVerified=true;markPermsGateDone();view='home';
  if(su.google_email){nu.googleEmail=su.google_email;nu.email=su.google_email}
  if(session!==nu.id){session=nu.id;save('session',session)}
  save('users',users);if(typeof render==='function')render();queueAccountSync(true);
