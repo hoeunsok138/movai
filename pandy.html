@@ -5410,7 +5410,7 @@ function saveProfile(){const m=me();m.name=document.getElementById('ep-name').va
    is what credits/quota attach to - no Google gate (Oun order). Video: fal.ai not yet
    connected - honest placeholder, no fake generation. */
 const AI_API='https://movai-proxy-wasr.onrender.com';
-let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgQuality=(function(){try{const q=localStorage.getItem('pandy_ai_img_quality');return (q==='4k'||q==='8k')?'2k':(['fullhd','2k'].indexOf(q)>=0?q:'fullhd')}catch(e){return 'fullhd'}})(),aiImgStyle='',aiImgEngine=(function(){try{return localStorage.getItem('pandy_ai_img_engine')==='henda'?'henda':'pandy'}catch(e){return 'pandy'}})(),aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false,aiImgPanel='',aiSongPanel='';
+let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgQuality=(function(){try{const q=localStorage.getItem('pandy_ai_img_quality');return (q==='4k'||q==='8k')?'2k':(['fullhd','2k'].indexOf(q)>=0?q:'fullhd')}catch(e){return 'fullhd'}})(),aiImgStyle='',aiImgEngine='henda',aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false,aiImgPanel='',aiSongPanel='';
 let aiCreations=[];
 try{aiImageUrl=localStorage.getItem('pandy_ai_image')||'';aiSongs=JSON.parse(localStorage.getItem('pandy_ai_songs')||'[]');aiCreations=JSON.parse(localStorage.getItem('pandy_ai_creations_v1')||'[]')}catch(e){}
 function aiCreationKey(x){return x.id||((x.kind||'')+'|'+(x.url||''))}
@@ -5431,6 +5431,37 @@ function aiQualityLabel(q){return {fullhd:'Full HD','2k':'2K','4k':'2K','8k':'2K
    aspect ratio, before download. Stored creations keep their quality so
    Recent downloads upscale the same way. */
 function aiLoadImageForResize(url){return new Promise((res,rej)=>{const im=new Image();if(/^https?:/i.test(url))im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=url})}
+
+/* Oun 2026-12-27: ⚡ PANDY AI Pro is the only image creator. Other
+   models/systems only assist enhancement on top of the created image —
+   sharpen, detail and colour — never generate the image. Full HD =
+   normal enhancement; 2K = strong enhancement, very clear colour/detail,
+   plus upscale to 2560px. */
+function aiEnhanceParams(q){return q==='2k'?{contrast:1.14,saturate:1.28,brightness:1.02,sharpen:0.95,passes:2}:{contrast:1.06,saturate:1.10,brightness:1.01,sharpen:0.38,passes:1}}
+function aiEnhanceCanvas(canvas,quality){
+ const prm=aiEnhanceParams(quality),w=canvas.width,h=canvas.height;
+ const cx=canvas.getContext('2d');
+ /* colour/contrast pass */
+ try{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;const tx=tmp.getContext('2d');
+  tx.filter='contrast('+prm.contrast+') saturate('+prm.saturate+') brightness('+prm.brightness+')';
+  tx.drawImage(canvas,0,0);cx.clearRect(0,0,w,h);cx.drawImage(tmp,0,0);}catch(e){}
+ /* sharpen convolution (detail) passes */
+ for(let pass=0;pass<prm.passes;pass++){
+  try{
+   const src=cx.getImageData(0,0,w,h),dst=cx.createImageData(w,h),d=src.data,o=dst.data,k=prm.sharpen/(pass+1);
+   const kern=[0,-k,0,-k,1+4*k,-k,0,-k,0];
+   for(let y=0;y<h;y++){for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    if(x===0||y===0||x===w-1||y===h-1){o[i]=d[i];o[i+1]=d[i+1];o[i+2]=d[i+2];o[i+3]=d[i+3];continue}
+    let r=0,g=0,b=0,ki=0;
+    for(let dy=-1;dy<=1;dy++){for(let dx=-1;dx<=1;dx++){const j=((y+dy)*w+(x+dx))*4,kw=kern[ki++];r+=d[j]*kw;g+=d[j+1]*kw;b+=d[j+2]*kw}}
+    o[i]=r<0?0:r>255?255:r;o[i+1]=g<0?0:g>255?255:g;o[i+2]=b<0?0:b>255?255:b;o[i+3]=d[i+3];
+   }}
+   cx.putImageData(dst,0,0);
+  }catch(e){break}
+ }
+ return canvas;
+}
 async function aiResizeImageBlob(url,quality){
  const targetW=aiQualityWidth(quality);
  const img=await aiLoadImageForResize(url);
@@ -5449,11 +5480,12 @@ async function aiResizeImageBlob(url,quality){
   cur=next;cw=step;ch=stepH;
  }
  if(cur.width!==targetW||cur.height!==targetH)throw new Error('resize size');
- const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',0.92));
+ aiEnhanceCanvas(cur,quality);
+ const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',quality==='2k'?0.96:0.93));
  if(!blob)throw new Error('resize blob');
  return {blob:blob,width:targetW,height:targetH};
 }
-function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;return '<div class="aiimgwrap"><img src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
+function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;const ef=q==='2k'?'filter:contrast(1.14) saturate(1.28) brightness(1.02)':'filter:contrast(1.06) saturate(1.10) brightness(1.01)';return '<div class="aiimgwrap"><img style="'+ef+'" src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
 async function aiDownloadImage(url,quality){const q=quality||aiImgQuality;try{toast('⬇ '+aiQualityLabel(q)+' '+aiQualityWidth(q)+'px…');const out=await aiResizeImageBlob(url,q);const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download='PANDY-image-'+aiQualityLabel(q).replace(/\s+/g,'-')+'-'+out.width+'x'+out.height+'.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('⬇ '+out.width+'×'+out.height)}catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e2){window.open(url,'_blank')}}}
 function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()',x.quality||aiImgQuality)+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
@@ -5475,7 +5507,7 @@ function aiShowSelected(k){const btn=aiSelBtn(k);if(!btn)return;const row=btn.pa
 function aiSetTab(t){aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
 function aiImgTogglePanel(v){aiSaveDraft();aiImgPanel=aiImgPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiSongTogglePanel(v){aiSaveDraft();aiSongPanel=aiSongPanel===v?'':v;aiKeepScroll(()=>render())}
-function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine=v;try{localStorage.setItem('pandy_ai_img_engine',v)}catch(e){}}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality=v;try{localStorage.setItem('pandy_ai_img_quality',v)}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return {fullhd:['Full HD',1920,'Full HD quality, ultra detailed, sharp focus'], '2k':['2K',2560,'2K quality, ultra detailed, sharp focus']}[aiImgQuality]||['2K',2560,'2K quality, ultra detailed, sharp focus']}
+function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine='henda'}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality=v;try{localStorage.setItem('pandy_ai_img_quality',v)}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return {fullhd:['Full HD',1920,'Full HD quality, ultra detailed, sharp focus'], '2k':['2K',2560,'2K quality, ultra detailed, sharp focus']}[aiImgQuality]||['2K',2560,'2K quality, ultra detailed, sharp focus']}
 function aiImgDims(){const b=(aiImgSizeVal||'1024x1024').split('x').map(Number),long=Math.max(b[0]||1024,b[1]||1024),target=aiImgQualityInfo()[1],sc=target/long;return [Math.max(64,Math.round((b[0]||1024)*sc/2)*2),Math.max(64,Math.round((b[1]||1024)*sc/2)*2)]}
 function aiIdea(t){aiSaveDraft();aiDraft.aiVidPrompt=t;render()}
 
@@ -5497,12 +5529,12 @@ function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResu
  if(aiTab==='image'){
   const sizes=[['1024x1024','1:1',T4('ការ៉េ','Square','方形','Vuông')],['768x1024','3:4',T4('បញ្ឈរ','Portrait','竖版','Dọc')],['576x1024','9:16',T4('ស្ទូរី','Story','竖屏','Story')],['1024x576','16:9',T4('ផ្តេក','Wide','横版','Ngang')]];
   const styles=[['','✨',T4('ធម្មតា','Normal','普通','Thường'),'linear-gradient(150deg,#dcfce7,#86efac)'],['realistic, photorealistic','🏔️',T4('ពិតៗ','Realistic','写实','Chân thực'),'linear-gradient(150deg,#bae6fd,#166534)'],['anime style','🌸','Anime','linear-gradient(150deg,#fbcfe8,#f472b6)'],['3D render, cute','🐼','3D','linear-gradient(150deg,#fef9c3,#4ade80)'],['watercolor painting','🎨',T4('គំនូរទឹក','Watercolor','水彩','Màu nước'),'linear-gradient(150deg,#ddd6fe,#38bdf8)']];
-  const aiEngines=isPandyOwner()?[['pandy','PANDY AI · <span class="aifree">Free</span>',T4('ប្រព័ន្ធបង្កើតរូបភាពដែលមានស្រាប់','Existing image system','现有图片系统','Hệ thống ảnh hiện có')],['henda','⚡ PANDY AI Pro',T4('ផ្ញើទៅ Muse ភ្លាម បង្កើតរូបហើយផ្ញើត្រឡប់មកកន្លែងនេះវិញ លឿនបំផុត','Sends straight to Muse, image returns right here, fastest','直达 Muse，图片快速返回到这里','Gửi thẳng cho Muse, ảnh trả về ngay tại đây, nhanh nhất')]]:[['pandy','PANDY AI · <span class="aifree">Free</span>',T4('ប្រព័ន្ធបង្កើតរូបភាពដែលមានស្រាប់','Existing image system','现有图片系统','Hệ thống ảnh hiện có')]];
-  if(!isPandyOwner()&&aiImgEngine==='henda')aiImgEngine='pandy';
+  const aiEngines=[['henda','⚡ PANDY AI Pro','']];
+  aiImgEngine='henda';
   body='<div class="aicard aisec"><h3>'+T4('បង្កើតរូបភាព','Create Image','生成图片','Tạo ảnh')+'</h3>'
-  +'<div class="ailab">🤖 '+T4('ជ្រើស AI បង្កើតរូបភាព','Choose image AI','选择图片 AI','Chọn AI tạo ảnh')+'<span>'+aiEngines.length+' AI</span></div><div class="aimodels">'
+  +'<div class="ailab">🤖 '+T4('ជ្រើស AI បង្កើតរូបភាព','Choose image AI','选择图片 AI','Chọn AI tạo ảnh')+'</div><div class="aimodels">'
   +aiEngines.map(x=>'<button class="'+(x[0]==='henda'?'aieng-pro':'aieng-free')+(aiImgEngine===x[0]?' on':'')+'" onclick="aiPick(\'iengine\',\''+x[0]+'\')"><b>'+(aiImgEngine===x[0]?'✓ ':'')+x[1]+'</b></button>').join('')+'</div>'
-  +'<div class="aiprompt aiimgprompt"><textarea id="aiImgPrompt" maxlength="500" oninput="aiWarmServer();aiImgPreTranslate()" onfocus="aiWarmServer()" placeholder="'+T4('សូមពណ៌នារូបភាពដែលអ្នកចង់បង្កើត…','Describe what you want to create…','描述你想生成的图片…','Mô tả ảnh bạn muốn tạo…')+'">'+esc(aiDraft.aiImgPrompt||'')+'</textarea>'
+  +'<div class="aiprompt aiimgprompt"><textarea id="aiImgPrompt" maxlength="500" oninput="aiWarmServer()" onfocus="aiWarmServer()" placeholder="'+T4('សូមពណ៌នារូបភាពដែលអ្នកចង់បង្កើត…','Describe what you want to create…','描述你想生成的图片…','Mô tả ảnh bạn muốn tạo…')+'">'+esc(aiDraft.aiImgPrompt||'')+'</textarea>'
   +(aiImgPanel==='size'?'<div class="aiimgpanel"><div class="aisizes">'+sizes.map(x=>'<button class="'+(aiImgSizeVal===x[0]?'on':'')+'" onclick="aiPick(\'size\',\''+x[0]+'\')">'+x[1]+'<div class="box"></div><small>'+x[2]+'</small></button>').join('')+'</div></div>':'')
   +(aiImgPanel==='quality'?'<div class="aiimgpanel"><div class="aisizes aiqualities">'+[['fullhd','Full HD'],['2k','2K']].map(x=>'<button class="'+(aiImgQuality===x[0]?'on':'')+'" onclick="aiPick(\'iquality\',\''+x[0]+'\')">'+(aiImgQuality===x[0]?'✓ ':'')+x[1]+'</button>').join('')+'</div></div>':'')
   +(aiImgPanel==='style'?'<div class="aiimgpanel"><div class="aistyles">'+styles.map(x=>'<button class="'+(aiImgStyle===x[0]?'on':'')+'" onclick="aiPick(\'istyle\',\''+x[0]+'\')"><div class="th" style="background:'+x[3]+'">'+x[1]+'</div>'+x[2]+'</button>').join('')+'</div></div>':'')
@@ -5607,7 +5639,7 @@ async function aiReportOne(id){try{const d=await pandyApi('/admin/report-one?id=
 async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
 function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<340;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,350))}aiHendaPolling=false})()}
 async function aiGenImageHenda(prompt){
- if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');aiImgEngine='pandy';render();return}
+ if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');render();return}
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();
  aiBusy=true;aiStatus='⚡ SUPER SPEED+++ PANDY AI Pro កំពុងបង្កើតរូបភាព…';aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
@@ -5675,7 +5707,7 @@ async function aiImgTranslatePrompt(prompt){
 function aiImgPreTranslate(){if(aiImgEngine==='henda')return;clearTimeout(aiImgTrTimer);aiImgTrTimer=setTimeout(()=>{const e=document.getElementById('aiImgPrompt');const t=e?e.value.trim():'';if(t.length>=6&&aiImgNeedsTranslate(t))aiImgTranslatePrompt(t).catch(()=>{})},1200)}
 async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
- if(aiImgEngine==='henda'){return aiGenImageHenda(prompt)}
+ return aiGenImageHenda(prompt);
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus='⚡ SUPER SPEED+++ '+T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
