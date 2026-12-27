@@ -1,4 +1,4 @@
-/* PANDY service worker v5: real Web Push from PANDY server.
+/* PANDY service worker v6: real Web Push from PANDY server.
    Follow/purchase/etc. show on lock screen / outside app even when
    PANDY is closed (iPhone: Home Screen icon + Allow, iOS 16.4+).
    If PANDY is open, the same event also pops inside the app. */
@@ -49,4 +49,17 @@ self.addEventListener('pushsubscriptionchange', (e) => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) { try { w.postMessage({ type: 'pandy-push-resubscribe' }); } catch (err) {} }
   })());
+});
+
+/* Android Chrome Add to Home Screen / Install app: fetch handler so
+   Chrome offers the install prompt (downloads/installs like an app).
+   Network passthrough only - never cache PANDY pages, so updates and
+   music/chat always load fresh. */
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (e.request.mode === 'navigate' || url.pathname.endsWith('manifest-pandy.json') || url.pathname.endsWith('pandy-icon.svg')) {
+    e.respondWith(fetch(e.request));
+  }
 });
