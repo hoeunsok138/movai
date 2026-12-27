@@ -5437,14 +5437,17 @@ function aiLoadImageForResize(url){return new Promise((res,rej)=>{const im=new I
    sharpen, detail and colour — never generate the image. Full HD =
    normal enhancement; 2K = strong enhancement, very clear colour/detail,
    plus upscale to 2560px. */
-function aiEnhanceParams(q){return q==='2k'?{contrast:1.14,saturate:1.28,brightness:1.02,sharpen:0.95,passes:2}:{contrast:1.06,saturate:1.10,brightness:1.01,sharpen:0.38,passes:1}}
+function aiEnhanceParams(q){return q==='2k'?{contrast:1.22,saturate:1.72,brightness:1.03,sharpen:1.25,passes:2,vibrance:0.62}:{contrast:1.06,saturate:1.10,brightness:1.01,sharpen:0.38,passes:1,vibrance:0.12}}
 function aiEnhanceCanvas(canvas,quality){
  const prm=aiEnhanceParams(quality),w=canvas.width,h=canvas.height;
  const cx=canvas.getContext('2d');
  /* colour/contrast pass */
  try{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;const tx=tmp.getContext('2d');
   tx.filter='contrast('+prm.contrast+') saturate('+prm.saturate+') brightness('+prm.brightness+')';
-  tx.drawImage(canvas,0,0);cx.clearRect(0,0,w,h);cx.drawImage(tmp,0,0);}catch(e){}
+  tx.drawImage(canvas,0,0);cx.clearRect(0,0,w,h);cx.drawImage(tmp,0,0);
+  const id=cx.getImageData(0,0,w,h),dd=id.data;
+  for(let i=0;i<dd.length;i+=4){const r=dd[i],g=dd[i+1],b=dd[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),avg=(r+g+b)/3,sat=mx?((mx-mn)/mx):0,boost=1+prm.vibrance*(1-sat);dd[i]=Math.max(0,Math.min(255,avg+(r-avg)*boost));dd[i+1]=Math.max(0,Math.min(255,avg+(g-avg)*boost));dd[i+2]=Math.max(0,Math.min(255,avg+(b-avg)*boost))}
+  cx.putImageData(id,0,0);}catch(e){}
  /* sharpen convolution (detail) passes */
  for(let pass=0;pass<prm.passes;pass++){
   try{
@@ -5462,7 +5465,7 @@ function aiEnhanceCanvas(canvas,quality){
  }
  return canvas;
 }
-async function aiResizeImageBlob(url,quality){
+async function aiResizeImageBlob(url,quality,skipEnhance){
  const targetW=aiQualityWidth(quality);
  const img=await aiLoadImageForResize(url);
  const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
@@ -5480,13 +5483,28 @@ async function aiResizeImageBlob(url,quality){
   cur=next;cw=step;ch=stepH;
  }
  if(cur.width!==targetW||cur.height!==targetH)throw new Error('resize size');
- aiEnhanceCanvas(cur,quality);
+ if(!skipEnhance)aiEnhanceCanvas(cur,quality);
  const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',quality==='2k'?0.96:0.93));
  if(!blob)throw new Error('resize blob');
  return {blob:blob,width:targetW,height:targetH};
 }
-function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;const ef=q==='2k'?'filter:contrast(1.14) saturate(1.28) brightness(1.02)':'filter:contrast(1.06) saturate(1.10) brightness(1.01)';return '<div class="aiimgwrap"><img style="'+ef+'" src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
-async function aiDownloadImage(url,quality){const q=quality||aiImgQuality;try{toast('⬇ '+aiQualityLabel(q)+' '+aiQualityWidth(q)+'px…');const out=await aiResizeImageBlob(url,q);const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download='PANDY-image-'+aiQualityLabel(q).replace(/\s+/g,'-')+'-'+out.width+'x'+out.height+'.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('⬇ '+out.width+'×'+out.height)}catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e2){window.open(url,'_blank')}}}
+async function aiProcessResultImage(url,quality){
+ if(quality!=='2k')return url;
+ try{
+  const img=await aiLoadImageForResize(url);
+  const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
+  if(!sw||!sh)return url;
+  const scale=Math.min(1,1800/Math.max(sw,sh));
+  const w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+  cx.drawImage(img,0,0,w,h);
+  aiEnhanceCanvas(c,'2k');
+  return c.toDataURL('image/jpeg',0.94);
+ }catch(e){return url}
+}
+function aiImageOverlayHTML(url,postCall,quality){const q=quality||aiImgQuality;const ef=q==='2k'?'filter:contrast(1.22) saturate(1.72) brightness(1.03)':'filter:contrast(1.06) saturate(1.10) brightness(1.01)';return '<div class="aiimgwrap"><img style="'+ef+'" src="'+esc(url)+'" alt="AI image" decoding="async" fetchpriority="high"><div class="aiimgctl"><button class="aiimgpost" onclick="'+postCall+'">Post</button><button class="aiimgdl" aria-label="Download" onclick="aiDownloadImage(\''+esc(url)+'\',\''+esc(q)+'\')">'+aiDownloadSVG()+'</button></div></div>'}
+async function aiDownloadImage(url,quality){const q=quality||aiImgQuality;try{toast('⬇ '+aiQualityLabel(q)+' '+aiQualityWidth(q)+'px…');const already=aiCreations.some(x=>x.url===url&&x.enhanced);const out=await aiResizeImageBlob(url,q,already);const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download='PANDY-image-'+aiQualityLabel(q).replace(/\s+/g,'-')+'-'+out.width+'x'+out.height+'.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('⬇ '+out.width+'×'+out.height)}catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PANDY-image.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e2){window.open(url,'_blank')}}}
 function aiOpenCreation(id){const x=aiCreations.find(y=>aiCreationKey(y)===id);if(!x)return;if(x.kind==='image'){aiImageUrl=x.url;try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}openSheet('<h3>Create Image</h3>'+aiImageOverlayHTML(x.url,'closeSheet();aiPostImage()',x.quality||aiImgQuality)+(x.prompt?'<p style="line-height:1.6">'+esc(x.prompt)+'</p>':''))}else{openSheet('<div style="text-align:center"><img src="'+genreLogo(x)+'" alt="PANDY Music" style="width:110px;height:130px;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"></div><h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''))}translateDOM()}
 function aiDownloadSong(url,title){const a=document.createElement('a');a.href=url;a.download=(title||'PANDY-AI-Song')+'.mp3';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function aiShareSong(url,title){try{if(navigator.share){await navigator.share({title:title||'PANDY AI Song',url:url});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast(T4('ចម្លងលីង់បទចម្រៀងហើយ','Song link copied','已复制歌曲链接','Đã sao chép liên kết bài hát'))}catch(e){toast(url)}}
@@ -5597,7 +5615,7 @@ function aiAgentHTML(){aiWarmServer();try{aiResumeSongJob()}catch(e){}try{aiResu
  }
  aiSortCreations();const aiRecentList=aiCreations.filter(x=>x.kind===aiTab);
  const recent='<div class="airecent"><div class="airh"><b>'+(aiTab==='song'?T4('បទចម្រៀងថ្មីៗរបស់ខ្ញុំ','My Recent Songs','我的最近歌曲','Bài hát gần đây của tôi'):aiTab==='video'?T4('វីដេអូថ្មីៗរបស់ខ្ញុំ','My Recent Videos','我的最近视频','Video gần đây của tôi'):T4('រូបភាពថ្មីៗរបស់ខ្ញុំ','My Recent Images','我的最近图片','Ảnh gần đây của tôi'))+'</b><span>'+aiCreations.length+' · '+T4('ថ្មីនៅឆ្វេង ចាស់ទៅស្ដាំ','Newest left, older right','最新在左，旧的在右','Mới bên trái, cũ bên phải')+'</span></div><div class="airgrid">'
-  +(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='image'?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async">':'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
+  +(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='image'?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async"'+(x.quality==='2k'&&!x.enhanced?' style="filter:contrast(1.22) saturate(1.72) brightness(1.03)"':'')+'>':'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
   +'</div></div>';
  return '<div class="aipg" data-aitab="'+aiTab+'"><div class="aiwave"></div>'
   + '<div class="aitop"><button class="aiback" onclick="goBack()" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button><div class="ailogo">🐼</div><div><b>PAND<i>Y</i></b><small>AI Agent</small></div><button class="aibell" onclick="showNotifs()" aria-label="Notifications">'+icon('bell')+'</button><button class="aisellcredit" onclick="aiSellCredits()" aria-label="'+T4('ទិញ Credit','Buy Credit','购买积分','Mua Credit')+'">💎 Credit</button></div>'
@@ -5636,7 +5654,7 @@ function aiHendaJobSave(j){try{if(j)localStorage.setItem('pandy_ai_pro_image_job
 function aiHendaJobLoad(){try{return JSON.parse(localStorage.getItem('pandy_ai_pro_image_job_v1')||'null')}catch(e){return null}}
 let aiHendaPolling=false;
 async function aiReportOne(id){try{const d=await pandyApi('/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now());return d.report||null}catch(e){if(e.status===404){const d=await pandyApi('/admin/reports?t='+Date.now());return (d.reports||[]).find(x=>x.id===id)||null}throw e}}
-async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
+async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiProcessResultImage(await aiWatermarkPandy(img),job.quality);aiHendaJobSave(null);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{engine:'henda',quality:job.quality,enhanced:job.quality==='2k'});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return true}
 function aiResumeHendaImage(){if(aiHendaPolling||aiBusy||!isPandyOwner())return;const job=aiHendaJobLoad();if(!job||!job.id)return;aiHendaPolling=true;(async()=>{for(let i=0;i<340;i++){try{if(await aiHendaCheck(job))break}catch(e){}await new Promise(r=>setTimeout(r,350))}aiHendaPolling=false})()}
 async function aiGenImageHenda(prompt){
  if(!isPandyOwner()){toast('PANDY AI Pro សម្រាប់ម្ចាស់ PANDY តែប៉ុណ្ណោះ');render();return}
@@ -5664,7 +5682,7 @@ async function aiGenImageHenda(prompt){
     let img=r.result_image||'';
     if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}
     if(img){
-     img=await aiWatermarkPandy(img);aiHendaJobSave(null);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality,watermark:true});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
+     img=await aiProcessResultImage(await aiWatermarkPandy(img),aiImgQuality);aiHendaJobSave(null);aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{engine:'henda',quality:aiImgQuality,enhanced:aiImgQuality==='2k'});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
      try{const _im=new Image();_im.src=img;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
      aiBusy=false;aiStopProgress();aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();toast('⚡ PANDY AI Pro បង្កើតរូបភាពហើយ');return}
     throw new Error(r.result_text||'បង្កើតរួច តែរូបភាពមិនទាន់មកដល់ សូមសាកម្ដងទៀត')}
