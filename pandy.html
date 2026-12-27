@@ -2309,17 +2309,26 @@ function ytFindKind(yt){
  if(typeof YT_ALL!=='undefined'&&YT_ALL.some(v=>v.yt===yt))return 'all';
  return ''}
 function ytQueueFor(item,kind){
- let q=ytCatalog(kind);
- if(!q.some(v=>v.yt===item.yt)){
-  const fk=ytFindKind(item.yt);
-  if(fk&&fk!==kind)q=ytCatalog(fk);
+ /* Oun 2026-12-27: recommendations follow the SAME category/interest
+    only — dharma -> dharma/education, movie -> movie, never mixed
+    with other categories, never filled from Home/all. */
+ const cat=(item&&item.cat)||'';
+ let q=[];
+ if(kind==='dharma'||cat==='dharma'||cat==='education'||cat==='religion'){
+   q=DHARMA_VIDEOS.map(v=>ytNorm(v,'dharma'));
+   if(typeof YT_ALL!=='undefined')q=q.concat(YT_ALL.filter(v=>['dharma','education','religion'].includes(v.cat)).map(v=>ytNorm(v,'all')));
+ }else if(kind==='movie'||cat==='movies'||cat==='movie'||cat==='film'){
+   q=CHANNEL_MOVIES.filter(v=>v.yt).map(v=>ytNorm(v,'movie'));
+   if(typeof YT_ALL!=='undefined')q=q.concat(YT_ALL.filter(v=>v.cat==='movies').map(v=>ytNorm(v,'all')));
+ }else if(kind==='music'||cat==='music'){
+   q=ytCatalog('music');
+ }else if(cat&&typeof YT_ALL!=='undefined'){
+   q=YT_ALL.filter(v=>v.cat===cat).map(v=>ytNorm(v,'all'));
  }
- if(!q.some(v=>v.yt===item.yt)){
-  let extra=[];
-  try{extra=allPosts().filter(x=>x.type==='youtube'&&x.yt).map(x=>ytNorm({yt:x.yt,title:x.title,by:(person(x.author)||{}).name},'feed'))}catch(e){}
-  q=ytDedupe([item].concat(extra,ytCatalog('all'),ytCatalog('dharma'),ytCatalog('music')));
- }
- return ytDedupe(q)}
+ q=ytDedupe(q);
+ if(!q.some(v=>v.yt===item.yt))q=ytDedupe([item].concat(q));
+ try{const ik=kind==='dharma'?'dharma':kind==='movie'?'movies':(cat||kind);if(ik){const t=JSON.parse(localStorage.getItem('pandy_video_interest')||'{}');t[ik]=(t[ik]||0)+1;localStorage.setItem('pandy_video_interest',JSON.stringify(t))}}catch(e){}
+ return q}
 function openYtWatchById(yt,title){
  let raw=null,kind=ytFindKind(yt);
  if(kind==='music')raw=YT_MUSIC.find(v=>v.yt===yt);
@@ -4338,6 +4347,22 @@ try{const r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:na
  if(u){u.otpVerified=true;u.permsDone=true;save('users',users);session=u.id;save('session',session);wiz=null;view='home';homeMusicBannerShown=false;render();toast('សូមស្វាគមន៍ '+u.name);return}
  err.textContent='ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ គណនីរបស់អ្នកនៅដដែល សូមព្យាយាមម្ដងទៀត'}}
 
+
+/* Oun 2026-12-27: login in Browser then download/install the APK Oun sent
+   = SAME account connected together, never disconnected, never a new
+   account/life. A new account only after the user's own Log out tap. */
+async function pandyRestoreSameAccount(){try{
+ if(session&&me())return true;
+ if(!(pandyToken()||pandyRefreshToken()))return false;
+ let r=null;try{r=await pandyApi('/me')}catch(e){try{if(await ensureServerSession())r=await pandyApi('/me')}catch(_){}}
+ const u=r&&(r.user||r.me||r);
+ if(u&&(u.username||u.user||u.name)){
+   let local=users.find(x=>x.user===(u.username||u.user)||x.name===u.name);
+   if(!local){local={id:'srv-'+(u.id||u.username||u.user),name:u.name||u.username,user:u.username||u.user,color:'#16A34A',avatarIdx:0,interests:u.interests||[],serverId:u.id||''};users.push(local)}
+   if(u.id)local.serverId=u.id;if(u.avatar)local.avatarData=u.avatar;
+   session=local.id;save('session',session);save('users',users);render();return true}
+}catch(e){}return false}
+try{setTimeout(()=>{pandyRestoreSameAccount()},600)}catch(e){}
 function logout(){try{aiCreations=[];aiCreationsAcct='';aiImageUrl=''}catch(e){}try{pandyRaw('/logout',{method:'POST',body:JSON.stringify({refresh_token:pandyRefreshToken()})}).catch(()=>{})}catch(e){}session=null;save('session',null);clearPandyToken();wiz=null;authMode='signin';render()}
 let feedOrderIds=null;
 function dedupePosts(posts){const seen={},out=[];
