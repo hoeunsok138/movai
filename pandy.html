@@ -6238,7 +6238,7 @@ function aiBatchDoneNotify(count,batchId){count=Math.max(1,+count||1);const key=
  const text=T4('រូបភាពរបស់អ្នក '+count+' រូបបង្កើតរួចហើយ','Your '+count+' image'+(count>1?'s are':' is')+' ready','您的 '+count+' 张图片已生成',''+count+' hình ảnh của bạn đã tạo xong');
  if(typeof notify==='function')notify(text,true,{kind:'ai_image'});if(typeof notifPop==='function')notifPop(text,'ai_image');if(typeof playEventSound==='function')try{playEventSound('follow')}catch(e){}}
 async function aiHendaCheck(job){const r=await aiReportOne(job.id);if(!r||r.status!=='done')return false;let img=r.result_image||'';if(!img&&r.has_result_image){try{const im=await pandyApi('/admin/report-image?id='+encodeURIComponent(r.id)+'&kind=result');img=im.image||''}catch(e){}}if(!img)return false;img=await aiProcessResultImage(await aiWatermarkPandy(img),job.quality);aiHendaJobRemove(job.id);aiImageUrl=img;if(!aiCreations.some(x=>x.url===img))aiAddCreation('image',img,job.prompt,job.prompt,{id:'report-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});try{localStorage.setItem('pandy_ai_image',img)}catch(e){}aiPendingDone();if(!aiPendingTile)aiPctSuccess('image');aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100% · '+aiQualityLabel(job.quality)+' '+aiQualityWidth(job.quality)+'px';if(view==='aiagent')render();return true}
-function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;const batches={};jobs.forEach(j=>{const k=j.batchId||'legacy';batches[k]=Math.max(batches[k]||0,+j.batchTotal||jobs.length)});aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<150;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,2000))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;Object.keys(batches).forEach(k=>aiBatchDoneNotify(batches[k],k));if(view==='aiagent')render()}})()}
+function aiResumeHendaImage(){if(aiHendaPolling||aiBusy)return;const jobs=aiHendaJobsLoad();if(!jobs.length)return;const batches={};jobs.forEach(j=>{const k=j.batchId||'legacy';batches[k]=Math.max(batches[k]||0,+j.batchTotal||jobs.length)});aiHendaPolling=true;aiPendingTile=Math.max(aiPendingTile||0,jobs.length);(async()=>{for(let i=0;i<150;i++){let left=aiHendaJobsLoad();if(!left.length)break;for(const job of left){try{await aiHendaCheck(job)}catch(e){}}await new Promise(r=>setTimeout(r,3750))}aiHendaPolling=false;if(!aiHendaJobsLoad().length){aiPendingTile=0;aiBusy=false;Object.keys(batches).forEach(k=>aiBatchDoneNotify(batches[k],k));if(view==='aiagent')render()}})()}
 async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batchIdx||1;batchTotal=batchTotal||1;batchId=batchId||('batch-'+Date.now());
  
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
@@ -6258,7 +6258,7 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batc
   aiStatus='កំពុងបង្កើតរូបភាព…';render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal,batchId:batchId});
   for(let i=0;i<180;i++){
-   await new Promise(r=>setTimeout(r,2000));
+   await new Promise(r=>setTimeout(r,3750));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
