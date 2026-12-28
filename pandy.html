@@ -4925,7 +4925,7 @@ function openOwnerReportImage(key){
  document.body.style.overflow='hidden'}
 function closeOwnerReportImage(){const box=document.getElementById('ownerReportImageViewer');if(box)box.innerHTML='';document.body.style.overflow=''}
 function ownerReportListHTML(reports){
- reports=(reports||[]).filter(r=>{const m=String((r&&r.message)||'');return !m.startsWith('[HENDA_AI_IMAGE]')&&!m.startsWith('[AI_LYRICS]')&&!m.startsWith('[AI_BUILDER]')&&!m.startsWith('[AI_GAME]')&&!m.startsWith('[AI_TRANSLATE]')});
+ reports=(reports||[]).filter(r=>{const m=String((r&&r.message)||'');return !m.startsWith('[HENDA_AI_IMAGE]')&&!m.startsWith('[AI_LYRICS]')&&!m.startsWith('[AI_BUILDER]')&&!m.startsWith('[AI_GAME]')&&!m.startsWith('[AI_TRANSLATE]')&&!m.startsWith('[AI_CV]')});
  if(!reports)return '<div class="empty">កំពុងផ្ទុក Report...</div>';
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=173;
+ var WEB=174;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8129,6 +8129,215 @@ function trInjectTab(){
 }
 new MutationObserver(function(){trInjectTab()}).observe(document.documentElement,{childList:true,subtree:true});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',trInjectTab);else trInjectTab();
+})();
+</script>
+<!-- Oun order 2026-12-28 20:31 ICT: Ai CV. Choose language (20),
+     write personal info / desired form, choose modern style, Muse
+     generates CV ([AI_CV] channel), preview, Download PDF/HTML,
+     shareable File Link on the Render pandy.html?cv= address. -->
+<style id="ai-cv-web174">
+.aitabs button.aicvtab{background:linear-gradient(135deg,#0f766e,#16a34a 55%,#84cc16);color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(22,163,74,.35)}
+.aitabs button.aicvtab svg{color:#fff}
+.aicvstyles{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.aicvstyles button{flex:1;min-width:70px;height:40px;border:1.5px solid var(--line,#d7e5da);border-radius:999px;background:var(--card,#fff);color:inherit;font:inherit;font-size:12.5px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.aicvstyles button.on{color:#fff;border-color:transparent;background:linear-gradient(100deg,#0f766e,#16a34a,#65a30d)}
+.aicvdot{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.7)}
+.aicvprev{margin-top:12px;border-radius:18px;overflow:hidden;border:1.5px solid var(--line,#d7e5da);background:#fff;color:#14201a;text-align:left}
+.aicvprev .cvhead{padding:20px 18px 16px;color:#fff}
+.aicvprev .cvname{font-size:26px;font-weight:900;line-height:1.2;word-break:break-word}
+.aicvprev .cvtitle{font-size:15px;font-weight:800;opacity:.92;margin-top:3px}
+.aicvprev .cvcontact{font-size:12.5px;opacity:.9;margin-top:7px;line-height:1.6;word-break:break-word}
+.aicvprev .cvbody{padding:16px 18px 20px;font-size:14.5px;line-height:1.7}
+.aicvprev h4{margin:16px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.4px}
+.aicvprev ul{margin:4px 0 0;padding-left:19px}
+.aicvprev .cvskills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.aicvprev .cvskills span{border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#fff}
+.aicvlink{margin-top:10px;border:1.5px dashed var(--line,#cbd5d1);border-radius:14px;padding:11px 12px;font-size:13px;word-break:break-all;background:var(--soft,#f2f8f3);color:inherit;display:none}
+html[data-theme="dark"] .aicvlink{background:#12241a}
+.aicvdl{background:linear-gradient(100deg,#0f766e,#16a34a)}
+.aicvpdf{background:linear-gradient(100deg,#b91c1c,#ea580c)}
+.aicvshare{background:linear-gradient(100deg,#2563eb,#7c3aed)}
+.aicvup{margin-top:10px;width:100%;height:48px;border:1.5px dashed #16a34a;border-radius:16px;background:var(--soft,#f2f8f3);color:inherit;font:inherit;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.aicvup svg{width:21px;height:21px;color:#16a34a}
+.aicvthumb{margin-top:8px;display:none}.aicvthumb img{max-width:100%;max-height:190px;border-radius:14px;border:1.5px solid var(--line,#d7e5da)}
+.aicvpriv{margin-top:10px;border:1.5px solid #86efac;border-radius:14px;padding:11px 12px;font-size:13px;line-height:1.65;background:#f0fdf4;color:#14532d;display:flex;gap:8px}
+.aicvpriv svg{width:20px;height:20px;flex:none;color:#16a34a;margin-top:1px}
+html[data-theme="dark"] .aicvpriv{background:#0c2317;color:#bbf7d0;border-color:#166534}
+</style>
+<script id="ai-cv-web174-js">
+(function(){
+var CV_LANGS=(typeof AI_LYRICS_LANGS!=='undefined')?AI_LYRICS_LANGS:[['km','ខ្មែរ · Khmer'],['en','English']];
+var CV_STYLES=[['green','ទំនើបបៃតង','#0f766e','#16a34a'],['blue','ខៀវវិជ្ជាជីវៈ','#1d4ed8','#06b6d4'],['gold','ខ្មៅមាស','#111827','#b45309'],['pink','ផ្កាឈូកទំនើប','#be185d','#f59e0b']];
+var cvBusy=false,cvImage='',cvLang='km',cvStyle='green',cvData=null,cvLink='',cvPolling=false;
+function cvSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><circle cx="10.2" cy="11" r="1.7"/><path d="M7.6 16.2c.6-1.5 1.5-2.2 2.6-2.2s2 .7 2.6 2.2"/><path d="M15.5 11h2M15.5 14h2"/></svg>'}
+function cvDlSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>'}
+function cvLinkSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6L12.5 17.5"/></svg>'}
+function cvUpSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.6L16 12l3 3"/></svg>'}
+function cvLockSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/></svg>'}
+function cvEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function cvStyleOf(){for(var i=0;i<CV_STYLES.length;i++)if(CV_STYLES[i][0]===cvStyle)return CV_STYLES[i];return CV_STYLES[0]}
+function cvLangName(c){for(var i=0;i<CV_LANGS.length;i++)if(CV_LANGS[i][0]===c)return CV_LANGS[i][1];return c}
+function cvJobSave(j){try{if(j)localStorage.setItem('pandy_ai_cv_job_v1',JSON.stringify(j));else localStorage.removeItem('pandy_ai_cv_job_v1')}catch(e){}}
+function cvJobLoad(){try{var j=JSON.parse(localStorage.getItem('pandy_ai_cv_job_v1')||'null');return j&&j.id?j:null}catch(e){return null}}
+window.aiCvOpen=function(){
+ var opts='';for(var i=0;i<CV_LANGS.length;i++)opts+='<option value="'+CV_LANGS[i][0]+'"'+(cvLang===CV_LANGS[i][0]?' selected':'')+'>'+CV_LANGS[i][1]+'</option>';
+ var styles='';for(var k=0;k<CV_STYLES.length;k++){var s=CV_STYLES[k];styles+='<button type="button" data-cvstyle="'+s[0]+'" class="'+(cvStyle===s[0]?'on':'')+'" onclick="aiCvStyle(\''+s[0]+'\')"><span class="aicvdot" style="background:linear-gradient(135deg,'+s[2]+','+s[3]+')"></span>'+s[1]+'</button>'}
+ var plan='';try{if(typeof aiPlanHTML==='function')plan=aiPlanHTML('lyrics')}catch(e){}
+ openSheet('<h3 style="margin:4px 0 6px">Ai CV</h3>'+plan
+  +'<textarea id="aiCvText" class="aitrbox" rows="6" maxlength="1400" placeholder="សរសេរព័ត៌មានរបស់អ្នក និងទម្រង់ CV ដែលចង់បាន… ឈ្មោះ ការងារ បទពិសោធន៍ ការសិក្សា ជំនាញ លេខទូរស័ព្ទ…"></textarea>'
+  +'<button type="button" class="aicvup" onclick="document.getElementById(\'aiCvFile\').click()">'+cvUpSvg()+'Upload Image · ឯកសារ / CV ចាស់</button>'
+  +'<input type="file" id="aiCvFile" accept="image/*" style="display:none" onchange="aiCvFilePick(this)">'
+  +'<div id="aiCvThumb" class="aicvthumb"></div>'
+  +'<div class="aicvpriv">'+cvLockSvg()+'<div><b>ឯកជនភាព៖</b> ឯកសារ ឬអត្តសញ្ញាណដែលអ្នក Upload យើងមិនមើលឃើញ មិនរក្សាទុកទេ — វាត្រូវបានប្រើតែដើម្បីចម្លងធ្វើ CV របស់អ្នកម្ដង រួចលុបចោលភ្លាម។<br><span style="opacity:.85">Privacy: documents or identity you upload are not seen by us and are not kept stored — used only once to copy into your CV, then deleted.</span></div></div>'
+  +'<div class="aicvstyles">'+styles+'</div>'
+  +'<div class="aitrrow"><select id="aiCvLang" class="aitrlang" aria-label="Language">'+opts+'</select>'
+  +'<button type="button" id="aiCvGo" class="aitrgo" onclick="aiCvGo()">បង្កើត CV</button></div>'
+  +'<div id="aiCvPrev"></div>'
+  +'<div id="aiCvLink" class="aicvlink"></div>'
+  +'<div class="aitractions"><button type="button" id="aiCvPdf" class="aicvpdf" disabled onclick="aiCvPdf()">'+cvDlSvg()+'PDF</button>'
+  +'<button type="button" id="aiCvDl" class="aicvdl" disabled onclick="aiCvDownload()">'+cvDlSvg()+'Download</button>'
+  +'<button type="button" id="aiCvShare" class="aicvshare" disabled onclick="aiCvShare()">'+cvLinkSvg()+'File Link</button></div>');
+ if(cvData)cvShow();
+ var job=cvJobLoad();
+ if(job&&!cvBusy&&Date.now()-(job.started||0)<86400000){cvLang=job.lang||cvLang;cvStyle=job.style||cvStyle;var sel=document.getElementById('aiCvLang');if(sel)sel.value=cvLang;cvSetBusy(true);cvPoll(job.id)}
+};
+window.aiCvFilePick=function(input){
+ var f=input&&input.files&&input.files[0];if(!f)return;
+ var img=new Image(),url=URL.createObjectURL(f);
+ img.onload=function(){
+  var scale=Math.min(1,1600/Math.max(img.width,img.height));
+  var c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  cvImage=c.toDataURL('image/jpeg',0.85);URL.revokeObjectURL(url);
+  var t=document.getElementById('aiCvThumb');
+  if(t){t.style.display='block';t.innerHTML='<img alt="" src="'+cvImage+'">'}
+  toast('បានរូបឯកសារហើយ ចុចបង្កើត CV');
+ };
+ img.onerror=function(){URL.revokeObjectURL(url);toast('បើករូបមិនបាន សាកម្ដងទៀត')};
+ img.src=url;
+};
+window.aiCvStyle=function(s){cvStyle=s;var bs=document.querySelectorAll('[data-cvstyle]');for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-cvstyle')===s?'on':'';if(cvData)cvShow()};
+function cvSetBusy(b){cvBusy=b;var go=document.getElementById('aiCvGo');if(go){go.disabled=b;go.innerHTML=b?'<span class="aitrspin"></span>កំពុងបង្កើត…':'បង្កើត CV'}
+ if(b){var p=document.getElementById('aiCvPrev');if(p)p.innerHTML='<div class="aitrresult">កំពុងបង្កើត CV ទំនើប…</div>'}}
+function cvHtml(d,standalone){
+ var st=cvStyleOf(),g='linear-gradient(120deg,'+st[2]+','+st[3]+')';
+ var secs='';var arr=(d&&d.sections)||[];
+ for(var i=0;i<arr.length;i++){var sec=arr[i]||{};secs+='<h4 style="color:'+st[2]+'">'+cvEsc(sec.h||'')+'</h4><ul>';
+  var items=sec.items||[];for(var j=0;j<items.length;j++)secs+='<li>'+cvEsc(items[j])+'</li>';secs+='</ul>'}
+ var skills='';var sk=(d&&d.skills)||[];
+ if(sk.length){skills='<h4 style="color:'+st[2]+'">'+cvEsc(d.skills_title||'Skills')+'</h4><div class="cvskills">';
+  for(var k=0;k<sk.length;k++)skills+='<span style="background:'+g+'">'+cvEsc(sk[k])+'</span>';skills+='</div>'}
+ var inner='<div class="cvhead" style="background:'+g+'"><div class="cvname">'+cvEsc(d.name||'CV')+'</div>'
+  +(d.title?'<div class="cvtitle">'+cvEsc(d.title)+'</div>':'')
+  +(d.contact?'<div class="cvcontact">'+cvEsc(d.contact).replace(/\n/g,'<br>')+'</div>':'')+'</div>'
+  +'<div class="cvbody">'+(d.summary?'<div>'+cvEsc(d.summary)+'</div>':'')+secs+skills+'</div>';
+ if(!standalone)return '<div class="aicvprev">'+inner+'</div>';
+ return '<!DOCTYPE html><html lang="'+cvEsc(cvLang)+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CV — '+cvEsc(d.name||'')+'</title>'
+  +'<style>body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef3f0;color:#14201a}.aicvprev{max-width:820px;margin:0 auto;background:#fff;min-height:100vh}'
+  +'.cvhead{padding:34px 30px 26px;color:#fff}.cvname{font-size:38px;font-weight:900;line-height:1.2}.cvtitle{font-size:20px;font-weight:800;opacity:.92;margin-top:4px}.cvcontact{font-size:15px;opacity:.92;margin-top:10px;line-height:1.7}'
+  +'.cvbody{padding:24px 30px 34px;font-size:16.5px;line-height:1.75}h4{margin:22px 0 7px;font-size:17px;text-transform:uppercase;letter-spacing:.4px}ul{margin:4px 0 0;padding-left:21px}'
+  +'.cvskills{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}.cvskills span{border-radius:999px;padding:5px 13px;font-size:14px;font-weight:800;color:#fff}'
+  +'@media print{body{background:#fff}.aicvprev{max-width:none}}</style></head><body><div class="aicvprev">'+inner+'</div></body></html>';
+}
+function cvShow(){
+ var p=document.getElementById('aiCvPrev');if(p&&cvData)p.innerHTML=cvHtml(cvData,false);
+ var ids=['aiCvPdf','aiCvDl','aiCvShare'];for(var i=0;i<ids.length;i++){var b=document.getElementById(ids[i]);if(b)b.disabled=!cvData}
+}
+function cvParse(t){
+ t=String(t||'').trim();
+ var a=t.indexOf('{'),b=t.lastIndexOf('}');
+ if(a>=0&&b>a){try{var d=JSON.parse(t.slice(a,b+1));if(d&&(d.name||d.sections))return d}catch(e){}}
+ return t?{name:'CV',summary:t,sections:[],skills:[]}:null;
+}
+function cvPoll(id){
+ if(cvPolling)return;cvPolling=true;var started=Date.now();
+ function step(){
+  if(Date.now()-started>600000){cvPolling=false;cvSetBusy(false);toast('បង្កើត CV យូរពេក សូមសាកម្ដងទៀត');return}
+  aiReportOne(id).then(function(r){
+   if(r&&r.status==='done'){cvPolling=false;cvJobSave(null);cvSetBusy(false);
+    cvData=cvParse(r.result_text);cvLink='';
+    if(cvData){cvShow();toast('CV របស់អ្នកបានហើយ')}else toast('បង្កើត CV មិនបាន សាកម្ដងទៀត');
+    return}
+   setTimeout(step,Date.now()-started<30000?800:1600);
+  }).catch(function(){setTimeout(step,1600)});
+ }
+ step();
+}
+window.aiCvGo=function(){
+ if(cvBusy)return;
+ var ta=document.getElementById('aiCvText'),sel=document.getElementById('aiCvLang');
+ var text=ta?ta.value.trim():'';cvLang=sel?sel.value:'km';
+ if(!text&&!cvImage){toast('សូមសរសេរព័ត៌មាន ឬ Upload Image ឯកសារជាមុនសិន');if(ta)ta.focus();return}
+ cvSetBusy(true);
+ aiUse('lyrics').then(function(ok){if(!ok){cvSetBusy(false);return null}return ensureServerSession()}).then(function(){
+  if(!cvBusy)return;
+  var msg='[AI_CV] FAST: create a modern professional CV directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately.\nCV language: '+cvLangName(cvLang)+' — the WHOLE CV only in this language.\nStyle wanted: '+cvStyleOf()[1]+'.\nUse ONLY the facts the user wrote below — invent NO name, phone, job, school or date. If a fact is missing, leave it out. Write it polished and modern: strong summary, clear sections (experience, education, skills as fitting).\nresult_text ONLY one JSON object, nothing else, exactly this shape: {"name":"","title":"","contact":"","summary":"","sections":[{"h":"","items":[""]}],"skills_title":"","skills":[""]}\n<<<USER INFO>>>\n'+(text||'(no text — copy everything from the uploaded document image)')+'\n<<<END>>>'+(cvImage?'\nAn image of the user document/old CV is attached to this report: read/copy ALL its facts into the CV. PRIVACY: after marking done the uploaded image is deleted from the server; do not keep or reuse it.':'');
+  var clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('cv-'+Date.now());
+  return pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:cvImage||'',client_id:clientId,view:'aiagent-ai-cv',theme:document.documentElement.getAttribute('data-theme')||''})});
+ }).then(function(sent){
+  if(!sent||!sent.id)return;
+  cvJobSave({id:sent.id,lang:cvLang,style:cvStyle,started:Date.now()});
+  cvPoll(sent.id);
+ }).catch(function(e){cvSetBusy(false);toast('បង្កើត CV មិនបាន៖ '+((e&&e.message)||e||''))});
+};
+window.aiCvDownload=function(){
+ if(!cvData)return;
+ var blob=new Blob([cvHtml(cvData,true)],{type:'text/html;charset=utf-8'});
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download='CV-'+String(cvData.name||'PANDY').replace(/[^\w\u1780-\u17FF-]+/g,'-')+'.html';
+ document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);
+ toast('Download CV រួចហើយ');
+};
+window.aiCvPdf=function(){
+ if(!cvData)return;
+ var w=window.open('','_blank');
+ if(!w){toast('សូមអនុញ្ញាតបើកទំព័រថ្មី ដើម្បីទាញ PDF');return}
+ w.document.open();w.document.write(cvHtml(cvData,true));w.document.close();
+ setTimeout(function(){try{w.focus();w.print()}catch(e){}},600);
+};
+window.aiCvShare=function(){
+ if(!cvData)return;
+ var btn=document.getElementById('aiCvShare');
+ function showLink(link){
+  cvLink=link;var box=document.getElementById('aiCvLink');
+  if(box){box.style.display='block';box.textContent=link}
+  function done(){toast('ចម្លង File Link រួចហើយ')}
+  if(navigator.share){navigator.share({title:'CV — '+(cvData.name||''),url:link}).catch(function(){})}
+  else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done).catch(function(){});
+ }
+ if(cvLink){showLink(cvLink);return}
+ if(btn){btn.disabled=true;btn.innerHTML='<span class="aitrspin"></span>File Link…'}
+ ensureServerSession().then(function(){
+  return pandyApi('/cv-file',{method:'POST',body:JSON.stringify({html:cvHtml(cvData,true),name:String(cvData.name||'CV').slice(0,80)})});
+ }).then(function(d){
+  if(btn){btn.disabled=false;btn.innerHTML=cvLinkSvg()+'File Link'}
+  if(d&&d.id)showLink(location.origin+location.pathname+'?cv='+encodeURIComponent(d.id));
+  else toast('បង្កើត File Link មិនបាន');
+ }).catch(function(e){
+  if(btn){btn.disabled=false;btn.innerHTML=cvLinkSvg()+'File Link'}
+  toast('បង្កើត File Link មិនបាន៖ '+((e&&e.message)||e||''));
+ });
+};
+function cvInjectTab(){
+ var tabs=document.querySelector('.aitabs');
+ if(!tabs||tabs.querySelector('.aicvtab'))return;
+ var b=document.createElement('button');
+ b.type='button';b.className='aicvtab';
+ b.innerHTML=cvSvg()+'<span>Ai CV</span>';
+ b.onclick=function(){window.aiCvOpen()};
+ tabs.appendChild(b);
+}
+new MutationObserver(function(){cvInjectTab()}).observe(document.documentElement,{childList:true,subtree:true});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cvInjectTab);else cvInjectTab();
+/* Shared File Link: pandy.html?cv=ID opens the CV full page. */
+try{
+ var cvId=new URLSearchParams(location.search).get('cv');
+ if(cvId&&/^[A-Za-z0-9-]{8,64}$/.test(cvId)){
+  fetch(PANDY_API_BASE+'/cv-file/'+encodeURIComponent(cvId)).then(function(r){return r.ok?r.json():null}).then(function(d){
+   if(d&&d.html){document.open();document.write(d.html);document.close()}
+  }).catch(function(){});
+ }
+}catch(e){}
 })();
 </script>
 </body>
