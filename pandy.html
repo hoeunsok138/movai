@@ -5808,10 +5808,10 @@ function trText(t){if(LANG==='kh'||!t||!KH_RE.test(t))return t;
  cache.set(t,out);return out}
 let translating=false;
 function translateNode(n){
- if(n.nodeType===3){if(n.parentElement&&!n.parentElement.closest('#langsel,script,style')){const v=trText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}return}
+ if(n.nodeType===3){if(n.parentElement&&!n.parentElement.closest('#langsel,script,style,.aidubchars,.notranslate')){const v=trText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}return}
  if(n.nodeType!==1||n.id==='langsel'||n.tagName==='SCRIPT'||n.tagName==='STYLE')return;
  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);const nodes=[];
- while(w.nextNode()){const t=w.currentNode;if(t.parentElement&&!t.parentElement.closest('#langsel,script,style'))nodes.push(t)}
+ while(w.nextNode()){const t=w.currentNode;if(t.parentElement&&!t.parentElement.closest('#langsel,script,style,.aidubchars,.notranslate'))nodes.push(t)}
  nodes.forEach(t=>{const v=trText(t.nodeValue);if(v!==t.nodeValue)t.nodeValue=v});
  if(n.placeholder)n.placeholder=trText(n.placeholder);
  if(n.querySelectorAll)n.querySelectorAll('[placeholder]').forEach(el=>{el.placeholder=trText(el.placeholder)})}
@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=179;
+ var WEB=180;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8815,6 +8815,8 @@ var EMO={pain:[-120,0.9,0.9],joy:[160,1.08,1.05],heartbreak:[-200,0.85,0.85],com
 var file=null,fileUrl='',duration=0,parts=[],busy=false,srcLang='auto',tgtLang='km',audioBuf=null,playCtx=null,playSrc=null,playTimer=null;
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fmt(t){t=Math.max(0,Math.round(t));var m=Math.floor(t/60),s=t%60;return m+':'+(s<10?'0':'')+s}
+function khToast(m){var t=document.getElementById('toast');if(t)t.classList.add('notranslate');toast(m);setTimeout(function(){if(t)t.classList.remove('notranslate')},2800)}
+function khErr(e){var m=String((e&&e.message)||e||'');if(/[\u1780-\u17FF]/.test(m)&&!/Language|Try again|Male|Female/.test(m))return m;return 'ស្ដាប់សំឡេងដើមមិនច្បាស់ សូមសាកម្ដងទៀត'}
 function svg(){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/><path d="M7 2.5v3M17 2.5v3"/></svg>'}
 function langOpts(sel,auto){
  var langs=(typeof AI_LYRICS_LANGS!=='undefined')?AI_LYRICS_LANGS:[['km','ខ្មែរ · Khmer'],['en','English']];
@@ -8896,7 +8898,7 @@ function vad(data,sr,start,end){
  }
  var sorted=frames.slice().sort(function(x,y){return x-y});
  var noise=sorted[Math.floor(sorted.length*0.5)]||0.01;
- var thr=Math.max(0.012,noise*2.2),segs=[],cur=null;
+ var thr=Math.max(0.005,noise*1.55),segs=[],cur=null;
  for(var f=0;f<frames.length;f++){
   var tt=start+f*0.05;
   if(frames[f]>thr){if(!cur)cur={start:tt,end:tt+0.05,energy:frames[f]};else{cur.end=tt+0.05;cur.energy=Math.max(cur.energy,frames[f])}}
@@ -8907,7 +8909,7 @@ function vad(data,sr,start,end){
  for(var s=0;s<segs.length;s++){
   var g=segs[s];if(g.end-g.start<0.35)continue;
   g.start=Math.max(start,g.start-0.08);g.end=Math.min(end,g.end+0.12);
-  while(g.end-g.start>14){out.push({start:g.start,end:g.start+14,energy:g.energy});g={start:g.start+14,end:g.end,energy:g.energy}}
+  while(g.end-g.start>9){out.push({start:g.start,end:g.start+9,energy:g.energy});g={start:g.start+9,end:g.end,energy:g.energy}}
   out.push(g);
  }
  return out;
@@ -8941,9 +8943,13 @@ function emotionOf(text,energy){
  return 'calm';
 }
 function wav16(data,sr,start,end){
- var a=Math.floor(start*sr),b=Math.min(data.length,Math.floor(end*sr));
- var ratio=sr/16000,n=Math.floor((b-a)/ratio),pcm=new Int16Array(n);
- for(var i=0;i<n;i++){var v=data[a+Math.floor(i*ratio)]||0;v=Math.max(-1,Math.min(1,v));pcm[i]=v<0?v*32768:v*32767}
+ var a=Math.max(0,Math.floor(start*sr)),b=Math.min(data.length,Math.floor(end*sr));
+ var ratio=sr/16000,n=Math.floor((b-a)/ratio),pcm=new Int16Array(n),peak=0,vals=new Float32Array(n);
+ for(var i=0;i<n;i++){var s0=a+Math.floor(i*ratio),s1=Math.max(s0+1,a+Math.floor((i+1)*ratio)),sum=0,cnt=0;
+  for(var j=s0;j<s1&&j<b;j++){sum+=data[j];cnt++}
+  var v=cnt?sum/cnt:0;vals[i]=v;if(Math.abs(v)>peak)peak=Math.abs(v)}
+ var gain=peak>0.001?Math.min(6,0.92/peak):1;
+ for(var i2=0;i2<n;i2++){var v2=Math.max(-1,Math.min(1,vals[i2]*gain));pcm[i2]=v2<0?v2*32768:v2*32767}
  var bytes=new Uint8Array(pcm.buffer),bin='';
  for(var j=0;j<bytes.length;j+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+8192));
  return btoa(bin);
@@ -8998,10 +9004,22 @@ async function dubPart(pi,total,data,sr){
  var prevChar=-1;
  for(var si=0;si<segs.length;si++){segs[si].char=charFor(segs[si],data,sr,si,prevChar);prevChar=segs[si].char}
  await pool(segs,4,function(seg){
-  return asr(seg,data,sr,lang).then(function(r){seg.text=r&&r.text?r.text:''});
+  return asr(seg,data,sr,lang).then(function(r){seg.text=r&&r.text?r.text:'';if(!seg.text){var ex={start:Math.max(part.start,seg.start-0.6),end:Math.min(part.end,seg.end+0.6)};return asr(ex,data,sr,lang).then(function(r2){seg.text=r2&&r2.text?r2.text:''}).catch(function(){})}}).catch(function(){});
  },function(done,n){centre(pi+1,total,'កំពុងស្ដាប់សំឡេងដើម…',8+Math.round(done/n*42))});
  segs=segs.filter(function(s){return s.text&&s.text.trim()});
- if(!segs.length)throw new Error('ស្ដាប់សំឡេងដើមមិនច្បាស់ សូមជ្រើសរើសភាសាដើមហើយសាកម្ដងទៀត');
+ if(!segs.length){
+  /* Fallback: fixed 8s windows over the whole part (movie music can
+     fool VAD into one huge segment ASR returns empty for). */
+  centre(pi+1,total,'កំពុងស្ដាប់ម្ដងទៀត…',50);
+  var wins=[];for(var wt=part.start;wt<part.end-0.4;wt+=8)wins.push({start:wt,end:Math.min(part.end,wt+8),energy:0.05,char:0});
+  var prevC=-1;for(var wi=0;wi<wins.length;wi++){wins[wi].char=charFor(wins[wi],data,sr,wi,prevC);prevC=wins[wi].char}
+  await pool(wins,3,function(seg){
+   return asr(seg,data,sr,lang).then(function(r){seg.text=r&&r.text?r.text:''})
+   .catch(function(){return asr(seg,data,sr,lang==='en'?'en':lang).then(function(r){seg.text=r&&r.text?r.text:''}).catch(function(){})});
+  },function(done,n){centre(pi+1,total,'កំពុងស្ដាប់ម្ដងទៀត…',50+Math.round(done/n*4))});
+  segs=wins.filter(function(s){return s.text&&s.text.trim()});
+ }
+ if(!segs.length)throw new Error('ស្ដាប់សំឡេងដើមមិនច្បាស់ សូមសាកម្ដងទៀត');
  centre(pi+1,total,'កំពុងបកប្រែ…',55);
  if(lang!==tgtLang){
   var joined=segs.map(function(s){return s.text}).join('\n@@@\n');
@@ -9084,10 +9102,10 @@ window.aiDubGo=function(){
     await dubPart(pi,parts.length,data,sr);
    }
    centreHide();
-   toast('បកប្រែរឿងរួចហើយ ✓');
+   khToast('បកប្រែរឿងរួចហើយ ✓');
   }catch(e){
    centreHide();
-   toast('បកប្រែរឿងមិនបាន៖ '+((e&&e.message)||e||''));
+   khToast('បកប្រែរឿងមិនបាន៖ '+khErr(e));
   }
   busy=false;var g=document.getElementById('aiDubGo');if(g)g.disabled=false;renderParts();
  })();
