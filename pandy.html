@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=186;
+ var WEB=187;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8796,7 +8796,7 @@ window.aiUse=function(kind,count){
 .aitabs button.aidubtab{background:linear-gradient(135deg,#7c3aed,#db2777 55%,#f59e0b);color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(219,39,119,.35)}
 .aitabs button.aidubtab svg{color:#fff}
 .aidubbox{border:1.5px solid var(--line,#d7e5da);border-radius:20px;padding:12px;background:var(--card,#fff)}
-.aidubvid{width:100%;max-height:240px;border-radius:14px;background:#000;display:none}
+.aidubvid{width:100%;aspect-ratio:16/9;max-height:240px;object-fit:contain;border-radius:14px;background:#111;display:none}
 .aidubrow{display:flex;gap:8px;margin-top:10px;align-items:center}
 .aidubrow select{flex:1;min-width:0;height:44px;border-radius:999px;border:1.5px solid var(--line,#d7e5da);background:var(--card,#fff);color:inherit;font:inherit;font-weight:800;padding:0 10px}
 .aidubchars{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -8886,7 +8886,7 @@ window.aiDubOpen=function(){
  var chars='';for(var i=0;i<CHARS.length;i++)chars+='<button type="button" id="aiDubVoice'+i+'" onclick="aiDubVoicePreview('+i+')" aria-label="ស្ដាប់សំឡេង '+CHARS[i][0]+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'+CHARS[i][0]+'</button>';
  openSheet('<h3 class="notranslate" style="margin:4px 0 6px">Ai បកប្រែរឿង</h3>'+plan
   +'<div class="aidubbox notranslate">'
-  +'<video id="aiDubVideo" class="aidubvid" controls playsinline muted preload="metadata"></video>'
+  +'<video id="aiDubVideo" class="aidubvid" controls playsinline webkit-playsinline muted preload="metadata" disablepictureinpicture></video>'
   +'<div class="aidubrow"><button type="button" class="aitrgo" style="flex:1" onclick="document.getElementById(\'aiDubFile\').click()">ដាក់វីដេអូរឿង</button>'
   +'<input type="file" id="aiDubFile" accept="video/*" style="display:none" onchange="aiDubPick(this)"></div>'
   +'<div id="aiDubInfo" style="margin-top:8px;font-weight:800"></div>'
@@ -8895,7 +8895,7 @@ window.aiDubOpen=function(){
   +'<div class="aidubchars">'+chars+'</div>'
   +'<div class="aidubrow"><button type="button" id="aiDubGo" class="aitrgo" style="flex:1" onclick="aiDubGo()">បកប្រែរឿង</button></div>'
   +'</div><div id="aiDubParts" class="notranslate" style="padding-bottom:90px"></div>');
- if(fileUrl){var v=document.getElementById('aiDubVideo');if(v){v.src=fileUrl;v.style.display='block'}dubInfo();renderParts()}
+ if(fileUrl){dubSetVideo(dubVideoEl());dubInfo();renderParts()}
  if(typeof aiLoadPlan==='function')aiLoadPlan(true).then(function(){if(window.aiSharedPlanRefresh)window.aiSharedPlanRefresh()});
 };
 function dubInfo(){
@@ -8903,13 +8903,48 @@ function dubInfo(){
  var n=Math.max(1,Math.ceil(duration/600));
  e.textContent=file.name+' · '+fmt(duration)+' · '+n+' វគ្គ (វគ្គនីមួយៗ 10 នាទី)';
 }
+
+function dubVideoEl(){return document.getElementById('aiDubVideo')}
+function dubPoster(v){
+ /* Small poster frame so preview is a picture, never a black box.
+    Light: one 320px canvas, only once after first frame is ready. */
+ try{
+  if(!v||!v.videoWidth||v.dataset.poster)return;
+  var c=document.createElement('canvas');c.width=320;c.height=Math.max(90,Math.round(320*v.videoHeight/v.videoWidth));
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  v.poster=c.toDataURL('image/jpeg',0.72);v.dataset.poster='1';
+ }catch(e){}
+}
+function dubWireVideo(v){
+ if(!v||v.dataset.wired)return;v.dataset.wired='1';
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+ v.muted=true;
+ v.addEventListener('loadeddata',function(){
+  /* iOS PWA blob video often stays black until a tiny seek paints
+     the first frame. Seek only if at 0 and not playing. */
+  try{if(v.paused&&v.currentTime<0.05&&v.duration>0.2)v.currentTime=0.05}catch(e){}
+ });
+ v.addEventListener('seeked',function(){dubPoster(v)});
+ v.addEventListener('canplay',function(){dubPoster(v)});
+ v.addEventListener('error',function(){
+  khToast('វីដេអូនេះចាក់មិនបាន សូមសាកវីដេអូ MP4 ផ្សេង');
+ },true);
+}
+function dubSetVideo(v){
+ if(!v||!fileUrl)return;
+ dubWireVideo(v);
+ v.style.display='block';v.muted=true;
+ if(v.src!==fileUrl){delete v.dataset.poster;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}}
+}
 window.aiDubPick=function(input){
  var f=input.files&&input.files[0];if(!f)return;
- file=f;audioBuf=null;parts=[];
+ file=f;audioBuf=null;parts=[];stopPlay();
+ var v=dubVideoEl();
+ if(v){try{v.pause()}catch(e){}}
  if(fileUrl)URL.revokeObjectURL(fileUrl);
  fileUrl=URL.createObjectURL(f);
- var v=document.getElementById('aiDubVideo');
- v.src=fileUrl;v.style.display='block';v.muted=true;
+ dubSetVideo(v);
+ if(!v)return;
  v.onloadedmetadata=function(){
   duration=v.duration||0;
   var n=Math.max(1,Math.ceil(duration/600));parts=[];
@@ -9132,6 +9167,7 @@ window.aiDubGo=function(){
   try{
    await ensureServerSession();
    centre(1,parts.length,'កំពុងបើកសំឡេងរឿង…',1);
+   var vv=dubVideoEl();if(vv){try{vv.pause()}catch(e){}}
    if(!audioBuf){
     /* Listen to the VOICE only: decode just the sound track at 16kHz.
        The video picture is never re-encoded or changed. */
@@ -9141,6 +9177,7 @@ window.aiDubGo=function(){
     if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
     audioBuf=await actx.decodeAudioData(ab);
     ab=null;
+    if(actx.close)try{await actx.close()}catch(e){}
       }
    var sr=audioBuf.sampleRate;
    for(var pi=0;pi<parts.length;pi++){
@@ -9148,6 +9185,8 @@ window.aiDubGo=function(){
     var ok=await aiUse('lyrics');
     if(!ok){parts[pi].status='អស់កម្រិតថ្ងៃនេះ 20/20';renderParts();break}
     var data=await monoRange(audioBuf,parts[pi].start,parts[pi].end);
+    var remaining=0;for(var ri=pi+1;ri<parts.length;ri++)if(!parts[ri].ready)remaining++;
+    if(!remaining)audioBuf=null; /* free whole-movie decode before long wait: iPhone tab jumped out holding it */
     await dubPart(pi,parts.length,data,sr);
     data=null;await yieldUi();
    }
@@ -9186,8 +9225,9 @@ window.aiDubPlay=function(i){
  var part=parts[i];if(!part||!part.ready)return;
  var v=document.getElementById('aiDubVideo');if(!v)return;
  stopPlay();
- if(!playCtx)playCtx=new (window.AudioContext||window.webkitAudioContext)();
- if(playCtx.state==='suspended')playCtx.resume();
+ if(previewAudio){try{previewAudio.pause()}catch(e){}}
+ dubSetVideo(v);
+ try{v.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}
  /* Video stays exactly as uploaded: same file, same picture, only
     its own sound is muted; dubbed voice plays alongside, in sync. */
  v.muted=true;
@@ -9197,8 +9237,15 @@ window.aiDubPlay=function(i){
  v.addEventListener('play',playState.onPlay);
  v.addEventListener('pause',playState.onPause);
  function begin(){
-  var pr=v.play();
-  if(pr&&pr.then)pr.then(function(){if(playState)startDubAudio()}).catch(function(){if(playState)startDubAudio()});
+  v.muted=true;
+  var pr=null;try{pr=v.play()}catch(e){}
+  if(pr&&pr.then)pr.then(function(){if(playState)startDubAudio()}).catch(function(){
+   try{v.load()}catch(e){}
+   setTimeout(function(){var p2=null;try{p2=v.play()}catch(e){}
+    if(p2&&p2.then)p2.then(function(){if(playState)startDubAudio()}).catch(function(){khToast('ចាក់វីដេអូមិនបាន សូមចុច ▶ លើវីដេអូម្ដងទៀត')});
+    else if(playState)startDubAudio();
+   },350);
+  });
   else startDubAudio();
  }
  if(Math.abs(v.currentTime-part.start)>0.08){
