@@ -1356,7 +1356,9 @@ function restoreAuthFromIdb(){if(pandyIdbRestore)return pandyIdbRestore;pandyIdb
   if(pandyToken())pandyIdbSet('pandy_token',pandyToken());
   if(pandyRefreshToken())pandyIdbSet('pandy_refresh',pandyRefreshToken());
  }catch(e){}})();return pandyIdbRestore}
-async function pandyRaw(path,opts){opts=opts||{};const tok=pandyToken();const r=await fetch(PANDY_API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));return{r,d}}
+function pandyDeviceId(){try{let v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}return v}catch(e){return ''}}
+function pandyDisabledShow(msg){try{if(document.getElementById('pandyDisabled'))return;const d=document.createElement('div');d.id='pandyDisabled';d.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b0b12;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;font-family:system-ui,sans-serif';d.innerHTML='<div style="font-size:54px">⛔</div><div style="font-size:20px;font-weight:900;margin:14px 0 8px">ត្រូវបានបិទ · Disabled</div><div style="font-size:15px;line-height:1.7;opacity:.9;max-width:340px"></div>';d.lastChild.textContent=msg||'គណនី/ឧបករណ៍នេះត្រូវបានបិទ ដោយសារការព្យាយាមវាយប្រហារ PANDY។';document.body.appendChild(d)}catch(e){}}
+async function pandyRaw(path,opts){opts=opts||{};const tok=pandyToken();const r=await fetch(PANDY_API_BASE+path,{...opts,headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),...(tok?{Authorization:'Bearer '+tok}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(r.status===403&&d&&d.error==='disabled')pandyDisabledShow(d.message);return{r,d}}
 let pandyRecovering=null;
 function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRecovering=(async()=>{try{
   await restoreAuthFromIdb();
