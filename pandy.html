@@ -4925,7 +4925,7 @@ function openOwnerReportImage(key){
  document.body.style.overflow='hidden'}
 function closeOwnerReportImage(){const box=document.getElementById('ownerReportImageViewer');if(box)box.innerHTML='';document.body.style.overflow=''}
 function ownerReportListHTML(reports){
- reports=(reports||[]).filter(r=>{const m=String((r&&r.message)||'');return !m.startsWith('[HENDA_AI_IMAGE]')&&!m.startsWith('[AI_LYRICS]')&&!m.startsWith('[AI_BUILDER]')&&!m.startsWith('[AI_GAME]')});
+ reports=(reports||[]).filter(r=>{const m=String((r&&r.message)||'');return !m.startsWith('[HENDA_AI_IMAGE]')&&!m.startsWith('[AI_LYRICS]')&&!m.startsWith('[AI_BUILDER]')&&!m.startsWith('[AI_GAME]')&&!m.startsWith('[AI_TRANSLATE]')});
  if(!reports)return '<div class="empty">កំពុងផ្ទុក Report...</div>';
  if(!reports.length)return '<div class="empty">មិនទាន់មាន Report ទៅ Muse ទេ</div>';
  return reports.slice(0,20).map(r=>{const done=r.status==='done';return '<div class="notif" style="display:block;border:2px solid '+(done?'#16a34a':'#f59e0b')+'"><div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 auto;padding:6px 12px;border-radius:999px;font-weight:900;color:#fff;background:'+(done?'#16a34a':'#f59e0b')+'">'+(done?'✓ រួចរាល់':'⏳ កំពុងរង់ចាំ')+'</span><div style="flex:1;min-width:0"><b>'+(done?'Muse ធ្វើរួចហើយ':'Muse មិនទាន់ធ្វើរួចទេ')+'</b><div style="color:var(--mut);font-size:12px">'+ago(r.created_at)+(done&&r.done_at?' · រួច '+ago(r.done_at):'')+(r.view?' · '+esc(r.view):'')+'</div></div></div>'
@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=170;
+ var WEB=171;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -7929,6 +7929,147 @@ html.android #auth .card>.btn:not(.ghost){position:fixed!important;left:16px!imp
 function start(){if(t||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;tick();t=setInterval(function(){if(!document.hidden)tick();},2600);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 new MutationObserver(function(){if(document.querySelector('.navai:not([class*="ai-s"])'))tick();}).observe(document.documentElement,{childList:true,subtree:true});})();
+</script>
+<!-- Oun order 2026-12-28 20:10 ICT: Ai Translate in Ai Agent.
+     Write/paste text (Khmer or any), choose target language (same
+     20-language selector as Ai lyrics), Translate shows the text,
+     voice button speaks it aloud in that language, copy button.
+     Engine: same instant channel as Ai lyrics ([AI_TRANSLATE] tag,
+     Muse himself), counted on the Ai text Free 20/day plan. -->
+<style id="ai-translate-web171">
+.aitabs button.aitrtab{background:linear-gradient(135deg,#0891b2,#2563eb 55%,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(8,145,178,.35)}
+.aitabs button.aitrtab svg{color:#fff}
+.aitrbox{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#d7e5da);border-radius:16px;padding:13px 14px;font:inherit;font-size:16px;line-height:1.65;background:var(--card,#fff);color:inherit;resize:vertical}
+.aitrrow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.aitrlang{flex:1;min-width:0;height:44px;box-sizing:border-box;border:1.5px solid var(--line,#d7e5da);border-radius:999px;padding:0 30px 0 14px;background:var(--card,#fff);color:inherit;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.aitrgo{flex:none;height:44px;border:0;border-radius:999px;padding:0 20px;color:#fff;font:inherit;font-size:14px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(100deg,#0891b2,#2563eb,#7c3aed,#db2777,#0891b2);background-size:300% 100%;animation:ailyricsflow 10s ease-in-out infinite alternate;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.aitrgo:disabled{opacity:.6;cursor:default}
+.aitrresult{margin-top:12px;border:1.5px solid var(--line,#d7e5da);border-radius:16px;padding:14px;font-size:16px;line-height:1.7;background:var(--soft,#f2f8f3);color:inherit;white-space:pre-wrap;word-break:break-word;min-height:56px}
+html[data-theme="dark"] .aitrresult{background:#12241a}
+.aitractions{display:flex;gap:8px;margin-top:10px}
+.aitractions button{flex:1;height:46px;border:0;border-radius:999px;font:inherit;font-size:14px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff}
+.aitractions button svg{width:20px;height:20px;flex:none}
+.aitrvoice{background:linear-gradient(100deg,#16a34a,#0891b2)}
+.aitrcopy{background:linear-gradient(100deg,#7c3aed,#db2777)}
+.aitractions button:disabled{opacity:.5;cursor:default}
+.aitrspin{flex:none;width:15px;height:15px;border-radius:50%;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;animation:aispin .7s linear infinite}
+</style>
+<script id="ai-translate-web171-js">
+(function(){
+var TR_LANGS=(typeof AI_LYRICS_LANGS!=='undefined')?AI_LYRICS_LANGS:[['km','ខ្មែរ · Khmer'],['en','English']];
+var TR_VOICE={km:'km-KH',en:'en-US',zh:'zh-CN',vi:'vi-VN',ko:'ko-KR',ja:'ja-JP',fr:'fr-FR',es:'es-ES',pt:'pt-PT',de:'de-DE',it:'it-IT',ru:'ru-RU',ar:'ar-SA',hi:'hi-IN',id:'id-ID',ms:'ms-MY',fil:'fil-PH',lo:'lo-LA',my:'my-MM',bn:'bn-BD'};
+var trBusy=false,trResult='',trLang='en',trPolling=false;
+function trSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2.5 7.5-5.5 9.5"/><path d="M5.5 8.5c1.8 3 4.6 5.4 8 6.5"/><path d="M12.5 21l4.5-10 4.5 10"/><path d="M14.2 17.5h5.6"/></svg>'}
+function trVoiceSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg>'}
+function trCopySvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>'}
+function trLangName(code){for(var i=0;i<TR_LANGS.length;i++)if(TR_LANGS[i][0]===code)return TR_LANGS[i][1];return code}
+function trJobSave(j){try{if(j)localStorage.setItem('pandy_ai_translate_job_v1',JSON.stringify(j));else localStorage.removeItem('pandy_ai_translate_job_v1')}catch(e){}}
+function trJobLoad(){try{var j=JSON.parse(localStorage.getItem('pandy_ai_translate_job_v1')||'null');return j&&j.id?j:null}catch(e){return null}}
+window.aiTranslateOpen=function(){
+ var opts='';for(var i=0;i<TR_LANGS.length;i++)opts+='<option value="'+TR_LANGS[i][0]+'"'+(trLang===TR_LANGS[i][0]?' selected':'')+'>'+TR_LANGS[i][1]+'</option>';
+ var plan='';try{if(typeof aiPlanHTML==='function')plan=aiPlanHTML('lyrics')}catch(e){}
+ openSheet('<h3 style="margin:4px 0 6px">Ai Translate</h3>'+plan
+  +'<textarea id="aiTrText" class="aitrbox" rows="5" maxlength="1400" placeholder="សរសេរ ឬបិទភ្ជាប់អត្ថបទនៅទីនេះ…"></textarea>'
+  +'<div class="aitrrow"><select id="aiTrLang" class="aitrlang" aria-label="Language">'+opts+'</select>'
+  +'<button type="button" id="aiTrGo" class="aitrgo" onclick="aiTranslateGo()">បកប្រែ</button></div>'
+  +'<div id="aiTrResult" class="aitrresult" style="display:none"></div>'
+  +'<div class="aitractions"><button type="button" id="aiTrVoice" class="aitrvoice" disabled onclick="aiTranslateSpeak()">'+trVoiceSvg()+'សំឡេង</button>'
+  +'<button type="button" id="aiTrCopy" class="aitrcopy" disabled onclick="aiTranslateCopy()">'+trCopySvg()+'ចម្លង</button></div>');
+ if(trResult)trShow(trResult);
+ var job=trJobLoad();
+ if(job&&!trBusy&&Date.now()-(job.started||0)<86400000){trLang=job.lang||trLang;var sel=document.getElementById('aiTrLang');if(sel)sel.value=trLang;trSetBusy(true);trPoll(job.id)}
+};
+function trShow(text){
+ trResult=text||'';
+ var box=document.getElementById('aiTrResult');
+ if(box){box.style.display='block';box.textContent=trResult}
+ var v=document.getElementById('aiTrVoice'),c=document.getElementById('aiTrCopy');
+ if(v)v.disabled=!trResult;if(c)c.disabled=!trResult;
+}
+function trSetBusy(b){
+ trBusy=b;
+ var go=document.getElementById('aiTrGo');
+ if(go){go.disabled=b;go.innerHTML=b?'<span class="aitrspin"></span>កំពុងបកប្រែ…':'បកប្រែ'}
+ if(b){var box=document.getElementById('aiTrResult');if(box){box.style.display='block';box.textContent='កំពុងបកប្រែ…'}}
+}
+function trPoll(id){
+ if(trPolling)return;trPolling=true;
+ var started=Date.now();
+ function step(){
+  if(Date.now()-started>600000){trPolling=false;trSetBusy(false);toast('បកប្រែយូរពេក សូមសាកម្ដងទៀត');return}
+  aiReportOne(id).then(function(r){
+   if(r&&r.status==='done'){
+    trPolling=false;trJobSave(null);trSetBusy(false);
+    var t=String(r.result_text||'').trim();
+    if(t){trShow(t)}else toast('បកប្រែមិនបាន សាកម្ដងទៀត');
+    return;
+   }
+   setTimeout(step,Date.now()-started<30000?700:1500);
+  }).catch(function(){setTimeout(step,1500)});
+ }
+ step();
+}
+window.aiTranslateGo=function(){
+ if(trBusy)return;
+ var ta=document.getElementById('aiTrText'),sel=document.getElementById('aiTrLang');
+ var text=ta?ta.value.trim():'';
+ trLang=sel?sel.value:'en';
+ if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
+ trSetBusy(true);
+ aiUse('lyrics').then(function(ok){
+  if(!ok){trSetBusy(false);return null}
+  return ensureServerSession();
+ }).then(function(){
+  if(!trBusy)return;
+  var msg='[AI_TRANSLATE] FAST: translate directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when translated.\nTarget language: '+trLangName(trLang)+' — the whole translation ONLY in this language.\nTranslate the text between the markers faithfully and naturally, keeping its meaning, tone and line breaks. Do not add anything, do not explain.\nresult_text ONLY the translation, nothing else.\n<<<TEXT>>>\n'+text+'\n<<<END>>>';
+  var clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('translate-'+Date.now());
+  return pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:'',client_id:clientId,view:'aiagent-ai-translate',theme:document.documentElement.getAttribute('data-theme')||''})});
+ }).then(function(sent){
+  if(!sent||!sent.id)return;
+  trJobSave({id:sent.id,lang:trLang,started:Date.now()});
+  trPoll(sent.id);
+ }).catch(function(e){
+  trSetBusy(false);
+  toast('បកប្រែមិនបាន៖ '+((e&&e.message)||e||''));
+ });
+};
+window.aiTranslateSpeak=function(){
+ if(!trResult)return;
+ if(!('speechSynthesis' in window)){toast('ទូរស័ព្ទនេះគ្មានសំឡេងអានទេ');return}
+ try{
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(trResult);
+  var lang=TR_VOICE[trLang]||'en-US';
+  u.lang=lang;u.rate=0.95;
+  var voices=speechSynthesis.getVoices()||[],pick=null,prefix=lang.split('-')[0];
+  for(var i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.toLowerCase().indexOf(prefix)===0){pick=voices[i];if(voices[i].lang.toLowerCase()===lang.toLowerCase())break}}
+  if(pick)u.voice=pick;
+  speechSynthesis.speak(u);
+ }catch(e){toast('ចាក់សំឡេងមិនបាន')}
+};
+window.aiTranslateCopy=function(){
+ if(!trResult)return;
+ function done(){toast('ចម្លងរួចហើយ')}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(trResult).then(done).catch(function(){fallback()})}else fallback();
+ function fallback(){
+  var ta=document.createElement('textarea');ta.value=trResult;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');done()}catch(e){toast('ចម្លងមិនបាន')}
+  ta.remove();
+ }
+};
+function trInjectTab(){
+ var tabs=document.querySelector('.aitabs');
+ if(!tabs||tabs.querySelector('.aitrtab'))return;
+ var b=document.createElement('button');
+ b.type='button';b.className='aitrtab';
+ b.innerHTML=trSvg()+'<span>Ai Translate</span>';
+ b.onclick=function(){window.aiTranslateOpen()};
+ tabs.appendChild(b);
+}
+new MutationObserver(function(){trInjectTab()}).observe(document.documentElement,{childList:true,subtree:true});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',trInjectTab);else trInjectTab();
+})();
 </script>
 </body>
 </html>
