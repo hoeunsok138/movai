@@ -3800,7 +3800,7 @@ return '<nav>'+items.map(i=>i[0]==='create'
 ?'<button class="createbtn" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
 :'<button class="'+(view===i[0]?'on ':'')+(i[0]==='aiagent'?'navaibtn':'')+'" onclick="go(\''+i[0]+'\')">'+(i[0]==='aiagent'?'':icon(i[1],view===i[0]&&i[0]==='home'))+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+(i[0]==='aiagent'?'<span class="navai">Ai</span>':'<span>'+i[2]+'</span>')+'<i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
-let _navRaf=0;function _navRender(){if(_navRaf)return;_navRaf=requestAnimationFrame(()=>{_navRaf=0;render();window.scrollTo(0,0)})}
+let _navRaf=0;function _navRender(){if(_navRaf)return;_navRaf=requestAnimationFrame(()=>{_navRaf=0;render();(document.getElementById('app')||document.body).scrollTo(0,0)})}
 function go(v){if(v!==view){viewStack.push(view);try{history.pushState({pandyView:v,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}}if(v==='home'){feedOrderIds=null;feedShown=12}view=v;_navRender()}
 function goBack(){if(viewStack.length){try{history.back();return}catch(e){}}view='home';_navRender()}
 /* Android phone Back button = PANDY back one step (Oun 2026-12-27):
@@ -5065,7 +5065,7 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
    ordered place (all YouTube categories + dharma + movies + music + posts).
    Category chips filter the same ordered catalogue. */
 let videoCat='all',videoShown=12;
-function setVideoCat(c){videoCat=c;videoShown=12;render();window.scrollTo(0,0)}
+function setVideoCat(c){videoCat=c;videoShown=12;render();(document.getElementById('app')||document.body).scrollTo(0,0)}
 function videoMore(){videoShown+=12;render()}
 function videoCatalog(){
  const seen={},out=[];
@@ -5952,7 +5952,7 @@ async function aiSendCreditRequest(pkg){try{await ensureServerSession();const d=
 function aiEmail(){const m=me();if(!m)return '';if(m.googleEmail||m.email)return m.googleEmail||m.email;const slug=String(m.serverId||m.user||m.id||m.name||'user').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')||'user';return 'pandy.'+slug+'@pandy.movai.app'}
 let aiDraft=(function(){try{return JSON.parse(localStorage.getItem('pandy_ai_draft_v1')||'{}')||{}}catch(e){return{}}})();function aiPersistDraft(){try{localStorage.setItem('pandy_ai_draft_v1',JSON.stringify(aiDraft))}catch(e){}}function aiSaveDraft(){['aiImgPrompt','aiThumbTitle','aiThumbChannel','aiImgSize','aiSongTitle','aiSongLyrics','aiSongStyle','aiVidPrompt','aiVoiceCustom'].forEach(id=>{const e=document.getElementById(id);if(e)aiDraft[id]=e.value});aiPersistDraft()}function aiDraftInput(e){if(!e||!e.id)return;aiDraft[e.id]=e.value;aiPersistDraft();if(e.id==='aiImgPrompt'){aiWarmServer();const c=e.parentElement&&e.parentElement.querySelector('.aicount');if(c)c.textContent=e.value.length+'/500'}}function aiRowSel(){return '.aipg .aimodels,.aipg .aichips,.aipg .aivoice,.aipg .aisizes,.aipg .aistyles,.aipg .aidurs,.aipg .aividsizes'}
 function aiRowsKeyed(){const seen={},out=[];document.querySelectorAll(aiRowSel()).forEach(e=>{const c=e.className;seen[c]=(seen[c]||0)+1;out.push([c+'#'+seen[c],e])});return out}
-function aiKeepScroll(fn){const y=window.scrollY||window.pageYOffset||0;const rows=aiRowsKeyed().map(r=>[r[0],r[1].scrollLeft]);fn();const now={};aiRowsKeyed().forEach(r=>{now[r[0]]=r[1]});rows.forEach(r=>{const e=now[r[0]];if(e&&r[1])e.scrollLeft=r[1]});if(window.scrollY!==y)window.scrollTo(0,y)}
+function aiKeepScroll(fn){const y=(document.getElementById('app')||{}).scrollTop||0;const rows=aiRowsKeyed().map(r=>[r[0],r[1].scrollLeft]);fn();const now={};aiRowsKeyed().forEach(r=>{now[r[0]]=r[1]});rows.forEach(r=>{const e=now[r[0]];if(e&&r[1])e.scrollLeft=r[1]});const _a=document.getElementById('app');if(_a&&_a.scrollTop!==y)_a.scrollTo(0,y)}
 function aiSelBtn(k){const q=s=>document.querySelector('.aipg '+s),all=s=>document.querySelectorAll('.aipg '+s);if(k==='series')return q('.aimodels button.on');if(k==='model'){const r=all('.aimodels');return r[1]?r[1].querySelector('button.on'):q('.aimodels button.on')}if(k==='chip'){const r=all('.aichips'),row=r[r.length-1];return row?row.querySelector('button.on'):null}if(k==='mdur')return q('.aichips button.on');const map={size:'.aisizes',iquality:'.aiqualities',istyle:'.aistyles',voice:'.aivoice',dur:'.aidurs',vsize:'.aividsizes'};return map[k]?q(map[k]+' button.on'):null}
 function aiShowSelected(k){const btn=aiSelBtn(k);if(!btn)return;const row=btn.parentElement;if(!row||row.scrollWidth<=row.clientWidth)return;const br=btn.getBoundingClientRect(),rr=row.getBoundingClientRect();if(br.left<rr.left)row.scrollLeft-=(rr.left-br.left)+8;else if(br.right>rr.right)row.scrollLeft+=(br.right-rr.right)+8}
 function aiSetTab(t){aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
@@ -7482,6 +7482,17 @@ html[data-theme="dark"] .chatcomp input[type=text]::placeholder{color:#f0abfc!im
 .pwrap,.pwrap .avatar,.chathero .pwrap .avatar,.chatrow .awrap,.activerow .awrap,.greet .avatar,.genavatar img,.realphoto img{animation:none!important;transform:none!important}
 .pwrap:before,.chathero .pwrap:before{content:none!important;animation:none!important;background:none!important}
 .faceanim{display:none!important}
+
+/* Oun 2026-12-28 web151: app-shell scroll (bars fixed, only inner
+   content scrolls, no whole-page drag/bounce) + top/bottom bars
+   lighter violet-pink-amber like chat, chat logo stays strongest. */
+html,body{height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+body{position:fixed!important;inset:0!important;width:100%!important}
+#app{height:100dvh!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}
+header,nav,.watch4-bottom{touch-action:none}
+.chatmsgs,.chatlist{overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#chatwrap{height:100dvh;overscroll-behavior:none}
+header,html[data-theme="dark"] header,html[data-theme="light"] header,html[data-theme="dark"] nav,html[data-theme="light"] nav,nav,.watch4-bottom,html[data-theme="dark"] .watch4-bottom,html[data-theme="light"] .watch4-bottom{background:linear-gradient(100deg,rgba(167,139,250,.96) 0%,rgba(244,114,182,.94) 58%,rgba(251,191,36,.92) 100%)!important}
 </style>
 </body>
 </html>
