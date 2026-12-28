@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=193;
+ var WEB=194;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8937,13 +8937,12 @@ async function uploadVideoToServer(f){
    var todo=[];for(var i=0;i<total;i++)if(!have[i])todo.push(i);
    var done=total-todo.length;uploadPct=Math.round(done/total*100);dubInfo();
    var uploadErr=null;
-   await pool(todo,2,async function(idx){
+   await pool(todo,3,async function(idx){
     var blob=f.slice(idx*cs,Math.min(f.size,(idx+1)*cs));
-    var data=chunkB64(await blob.arrayBuffer());
     var lastErr=null;
     for(var att=0;att<3;att++){
-     try{await pandyApi('/dub-video/chunk',{method:'POST',body:JSON.stringify({id:serverVideoId,idx:idx,data:data})});lastErr=null;break}
-     catch(e){lastErr=e;await new Promise(function(r){setTimeout(r,800*(att+1))})}
+     try{var tok=pandyToken();var rr=await fetch(PANDY_API_BASE+'/dub-video/chunkbin?id='+encodeURIComponent(serverVideoId)+'&idx='+idx,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:blob});if(!rr.ok)throw new Error('chunk '+rr.status);lastErr=null;break}
+     catch(e){lastErr=e;await new Promise(function(r){setTimeout(r,500*(att+1))})}
     }
     if(lastErr){uploadErr=lastErr;throw lastErr}
     done++;uploadPct=Math.round(done/total*100);dubInfo();
@@ -9062,14 +9061,10 @@ function dubPoster(v){
 }
 function dubWireVideo(v){
  if(!v||v.dataset.wired)return;v.dataset.wired='1';
- v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='metadata';
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='auto';
  v.addEventListener('play',function(){var b=document.getElementById('aiDubBigPlay');if(b)b.style.display='none'});
  v.addEventListener('pause',function(){var b=document.getElementById('aiDubBigPlay');if(b&&fileUrl)b.style.display='flex'});
- v.addEventListener('loadeddata',function(){
-  /* iOS PWA blob video often stays black until a tiny seek paints
-     the first frame. Seek only if at 0 and not playing. */
-  try{if(v.paused&&v.currentTime<0.05&&v.duration>0.2)v.currentTime=0.05}catch(e){}
- });
+ /* web194: seek-on-loadeddata stalled iOS at 0:00 black; poster on canplay only. */
  v.addEventListener('seeked',function(){dubPoster(v)});
  v.addEventListener('canplay',function(){dubPoster(v)});
  v.addEventListener('error',function(){
@@ -9101,7 +9096,7 @@ window.aiDubPick=function(input){
     server at all. Start both NOW; metadata only sets duration. */
  duration=0;parts=[{start:0,end:600,status:'រង់ចាំ',ready:false,segs:[],lines:[]}];
  dubInfo();renderParts();saveDubMeta();
- setTimeout(function(){storeVideoInAccount(f)},300);
+ setTimeout(function(){if(!serverStored)storeVideoInAccount(f)},25000);
  setTimeout(function(){uploadVideoToServer(f)},300);
  if(!v)return;
  v.onloadedmetadata=function(){
