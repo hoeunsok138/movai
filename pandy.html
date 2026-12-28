@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=189;
+ var WEB=190;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8797,6 +8797,9 @@ window.aiUse=function(kind,count){
 .aitabs button.aidubtab svg{color:#fff}
 .aidubbox{border:1.5px solid var(--line,#d7e5da);border-radius:20px;padding:12px;background:var(--card,#fff)}
 .aidubvid{width:100%;aspect-ratio:16/9;max-height:240px;object-fit:contain;border-radius:14px;background:#111;display:none}
+.aidubplaywrap{position:relative}
+.aidubbigplay{position:absolute;inset:0;margin:auto;width:84px;height:84px;border:0;border-radius:50%;background:linear-gradient(135deg,#16a34a,#0891b2 55%,#db2777);color:#fff;font-size:34px;font-weight:900;box-shadow:0 14px 36px rgba(0,0,0,.4);cursor:pointer;display:none;align-items:center;justify-content:center;padding:0 0 0 6px}
+.aidubbigplay small{position:absolute;top:88px;left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap;text-shadow:0 2px 8px #000}
 .aidubrow{display:flex;gap:8px;margin-top:10px;align-items:center}
 .aidubrow select{flex:1;min-width:0;height:44px;border-radius:999px;border:1.5px solid var(--line,#d7e5da);background:var(--card,#fff);color:inherit;font:inherit;font-weight:800;padding:0 10px}
 .aidubchars{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -8883,7 +8886,7 @@ function saveDubMeta(){
  try{
   if(!file)return;
   var meta={name:file.name||'video.mp4',type:file.type||'video/mp4',size:file.size||0,duration:duration,src:srcLang,tgt:tgtLang,stored:storedInAccount,at:Date.now(),
-   parts:parts.map(function(x){return{start:x.start,end:x.end,status:x.status,ready:!!(x.ready&&(x.audioUrl||x.audio_url)),audio_url:x.audio_url||'',lines:x.lines||[]}})};
+   parts:parts.map(function(x){return{start:x.start,end:x.end,status:x.status,ready:!!(x.ready&&(x.audioUrl||x.audio_url)),audio_url:x.audio_url||'',reportId:x.reportId||'',lines:x.lines||[]}})};
   localStorage.setItem(dubMetaKey(),JSON.stringify(meta));
  }catch(e){}
 }
@@ -8915,7 +8918,7 @@ async function restoreStoredVideo(){
   try{file=new File([blob],meta.name,{type:meta.type||blob.type||'video/mp4'})}
   catch(e){file=blob;try{file.name=meta.name}catch(e2){}}
   duration=Number(meta.duration)||0;srcLang=meta.src||'auto';tgtLang=meta.tgt||'km';storedInAccount=true;
-  parts=(meta.parts||[]).map(function(x){return{start:x.start,end:x.end,status:x.status||'រង់ចាំ',ready:!!(x.ready&&x.audio_url),audio_url:x.audio_url||'',audioUrl:x.audio_url||'',lines:x.lines||[],segs:[]}});
+  parts=(meta.parts||[]).map(function(x){return{start:x.start,end:x.end,status:x.status||'រង់ចាំ',ready:!!(x.ready&&x.audio_url),audio_url:x.audio_url||'',audioUrl:x.audio_url||'',reportId:x.reportId||'',lines:x.lines||[],segs:[]}});
   if(fileUrl)URL.revokeObjectURL(fileUrl);
   fileUrl=URL.createObjectURL(file);
   var v=dubVideoEl();dubSetVideo(v);
@@ -8941,7 +8944,7 @@ window.aiDubOpen=function(){
  var chars='';for(var i=0;i<CHARS.length;i++)chars+='<button type="button" id="aiDubVoice'+i+'" onclick="aiDubVoicePreview('+i+')" aria-label="ស្ដាប់សំឡេង '+CHARS[i][0]+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'+CHARS[i][0]+'</button>';
  openSheet('<h3 class="notranslate" style="margin:4px 0 6px">Ai បកប្រែរឿង</h3>'+plan
   +'<div class="aidubbox notranslate">'
-  +'<video id="aiDubVideo" class="aidubvid" controls playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>'
+  +'<div class="aidubplaywrap"><video id="aiDubVideo" class="aidubvid" controls playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video><button type="button" id="aiDubBigPlay" class="aidubbigplay" onclick="aiDubPlayVideo()" aria-label="ចាក់វីដេអូ">▶<small>ចាក់វីដេអូ</small></button></div>'
   +'<div class="aidubrow"><button type="button" class="aitrgo" style="flex:1" onclick="document.getElementById(\'aiDubFile\').click()">ដាក់វីដេអូរឿង</button>'
   +'<input type="file" id="aiDubFile" accept="video/*" style="display:none" onchange="aiDubPick(this)"></div>'
   +'<div id="aiDubInfo" style="margin-top:8px;font-weight:800"></div>'
@@ -8950,7 +8953,7 @@ window.aiDubOpen=function(){
   +'<div class="aidubchars">'+chars+'</div>'
   +'<div class="aidubrow"><button type="button" id="aiDubGo" class="aitrgo" style="flex:1" onclick="aiDubGo()">បកប្រែរឿង</button></div>'
   +'</div><div id="aiDubParts" class="notranslate" style="padding-bottom:90px"></div>');
- if(fileUrl){dubSetVideo(dubVideoEl());dubInfo();renderParts()}else restoreStoredVideo();
+ if(fileUrl){dubSetVideo(dubVideoEl());dubInfo();renderParts();resumePendingDubs()}else restoreStoredVideo().then(function(){resumePendingDubs()});
  if(typeof aiLoadPlan==='function')aiLoadPlan(true).then(function(){if(window.aiSharedPlanRefresh)window.aiSharedPlanRefresh()});
 };
 function dubInfo(){
@@ -8972,7 +8975,9 @@ function dubPoster(v){
 }
 function dubWireVideo(v){
  if(!v||v.dataset.wired)return;v.dataset.wired='1';
- v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='auto';
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='metadata';
+ v.addEventListener('play',function(){var b=document.getElementById('aiDubBigPlay');if(b)b.style.display='none'});
+ v.addEventListener('pause',function(){var b=document.getElementById('aiDubBigPlay');if(b&&fileUrl)b.style.display='flex'});
  v.addEventListener('loadeddata',function(){
   /* iOS PWA blob video often stays black until a tiny seek paints
      the first frame. Seek only if at 0 and not playing. */
@@ -8987,9 +8992,15 @@ function dubWireVideo(v){
 function dubSetVideo(v){
  if(!v||!fileUrl)return;
  dubWireVideo(v);
- v.style.display='block';if(!playState)v.muted=false;
+ v.style.display='block';if(!playState)v.muted=false;var bp=document.getElementById('aiDubBigPlay');if(bp)bp.style.display=v.paused?'flex':'none';
  if(v.src!==fileUrl){delete v.dataset.poster;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}}
 }
+window.aiDubPlayVideo=function(){
+ var v=dubVideoEl();if(!v||!fileUrl){khToast('សូមដាក់វីដេអូរឿងជាមុនសិន');return}
+ stopPlay();v.muted=false;
+ var pr=null;try{pr=v.play()}catch(e){}
+ if(pr&&pr.catch)pr.catch(function(){try{v.load()}catch(e){}setTimeout(function(){var p2=null;try{p2=v.play()}catch(e){}if(p2&&p2.catch)p2.catch(function(){khToast('ចាក់វីដេអូមិនបាន សូមចុច ▶ ម្ដងទៀត')})},300)});
+};
 window.aiDubPick=function(input){
  var f=input.files&&input.files[0];if(!f)return;
  file=f;audioBuf=null;parts=[];storedInAccount=false;stopPlay();
@@ -9003,7 +9014,7 @@ window.aiDubPick=function(input){
   duration=v.duration||0;
   var n=Math.max(1,Math.ceil(duration/600));parts=[];
   for(var i=0;i<n;i++)parts.push({start:i*600,end:Math.min(duration,(i+1)*600),status:'រង់ចាំ',ready:false,segs:[],lines:[]});
-  dubInfo();renderParts();saveDubMeta();storeVideoInAccount(f);
+  dubInfo();renderParts();saveDubMeta();setTimeout(function(){storeVideoInAccount(f)},2500);
  };
 };
 function yieldUi(){return new Promise(function(r){setTimeout(r,0)})}
@@ -9107,6 +9118,35 @@ function chunksOf(text){
  for(var i=0;i<parts.length;i++){var t=parts[i].trim();while(t.length>180){var c=t.lastIndexOf(' ',180);if(c<80)c=180;out.push(t.slice(0,c).trim());t=t.slice(c).trim()}if(t)out.push(t)}
  return out.length?out:[text];
 }
+function parseDubResult(r){
+ var txt=String((r&&r.result_text)||'');var a=txt.indexOf('{'),b=txt.lastIndexOf('}'),o=null;
+ try{o=JSON.parse(txt.slice(a,b+1))}catch(e){}
+ if(o&&(o.audio_id||o.audio_url))return o;
+ var m=txt.match(/https:\/\/[^\s"'<>]+\.(?:mp3|m4a|wav|ogg)(?:\?[^\s"'<>]*)?/i);
+ if(m)return{audio_url:m[0],lines:(o&&o.lines)||[]};
+ return null;
+}
+var resumeBusy=false;
+async function resumePendingDubs(){
+ if(resumeBusy||busy)return;resumeBusy=true;
+ try{
+  for(var i=0;i<parts.length;i++){var part=parts[i];
+   if(part.ready||!part.reportId)continue;
+   for(var k=0;k<720;k++){
+    var r=null;try{r=await aiReportOne(part.reportId)}catch(e){}
+    if(r&&r.status==='done'){var obj=parseDubResult(r);
+     if(obj&&(obj.audio_id||obj.audio_url)){
+      part.audio_url=obj.audio_id?('dub:'+obj.audio_id):obj.audio_url;part.reportId='';
+      try{part.audioBlob=await fetchDubAudio(part.audio_url);part.audioUrl=URL.createObjectURL(part.audioBlob)}catch(e){}
+      part.ready=true;part.status='រួចហើយ ✓';part.reportId='';saveDubMeta();renderParts();khToast('បកប្រែរឿង វគ្គ '+(i+1)+' រួចហើយ ✓');
+     }break}
+    if(!document.getElementById('aiDubParts'))break;
+    part.status='កំពុងបកប្រែ និងបង្កើតសំឡេង…';renderParts();
+    await new Promise(function(res){setTimeout(res,5000)});
+   }
+  }
+ }catch(e){}finally{resumeBusy=false}
+}
 async function claudeDubPart(segs,lang,pi,total,part){
  /* Oun order: NO outside TTS/translation in Ai Dub. Muse himself
     translates AND generates the dubbed voice audio for this part
@@ -9115,15 +9155,10 @@ async function claudeDubPart(segs,lang,pi,total,part){
  var CHN=['man','woman','boy','girl','teen','oldman','oldwoman'];
  var lines=segs.map(function(seg,i){return{i:i,start:+(seg.start).toFixed(2),end:+(seg.end).toFixed(2),char:CHN[seg.char]||'woman',text:seg.text}});
  centre(pi+1,total,'កំពុងបកប្រែ និងបង្កើតសំឡេង…',55);
- var msg='[AI_DUB] Muse, you are the translator AND voice maker for Oun Ai Dub. Oun ordered: NO outside TTS/translation substitute - you do it yourself and return the dubbed voice audio file into his account.\n'
-  +'Part '+(pi+1)+'/'+total+', duration seconds: '+Math.round(part.end-part.start)+'. Source language code: '+lang+'. Target language code: '+tgtLang+' - every dub line ONLY in target language.\n'
-  +'1) Translate lines as natural spoken movie dialogue with full context, correct pronouns man/woman/child/elder, emotion pain/joy/heartbreak/complain, short enough for each time slot. Keep names, invent nothing.\n'
-  +'2) Generate ONE dubbed voice audio file for the whole part using ONLY the approved character voices Oun chose, exactly the same voices as the tap-to-listen samples: man=voice-man2 (1, deep male), woman=voice-woman2 (soft female with intonation), boy=voice-boy, girl=voice-girl, teen=voice-teen, oldman=voice-oldman2 (6, slow), oldwoman=voice-oldwoman2 (7, slow soft). NEVER use the old rejected voices voice-man / voice-woman / voice-oldman / voice-oldwoman, never one same voice for every character. Each line placed at its start time, original voice muted in playback so only dubbed voice accompanies the unchanged video. 16kHz mono MP3.\n'
-  +'3) FAST, audio_id is MANDATORY: generate the MP3, store it in Oun account server FIRST (D1 dub_audio via pandy-report-fetch.py dub-audio - NEVER remote-storage, NEVER a public link, NEVER an Allow tap for Oun), then mark done immediately. NEVER mark done with text/translation only and no audio_id. result_text ONLY one JSON object, nothing else: {"audio_id":"dub-...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n'
-  +'<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>';
+ var msg='[AI_DUB] Translate+voice yourself, no outside TTS/translation. Part '+(pi+1)+'/'+total+' '+Math.round(part.end-part.start)+'s '+lang+'->'+tgtLang+' only. Natural movie dialogue, pronouns/emotion, fit slots, invent nothing. ONE 16kHz mono MP3, approved voices only man=voice-man2 woman=voice-woman2 boy=voice-boy girl=voice-girl teen=voice-teen oldman=voice-oldman2 oldwoman=voice-oldwoman2, never old rejected/one same voice, line at start time. Store D1 dub_audio via pandy-report-fetch.py dub-audio, NEVER remote-storage/public link/Allow, then done. result_text ONLY {"audio_id":"dub-...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>';
  var clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('dub-'+Date.now());
  var sent=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:'',client_id:clientId,view:'aiagent-ai-dub',theme:document.documentElement.getAttribute('data-theme')||''})});
- if(!sent||!sent.id)throw new Error('ផ្ញើទៅបកប្រែមិនបាន សូមសាកម្ដងទៀត');
+ if(!sent||!sent.id)throw new Error('ផ្ញើទៅបកប្រែមិនបាន សូមសាកម្ដងទៀត');part.reportId=sent.id;part.status='កំពុងបកប្រែ និងបង្កើតសំឡេង…';saveDubMeta();renderParts();
  function parseDub(r){
   var txt=String((r&&r.result_text)||'');
   var a=txt.indexOf('{'),b=txt.lastIndexOf('}'),o=null;
@@ -9151,7 +9186,7 @@ async function claudeDubPart(segs,lang,pi,total,part){
    try{
     var cid2=(typeof ownerReportNewId==='function')?ownerReportNewId():('dub2-'+Date.now());
     var s2=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:'[AI_DUB] FAST follow-up: previous Ai Dub report '+curId+' was marked done WITHOUT audio_id - that is not finished. Finish NOW: generate the dubbed voice MP3 for these lines (same approved character voices, each line at its start time, 16kHz mono), store it in Oun account server (D1 dub_audio, NEVER remote-storage/public link/Allow), mark done immediately. result_text ONLY one JSON object: {"audio_id":"dub-...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>',image:'',client_id:cid2,view:'aiagent-ai-dub',theme:document.documentElement.getAttribute('data-theme')||''})});
-    if(s2&&s2.id)curId=s2.id;else break;
+    if(s2&&s2.id){curId=s2.id;part.reportId=curId;saveDubMeta()}else break;
    }catch(e){break}
   }
  }
@@ -9221,7 +9256,7 @@ window.aiDubGo=function(){
   try{
    await ensureServerSession();
    centre(1,parts.length,'កំពុងបើកសំឡេងរឿង…',1);
-   var vv=dubVideoEl();if(vv){try{vv.pause()}catch(e){}}
+   var vv=dubVideoEl();if(vv){try{vv.pause();vv.removeAttribute('src');vv.load()}catch(e){}}
    if(!audioBuf){
     /* Listen to the VOICE only: decode just the sound track at 16kHz.
        The video picture is never re-encoded or changed. */
@@ -9244,10 +9279,10 @@ window.aiDubGo=function(){
     await dubPart(pi,parts.length,data,sr);
     data=null;await yieldUi();
    }
-   centreHide();
+   centreHide();dubSetVideo(dubVideoEl());
    khToast('បកប្រែរឿងរួចហើយ ✓');
   }catch(e){
-   centreHide();
+   centreHide();dubSetVideo(dubVideoEl());
    khToast('បកប្រែរឿងមិនបាន៖ '+khErr(e));
   }
   busy=false;var g=document.getElementById('aiDubGo');if(g)g.disabled=false;renderParts();
@@ -9287,9 +9322,9 @@ function startDubAudio(){
  var pr=dubAudioEl.play();if(pr&&pr.catch)pr.catch(function(){});
  playSrc=dubAudioEl;
 }
-window.aiDubPlay=async function(i){
+window.aiDubPlay=function(i){
  var part=parts[i];if(!part||!part.ready||!(part.audioUrl||part.audio_url))return;
- if(!part.audioUrl&&part.audio_url){try{part.audioBlob=await fetchDubAudio(part.audio_url);part.audioUrl=URL.createObjectURL(part.audioBlob)}catch(e){khToast('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');return}}
+ if(!part.audioUrl&&part.audio_url){fetchDubAudio(part.audio_url).then(function(b){part.audioBlob=b;part.audioUrl=URL.createObjectURL(b);if(playState&&playState.part===part)startDubAudio()}).catch(function(){khToast('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត')})}
  var v=document.getElementById('aiDubVideo');if(!v)return;
  stopPlay();
  if(previewAudio){try{previewAudio.pause()}catch(e){}}
@@ -9373,7 +9408,7 @@ window.aiDubVoicePreview=function(i){
    if(!blob){
     /* cache-bust + no-store: an old cached sample must never play -
        preview is exactly the approved voice (1-6-7) Oun chose. */
-    var r=await fetch(PANDY_API_BASE+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=189',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
+    var r=await fetch(PANDY_API_BASE+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=190',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
     if(!r.ok)throw new Error('sample '+r.status);
     var vh=r.headers.get('X-Pandy-Voice')||'';
     if(vh&&vh!=='approved-'+(CHAR_KEYS[i]||'woman'))throw new Error('voice mismatch');
