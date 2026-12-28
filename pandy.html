@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=177;
+ var WEB=178;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8773,6 +8773,397 @@ window.aiUse=function(kind,count){
  if(r&&r.then)r.then(function(ok){if(!ok)hide()}).catch(function(){hide()});
  return r;
 };
+})();
+</script>
+<!-- Oun order 2026-12-28 21:00-21:07 ICT: Ai Dub (Ai បកប្រែរឿង).
+     Long movie auto-split into 10-minute parts, dubbed sequentially
+     Part 1/2/3..., centre 0-100% per part, character voices with
+     names + emotion delivery. Pipeline in-site: VAD segments ->
+     server speech recognition -> translate -> timed TTS voices,
+     original muted, dubbed voice synced to each speaker moment. -->
+<style id="ai-dub-web178">
+.aitabs button.aidubtab{background:linear-gradient(135deg,#7c3aed,#db2777 55%,#f59e0b);color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(219,39,119,.35)}
+.aitabs button.aidubtab svg{color:#fff}
+.aidubbox{border:1.5px solid var(--line,#d7e5da);border-radius:20px;padding:12px;background:var(--card,#fff)}
+.aidubvid{width:100%;max-height:240px;border-radius:14px;background:#000;display:none}
+.aidubrow{display:flex;gap:8px;margin-top:10px;align-items:center}
+.aidubrow select{flex:1;min-width:0;height:44px;border-radius:999px;border:1.5px solid var(--line,#d7e5da);background:var(--card,#fff);color:inherit;font:inherit;font-weight:800;padding:0 10px}
+.aidubchars{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.aidubchars span{padding:6px 10px;border-radius:999px;font-size:12.5px;font-weight:900;color:#fff;background:linear-gradient(120deg,#16a34a,#0891b2)}
+.aidubchars span:nth-child(2n){background:linear-gradient(120deg,#db2777,#f59e0b)}
+.aidubchars span:nth-child(3n){background:linear-gradient(120deg,#7c3aed,#db2777)}
+.aidubpart{display:flex;align-items:center;gap:8px;margin-top:9px;padding:10px;border:1.5px solid var(--line,#d7e5da);border-radius:16px;background:var(--card,#fff)}
+.aidubpart b{flex:1;min-width:0}
+.aidubpart small{display:block;opacity:.75;font-weight:700}
+.aidubpart button{height:38px;padding:0 12px;border:0;border-radius:999px;font:inherit;font-weight:900;color:#fff;background:linear-gradient(120deg,#16a34a,#0891b2)}
+.aidubpart button:disabled{opacity:.45}
+.aidubpart button.dl{background:linear-gradient(120deg,#7c3aed,#db2777)}
+.aidubcentre{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(10,20,14,.32)}
+.aidubcentre .card{background:var(--card,#fff);color:inherit;border-radius:24px;padding:22px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1.5px solid var(--line,#d7e5da);max-width:86vw}
+.aidubcentre .aitrring{width:96px;height:96px;margin:0 auto}
+.aidubcentre .aitrring svg{width:96px;height:96px}
+.aidubcentre .aitrpct{font-size:22px}
+.aidubcentre .lab{margin-top:12px;font-weight:900;font-size:16px;background:linear-gradient(100deg,#16a34a,#0891b2,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+.aidubcentre .sub{margin-top:4px;font-size:13px;font-weight:800;opacity:.8}
+</style>
+<script id="ai-dub-web178-js">
+(function(){
+var CHARS=[
+ ['ប្រុស',-260,0.96],['ស្រី',180,1.0],['ក្មេងប្រុស',420,1.08],['ក្មេងស្រី',560,1.1],
+ ['ជំទង់',60,1.03],['ចាស់ប្រុស',-420,0.88],['ចាស់ស្រី',-60,0.9]];
+var EMO={pain:[-120,0.9,0.9],joy:[160,1.08,1.05],heartbreak:[-200,0.85,0.85],complain:[90,1.12,1.1],calm:[0,1,1]};
+var file=null,fileUrl='',duration=0,parts=[],busy=false,srcLang='auto',tgtLang='km',audioBuf=null,playCtx=null,playSrc=null,playTimer=null;
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(t){t=Math.max(0,Math.round(t));var m=Math.floor(t/60),s=t%60;return m+':'+(s<10?'0':'')+s}
+function svg(){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/><path d="M7 2.5v3M17 2.5v3"/></svg>'}
+function langOpts(sel,auto){
+ var langs=(typeof AI_LYRICS_LANGS!=='undefined')?AI_LYRICS_LANGS:[['km','ខ្មែរ · Khmer'],['en','English']];
+ var o=auto?'<option value="auto"'+(sel==='auto'?' selected':'')+'>Auto · ស្វ័យប្រវត្តិ</option>':'';
+ for(var i=0;i<langs.length;i++)o+='<option value="'+langs[i][0]+'"'+(sel===langs[i][0]?' selected':'')+'>'+langs[i][1]+'</option>';
+ return o;
+}
+function centre(partNo,total,stage,pct){
+ var e=document.getElementById('aiDubCentre');
+ if(!e){e=document.createElement('div');e.id='aiDubCentre';e.className='aidubcentre';
+  var c=2*Math.PI*21;
+  e.innerHTML='<div class="card"><div class="aitrring"><svg viewBox="0 0 52 52"><defs><linearGradient id="aidubgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16a34a"/><stop offset=".55" stop-color="#0891b2"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs><circle class="bgc" cx="26" cy="26" r="21"/><circle class="fgc" id="aiDubFg" cx="26" cy="26" r="21" stroke="url(#aidubgrad)" stroke-dasharray="'+c+'" stroke-dashoffset="'+c+'"/></svg><div class="aitrpct" id="aiDubPct">0%</div></div><div class="lab" id="aiDubLab"></div><div class="sub" id="aiDubSub"></div></div>';
+  document.body.appendChild(e);}
+ pct=Math.max(0,Math.min(100,Math.round(pct)));
+ var fg=document.getElementById('aiDubFg'),pc=document.getElementById('aiDubPct'),c2=2*Math.PI*21;
+ if(fg)fg.style.strokeDashoffset=String(c2*(1-pct/100));
+ if(pc)pc.textContent=pct+'%';
+ var lab=document.getElementById('aiDubLab');if(lab)lab.textContent='វគ្គ '+partNo+'/'+total+' · '+stage;
+ var sub=document.getElementById('aiDubSub');if(sub)sub.textContent=pct+'%';
+}
+function centreHide(){var e=document.getElementById('aiDubCentre');if(e&&e.parentNode)e.parentNode.removeChild(e)}
+function renderParts(){
+ var box=document.getElementById('aiDubParts');if(!box)return;
+ var h='';
+ for(var i=0;i<parts.length;i++){var p=parts[i];
+  h+='<div class="aidubpart"><b>វគ្គ '+(i+1)+' · Part '+(i+1)+'<small>'+fmt(p.start)+' – '+fmt(p.end)+' · '+esc(p.status)+'</small></b>'
+  +'<button type="button" '+(p.buffer?'':'disabled')+' onclick="aiDubPlay('+i+')">▶ មើល</button>'
+  +'<button type="button" class="dl" '+(p.buffer?'':'disabled')+' onclick="aiDubDownload('+i+')">Download</button></div>';
+ }
+ box.innerHTML=h;
+}
+window.aiDubOpen=function(){
+ var plan='';try{if(typeof aiPlanHTML==='function')plan=aiPlanHTML('lyrics')}catch(e){}
+ var chars='';for(var i=0;i<CHARS.length;i++)chars+='<span>'+CHARS[i][0]+'</span>';
+ openSheet('<h3 style="margin:4px 0 6px">Ai បកប្រែរឿង · Ai Dub</h3>'+plan
+  +'<div class="aidubbox">'
+  +'<video id="aiDubVideo" class="aidubvid" controls playsinline muted></video>'
+  +'<div class="aidubrow"><button type="button" class="aitrgo" style="flex:1" onclick="document.getElementById(\'aiDubFile\').click()">Upload វីដេអូរឿង</button>'
+  +'<input type="file" id="aiDubFile" accept="video/*" style="display:none" onchange="aiDubPick(this)"></div>'
+  +'<div id="aiDubInfo" style="margin-top:8px;font-weight:800"></div>'
+  +'<div class="aidubrow"><select id="aiDubSrc" aria-label="Source language">'+langOpts(srcLang,true)+'</select>'
+  +'<select id="aiDubTgt" aria-label="Target language">'+langOpts(tgtLang,false)+'</select></div>'
+  +'<div class="aidubchars">'+chars+'</div>'
+  +'<div class="aidubrow"><button type="button" id="aiDubGo" class="aitrgo" style="flex:1" onclick="aiDubGo()">បកប្រែរឿង · Dub</button></div>'
+  +'</div><div id="aiDubParts"></div>');
+ if(fileUrl){var v=document.getElementById('aiDubVideo');if(v){v.src=fileUrl;v.style.display='block'}dubInfo();renderParts()}
+ if(typeof aiLoadPlan==='function')aiLoadPlan(true).then(function(){if(window.aiSharedPlanRefresh)window.aiSharedPlanRefresh()});
+};
+function dubInfo(){
+ var e=document.getElementById('aiDubInfo');if(!e||!file)return;
+ var n=Math.max(1,Math.ceil(duration/600));
+ e.textContent=file.name+' · '+fmt(duration)+' · '+n+' វគ្គ (វគ្គនីមួយៗ 10 នាទី)';
+}
+window.aiDubPick=function(input){
+ var f=input.files&&input.files[0];if(!f)return;
+ file=f;audioBuf=null;parts=[];
+ if(fileUrl)URL.revokeObjectURL(fileUrl);
+ fileUrl=URL.createObjectURL(f);
+ var v=document.getElementById('aiDubVideo');
+ v.src=fileUrl;v.style.display='block';v.muted=true;
+ v.onloadedmetadata=function(){
+  duration=v.duration||0;
+  var n=Math.max(1,Math.ceil(duration/600));parts=[];
+  for(var i=0;i<n;i++)parts.push({start:i*600,end:Math.min(duration,(i+1)*600),status:'រង់ចាំ',buffer:null,lines:[]});
+  dubInfo();renderParts();
+ };
+};
+function mono(buf){
+ var n=buf.length,out=new Float32Array(n),ch=buf.numberOfChannels;
+ for(var c=0;c<ch;c++){var d=buf.getChannelData(c);for(var i=0;i<n;i++)out[i]+=d[i]/ch}
+ return out;
+}
+function vad(data,sr,start,end){
+ var frame=Math.floor(sr*0.05),frames=[];
+ for(var t=start;t<end;t+=0.05){
+  var a=Math.floor(t*sr),b=Math.min(data.length,a+frame),sum=0;
+  for(var i=a;i<b;i++)sum+=data[i]*data[i];
+  frames.push(Math.sqrt(sum/Math.max(1,b-a)));
+ }
+ var sorted=frames.slice().sort(function(x,y){return x-y});
+ var noise=sorted[Math.floor(sorted.length*0.5)]||0.01;
+ var thr=Math.max(0.012,noise*2.2),segs=[],cur=null;
+ for(var f=0;f<frames.length;f++){
+  var tt=start+f*0.05;
+  if(frames[f]>thr){if(!cur)cur={start:tt,end:tt+0.05,energy:frames[f]};else{cur.end=tt+0.05;cur.energy=Math.max(cur.energy,frames[f])}}
+  else if(cur&&tt-cur.end>0.7){segs.push(cur);cur=null}
+ }
+ if(cur)segs.push(cur);
+ var out=[];
+ for(var s=0;s<segs.length;s++){
+  var g=segs[s];if(g.end-g.start<0.35)continue;
+  g.start=Math.max(start,g.start-0.08);g.end=Math.min(end,g.end+0.12);
+  while(g.end-g.start>14){out.push({start:g.start,end:g.start+14,energy:g.energy});g={start:g.start+14,end:g.end,energy:g.energy}}
+  out.push(g);
+ }
+ return out;
+}
+function pitchOf(data,sr,start,end){
+ var a=Math.floor(start*sr),len=Math.min(Math.floor((end-start)*sr),sr);
+ if(len<2048)return 0;
+ var mid=a+Math.floor(len/2)-1024,best=0,bestLag=0;
+ for(var lag=Math.floor(sr/400);lag<Math.floor(sr/70);lag++){
+  var sum=0;for(var i=0;i<1024;i+=2){var d=data[mid+i]-data[mid+i+lag];sum+=d*d}
+  var score=1/(1+sum*1000);
+  if(score>best){best=score;bestLag=lag}
+ }
+ return bestLag?sr/bestLag:0;
+}
+function charFor(seg,data,sr,idx,prev){
+ var p=pitchOf(data,sr,seg.start,seg.end);
+ if(p>330)return idx%2?3:2;
+ if(p>210)return 1;
+ if(p>165)return 4;
+ if(p>105)return seg.energy<0.05?5:0;
+ if(p>0)return 5;
+ return prev>=0?(prev+1)%2:idx%2;
+}
+function emotionOf(text,energy){
+ var t=String(text||'').toLowerCase();
+ if(/!|ឈប់|ហេតុអ្វី|why|stop|够了|为什么/.test(t)&&energy>0.09)return 'complain';
+ if(/ស្លាប់|បែក|នឹក|ឈឺ|dead|miss|pain|hurt|死|痛|사랑|아프/.test(t))return 'heartbreak';
+ if(/យំ|ទឹកភ្នែក|cry|tear|哭|눈물/.test(t))return 'pain';
+ if(/សប្បាយ|រីករាយ|happy|love|ស្រលាញ់|爱|행복/.test(t))return 'joy';
+ return 'calm';
+}
+function wav16(data,sr,start,end){
+ var a=Math.floor(start*sr),b=Math.min(data.length,Math.floor(end*sr));
+ var ratio=sr/16000,n=Math.floor((b-a)/ratio),pcm=new Int16Array(n);
+ for(var i=0;i<n;i++){var v=data[a+Math.floor(i*ratio)]||0;v=Math.max(-1,Math.min(1,v));pcm[i]=v<0?v*32768:v*32767}
+ var bytes=new Uint8Array(pcm.buffer),bin='';
+ for(var j=0;j<bytes.length;j+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+8192));
+ return btoa(bin);
+}
+function asr(seg,data,sr,lang){
+ return pandyApi('/dub-asr',{method:'POST',body:JSON.stringify({lang:lang,audio:wav16(data,sr,seg.start,seg.end)})});
+}
+function pool(items,limit,fn,onDone){
+ return new Promise(function(resolve){
+  var idx=0,active=0,done=0;
+  function next(){
+   if(done>=items.length){resolve();return}
+   while(active<limit&&idx<items.length){
+    (function(i){active++;
+     Promise.resolve().then(function(){return fn(items[i],i)}).catch(function(){}).then(function(){
+      active--;done++;if(onDone)onDone(done,items.length);next();
+     });
+    })(idx++);
+   }
+  }
+  if(!items.length)resolve();else next();
+ });
+}
+function ttsBlob(text,lang){
+ var tok='';try{tok=pandyToken()}catch(e){}
+ return fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:text.slice(0,190),lang:lang})})
+ .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.arrayBuffer()});
+}
+function chunksOf(text){
+ var parts=String(text).match(/[^.!?…。！？\n]+[.!?…。！？]*/g)||[text],out=[];
+ for(var i=0;i<parts.length;i++){var t=parts[i].trim();while(t.length>180){var c=t.lastIndexOf(' ',180);if(c<80)c=180;out.push(t.slice(0,c).trim());t=t.slice(c).trim()}if(t)out.push(t)}
+ return out.length?out:[text];
+}
+async function dubPart(pi,total,data,sr){
+ var part=parts[pi];
+ part.status='កំពុងបកប្រែ…';renderParts();
+ centre(pi+1,total,'កំពុងស្ដាប់សំឡេងដើម…',3);
+ var segs=vad(data,sr,part.start,part.end);
+ if(!segs.length)throw new Error('រកសំឡេងនិយាយមិនឃើញក្នុងវគ្គនេះ');
+ var lang=srcLang;
+ if(lang==='auto'){
+  var tries=['zh','en','ko','km'],best=null;
+  for(var ti=0;ti<tries.length;ti++){
+   try{var r=await asr(segs[0],data,sr,tries[ti]);
+    if(r&&r.text&&(!best||(r.confidence||0)>best.confidence))best={lang:tries[ti],confidence:r.confidence||0,text:r.text};
+   }catch(e){}
+   centre(pi+1,total,'កំពុងរកភាសាដើម…',5+ti*2);
+  }
+  lang=best?best.lang:'en';srcLang=lang;
+  var sel=document.getElementById('aiDubSrc');if(sel)sel.value=lang;
+ }
+ var prevChar=-1;
+ for(var si=0;si<segs.length;si++){segs[si].char=charFor(segs[si],data,sr,si,prevChar);prevChar=segs[si].char}
+ await pool(segs,4,function(seg){
+  return asr(seg,data,sr,lang).then(function(r){seg.text=r&&r.text?r.text:''});
+ },function(done,n){centre(pi+1,total,'កំពុងស្ដាប់សំឡេងដើម…',8+Math.round(done/n*42))});
+ segs=segs.filter(function(s){return s.text&&s.text.trim()});
+ if(!segs.length)throw new Error('ស្ដាប់សំឡេងដើមមិនច្បាស់ សូមជ្រើសរើសភាសាដើមហើយសាកម្ដងទៀត');
+ centre(pi+1,total,'កំពុងបកប្រែ…',55);
+ if(lang!==tgtLang){
+  var joined=segs.map(function(s){return s.text}).join('\n@@@\n');
+  var batches=[],cur='';
+  joined.split('\n@@@\n').forEach(function(t){
+   if((cur+'\n@@@\n'+t).length>1100&&cur){batches.push(cur);cur=t}else cur=cur?cur+'\n@@@\n'+t:t;
+  });
+  if(cur)batches.push(cur);
+  var translated=[];
+  for(var bi=0;bi<batches.length;bi++){
+   var tr=await pandyApi('/translate',{method:'POST',body:JSON.stringify({text:batches[bi],lang:tgtLang})});
+   translated=translated.concat(String(tr&&tr.text||'').split(/\n?@@@\n?/));
+   centre(pi+1,total,'កំពុងបកប្រែ…',55+Math.round((bi+1)/batches.length*15));
+  }
+  if(translated.length===segs.length)segs.forEach(function(s,i){s.dub=translated[i].trim()});
+  else for(var i2=0;i2<segs.length;i2++){
+   var one=await pandyApi('/translate',{method:'POST',body:JSON.stringify({text:segs[i2].text.slice(0,1200),lang:tgtLang})});
+   segs[i2].dub=String(one&&one.text||segs[i2].text).trim();
+  }
+ }else segs.forEach(function(s){s.dub=s.text});
+ var actx=new (window.AudioContext||window.webkitAudioContext)();
+ await pool(segs,3,function(seg){
+  seg.emo=emotionOf(seg.text+' '+seg.dub,seg.energy);
+  var chs=chunksOf(seg.dub);seg.buffers=[];
+  return chs.reduce(function(chain,chunk){
+   return chain.then(function(){return ttsBlob(chunk,tgtLang)})
+   .then(function(ab){return actx.decodeAudioData(ab)})
+   .then(function(buf){seg.buffers.push(buf)});
+  },Promise.resolve());
+ },function(done,n){centre(pi+1,total,'កំពុងបង្កើតសំឡេងតួអង្គ…',72+Math.round(done/n*23))});
+ centre(pi+1,total,'កំពុងដាក់សំឡេងឲ្យចំតួអង្គ…',96);
+ var dur=Math.max(1,part.end-part.start);
+ var off=new OfflineAudioContext(1,Math.ceil(dur*22050),22050);
+ segs.forEach(function(seg){
+  var totalBuf=seg.buffers.reduce(function(a,b){return a+b.duration},0);
+  if(!totalBuf)return;
+  var slot=Math.max(0.6,seg.end-seg.start);
+  var ch=CHARS[seg.char],emo=EMO[seg.emo]||EMO.calm;
+  var rate=Math.max(0.72,Math.min(1.45,(totalBuf/slot)*ch[2]*emo[1]));
+  var at=Math.max(0,seg.start-part.start);
+  seg.buffers.forEach(function(buf){
+   var src=off.createBufferSource();src.buffer=buf;
+   src.playbackRate.value=rate;
+   try{src.detune.value=ch[1]+emo[0]}catch(e){}
+   var g=off.createGain();g.gain.value=emo[2];
+   src.connect(g);g.connect(off.destination);src.start(at);
+   at+=buf.duration/rate;
+  });
+ });
+ part.buffer=await off.startRendering();
+ part.lines=segs.map(function(s){return{start:s.start,end:s.end,char:CHARS[s.char][0],emo:s.emo,text:s.dub}});
+ part.status='រួចហើយ ✓ '+segs.length+' ប្រយោគ';
+ centre(pi+1,total,'វគ្គ '+(pi+1)+' រួចហើយ ✓',100);
+ renderParts();
+ try{actx.close()}catch(e){}
+ await new Promise(function(r){setTimeout(r,900)});
+}
+window.aiDubGo=function(){
+ if(busy)return;
+ if(!file){toast('សូម Upload វីដេអូរឿងជាមុនសិន');return}
+ var s=document.getElementById('aiDubSrc'),t=document.getElementById('aiDubTgt');
+ srcLang=s?s.value:'auto';tgtLang=t?t.value:'km';
+ busy=true;
+ var go=document.getElementById('aiDubGo');if(go)go.disabled=true;
+ (async function(){
+  try{
+   await ensureServerSession();
+   centre(1,parts.length,'កំពុងបើកសំឡេងរឿង…',1);
+   if(!audioBuf){
+    var ab=await file.arrayBuffer();
+    var actx=new (window.AudioContext||window.webkitAudioContext)();
+    audioBuf=await actx.decodeAudioData(ab);
+    try{actx.close()}catch(e){}
+   }
+   var data=mono(audioBuf),sr=audioBuf.sampleRate;
+   for(var pi=0;pi<parts.length;pi++){
+    if(parts[pi].buffer)continue;
+    var ok=await aiUse('lyrics');
+    if(!ok){parts[pi].status='អស់កម្រិតថ្ងៃនេះ 20/20';renderParts();break}
+    await dubPart(pi,parts.length,data,sr);
+   }
+   centreHide();
+   toast('បកប្រែរឿងរួចហើយ ✓');
+  }catch(e){
+   centreHide();
+   toast('បកប្រែរឿងមិនបាន៖ '+((e&&e.message)||e||''));
+  }
+  busy=false;var g=document.getElementById('aiDubGo');if(g)g.disabled=false;renderParts();
+ })();
+};
+function stopPlay(){
+ if(playSrc){try{playSrc.stop()}catch(e){}playSrc=null}
+ if(playTimer){clearInterval(playTimer);playTimer=null}
+}
+window.aiDubPlay=function(i){
+ var part=parts[i];if(!part||!part.buffer)return;
+ var v=document.getElementById('aiDubVideo');if(!v)return;
+ stopPlay();
+ if(!playCtx)playCtx=new (window.AudioContext||window.webkitAudioContext)();
+ if(playCtx.state==='suspended')playCtx.resume();
+ v.muted=true;v.currentTime=part.start;
+ var src=playCtx.createBufferSource();src.buffer=part.buffer;src.connect(playCtx.destination);
+ playSrc=src;
+ v.play().then(function(){src.start()}).catch(function(){src.start()});
+ playTimer=setInterval(function(){
+  if(v.currentTime>=part.end||v.paused){v.pause();stopPlay()}
+ },250);
+};
+function wavBlob(buf){
+ var n=buf.length,data=buf.getChannelData(0),bytes=new ArrayBuffer(44+n*2),view=new DataView(bytes);
+ function ws(o,s){for(var i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i))}
+ ws(0,'RIFF');view.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');view.setUint32(16,16,true);
+ view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,buf.sampleRate,true);
+ view.setUint32(28,buf.sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+ ws(36,'data');view.setUint32(40,n*2,true);
+ for(var i=0;i<n;i++){var v=Math.max(-1,Math.min(1,data[i]));view.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+ return new Blob([bytes],{type:'audio/wav'});
+}
+function saveBlob(blob,name){
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+window.aiDubDownload=function(i){
+ var part=parts[i];if(!part||!part.buffer)return;
+ var v=document.getElementById('aiDubVideo');
+ if(!v||!v.captureStream||typeof MediaRecorder==='undefined'){
+  saveBlob(wavBlob(part.buffer),'PANDY-Dub-Part'+(i+1)+'.wav');
+  toast('Download សំឡេងបកប្រែ វគ្គ '+(i+1)+' រួចហើយ');
+  return;
+ }
+ toast('កំពុងថតវីដេអូវគ្គ '+(i+1)+' សូមរង់ចាំដល់ចប់វគ្គ…');
+ stopPlay();
+ if(!playCtx)playCtx=new (window.AudioContext||window.webkitAudioContext)();
+ var dest=playCtx.createMediaStreamDestination();
+ var src=playCtx.createBufferSource();src.buffer=part.buffer;src.connect(dest);playSrc=src;
+ var stream=v.captureStream();
+ dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
+ var mime=MediaRecorder.isTypeSupported('video/mp4')?'video/mp4':'video/webm';
+ var rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];
+ rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+ rec.onstop=function(){
+  saveBlob(new Blob(chunks,{type:mime}),'PANDY-Dub-Part'+(i+1)+(mime==='video/mp4'?'.mp4':'.webm'));
+  toast('Download វីដេអូបកប្រែ វគ្គ '+(i+1)+' រួចហើយ ✓');
+ };
+ v.muted=true;v.currentTime=part.start;
+ v.play().then(function(){rec.start(1000);src.start()});
+ playTimer=setInterval(function(){
+  if(v.currentTime>=part.end){v.pause();stopPlay();if(rec.state!=='inactive')rec.stop()}
+ },250);
+};
+function injectTab(){
+ var tabs=document.querySelector('.aitabs');
+ if(!tabs||tabs.querySelector('.aidubtab'))return;
+ var b=document.createElement('button');
+ b.type='button';b.className='aidubtab';
+ b.innerHTML=svg()+'<span>Ai បកប្រែរឿង</span>';
+ b.onclick=function(){window.aiDubOpen()};
+ tabs.appendChild(b);
+}
+new MutationObserver(function(){injectTab()}).observe(document.documentElement,{childList:true,subtree:true});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',injectTab);else injectTab();
 })();
 </script>
 </body>
