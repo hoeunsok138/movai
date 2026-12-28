@@ -7808,5 +7808,52 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  }catch(e){}},7000);
 }catch(e){}})();
 </script>
+<script>
+/* web167 Android/APK auto-update (Oun 2026-12-28: Update APK, no repeated
+   downloads). APK always loads live pandy.html fresh (LOAD_NO_CACHE in APK
+   2.6+, SW network passthrough), so web updates apply inside the app on
+   reopen or one Update tap - NO APK re-download. Popup distinguishes:
+   web update (in-app reload) vs rare APK update (download). Android only;
+   iOS untouched. Future releases: bump WEB below + pandy-version.json. */
+(function(){try{
+ if(!/Android/i.test(navigator.userAgent||''))return;
+ var WEB=167;
+ var q=new URLSearchParams(location.search);
+ var apk=q.get('apk')||'';
+ var code=parseInt(q.get('apkcode')||'0',10)||0;
+ if(!code&&apk==='26')code=11;
+ try{
+  if(code)localStorage.setItem('pandyApkCode',String(code));
+  else code=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0;
+  if(apk)localStorage.setItem('pandyApkTag',apk);
+  else apk=localStorage.getItem('pandyApkTag')||'';
+ }catch(e){}
+ function popup(kind,ver,url){
+  if(document.getElementById('pandyUpd167'))return;
+  try{if(sessionStorage.getItem('pandyUpdLater'+kind+ver))return}catch(e){}
+  var w=document.createElement('div');w.id='pandyUpd167';
+  w.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:inherit';
+  var title=kind==='web'?'មាន Update ថ្មី':'មាន APK ថ្មី '+ver;
+  var body=kind==='web'?'ចុច Update នៅក្នុង App តែម្ដង មិនបាច់ Download APK ទេ គណនីនៅដដែល។':'APK ថ្មីនេះកម្រណាស់ ទាញយកដំឡើងជាន់លើអាចាស់បាន គណនីនៅដដែល។';
+  w.innerHTML='<div style="font-weight:900;font-size:17px">'+title+'</div><div style="margin:6px 0 12px;font-size:14px;line-height:1.5">'+body+'</div><div style="display:flex;gap:10px"><button id="pandyUpdGo" style="flex:1;border:0;border-radius:99px;padding:12px;background:#fff;color:#15803d;font-weight:900;font-size:15px;font-family:inherit">Update</button><button id="pandyUpdLater" style="border:1.5px solid rgba(255,255,255,.7);border-radius:99px;padding:12px 18px;background:transparent;color:#fff;font-weight:800;font-family:inherit">ក្រោយ</button></div>';
+  document.body.appendChild(w);
+  document.getElementById('pandyUpdLater').onclick=function(){try{sessionStorage.setItem('pandyUpdLater'+kind+ver,'1')}catch(e){}w.remove()};
+  document.getElementById('pandyUpdGo').onclick=function(){
+   if(kind==='web'){location.replace(location.pathname+'?v='+ver+(apk?'&apk='+encodeURIComponent(apk):''))}
+   else if(url){location.href=url}
+  };
+ }
+ function check(){
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
+  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+   if(d.webVersion&&d.webVersion>WEB)popup('web',d.webVersion,'');
+   else if(code&&d.versionCode&&d.versionCode>code&&d.apk_url)popup('apk',d.versionName||d.versionCode,d.apk_url);
+  }).catch(function(){});
+ }
+ setTimeout(check,4000);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+ setInterval(check,1800000);
+}catch(e){}})();
+</script>
 </body>
 </html>
