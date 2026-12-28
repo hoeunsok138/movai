@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=172;
+ var WEB=173;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8065,26 +8065,46 @@ function trChunks(text){
  }
  return out.length?out:[text];
 }
+var trSpeakSeq=0,trAudio=null;
+function trStopAudio(){trSpeakSeq++;if(trAudio){try{trAudio.pause()}catch(e){}trAudio=null}try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
+function trServerSpeak(chunks,langCode,seq){
+ var i=0;
+ function next(){
+  if(seq!==trSpeakSeq||i>=chunks.length)return;
+  var tok='';try{tok=pandyToken()}catch(e){}
+  fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:chunks[i],lang:langCode})})
+  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
+  .then(function(blob){
+   if(seq!==trSpeakSeq)return;
+   var url=URL.createObjectURL(blob),a=new Audio(url);trAudio=a;
+   a.playbackRate=0.95;try{a.preservesPitch=true}catch(e){}
+   a.onended=function(){URL.revokeObjectURL(url);i++;next()};
+   a.onerror=function(){URL.revokeObjectURL(url);toast('ចាក់សំឡេងមិនបាន')};
+   var pr=a.play();if(pr&&pr.catch)pr.catch(function(){toast('ចាក់សំឡេងមិនបាន')});
+  }).catch(function(){if(seq===trSpeakSeq)toast('សំឡេងមិនដំណើរការ សាកម្ដងទៀត')});
+ }
+ next();
+}
 window.aiTranslateSpeak=function(){
  if(!trResult)return;
- if(!('speechSynthesis' in window)){toast('ទូរស័ព្ទនេះគ្មានសំឡេងអានទេ');return}
+ trStopAudio();
+ var seq=trSpeakSeq;
+ var lang=TR_VOICE[trLang]||'en-US';
+ var pick=('speechSynthesis' in window)?trPickVoice(lang):null;
+ var serverFirst={km:1,lo:1,my:1,bn:1,fil:1};
+ var chunks=trChunks(trResult);
+ if(serverFirst[trLang]||!pick){trServerSpeak(chunks,trLang,seq);return}
  try{
-  var wasSpeaking=speechSynthesis.speaking||speechSynthesis.pending;
-  speechSynthesis.cancel();
-  var lang=TR_VOICE[trLang]||'en-US';
-  var pick=trPickVoice(lang);
-  if(!pick&&trLang==='km')toast('ទូរស័ព្ទនេះគ្មានសំឡេងខ្មែរទេ ប្រើសំឡេងធម្មតារបស់ទូរស័ព្ទ');
-  var chunks=trChunks(trResult);
   function speakAll(){
+   if(seq!==trSpeakSeq)return;
    for(var i=0;i<chunks.length;i++){
     var u=new SpeechSynthesisUtterance(chunks[i]);
-    u.lang=lang;u.rate=0.92;u.pitch=1;u.volume=1;
-    if(pick)u.voice=pick;
+    u.lang=lang;u.rate=0.92;u.pitch=1;u.volume=1;u.voice=pick;
     speechSynthesis.speak(u);
    }
   }
-  if(wasSpeaking)setTimeout(speakAll,80);else speakAll();
- }catch(e){toast('ចាក់សំឡេងមិនបាន')}
+  setTimeout(speakAll,80);
+ }catch(e){trServerSpeak(chunks,trLang,seq)}
 };
 try{if('speechSynthesis' in window){trLoadVoices();if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',trLoadVoices);else speechSynthesis.onvoiceschanged=trLoadVoices}}catch(e){}
 window.aiTranslateCopy=function(){
