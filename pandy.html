@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=191;
+ var WEB=192;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8903,7 +8903,7 @@ function dubIdbGetBlob(key){
 async function storeVideoInAccount(f){
  try{
   if(typeof putBlob!=='function')throw new Error('no store');
-  await putBlob(dubBlobKey(),f);
+  await putBlob(dubBlobKey(),f);try{await putBlob('aidub-video:latest',f)}catch(e){}
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
   storedInAccount=true;saveDubMeta();dubInfo();
  }catch(e){storedInAccount=false;saveDubMeta();khToast('រក្សាទុកវីដេអូក្នុងគណនីមិនបាន សូមសាកម្ដងទៀត')}
@@ -8936,6 +8936,7 @@ async function uploadVideoToServer(f){
    var have={};(init.received||[]).forEach(function(i){have[i]=1});
    var todo=[];for(var i=0;i<total;i++)if(!have[i])todo.push(i);
    var done=total-todo.length;uploadPct=Math.round(done/total*100);dubInfo();
+   var uploadErr=null;
    await pool(todo,2,async function(idx){
     var blob=f.slice(idx*cs,Math.min(f.size,(idx+1)*cs));
     var data=chunkB64(await blob.arrayBuffer());
@@ -8944,9 +8945,10 @@ async function uploadVideoToServer(f){
      try{await pandyApi('/dub-video/chunk',{method:'POST',body:JSON.stringify({id:serverVideoId,idx:idx,data:data})});lastErr=null;break}
      catch(e){lastErr=e;await new Promise(function(r){setTimeout(r,800*(att+1))})}
     }
-    if(lastErr)throw lastErr;
+    if(lastErr){uploadErr=lastErr;throw lastErr}
     done++;uploadPct=Math.round(done/total*100);dubInfo();
    });
+   if(uploadErr)throw uploadErr;
    var comp=await pandyApi('/dub-video/complete',{method:'POST',body:JSON.stringify({id:serverVideoId,duration:duration||0})});
    if(!comp||!comp.stream_token)throw new Error('complete');
    serverStreamUrl=dubStreamUrl(serverVideoId,comp.stream_token);
@@ -8982,21 +8984,35 @@ async function restoreServerVideo(){
 async function restoreStoredVideo(){
  if(fileUrl||restoring)return;restoring=true;
  try{
-  var meta=null;try{meta=JSON.parse(localStorage.getItem(dubMetaKey())||'null')}catch(e){}
-  if(!meta||!meta.name)return;
+  /* Root cause web191: meta/blob were saved under one account key
+     (username before server session, serverId after) and restored
+     under another, so the movie "would not open" after Update and
+     never reached the server (dub_videos was empty). Scan ALL saved
+     Ai Dub keys on this phone, newest first. */
+  var metas=[];
+  try{for(var ki=0;ki<localStorage.length;ki++){var kk=localStorage.key(ki);if(kk&&kk.indexOf('pandy_aidub_meta_')===0){try{var mm=JSON.parse(localStorage.getItem(kk)||'null');if(mm&&mm.name)metas.push(mm)}catch(e){}}}}catch(e){}
+  metas.sort(function(a,b){return (b.at||0)-(a.at||0)});
+  var meta=metas[0]||null;
   var blob=await dubIdbGetBlob(dubBlobKey());
+  if(!blob)blob=await dubIdbGetBlob('aidub-video:latest');
+  if(!blob){
+   /* any aidub-video:* blob left under an old account key */
+   blob=await new Promise(function(res){try{var q=indexedDB.open('pandy-media',1);q.onerror=function(){res(null)};q.onsuccess=function(){try{var st=q.result.transaction('blobs','readonly').objectStore('blobs');var kr=st.getAllKeys();kr.onsuccess=function(){var keys=(kr.result||[]).filter(function(k){return String(k).indexOf('aidub-video:')===0});if(!keys.length){res(null);return}var gr=st.get(keys[keys.length-1]);gr.onsuccess=function(){res(gr.result||null)};gr.onerror=function(){res(null)}};kr.onerror=function(){res(null)}}catch(e){res(null)}}}catch(e){res(null)}});
+  }
   if(!blob)return;
+  if(!meta)meta={name:'video.mp4',type:blob.type||'video/mp4',duration:0,parts:[]};
   try{file=new File([blob],meta.name,{type:meta.type||blob.type||'video/mp4'})}
   catch(e){file=blob;try{file.name=meta.name}catch(e2){}}
   duration=Number(meta.duration)||0;srcLang=meta.src||'auto';tgtLang=meta.tgt||'km';storedInAccount=true;
-  parts=(meta.parts||[]).map(function(x){return{start:x.start,end:x.end,status:x.status||'រង់ចាំ',ready:!!(x.ready&&x.audio_url),audio_url:x.audio_url||'',audioUrl:x.audio_url||'',reportId:x.reportId||'',lines:x.lines||[],segs:[]}});
+  serverVideoId=meta.videoId||'';serverStored=!!meta.serverStored;
+  parts=(meta.parts||[]).map(function(x){return{start:x.start,end:x.end,status:x.status||'\u179a\u1784\u17cb\u1785\u17b6\u17c6',ready:!!(x.ready&&x.audio_url),audio_url:x.audio_url||'',audioUrl:x.audio_url||'',reportId:x.reportId||'',lines:x.lines||[],segs:[]}});
   if(fileUrl)URL.revokeObjectURL(fileUrl);
   fileUrl=URL.createObjectURL(file);
   var v=dubVideoEl();dubSetVideo(v);
   var ss=document.getElementById('aiDubSrc'),tt=document.getElementById('aiDubTgt');
   if(ss)ss.value=srcLang;if(tt)tt.value=tgtLang;
-  if(v&&!duration){v.onloadedmetadata=function(){duration=v.duration||0;if(!parts.length){var n=Math.max(1,Math.ceil(duration/600));for(var i=0;i<n;i++)parts.push({start:i*600,end:Math.min(duration,(i+1)*600),status:'រង់ចាំ',ready:false,segs:[],lines:[]})}dubInfo();renderParts();saveDubMeta()}}
-  dubInfo();renderParts();
+  if(v&&!duration){v.onloadedmetadata=function(){duration=v.duration||0;if(!parts.length){var n=Math.max(1,Math.ceil(duration/600));for(var i=0;i<n;i++)parts.push({start:i*600,end:Math.min(duration,(i+1)*600),status:'\u179a\u1784\u17cb\u1785\u17b6\u17c6',ready:false,segs:[],lines:[]})}dubInfo();renderParts();saveDubMeta()}}
+  dubInfo();renderParts();saveDubMeta();
  }catch(e){}finally{restoring=false}
 }
 function renderParts(){
@@ -9024,7 +9040,7 @@ window.aiDubOpen=function(){
   +'<div class="aidubchars">'+chars+'</div>'
   +'<div class="aidubrow"><button type="button" id="aiDubGo" class="aitrgo" style="flex:1" onclick="aiDubGo()">បកប្រែរឿង</button></div>'
   +'</div><div id="aiDubParts" class="notranslate" style="padding-bottom:90px"></div>');
- if(fileUrl){dubSetVideo(dubVideoEl());dubInfo();renderParts();resumePendingDubs();if(file&&file.size&&!serverStored&&!uploadPromise)setTimeout(function(){uploadVideoToServer(file)},1200)}else restoreStoredVideo().then(async function(){if(!fileUrl)await restoreServerVideo();resumePendingDubs();if(file&&file.size&&!file.serverOnly&&!serverStored&&!uploadPromise)setTimeout(function(){uploadVideoToServer(file)},1200)});
+ if(fileUrl){dubSetVideo(dubVideoEl());dubInfo();renderParts();resumePendingDubs();if(file&&file.size&&!serverStored&&!uploadPromise)setTimeout(function(){uploadVideoToServer(file)},300)}else restoreStoredVideo().then(async function(){if(!fileUrl)await restoreServerVideo();resumePendingDubs();if(file&&file.size&&!file.serverOnly&&!serverStored&&!uploadPromise)setTimeout(function(){uploadVideoToServer(file)},300)});
  if(typeof aiLoadPlan==='function')aiLoadPlan(true).then(function(){if(window.aiSharedPlanRefresh)window.aiSharedPlanRefresh()});
 };
 function dubInfo(){
@@ -9064,13 +9080,13 @@ function dubSetVideo(v){
  if(!v||!fileUrl)return;
  dubWireVideo(v);
  v.style.display='block';if(!playState)v.muted=false;var bp=document.getElementById('aiDubBigPlay');if(bp)bp.style.display=v.paused?'flex':'none';
- if(v.src!==fileUrl){delete v.dataset.poster;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}}
+ if(v.src!==fileUrl){delete v.dataset.poster;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}}else if(v.error||v.networkState===3){try{v.load()}catch(e){}}
 }
 window.aiDubPlayVideo=function(){
  var v=dubVideoEl();if(!v||!fileUrl){khToast('សូមដាក់វីដេអូរឿងជាមុនសិន');return}
  stopPlay();v.muted=false;
  var pr=null;try{pr=v.play()}catch(e){}
- if(pr&&pr.catch)pr.catch(function(){try{v.load()}catch(e){}setTimeout(function(){var p2=null;try{p2=v.play()}catch(e){}if(p2&&p2.catch)p2.catch(function(){khToast('ចាក់វីដេអូមិនបាន សូមចុច ▶ ម្ដងទៀត')})},300)});
+ if(pr&&pr.catch)pr.catch(function(){try{v.load()}catch(e){}var tried=false;var retry=function(){if(tried)return;tried=true;var p2=null;try{p2=v.play()}catch(e){}if(p2&&p2.catch)p2.catch(function(){khToast('ចាក់វីដេអូមិនបាន សូមចុច ▶ ម្ដងទៀត')})};v.addEventListener('canplay',retry,{once:true});setTimeout(retry,1200)});
 };
 window.aiDubPick=function(input){
  var f=input.files&&input.files[0];if(!f)return;
@@ -9080,12 +9096,19 @@ window.aiDubPick=function(input){
  if(fileUrl)URL.revokeObjectURL(fileUrl);
  fileUrl=URL.createObjectURL(f);
  dubSetVideo(v);
+ /* Root cause web191: upload/store waited for loadedmetadata - a
+    black/slow video never fired it, so the movie never reached the
+    server at all. Start both NOW; metadata only sets duration. */
+ duration=0;parts=[{start:0,end:600,status:'រង់ចាំ',ready:false,segs:[],lines:[]}];
+ dubInfo();renderParts();saveDubMeta();
+ setTimeout(function(){storeVideoInAccount(f)},300);
+ setTimeout(function(){uploadVideoToServer(f)},300);
  if(!v)return;
  v.onloadedmetadata=function(){
   duration=v.duration||0;
   var n=Math.max(1,Math.ceil(duration/600));parts=[];
   for(var i=0;i<n;i++)parts.push({start:i*600,end:Math.min(duration,(i+1)*600),status:'រង់ចាំ',ready:false,segs:[],lines:[]});
-  dubInfo();renderParts();saveDubMeta();setTimeout(function(){storeVideoInAccount(f)},2500);setTimeout(function(){uploadVideoToServer(f)},800);
+  dubInfo();renderParts();saveDubMeta();
  };
 };
 function yieldUi(){return new Promise(function(r){setTimeout(r,0)})}
