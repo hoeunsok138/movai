@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=171;
+ var WEB=172;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8033,20 +8033,60 @@ window.aiTranslateGo=function(){
   toast('បកប្រែមិនបាន៖ '+((e&&e.message)||e||''));
  });
 };
+var trVoices=[];
+function trLoadVoices(){try{trVoices=speechSynthesis.getVoices()||[]}catch(e){trVoices=[]}return trVoices}
+function trPickVoice(lang){
+ var voices=trVoices.length?trVoices:trLoadVoices();
+ var prefix=lang.split('-')[0].toLowerCase(),full=lang.toLowerCase(),best=null,bestScore=-1;
+ for(var i=0;i<voices.length;i++){
+  var v=voices[i],vl=(v.lang||'').toLowerCase().replace('_','-');
+  if(vl.indexOf(prefix)!==0)continue;
+  var score=(vl===full?100:60),name=(v.name||'').toLowerCase();
+  if(/natural|premium|enhanced|neural/.test(name))score+=40;
+  if(name.indexOf('google')>=0)score+=30;
+  if(name.indexOf('samantha')>=0)score+=30;
+  if(name.indexOf('microsoft')>=0)score+=20;
+  if(name.indexOf('siri')>=0)score+=15;
+  if(v.localService)score+=5;
+  if(v.default)score+=5;
+  if(score>bestScore){bestScore=score;best=v}
+ }
+ return best;
+}
+function trChunks(text){
+ var parts=String(text).match(/[^.!?…。！？\n]+[.!?…。！？]*/g)||[text],out=[];
+ for(var i=0;i<parts.length;i++){
+  var t=parts[i].trim();if(!t)continue;
+  while(t.length>180){
+   var cut=t.lastIndexOf(',',180);if(cut<80)cut=t.lastIndexOf(' ',180);if(cut<80)cut=180;
+   out.push(t.slice(0,cut+1).trim());t=t.slice(cut+1).trim();
+  }
+  if(t)out.push(t);
+ }
+ return out.length?out:[text];
+}
 window.aiTranslateSpeak=function(){
  if(!trResult)return;
  if(!('speechSynthesis' in window)){toast('ទូរស័ព្ទនេះគ្មានសំឡេងអានទេ');return}
  try{
+  var wasSpeaking=speechSynthesis.speaking||speechSynthesis.pending;
   speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(trResult);
   var lang=TR_VOICE[trLang]||'en-US';
-  u.lang=lang;u.rate=0.95;
-  var voices=speechSynthesis.getVoices()||[],pick=null,prefix=lang.split('-')[0];
-  for(var i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.toLowerCase().indexOf(prefix)===0){pick=voices[i];if(voices[i].lang.toLowerCase()===lang.toLowerCase())break}}
-  if(pick)u.voice=pick;
-  speechSynthesis.speak(u);
+  var pick=trPickVoice(lang);
+  if(!pick&&trLang==='km')toast('ទូរស័ព្ទនេះគ្មានសំឡេងខ្មែរទេ ប្រើសំឡេងធម្មតារបស់ទូរស័ព្ទ');
+  var chunks=trChunks(trResult);
+  function speakAll(){
+   for(var i=0;i<chunks.length;i++){
+    var u=new SpeechSynthesisUtterance(chunks[i]);
+    u.lang=lang;u.rate=0.92;u.pitch=1;u.volume=1;
+    if(pick)u.voice=pick;
+    speechSynthesis.speak(u);
+   }
+  }
+  if(wasSpeaking)setTimeout(speakAll,80);else speakAll();
  }catch(e){toast('ចាក់សំឡេងមិនបាន')}
 };
+try{if('speechSynthesis' in window){trLoadVoices();if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',trLoadVoices);else speechSynthesis.onvoiceschanged=trLoadVoices}}catch(e){}
 window.aiTranslateCopy=function(){
  if(!trResult)return;
  function done(){toast('ចម្លងរួចហើយ')}
