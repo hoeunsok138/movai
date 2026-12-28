@@ -7732,5 +7732,49 @@ html[data-theme="dark"] #pmBannerWrap::after{background:#3b071f}
  document.addEventListener('click',function(){setTimeout(paint,60);setTimeout(paint,350)},true);
 })();
 </script>
+
+<style>
+/* Oun 2026-12-28 web162: Android overflow + stuck scroll.
+   ROOT CAUSES: (a) web160 shell height:100lvh = large viewport (Android
+   Chrome URL bar hidden). With URL bar shown, #app is taller than the
+   visible screen; body is position:fixed so the bar never collapses on
+   inner-div scroll, and the bottom slice (wizard interests end + Next)
+   sits below the visible area - drag up never reaches it, drag down
+   feels stuck. (b) 100vw/100dvw fixed pieces + no overflow-x clip on
+   html/body let content protrude left/right on Android.
+   FIX: dynamic viewport height (100dvh, tracks URL bar) everywhere;
+   iPhone Home-Screen standalone keeps 100lvh (web160 white-strip fix)
+   via .ios-standalone class set below. Clip horizontal everywhere. */
+html,body{overflow-x:clip!important;max-width:100%}
+html{height:100dvh!important}
+body{height:100dvh!important;width:100%!important}
+#app{height:100dvh!important;width:100%;max-width:min(560px,100%);overflow-y:auto!important;overflow-x:clip!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+@media(min-width:900px){#app{max-width:min(980px,100%)}}
+#musicFull,#chatwrap,#pmBannerWrap{height:100dvh!important;max-width:100%}
+#chatwrap,#callwrap{max-width:min(560px,100%)}
+html.ios-standalone,html.ios-standalone body,html.ios-standalone #app,html.ios-standalone #musicFull,html.ios-standalone #chatwrap,html.ios-standalone #pmBannerWrap{height:100lvh!important}
+img,video,iframe,canvas,svg{max-width:100%}
+.sheetwrap{width:100%!important;height:100dvh!important;overflow:hidden}
+.sheet{width:100%;max-width:min(560px,100%);max-height:86dvh;overflow-y:auto;overflow-x:clip;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+nav{width:min(560px,calc(100% - 16px))!important}
+#pmBannerWrap .pmb-card{max-width:100%!important}
+#pmBannerWrap .pmb-covers{width:100%!important;max-width:100%!important}
+.bellslide{box-sizing:border-box;max-width:min(520px,calc(100% - 16px))}
+#auth{box-sizing:border-box;width:100%;max-width:min(352px,100%);padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+#auth .card{box-sizing:border-box;max-width:100%}
+.chips{max-width:100%}
+.page,.feed{box-sizing:border-box;max-width:100%;overflow-x:clip}
+.chatmsgs,.chatlist,.pm-mm-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+</style>
+<script>
+/* web162: iPhone Home-Screen app only keeps large-viewport height
+   (web160 no-white-strip); Android + browsers use dynamic height. */
+(function(){try{
+ var ua=navigator.userAgent||'';
+ var ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ if(ios&&standalone)document.documentElement.classList.add('ios-standalone');
+}catch(e){}})();
+</script>
 </body>
 </html>
