@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=188;
+ var WEB=189;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9119,7 +9119,7 @@ async function claudeDubPart(segs,lang,pi,total,part){
   +'Part '+(pi+1)+'/'+total+', duration seconds: '+Math.round(part.end-part.start)+'. Source language code: '+lang+'. Target language code: '+tgtLang+' - every dub line ONLY in target language.\n'
   +'1) Translate lines as natural spoken movie dialogue with full context, correct pronouns man/woman/child/elder, emotion pain/joy/heartbreak/complain, short enough for each time slot. Keep names, invent nothing.\n'
   +'2) Generate ONE dubbed voice audio file for the whole part using ONLY the approved character voices Oun chose, exactly the same voices as the tap-to-listen samples: man=voice-man2 (1, deep male), woman=voice-woman2 (soft female with intonation), boy=voice-boy, girl=voice-girl, teen=voice-teen, oldman=voice-oldman2 (6, slow), oldwoman=voice-oldwoman2 (7, slow soft). NEVER use the old rejected voices voice-man / voice-woman / voice-oldman / voice-oldwoman, never one same voice for every character. Each line placed at its start time, original voice muted in playback so only dubbed voice accompanies the unchanged video. 16kHz mono MP3.\n'
-  +'3) FAST, audio_url is MANDATORY: generate+upload the MP3 FIRST, then mark done immediately. NEVER mark done with text/translation only and no audio_url - that is a failure the app rejects. result_text ONLY one JSON object, nothing else: {"audio_url":"https://...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n'
+  +'3) FAST, audio_id is MANDATORY: generate the MP3, store it in Oun account server FIRST (D1 dub_audio via pandy-report-fetch.py dub-audio - NEVER remote-storage, NEVER a public link, NEVER an Allow tap for Oun), then mark done immediately. NEVER mark done with text/translation only and no audio_id. result_text ONLY one JSON object, nothing else: {"audio_id":"dub-...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n'
   +'<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>';
  var clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('dub-'+Date.now());
  var sent=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:'',client_id:clientId,view:'aiagent-ai-dub',theme:document.documentElement.getAttribute('data-theme')||''})});
@@ -9128,7 +9128,7 @@ async function claudeDubPart(segs,lang,pi,total,part){
   var txt=String((r&&r.result_text)||'');
   var a=txt.indexOf('{'),b=txt.lastIndexOf('}'),o=null;
   try{o=JSON.parse(txt.slice(a,b+1))}catch(e){}
-  if(o&&o.audio_url)return o;
+  if(o&&(o.audio_id||o.audio_url))return o;
   var m=txt.match(/https:\/\/[^\s"'<>]+\.(?:mp3|m4a|wav|ogg)(?:\?[^\s"'<>]*)?/i);
   if(m)return{audio_url:m[0],lines:(o&&o.lines)||[]};
   return null;
@@ -9144,24 +9144,22 @@ async function claudeDubPart(segs,lang,pi,total,part){
   var r=null;try{r=await aiReportOne(curId)}catch(e){}
   if(r&&r.status==='done'){
    obj=parseDub(r);
-   if(obj&&obj.audio_url)break;
+   if(obj&&(obj.audio_id||obj.audio_url))break;
    if(retried>=2)break;
    retried++;
    centre(pi+1,total,'កំពុងបង្កើតសំឡេងបញ្ចូល…',88);
    try{
     var cid2=(typeof ownerReportNewId==='function')?ownerReportNewId():('dub2-'+Date.now());
-    var s2=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:'[AI_DUB] FAST follow-up: previous Ai Dub report '+curId+' was marked done WITHOUT audio_url - that is not finished. Finish NOW: generate the dubbed voice MP3 for these lines (same approved character voices, each line at its start time, 16kHz mono), upload it, mark done immediately. result_text ONLY one JSON object: {"audio_url":"https://...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>',image:'',client_id:cid2,view:'aiagent-ai-dub',theme:document.documentElement.getAttribute('data-theme')||''})});
+    var s2=await pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:'[AI_DUB] FAST follow-up: previous Ai Dub report '+curId+' was marked done WITHOUT audio_id - that is not finished. Finish NOW: generate the dubbed voice MP3 for these lines (same approved character voices, each line at its start time, 16kHz mono), store it in Oun account server (D1 dub_audio, NEVER remote-storage/public link/Allow), mark done immediately. result_text ONLY one JSON object: {"audio_id":"dub-...","lines":[{"i":0,"dub":"","char":"man","emo":"calm"}]}\n<<<LINES>>>\n'+JSON.stringify(lines)+'\n<<<END>>>',image:'',client_id:cid2,view:'aiagent-ai-dub',theme:document.documentElement.getAttribute('data-theme')||''})});
     if(s2&&s2.id)curId=s2.id;else break;
    }catch(e){break}
   }
  }
- if(!obj||!obj.audio_url)throw new Error('កំពុងបង្កើតសំឡេង សូមរង់ចាំ ហើយចុចបកប្រែរឿងម្ដងទៀត');
+ if(!obj||!(obj.audio_id||obj.audio_url))throw new Error('កំពុងបង្កើតសំឡេង សូមរង់ចាំ ហើយចុចបកប្រែរឿងម្ដងទៀត');
  (obj.lines||[]).forEach(function(o){var seg=segs[o.i];if(seg&&o.dub)seg.dub=String(o.dub).trim()});
  centre(pi+1,total,'កំពុងទទួលសំឡេង…',97);
- var resp=await fetch(obj.audio_url);
- if(!resp.ok)throw new Error('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');
- part.audioBlob=await resp.blob();
- part.audio_url=obj.audio_url;
+ part.audioBlob=await fetchDubAudio(obj.audio_id?('dub:'+obj.audio_id):obj.audio_url);
+ part.audio_url=obj.audio_id?('dub:'+obj.audio_id):obj.audio_url;
  part.audioUrl=URL.createObjectURL(part.audioBlob);
  saveDubMeta();
 }
@@ -9268,6 +9266,17 @@ function stopPlay(){
  if(playState&&playState.v)playState.v.muted=false;
  playState=null;
 }
+async function fetchDubAudio(ref){
+ if(ref&&ref.indexOf('dub:')===0){
+  await ensureServerSession();var tok='';try{tok=pandyToken()}catch(e){}
+  var r=await fetch(PANDY_API_BASE+'/dub-audio?id='+encodeURIComponent(ref.slice(4)),{headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
+  if(!r.ok)throw new Error('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');
+  return await r.blob();
+ }
+ var resp=await fetch(ref);
+ if(!resp.ok)throw new Error('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');
+ return await resp.blob();
+}
 function startDubAudio(){
  if(!playState||!(playState.part.audioUrl||playState.part.audio_url))return;
  var part=playState.part,v=playState.v;
@@ -9278,8 +9287,9 @@ function startDubAudio(){
  var pr=dubAudioEl.play();if(pr&&pr.catch)pr.catch(function(){});
  playSrc=dubAudioEl;
 }
-window.aiDubPlay=function(i){
+window.aiDubPlay=async function(i){
  var part=parts[i];if(!part||!part.ready||!(part.audioUrl||part.audio_url))return;
+ if(!part.audioUrl&&part.audio_url){try{part.audioBlob=await fetchDubAudio(part.audio_url);part.audioUrl=URL.createObjectURL(part.audioBlob)}catch(e){khToast('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');return}}
  var v=document.getElementById('aiDubVideo');if(!v)return;
  stopPlay();
  if(previewAudio){try{previewAudio.pause()}catch(e){}}
@@ -9336,8 +9346,9 @@ function saveBlob(blob,name){
  document.body.appendChild(a);a.click();
  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
 }
-window.aiDubDownload=function(i){
+window.aiDubDownload=async function(i){
  var part=parts[i];if(!part||!part.ready)return;
+ if(!part.audioBlob&&part.audio_url&&part.audio_url.indexOf('dub:')===0){try{part.audioBlob=await fetchDubAudio(part.audio_url)}catch(e){khToast('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');return}}
  if(!part.audioBlob&&part.audio_url){var a=document.createElement('a');a.href=part.audio_url;a.download='PANDY-Dub-Voice-Part'+(i+1)+'.mp3';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},800);khToast('ទាញយកសំឡេងបកប្រែ វគ្គ '+(i+1)+' រួចហើយ ✓');return}
  if(!part.audioBlob)return;
  saveBlob(part.audioBlob,'PANDY-Dub-Voice-Part'+(i+1)+'.mp3');
@@ -9362,7 +9373,7 @@ window.aiDubVoicePreview=function(i){
    if(!blob){
     /* cache-bust + no-store: an old cached sample must never play -
        preview is exactly the approved voice (1-6-7) Oun chose. */
-    var r=await fetch(PANDY_API_BASE+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=188',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
+    var r=await fetch(PANDY_API_BASE+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=189',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
     if(!r.ok)throw new Error('sample '+r.status);
     var vh=r.headers.get('X-Pandy-Voice')||'';
     if(vh&&vh!=='approved-'+(CHAR_KEYS[i]||'woman'))throw new Error('voice mismatch');
