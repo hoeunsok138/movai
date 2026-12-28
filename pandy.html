@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=180;
+ var WEB=181;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8809,8 +8809,24 @@ window.aiUse=function(kind,count){
 <script id="ai-dub-web178-js">
 (function(){
 var CHARS=[
- ['ប្រុស',-260,0.96],['ស្រី',180,1.0],['ក្មេងប្រុស',420,1.08],['ក្មេងស្រី',560,1.1],
- ['ជំទង់',60,1.03],['ចាស់ប្រុស',-420,0.88],['ចាស់ស្រី',-60,0.9]];
+ ['ប្រុស',-650,0.74,2600,-6,9,0],['ស្រី',420,1.24,9000,7,-4,0],
+ ['ក្មេងប្រុស',700,1.42,8000,5,-6,0],['ក្មេងស្រី',950,1.58,10000,9,-8,0],
+ ['ជំទង់',150,1.10,7000,3,-2,0],['ចាស់ប្រុស',-850,0.62,1700,-10,6,0.6],
+ ['ចាស់ស្រី',-300,0.88,3200,-7,2,0.35]];
+function voiceChain(ctx,ch,gainVal){
+ var input=ctx.createGain();
+ var low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=200;low.gain.value=ch[5];
+ var high=ctx.createBiquadFilter();high.type='highshelf';high.frequency.value=4000;high.gain.value=ch[4];
+ var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=ch[3];lp.Q.value=0.7;
+ var out=ctx.createGain();out.gain.value=gainVal;
+ input.connect(low);low.connect(high);high.connect(lp);
+ if(ch[6]>0){var ws=ctx.createWaveShaper();var curve=new Float32Array(256);
+  for(var i=0;i<256;i++){var x=i/128-1;curve[i]=Math.tanh(x*(1+ch[6]*3))*(1-ch[6]*0.25)}
+  ws.curve=curve;lp.connect(ws);ws.connect(out);}
+ else lp.connect(out);
+ out.connect(ctx.destination);
+ return input;
+}
 var EMO={pain:[-120,0.9,0.9],joy:[160,1.08,1.05],heartbreak:[-200,0.85,0.85],complain:[90,1.12,1.1],calm:[0,1,1]};
 var file=null,fileUrl='',duration=0,parts=[],busy=false,srcLang='auto',tgtLang='km',audioBuf=null,playCtx=null,playSrc=null,playTimer=null;
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -9058,14 +9074,13 @@ async function dubPart(pi,total,data,sr){
   if(!totalBuf)return;
   var slot=Math.max(0.6,seg.end-seg.start);
   var ch=CHARS[seg.char],emo=EMO[seg.emo]||EMO.calm;
-  var rate=Math.max(0.72,Math.min(1.45,(totalBuf/slot)*ch[2]*emo[1]));
+  var rate=Math.max(0.5,Math.min(2.0,(totalBuf/slot)*ch[2]*emo[1]));
   var at=Math.max(0,seg.start-part.start);
   seg.buffers.forEach(function(buf){
    var src=off.createBufferSource();src.buffer=buf;
    src.playbackRate.value=rate;
    try{src.detune.value=ch[1]+emo[0]}catch(e){}
-   var g=off.createGain();g.gain.value=emo[2];
-   src.connect(g);g.connect(off.destination);src.start(at);
+   src.connect(voiceChain(off,ch,emo[2]));src.start(at);
    at+=buf.duration/rate;
   });
  });
@@ -9196,7 +9211,7 @@ window.aiDubVoicePreview=function(i){
    var src=playCtx.createBufferSource();src.buffer=previewCache[key];
    src.playbackRate.value=CHARS[i][2];
    try{src.detune.value=CHARS[i][1]}catch(e){}
-   src.connect(playCtx.destination);previewSrc=src;
+   src.connect(voiceChain(playCtx,CHARS[i],1));previewSrc=src;
    src.onended=function(){if(previewSrc===src)previewSrc=null;
     if(btn){btn.classList.remove('playing');delete btn.dataset.playing}};
    src.start();
