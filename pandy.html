@@ -7848,7 +7848,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=178;
+ var WEB=179;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8789,7 +8789,7 @@ window.aiUse=function(kind,count){
 .aidubrow{display:flex;gap:8px;margin-top:10px;align-items:center}
 .aidubrow select{flex:1;min-width:0;height:44px;border-radius:999px;border:1.5px solid var(--line,#d7e5da);background:var(--card,#fff);color:inherit;font:inherit;font-weight:800;padding:0 10px}
 .aidubchars{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.aidubchars span{padding:6px 10px;border-radius:999px;font-size:12.5px;font-weight:900;color:#fff;background:linear-gradient(120deg,#16a34a,#0891b2)}
+.aidubchars button{border:0;font:inherit;cursor:pointer;padding:8px 12px;border-radius:999px;font-size:13px;font-weight:900;color:#fff;background:linear-gradient(120deg,#16a34a,#0891b2);display:inline-flex;align-items:center;gap:6px}.aidubchars button:nth-child(2n){background:linear-gradient(120deg,#db2777,#f59e0b)}.aidubchars button:nth-child(3n){background:linear-gradient(120deg,#7c3aed,#db2777)}.aidubchars button.playing{outline:3px solid #f59e0b;transform:scale(1.05)}.aidubchars span{padding:6px 10px;border-radius:999px;font-size:12.5px;font-weight:900;color:#fff;background:linear-gradient(120deg,#16a34a,#0891b2)}
 .aidubchars span:nth-child(2n){background:linear-gradient(120deg,#db2777,#f59e0b)}
 .aidubchars span:nth-child(3n){background:linear-gradient(120deg,#7c3aed,#db2777)}
 .aidubpart{display:flex;align-items:center;gap:8px;margin-top:9px;padding:10px;border:1.5px solid var(--line,#d7e5da);border-radius:16px;background:var(--card,#fff)}
@@ -8848,7 +8848,7 @@ function renderParts(){
 }
 window.aiDubOpen=function(){
  var plan='';try{if(typeof aiPlanHTML==='function')plan=aiPlanHTML('lyrics')}catch(e){}
- var chars='';for(var i=0;i<CHARS.length;i++)chars+='<span>'+CHARS[i][0]+'</span>';
+ var chars='';for(var i=0;i<CHARS.length;i++)chars+='<button type="button" id="aiDubVoice'+i+'" onclick="aiDubVoicePreview('+i+')" aria-label="ស្ដាប់សំឡេង '+CHARS[i][0]+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'+CHARS[i][0]+'</button>';
  openSheet('<h3 style="margin:4px 0 6px">Ai បកប្រែរឿង · Ai Dub</h3>'+plan
   +'<div class="aidubbox">'
   +'<video id="aiDubVideo" class="aidubvid" controls playsinline muted></video>'
@@ -9152,6 +9152,41 @@ window.aiDubDownload=function(i){
  playTimer=setInterval(function(){
   if(v.currentTime>=part.end){v.pause();stopPlay();if(rec.state!=='inactive')rec.stop()}
  },250);
+};
+
+var previewCache={},previewSrc=null,previewBtn=null;
+window.aiDubVoicePreview=function(i){
+ var btn=document.getElementById('aiDubVoice'+i);
+ if(previewSrc){try{previewSrc.stop()}catch(e){}previewSrc=null;
+  if(previewBtn){previewBtn.classList.remove('playing');previewBtn=null}
+  if(btn&&btn.dataset.playing){delete btn.dataset.playing;return}}
+ var samples=['សួស្តី ខ្ញុំជាសំឡេងប្រុស សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងស្រី សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងក្មេងប្រុស សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងក្មេងស្រី សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងជំទង់ សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងចាស់ប្រុស សម្រាប់បកប្រែរឿងរបស់អ្នក។','សួស្តី ខ្ញុំជាសំឡេងចាស់ស្រី សម្រាប់បកប្រែរឿងរបស់អ្នក។'];
+ if(btn){btn.classList.add('playing');btn.dataset.playing='1';previewBtn=btn}
+ (async function(){
+  try{
+   await ensureServerSession();
+   if(!playCtx)playCtx=new (window.AudioContext||window.webkitAudioContext)();
+   if(playCtx.state==='suspended')await playCtx.resume();
+   var tgtEl=document.getElementById('aiDubTgt');
+   var lang=tgtEl?tgtEl.value:'km';
+   var generic={en:'Hello, this is my voice for dubbing your movie.',zh:'你好，这是我为你的电影配音的声音。',vi:'Xin chào, đây là giọng của tôi để lồng tiếng cho bộ phim của bạn.',ko:'안녕하세요, 이것은 당신의 영화를 더빙하는 제 목소리입니다.',ja:'こんにちは、これはあなたの映画を吹き替える私の声です。',fr:'Bonjour, voici ma voix pour doubler votre film.',es:'Hola, esta es mi voz para doblar tu película.',pt:'Olá, esta é a minha voz para dublar o seu filme.',de:'Hallo, das ist meine Stimme für die Synchronisation Ihres Films.',it:'Ciao, questa è la mia voce per doppiare il tuo film.',ru:'Здравствуйте, это мой голос для дубляжа вашего фильма.',ar:'مرحبًا، هذا صوتي لدبلجة فيلمك.',hi:'नमस्ते, यह आपकी फिल्म की डबिंग के लिए मेरी आवाज़ है।',id:'Halo, ini suara saya untuk mengisi suara film Anda.',ms:'Helo, ini suara saya untuk mengalih suara filem anda.',fil:'Kumusta, ito ang boses ko para sa pag-dub ng iyong pelikula.',lo:'ສະບາຍດີ, ນີ້ແມ່ນສຽງຂອງຂ້ອຍສຳລັບພາກຮູບເງົາຂອງເຈົ້າ.',my:'မင်္ဂလာပါ၊ ဒါက သင့်ရုပ်ရှင်ကို အသံသွင်းဖို့ ကျွန်တော့်အသံပါ။',bn:'হ্যালো, এটি আপনার চলচ্চিত্র ডাব করার জন্য আমার কণ্ঠস্বর।'};
+   var key=i+'_'+lang;
+   if(!previewCache[key]){
+    var ab=await ttsBlob(lang==='km'?samples[i]:(generic[lang]||generic.en),lang);
+    previewCache[key]=await playCtx.decodeAudioData(ab);
+   }
+   var src=playCtx.createBufferSource();src.buffer=previewCache[key];
+   src.playbackRate.value=CHARS[i][2];
+   try{src.detune.value=CHARS[i][1]}catch(e){}
+   src.connect(playCtx.destination);previewSrc=src;
+   src.onended=function(){if(previewSrc===src)previewSrc=null;
+    if(btn){btn.classList.remove('playing');delete btn.dataset.playing}};
+   src.start();
+  }catch(e){
+   if(btn){btn.classList.remove('playing');delete btn.dataset.playing}
+   toast('ស្ដាប់សំឡេងមិនបាន៖ '+((e&&e.message)||e||''));
+  }
+ })();
 };
 function injectTab(){
  var tabs=document.querySelector('.aitabs');
