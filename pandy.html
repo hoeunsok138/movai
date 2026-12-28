@@ -2191,8 +2191,8 @@ function pmIcon(name,size){return '<svg width="'+(size||22)+'" height="'+(size||
 function musicStyle4Stage(){return '<div class="pmstage" id="pmStage" data-genre="pop" data-eq="2"><img id="pmStageImg" src="'+MUSIC_STYLE4+'" alt="PANDY Music">'
  +'<span class="pmnote" style="left:16%;bottom:34%">'+pmIcon('note',24)+'</span><span class="pmnote" style="right:15%;bottom:40%;animation-delay:.55s">'+pmIcon('note',24)+'</span>'
  +'<span class="pmnote" style="left:24%;bottom:52%;animation-delay:1.05s">'+pmIcon('heart',22)+'</span><span class="pmnote" style="right:23%;bottom:58%;animation-delay:1.4s">'+pmIcon('note',22)+'</span>'
- +'<div class="pm-eqrow"><div class="pmeq">'+[['Kick',3],['Snare',2],['Hat',2],['Sub',3],['Bass',3],['Solo',2],['Voice',3],['Melody',2]].map(g=>'<div class="pmeqg"><div class="pmeqb">'+Array.from({length:g[1]},()=>'<i style="height:52px"></i>').join('')+'</div><span>'+g[0]+'</span></div>').join('')+'</div>'
- +'<button class="pm-mymusic" onclick="openMyMusic()" aria-label="My Music">'+pmIcon('note',15)+'<span>My Music</span></button></div>'
+ +'<div class="pm-pulserow"><div class="pmeq">'+[['Kick',3],['Snare',2],['Hat',2],['Sub',3],['Bass',3],['Solo',2],['Voice',3],['Melody',2]].map(g=>'<div class="pmeqg"><div class="pmeqb">'+Array.from({length:g[1]},()=>'<i style="height:52px"></i>').join('')+'</div><span>'+g[0]+'</span></div>').join('')+'</div>'
+ +'</div><div class="pm-mmrow"><button class="pm-mymusic" onclick="openMyMusic()" aria-label="My Music">'+pmIcon('note',15)+'<span>My Music</span></button></div>'
  +'</div>'}
 function musicPriceBadge(w){return '<img src="'+MUSIC_STYLE4+'" alt="PANDY Music $2.99" style="width:'+(w||150)+'px;max-width:55vw;border-radius:18px;display:block;margin:0 auto">'}
 function musicGenreOf(x){const st=String(x.style||'').toLowerCase(),ti=String(x.title||'').toLowerCase(),s=st+' '+ti;
@@ -7595,5 +7595,62 @@ header,nav,.watch4-bottom{touch-action:none}
 :root{--chrome1:rgba(167,139,250,.96);--chrome2:rgba(244,114,182,.94);--chrome3:rgba(251,191,36,.92);--chrome-on:rgba(124,58,237,.35);--chrome-create:#9333ea}
 </style>
 <script>(function(){try{var cw=document.getElementById('chatwrap');if(cw&&window.MutationObserver){new MutationObserver(function(){try{_chromeSig='';if(!pandyEdgeColor())applyMusicChrome()}catch(e){}}).observe(cw,{attributes:true,attributeFilter:['class']})}}catch(e){}})();</script>
+
+<style>
+/* Oun 2026-12-28 web160: bottom white strip everywhere + My Music overlap.
+   ROOT CAUSES: (a) web151 shell height:100%/100dvh ends above the iPhone
+   home-indicator area, html gradient stops with the short html box and the
+   canvas below stayed white (manifest background also white);
+   (b) .pm-eqrow was reused by EQ sliders (grid 54px 1fr 54px, later rule)
+   squeezing Pulse Bars + My Music into grid columns -> overlap/half-cut. */
+/* Pulse Bars full row untouched; My Music own neat right-aligned row */
+.pm-pulserow{display:block;width:100%}
+.pm-pulserow .pmeq{width:100%;justify-content:center}
+.pm-mmrow{display:flex;justify-content:flex-end;width:100%;padding:2px 14px 0;box-sizing:border-box}
+.pm-mmrow .pm-mymusic{margin-top:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.pm-mmrow .pm-mymusic svg{display:block;flex:0 0 auto}
+/* Full-screen shell: large viewport height (incl. safe areas), inner scroll kept */
+html{height:100dvh!important;height:100lvh!important;background:linear-gradient(100deg,var(--chrome1,rgba(167,139,250,.96)),var(--chrome2,rgba(244,114,182,.94)),var(--chrome3,rgba(251,191,36,.92)))!important}
+body{height:100dvh!important;height:100lvh!important}
+#app{height:100dvh!important;height:100lvh!important}
+#musicFull,#chatwrap{height:100dvh!important;height:100lvh!important}
+#pmBannerWrap{height:100dvh!important;height:100lvh!important}
+/* Paint past the short viewport bottom so no white strip can show:
+   extension strips in the exact surface colour, below every screen. */
+body::after{bottom:-90px!important;height:calc(env(safe-area-inset-bottom) + 90px)!important}
+#musicFull::after{content:'';position:fixed;left:0;right:0;bottom:-90px;height:90px;background:var(--pm-bg,#3b071f);pointer-events:none}
+#pmBannerWrap::after{content:'';position:fixed;left:0;right:0;bottom:-90px;height:90px;background:#ffd3e6;pointer-events:none}
+html[data-theme="dark"] #pmBannerWrap::after{background:#3b071f}
+@media (max-height:760px){
+ #musicFull .pmstage img{width:min(198px,54vw)}
+ #musicFull .pmeq{height:46px}
+ #musicFull .pmeqg .pmeqb{height:34px}
+ #musicFull .pmeq i{height:34px!important}
+ .pm-mmrow{padding-top:1px}
+ .pm-mmrow .pm-mymusic{padding:5px 9px;font-size:11px}
+}
+</style>
+<script>
+/* web160 edge painter: html canvas (area beyond the short viewport) takes
+   the exact colour of the open surface, never white. */
+(function(){function paint(){try{
+ var col=null,bg=null;
+ var banner=document.getElementById('pmBannerWrap');
+ var player=document.getElementById('musicFull');
+ if(banner&&banner.classList.contains('show')){col=document.documentElement.dataset.theme==='dark'?'#3b071f':'#ffd3e6'}
+ else if(player&&player.classList.contains('open')&&typeof musicCurrent!=='undefined'&&musicCurrent&&typeof musicTheme==='function'){col=musicTheme(musicCurrent).bg}
+ else{bg='linear-gradient(100deg,var(--chrome1,rgba(167,139,250,.96)),var(--chrome2,rgba(244,114,182,.94)),var(--chrome3,rgba(251,191,36,.92)))';col='#a78bfa'}
+ var root=document.documentElement;
+ root.style.backgroundColor=col;
+ root.style.backgroundImage=bg||'none';
+ if(document.body&&!document.body.style.background){document.body.style.backgroundColor=col}
+ var meta=document.querySelector('meta[name="theme-color"]');
+ if(meta){if(bg){if(window.__pandyEdgeCol&&meta.getAttribute('content')===window.__pandyEdgeCol)meta.setAttribute('content','#a78bfa');window.__pandyEdgeCol=null}
+ else{meta.setAttribute('content',col);window.__pandyEdgeCol=col}}
+}catch(e){}}
+ paint();setInterval(paint,700);
+ document.addEventListener('click',function(){setTimeout(paint,60);setTimeout(paint,350)},true);
+})();
+</script>
 </body>
 </html>
