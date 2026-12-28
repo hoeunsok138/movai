@@ -3775,12 +3775,12 @@ async function getBlobURL(id){const db=await idb();return new Promise(res=>{cons
 /* ---------- render ---------- */
 const app=document.getElementById('app');
 function avatar(p,size){const st=size?';width:'+size+'px;height:'+size+'px':'';
-if(p.avatarData)return '<div class="avatar" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
+if(p.avatarData)return '<div class="avatar realphoto" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
 if(p.id==='pandy')return '<div class="avatar" style="overflow:hidden;padding:2px;background:#fff'+st+'">'+panda(size||42)+'</div>';
 let ai=p.avatarIdx!=null?p.avatarIdx:[...(p.id||p.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%18;
 if(p.gender==='f'&&!((ai>=9&&ai<=17)||(ai>=21&&ai<=23)))ai=9+(((ai%9)+9)%9);
 if(p.gender==='m'&&!((ai>=0&&ai<=8)||(ai>=18&&ai<=20)))ai=((ai%9)+9)%9;
-return '<div class="avatar" style="overflow:hidden;padding:0;background:#fff'+st+'">'+avatarImg(ai)+'</div>'}
+return '<div class="avatar genavatar" style="overflow:hidden;padding:0;background:#fff'+st+'">'+avatarImg(ai)+'<span class="faceanim" aria-hidden="true"><i class="feye fl"></i><i class="feye fr"></i><i class="fsmile"></i></span></div>'}
 
 /* Day/Night: mode auto|day|night saved; auto follows phone */
 function themeMode(){try{return localStorage.getItem('pandy_theme_mode')||'auto'}catch(e){return 'auto'}}
@@ -7425,6 +7425,40 @@ html[data-theme="light"] .chathero .wave path{fill:#f7fbf8}
 @keyframes callWiggle{0%,55%,100%{transform:rotate(0deg)}62%{transform:rotate(-13deg)}70%{transform:rotate(11deg)}78%{transform:rotate(-8deg)}86%{transform:rotate(0deg)}}
 @keyframes callCam{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.5px) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.chathero .pwrap,.chathero .pwrap:before,.chathero .pwrap .avatar,.chatrow .awrap,.activerow .awrap,.greet .avatar,.chathero .hacts .callact,.chathero .hacts .callact:after,.chathero .hacts .callact svg{animation:none!important}}
+
+/* Oun 2026-12-28 web147: sent bubbles + typing box same violet-pink-amber as
+   chat logo; TRUE face animation (head turn, blink, pupils look, smile, wave)
+   not frame tilt/float. Real photo still, ring highlight only. */
+.bub.me,.bub.me.voice{background:linear-gradient(120deg,#7c3aed 0%,#ec4899 58%,#f59e0b 100%)!important;color:#fff!important;box-shadow:0 5px 16px rgba(236,72,153,.35)}
+.bub.me .btime{color:rgba(255,255,255,.85)!important}
+.bub.call.me:not(.missed){background:linear-gradient(120deg,#7c3aed 0%,#ec4899 58%,#f59e0b 100%)!important;color:#fff!important;box-shadow:0 5px 16px rgba(236,72,153,.35)}
+.bub.call.me:not(.missed) small{color:rgba(255,255,255,.85)!important}
+.quickchip{border:1.5px solid transparent!important;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,#7c3aed,#ec4899,#f59e0b) border-box!important;color:#a21caf!important}
+html[data-theme="dark"] .quickchip{background:linear-gradient(#14231a,#14231a) padding-box,linear-gradient(120deg,#7c3aed,#ec4899,#f59e0b) border-box!important;color:#f0abfc!important}
+.chatcomp input[type=text]{border:2px solid transparent!important;background:linear-gradient(#f9fafb,#f9fafb) padding-box,linear-gradient(120deg,#7c3aed,#ec4899,#f59e0b) border-box!important;caret-color:#ec4899;color:#111}
+.chatcomp input[type=text]::placeholder{color:#c026d3;opacity:.75}
+.chatcomp input[type=text]:focus{box-shadow:0 0 0 3px rgba(236,72,153,.28),0 4px 16px rgba(124,58,237,.30);outline:none}
+html[data-theme="dark"] .chatcomp input[type=text]{background:linear-gradient(#16211a,#16211a) padding-box,linear-gradient(120deg,#7c3aed,#ec4899,#f59e0b) border-box!important;color:#fff!important}
+html[data-theme="dark"] .chatcomp input[type=text]::placeholder{color:#f0abfc!important;opacity:.8}
+/* remove frame tilt/float from web146 */
+.chathero .pwrap,.chathero .pwrap .avatar,.chatrow .awrap,.activerow .awrap,.greet .avatar{animation:none!important}
+.chathero .pwrap:before{animation:avaRing 3.2s linear infinite}
+/* panda true face: pupils look L/R + blink together, head turn, smile, paw wave */
+.pandylogo .peye{animation:pandyLookBlink 5.2s ease-in-out infinite}
+@keyframes pandyLookBlink{0%,100%{transform:translate(0,0) scaleY(1)}16%{transform:translate(-1.6px,0) scaleY(1)}30%{transform:translate(-1.6px,0) scaleY(1)}36%{transform:translate(0,0) scaleY(.12)}42%{transform:translate(0,0) scaleY(1)}58%{transform:translate(1.6px,0) scaleY(1)}72%{transform:translate(1.6px,0) scaleY(1)}80%{transform:translate(0,0) scaleY(.12)}86%{transform:translate(0,0) scaleY(1)}}
+/* generated avatar face overlay: blink lids, pupils look, smile widen */
+.avatar{position:relative}
+.genavatar img{transform-origin:50% 42%;animation:genHead 5.2s ease-in-out infinite;will-change:transform}
+@keyframes genHead{0%,100%{transform:rotate(0deg) scale(1.06)}18%{transform:rotate(-3.2deg) translateX(-1.2%) scale(1.06)}38%{transform:rotate(0deg) scale(1.07)}58%{transform:rotate(3.2deg) translateX(1.2%) scale(1.06)}78%{transform:rotate(0deg) scale(1.06)}}
+.faceanim{position:absolute;inset:0;pointer-events:none}
+.faceanim .feye{position:absolute;top:39%;width:13%;height:7%;border-radius:50%;background:rgba(60,35,25,.55);transform-origin:center;animation:genBlinkLook 5.2s ease-in-out infinite}
+.faceanim .feye.fl{left:29%}.faceanim .feye.fr{right:29%}
+.faceanim .fsmile{position:absolute;left:50%;top:57%;width:26%;height:13%;border:2px solid transparent;border-bottom-color:rgba(150,60,70,.65);border-radius:50%;transform:translateX(-50%);transform-origin:center;animation:genSmile 5.2s ease-in-out infinite}
+@keyframes genBlinkLook{0%,30%,42%,72%,86%,100%{transform:translateX(0) scaleY(.18);opacity:.25}16%{transform:translateX(-22%) scaleY(.18);opacity:.25}36%,80%{transform:translateX(0) scaleY(1);opacity:.75}58%{transform:translateX(22%) scaleY(.18);opacity:.25}}
+@keyframes genSmile{0%,100%{transform:translateX(-50%) scaleX(.82);opacity:.35}25%,70%{transform:translateX(-50%) scaleX(1.18);opacity:.8}45%{transform:translateX(-50%) scaleX(.95);opacity:.5}}
+/* real photo: still, no warp, ring only (header ring above) */
+.realphoto img{animation:none!important}
+@media (prefers-reduced-motion:reduce){.pandylogo .peye,.genavatar img,.faceanim .feye,.faceanim .fsmile,.chathero .pwrap:before{animation:none!important}}
 </style>
 </body>
 </html>
