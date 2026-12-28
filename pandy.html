@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=182;
+ var WEB=183;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8819,11 +8819,17 @@ window.aiUse=function(kind,count){
 </style>
 <script id="ai-dub-web178-js">
 (function(){
+/* Oun approved voices 1,6,7 (2026-12-28), 2-5 kept: real neural
+   male/female server voices with approved recipes (man -5%/-8Hz,
+   old man -22%/-18Hz, old woman -20%/-12Hz). Client chain is now
+   only gentle colour (light bass man, muffle old) so preview and
+   dub sound like the samples Oun approved - no double pitch shift. */
 var CHARS=[
- ['ប្រុស',-650,0.74,2600,-6,9,0],['ស្រី',420,1.24,9000,7,-4,0],
- ['ក្មេងប្រុស',700,1.42,8000,5,-6,0],['ក្មេងស្រី',950,1.58,10000,9,-8,0],
- ['ជំទង់',150,1.10,7000,3,-2,0],['ចាស់ប្រុស',-850,0.62,1700,-10,6,0.6],
- ['ចាស់ស្រី',-300,0.88,3200,-7,2,0.35]];
+ ['ប្រុស',0,1,7500,-2,4,0],['ស្រី',0,1,10000,0,0,0],
+ ['ក្មេងប្រុស',0,1,10000,2,-2,0],['ក្មេងស្រី',0,1,11000,3,-3,0],
+ ['ជំទង់',0,1,9000,1,-1,0],['ចាស់ប្រុស',0,1,3200,-6,3,0.15],
+ ['ចាស់ស្រី',0,1,3800,-5,1,0.1]];
+var CHAR_KEYS=['man','woman','boy','girl','teen','oldman','oldwoman'];
 function voiceChain(ctx,ch,gainVal){
  var input=ctx.createGain();
  var low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=200;low.gain.value=ch[5];
@@ -9005,9 +9011,9 @@ function pool(items,limit,fn,onDone){
   if(!items.length)resolve();else next();
  });
 }
-function ttsBlob(text,lang){
+function ttsBlob(text,lang,charIdx){
  var tok='';try{tok=pandyToken()}catch(e){}
- return fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:text.slice(0,190),lang:lang})})
+ return fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:text.slice(0,190),lang:lang,character:CHAR_KEYS[charIdx]||'woman'})})
  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.arrayBuffer()});
 }
 function chunksOf(text){
@@ -9077,7 +9083,7 @@ async function dubPart(pi,total,data,sr){
   seg.emo=emotionOf(seg.text+' '+seg.dub,seg.energy);
   var chs=chunksOf(seg.dub);seg.buffers=[];
   return chs.reduce(function(chain,chunk){
-   return chain.then(function(){return ttsBlob(chunk,tgtLang)})
+   return chain.then(function(){return ttsBlob(chunk,tgtLang,seg.char)})
    .then(function(ab){return actx.decodeAudioData(ab)})
    .then(function(buf){seg.buffers.push(buf)});
   },Promise.resolve());
@@ -9241,7 +9247,7 @@ window.aiDubVoicePreview=function(i){
    var generic={en:'Hello, this is my voice for dubbing your movie.',zh:'你好，这是我为你的电影配音的声音。',vi:'Xin chào, đây là giọng của tôi để lồng tiếng cho bộ phim của bạn.',ko:'안녕하세요, 이것은 당신의 영화를 더빙하는 제 목소리입니다.',ja:'こんにちは、これはあなたの映画を吹き替える私の声です。',fr:'Bonjour, voici ma voix pour doubler votre film.',es:'Hola, esta es mi voz para doblar tu película.',pt:'Olá, esta é a minha voz para dublar o seu filme.',de:'Hallo, das ist meine Stimme für die Synchronisation Ihres Films.',it:'Ciao, questa è la mia voce per doppiare il tuo film.',ru:'Здравствуйте, это мой голос для дубляжа вашего фильма.',ar:'مرحبًا، هذا صوتي لدبلجة فيلمك.',hi:'नमस्ते, यह आपकी फिल्म की डबिंग के लिए मेरी आवाज़ है।',id:'Halo, ini suara saya untuk mengisi suara film Anda.',ms:'Helo, ini suara saya untuk mengalih suara filem anda.',fil:'Kumusta, ito ang boses ko para sa pag-dub ng iyong pelikula.',lo:'ສະບາຍດີ, ນີ້ແມ່ນສຽງຂອງຂ້ອຍສຳລັບພາກຮູບເງົາຂອງເຈົ້າ.',my:'မင်္ဂလာပါ၊ ဒါက သင့်ရုပ်ရှင်ကို အသံသွင်းဖို့ ကျွန်တော့်အသံပါ။',bn:'হ্যালো, এটি আপনার চলচ্চিত্র ডাব করার জন্য আমার কণ্ঠস্বর।'};
    var key=i+'_'+lang;
    if(!previewCache[key]){
-    var ab=await ttsBlob(lang==='km'?samples[i]:(generic[lang]||generic.en),lang);
+    var ab=await ttsBlob(lang==='km'?samples[i]:(generic[lang]||generic.en),lang,i);
     previewCache[key]=await playCtx.decodeAudioData(ab);
    }
    var src=playCtx.createBufferSource();src.buffer=previewCache[key];
