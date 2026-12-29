@@ -354,5 +354,77 @@ loadAll();
  setTimeout(load,1200);
 })();
 </script>
+
+<script>/* web251 Oun 2026-12-29 22:13 ICT: close Add Friend in Admin
+   website too - SAME one server setting as Admin profile in
+   pandy.html, do not confuse. Closed = accounts created after
+   the close have no Add Friend; earlier accounts keep it,
+   max 3 new friends per day. */
+(function(){
+ var DB3='https://pandy-ai.skhoeun75.workers.dev';
+ var cfg=null;
+ function host(){return document.getElementById('features')||document.querySelector('main')||document.body}
+ function card(){
+  var sec=host();if(!sec||!window.meUser&&typeof meUser!=='undefined'&&!meUser)return;
+  var old=document.getElementById('add-friend-card');if(old)old.remove();
+  var d=document.createElement('div');d.className='card';d.id='add-friend-card';
+  var closed=!!(cfg&&cfg.closed);
+  d.innerHTML='<b style="font-size:18px">👥 បិទ Add Friend</b> <span class="pill '+(closed?'no':'')+'">'+(closed?'បានបិទ':'កំពុងបើក')+'</span>'
+   +'<div style="margin:10px 0;line-height:1.7">បើ Oun <b>បិទ</b>៖ គណនីដែល<b>បង្កើតក្រោយពេលបិទ</b> នឹង<b>គ្មាន Add Friend</b> ទៀតទេ។<br>គណនីចាស់នៅ Add បានដដែល តែត្រឹម <b>3 នាក់ក្នុងមួយថ្ងៃ</b>។ មិត្តដែលមានស្រាប់មិនបាត់ទេ។<br>នេះជាការកំណត់តែមួយជាមួយប៊ូតុងនៅក្នុង Profile Admin ក្នុង PANDY។</div>'
+   +(closed&&cfg.closed_at?'<div style="font-weight:800;color:#dc2626">បានបិទនៅ '+new Date(cfg.closed_at).toLocaleString('km-KH')+'</div>':'')
+   +'<div class="row" style="margin-top:12px"><button class="btn" id="af-open">👥 បើក Add Friend វិញ</button><button class="btn red" id="af-close">👥 បិទ Add Friend</button></div>';
+  var ann=document.getElementById('update-announce-card');
+  if(ann&&ann.nextSibling)sec.insertBefore(d,ann.nextSibling);
+  else if(sec.firstChild)sec.insertBefore(d,sec.firstChild);else sec.appendChild(d);
+  document.getElementById('af-close').onclick=function(){send(true,this)};
+  document.getElementById('af-open').onclick=function(){send(false,this)};
+ }
+ function post(tok,closed){
+  return fetch(DB3+'/admin/add-friend',{method:'POST',
+   headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+   body:JSON.stringify({closed:closed,daily_limit:3})})
+   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
+ }
+ var tries=0;
+ function send(closed,btn){
+  if(btn)btn.disabled=true;tries=0;
+  var attempt=function(manual){
+   tries++;
+   var tok='';try{tok=token()}catch(e){}
+   post(tok,closed).then(function(res){
+    if(res.ok&&res.j&&res.j.add_friend)return res;
+    var m=(typeof meUser!=='undefined'&&meUser)||{};
+    return fetch(DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({name:m.name||'',username:m.username||'',email:m.google_email||m.email||'',local_id:m.id||''})})
+     .then(function(r){return r.json().catch(function(){return{}})})
+     .then(function(j){return post((j&&j.token)||'',closed)});
+   }).then(function(res){
+    if(res&&res.ok&&res.j&&res.j.add_friend){cfg=res.j.add_friend;
+     try{localStorage.removeItem('pandyAddFriendPending')}catch(e){}
+     toast(cfg.closed?'👥 បានបិទ Add Friend ហើយ គណនីបង្កើតក្រោយនេះគ្មាន Add Friend ទេ':'👥 បានបើក Add Friend វិញហើយ');
+     card();return;
+    }
+    if(manual)toast('👥 កំពុងរង់ចាំ Server ថ្មី វានឹងធ្វើខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+    if(tries<40)setTimeout(function(){attempt(false)},15000);
+    card();
+   }).catch(function(){
+    if(manual)toast('👥 កំពុងរង់ចាំ Server ថ្មី វានឹងធ្វើខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+    if(tries<40)setTimeout(function(){attempt(false)},15000);
+    card();
+   });
+  };
+  try{localStorage.setItem('pandyAddFriendPending',JSON.stringify({closed:!!closed,at:Date.now()}))}catch(e){}
+  attempt(true);
+ }
+ function load(){
+  fetch(DB3+'/add-friend?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+   .then(function(j){cfg=j&&j.add_friend;card()}).catch(function(){card()});
+ }
+ var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<1000)return;moT=n;
+  if(!document.getElementById('add-friend-card')&&document.getElementById('features'))card();
+ }).observe(document.documentElement,{childList:true,subtree:true});
+ setTimeout(load,1300);
+})();
+</script>
 </body>
 </html>

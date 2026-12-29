@@ -5664,16 +5664,93 @@ openSheet('<div class="cover" style="border-radius:18px;height:110px;'+coverStyl
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="openSheet(\'<div style=&quot;text-align:center&quot;>'+avatar(p,220).replace(/"/g,'&quot;')+'</div>\')">'+avatar(p,92)+'</button>'+
 '<h2 style="margin:0">'+esc(p.name)+vbadge(p)+'</h2><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):((p.location)?' · '+esc(p.location):''))+'</div>'+(p.bio?'<div style="margin-top:6px">'+esc(p.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(posts.length)+'</b><span>'+T4('ការផុស','Posts','帖子','Bài viết')+'</span></div><div><b>'+fmtCount(personFollowers(p))+'</b><span>'+T4('អ្នកតាមដាន','Followers','粉丝','Người theo dõi')+'</span></div><div><b>'+fmtCount(following)+'</b><span>'+T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi')+'</span></div><div><b>'+fmtCount(friendsN)+'</b><span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'</span></div></div>'+
-'<div class="pactions"><button class="primary" onclick="toggleFollow(\''+p.id+'\');viewPersonProfile(\''+p.id+'\')">'+(on?T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi'):T4('បន្ថែមមិត្ត','Add friend','添加好友','Thêm bạn'))+'</button>'+(isRealChatPerson(p)?'<button onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button>':'')+'<button onclick="sharePerson(\''+p.id+'\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
+'<div class="pactions">'+((on||canAddFriend())?'<button class="primary" onclick="toggleFollow(\''+p.id+'\');viewPersonProfile(\''+p.id+'\')">'+(on?T4('កំពុងតាមដាន','Following','关注中','Đang theo dõi'):T4('បន្ថែមមិត្ត','Add friend','添加好友','Thêm bạn'))+'</button>':'')+(isRealChatPerson(p)?'<button onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button>':'')+'<button onclick="sharePerson(\''+p.id+'\')">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>'+
 '<div class="feed" style="padding-bottom:10px">'+(posts.length?posts.map(postHTML).join(''):'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+'</div>')}
 function sharePerson(id){const p=person(id),t='PANDY @'+p.user;
  if(navigator.share)navigator.share({title:'PANDY',text:t,url:location.href}).catch(()=>{});
  else if(navigator.clipboard){navigator.clipboard.writeText(t+' '+location.href);toast(T4('ចម្លងហើយ','Copied','已复制','Đã sao chép'))}else toast(t)}
+
+/* web251 Oun 2026-12-29 22:13 ICT: close Add Friend from Admin
+   profile (and the same switch in Admin website - one server
+   setting, do not confuse). If Oun closes it, accounts created
+   AFTER the close have no Add Friend at all; accounts created
+   before keep it. Everyone who can add is limited to 3 new
+   friends per day (Phnom Penh). Owner exempt. Existing friends
+   and unfollow are never touched. */
+var PANDY_DB3='https://pandy-ai.skhoeun75.workers.dev';
+var addFriendCfg=(()=>{try{return JSON.parse(localStorage.getItem('pandyAddFriendCfg')||'null')||{closed:false,closed_at:0,daily_limit:3}}catch(e){return{closed:false,closed_at:0,daily_limit:3}}})();
+function addFriendDay(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Phnom_Penh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}}
+function addFriendIsOwner(m){m=m||me();return !!(m&&(m.isOwner||String(m.name||'').trim()==='បងមូវ'))}
+function canAddFriend(){const m=me();if(!m)return false;if(addFriendIsOwner(m))return true;
+ if(addFriendCfg&&addFriendCfg.closed){const created=Number(m.created||m.createdAt||m.created_at||0);
+  if(created&&addFriendCfg.closed_at&&created>addFriendCfg.closed_at)return false}
+ return true}
+function addFriendToday(){const m=me();let j=null;try{j=JSON.parse(localStorage.getItem('pandyAddFriendDay')||'null')}catch(e){}
+ if(!j||j.day!==addFriendDay()||j.uid!==(m&&m.id))j={uid:m&&m.id,day:addFriendDay(),ids:[]};return j}
+function addFriendLeft(){if(addFriendIsOwner())return 99;const lim=Math.min(3,Math.max(1,+((addFriendCfg||{}).daily_limit)||3));return Math.max(0,lim-addFriendToday().ids.length)}
+function addFriendRecord(id){const j=addFriendToday();if(!j.ids.includes(id))j.ids.push(id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
+function addFriendUnrecord(id){const j=addFriendToday();j.ids=j.ids.filter(x=>x!==id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
+function addFriendApply(cfg){if(!cfg)return;addFriendCfg={closed:cfg.closed===true,closed_at:+cfg.closed_at||0,daily_limit:Math.min(3,Math.max(1,+cfg.daily_limit||3))};
+ try{localStorage.setItem('pandyAddFriendCfg',JSON.stringify(addFriendCfg))}catch(e){}}
+function addFriendFetch(){fetch(PANDY_DB3+'/add-friend?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
+setTimeout(addFriendFetch,600);setInterval(addFriendFetch,120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)addFriendFetch()});
+function addFriendServer(id){let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
+ const post=t=>fetch(PANDY_DB3+'/friends/add',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify({target_id:String(id)})})
+  .then(r=>r.json().catch(()=>({})).then(j=>({status:r.status,j})));
+ post(tok).then(res=>{
+  if(res.status===401){const m=me();if(!m)return;
+   fetch(PANDY_DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
+    .then(r=>r.json().catch(()=>({}))).then(j=>post((j&&j.token)||'')).then(res2=>addFriendServerDone(id,res2)).catch(()=>{});
+   return}
+  addFriendServerDone(id,res)}).catch(()=>{})}
+function addFriendServerDone(id,res){if(!res||!res.j)return;if(res.j.add_friend)addFriendApply(res.j.add_friend);
+ if(res.status===403||res.status===429){const i=follows.indexOf(id);if(i>=0)follows.splice(i,1);save('follows',follows);addFriendUnrecord(id);
+  toast(res.status===429?T4('ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','You added 3 friends today, please wait until tomorrow','今天已添加3位好友，请明天再来','Hôm nay đã thêm 3 bạn, hãy đợi ngày mai')
+   :T4('គណនីនេះមិនមាន Add Friend ទេ Admin បានបិទ','This account has no Add Friend, Admin closed it','此账号没有添加好友，管理员已关闭','Tài khoản này không có Thêm bạn, Admin đã đóng'));
+  render()}}
+/* Owner switch in Admin profile: same one server setting as the
+   Admin website card. One tap is kept and retried by itself if
+   the server is still the old build - never lost. */
+var afBusy=false,afTries=0,afTimer=0;
+function afPending(){try{const j=JSON.parse(localStorage.getItem('pandyAddFriendPending')||'null');return j&&typeof j.closed==='boolean'?j:null}catch(e){return null}}
+function afPost(tok,closed){return fetch(PANDY_DB3+'/admin/add-friend',{method:'POST',headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:JSON.stringify({closed:closed,daily_limit:3})})
+ .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok&&!!(j&&j.add_friend),j})))}
+function afAttempt(manual){const pend=afPending();if(!pend||afBusy)return;afBusy=true;afTries++;
+ let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
+ afPost(tok,pend.closed).then(res=>{if(res.ok)return res;const m=me();if(!m)return res;
+  return fetch(PANDY_DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
+   .then(r=>r.json().catch(()=>({}))).then(j=>afPost((j&&j.token)||'',pend.closed))})
+ .then(res=>{afBusy=false;
+  if(res&&res.ok){addFriendApply(res.j.add_friend);try{localStorage.removeItem('pandyAddFriendPending')}catch(e){}afTries=0;
+   toast(addFriendCfg.closed?'👥 បានបិទ Add Friend ហើយ គណនីបង្កើតក្រោយនេះគ្មាន Add Friend ទេ':'👥 បានបើក Add Friend វិញហើយ Add បាន 3 នាក់ក្នុងមួយថ្ងៃ');render();return}
+  if(manual)toast('👥 កំពុងរង់ចាំ Server ថ្មី វានឹងធ្វើខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+  if(afTries<40){clearTimeout(afTimer);afTimer=setTimeout(()=>afAttempt(false),15000)}})
+ .catch(()=>{afBusy=false;
+  if(manual)toast('👥 កំពុងរង់ចាំ Server ថ្មី វានឹងធ្វើខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+  if(afTries<40){clearTimeout(afTimer);afTimer=setTimeout(()=>afAttempt(false),15000)}})}
+window.pandyToggleAddFriend=function(){const closed=!(addFriendCfg&&addFriendCfg.closed);
+ openSheet('<h3>👥 '+(closed?'បិទ Add Friend':'បើក Add Friend វិញ')+'</h3>'+
+ '<div style="line-height:1.8;margin:8px 0">'+(closed
+  ?'បើ Oun <b>បិទ</b>៖ គណនីដែល<b>បង្កើតក្រោយពេលបិទ</b> នឹង<b>គ្មាន Add Friend</b> ទៀតទេ។<br>គណនីចាស់នៅ Add បានដដែល តែត្រឹម <b>3 នាក់ក្នុងមួយថ្ងៃ</b>។<br>មិត្តដែលមានស្រាប់មិនបាត់ទេ គណនីមិនប៉ះពាល់ទេ។'
+  :'បើ Oun <b>បើកវិញ</b>៖ គណនីទាំងអស់ Add Friend បានវិញ ត្រឹម <b>3 នាក់ក្នុងមួយថ្ងៃ</b>។')+'</div>'+
+ '<button class="btn" onclick="pandySetAddFriend('+(closed?'true':'false')+')">'+(closed?'👥 បិទ Add Friend':'👥 បើក Add Friend វិញ')+'</button>'+
+ '<button class="btn ghost" onclick="closeSheet()">បោះបង់</button>')};
+window.pandySetAddFriend=function(closed){closeSheet();afTries=0;
+ try{localStorage.setItem('pandyAddFriendPending',JSON.stringify({closed:!!closed,at:Date.now()}))}catch(e){}
+ afAttempt(true)};
+setTimeout(()=>{if(afPending()&&addFriendIsOwner())afAttempt(false)},2500);
+window.addEventListener('online',()=>{if(afPending())afAttempt(false)});
+
 function personRow(p){const on=follows.includes(p.id);
 return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
-(isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+'<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button></div>'}
+(isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+((on||canAddFriend())?'<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button>':'')+'</div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
-if(i>=0)follows.splice(i,1);else{follows.push(id);notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
+if(i>=0)follows.splice(i,1);else{
+ if(!canAddFriend()){toast(T4('គណនីនេះមិនមាន Add Friend ទេ Admin បានបិទ','This account has no Add Friend, Admin closed it','此账号没有添加好友，管理员已关闭','Tài khoản này không có Thêm bạn, Admin đã đóng'));return}
+ if(addFriendLeft()<=0){toast(T4('ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','You added 3 friends today, please wait until tomorrow','今天已添加3位好友，请明天再来','Hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
+ follows.push(id);addFriendRecord(id);addFriendServer(id);
+ notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
 save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
@@ -5748,7 +5825,7 @@ menuRow('user','កែប្រូហ្វាល','editProfile()')+
 menuRow('friends','មិត្តភក្តិ',"go('friends')")+menuLogoRow(panda(32),'PANDY Channel',"go('channel')")+menuLogoRow('<img src="'+MUSIC_STYLE4+'" alt="PANDY Music logo">','PANDY Music ✓',"go('music')")+
 menuRow('save','ការផុសដែលរក្សាទុក',"go('saved')")+
 menuRow('search','ស្វែងរក',"go('search')")+
-menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()')+menuRow('bell','📣 ប្រកាស Update','pandyAnnounceUpdate()'):'')+
+menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()')+menuRow('bell','📣 ប្រកាស Update','pandyAnnounceUpdate()')+menuRow('friends',(addFriendCfg&&addFriendCfg.closed?'👥 Add Friend: បានបិទ · ចុចបើកវិញ':'👥 បិទ Add Friend'),'pandyToggleAddFriend()'):'')+
 '</div><div class="menugroup">'+
 menuRow('gear','ការកំណត់',"go('settings')")+
 menuRow('globe','ភាសា',"go('settings')")+
@@ -8184,7 +8261,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=250;
+ var WEB=251;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10263,7 +10340,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=250;
+ var WEB=251;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
