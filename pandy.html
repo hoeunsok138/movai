@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=200;
+ var WEB=201;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9629,6 +9629,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<800)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
  load();setInterval(load,60000);
+})();
+</script>
+<script>
+/* Oun 2026-12-29: Karaoke 5000 + auto channel watch. Server watches every
+   karaoke channel; new karaoke posts are pulled in automatically. Client
+   loads the full karaoke library from Oun server and merges it in. */
+(function(){
+ var loaded=false;
+ function load(){
+  if(loaded)return;loaded=true;
+  var base=(typeof PANDY_API_BASE!=='undefined')?PANDY_API_BASE:'';
+  if(!base||typeof KH_KARAOKE==='undefined')return;
+  fetch(base+'/karaoke?limit=12000',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+   if(!j||!j.videos)return;
+   var have={};KH_KARAOKE.forEach(function(v){have[v.yt]=1});
+   var added=0;
+   j.videos.forEach(function(v){if(v.yt&&!have[v.yt]){have[v.yt]=1;KH_KARAOKE.push({yt:v.yt,title:v.title||'',by:v.by||''});added++}});
+   window.PANDY_KARAOKE_TOTAL=j.total||KH_KARAOKE.length;
+   window.PANDY_KARAOKE_CHANNELS=j.channels||0;
+   if(added&&typeof render==='function'&&(typeof view==='undefined'||view==='videos'||view==='search'))render();
+  }).catch(function(){loaded=false});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(load,800)});
+ else setTimeout(load,800);
+ setInterval(function(){loaded=false;load()},30*60*1000);
+ window.pandyKaraokeAuto=load;
 })();
 </script>
 </body>
