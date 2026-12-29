@@ -2528,7 +2528,7 @@ function musicRemovedSave(){try{localStorage.setItem('pandy_music_removed',JSON.
 function musicFilterRemoved(list){return (list||[]).filter(x=>x&&x.url&&!musicRemovedSet.has(x.url))}
 let musicRemovedFetchAt=0;
 function loadRemovedSongs(force){if(!force&&Date.now()-musicRemovedFetchAt<60000)return Promise.resolve(false);musicRemovedFetchAt=Date.now();
- return fetch(PANDY_API_BASE+'/music/removed?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ return fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/music/removed?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
   if(!d||!Array.isArray(d.removed))return false;
   const next=new Set(d.removed.map(x=>typeof x==='string'?x:x.url).filter(Boolean));
   const changed=next.size!==musicRemovedSet.size||[...next].some(u=>!musicRemovedSet.has(u));
@@ -7909,7 +7909,7 @@ if(!handleApkAuthHash()&&!handleGoogleHash()){render();if(googleExtMode()&&me()&
    if(sent[key]&&now-sent[key]<600000)return;if(sentCount>=20)return;
    sent[key]=now;sentCount++;
    try{var log=JSON.parse(localStorage.getItem('pandy_error_log_v1')||'[]');log.push({kind:kind,message:message,view:view,time:now});localStorage.setItem('pandy_error_log_v1',JSON.stringify(log.slice(-30)))}catch(e){}
-   var base='';try{base=PANDY_API_BASE}catch(e){}
+   var base='https://pandy-ai.skhoeun75.workers.dev';try{if(window.PANDY_DB3_BASE)base=window.PANDY_DB3_BASE}catch(e){} /* web258: errors to DB3 fixed */
    if(base&&navigator.onLine!==false){
     fetch(base+'/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,message:message,view:view,theme:document.documentElement.dataset.theme||''}),keepalive:true}).catch(function(){});
    }
@@ -8314,7 +8314,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=257;
+ var WEB=258;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8529,7 +8529,7 @@ function trServerSpeak(chunks,langCode,seq){
  function next(){
   if(seq!==trSpeakSeq||i>=chunks.length)return;
   var tok='';try{tok=pandyToken()}catch(e){}
-  fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:chunks[i],lang:langCode})})
+  fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:chunks[i],lang:langCode})})
   .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
   .then(function(blob){
    if(seq!==trSpeakSeq)return;
@@ -10392,7 +10392,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=257;
+ var WEB=258;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10757,7 +10757,13 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
        database, so accounts/data can never split. Work DB3 does not
        own (chat/call/dub/CV) stays fixed on the old database and never
        rotates into DB3. Video stays primary<->DB2 below. */
-    var db3Fixed=/^\/(login|signup|logout|me|auth\/google|account\/(password|sync)|saved\/sync|owner\/report|report-one|people\/search|friends\/add|add-friend|feature-flags|update-announce|notifications|presence|stats|views|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|feature-toggle|music-plan|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
+    /* web258 whole-system audit: notifications/presence/stats/views
+       belong to the old database (real people + video counts) - DB3
+       only had empty stubs, so routing them to DB3 silently emptied
+       them. Account/Admin/AI/purchase work below is DB3-owned and
+       implemented for real on DB3. Still fixed assignment, the
+       third database never auto-rotates. */
+    var db3Fixed=/^\/(login|signup|logout|me|auth\/google|account\/(password|sync|link-google)|saved\/sync|owner\/report|report-one|people\/search|friends\/add|add-friend|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
     if(!heavy&&DB3&&db3Fixed){
      if(opts&&opts.headers){try{delete opts.headers['X-Device-Id']}catch(e){}}
      var tok='';try{tok=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
