@@ -4010,7 +4010,7 @@ fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();co
 finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function renderInner(){try{if(!(typeof me==='function'&&me()&&me().permsDone&&me().otpVerified))document.body.classList.add('pandy-auth-open');else document.body.classList.remove('pandy-auth-open')}catch(e){}document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()&&hasOldAccount()){markPermsGateDone();if(!m0&&(pandyToken()||pandyRefreshToken())&&!_oldAcctRestoreTried){_oldAcctRestoreTried=true;app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div></div>';restoreSameAccount().then(()=>{if(!me())render()});return}}else if(!permsGateDone()&&!isAndroidUA()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function renderInner(){try{if(!(typeof me==='function'&&me()&&me().permsDone&&me().otpVerified))document.body.classList.add('pandy-auth-open');else document.body.classList.remove('pandy-auth-open')}catch(e){}document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()&&hasOldAccount()){markPermsGateDone();if(!m0&&(pandyToken()||pandyRefreshToken())&&!_oldAcctRestoreTried){_oldAcctRestoreTried=true;app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div></div>';restoreSameAccount().then(()=>{if(!me())render()});return}}else if(!permsGateDone()&&!isAndroidUA()){renderFirstPerms();return}if(m0&&isAndroidUA()&&(!m0.permsDone||!m0.otpVerified)){m0.permsDone=true;m0.otpVerified=true;try{save('users',users);markPermsGateDone()}catch(e){}}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){pushLinkedUser=String(m0.id||m0.user||'');setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
@@ -4203,15 +4203,16 @@ function enterServerAccount(r,prof){setPandySession(r);const su=r.user||{};
  toast('សូមស្វាគមន៍ '+nu.name);try{queueAccountSync(true)}catch(e){}return nu}
 function isAndroidUA(){try{return /Android/i.test(navigator.userAgent||'')}catch(e){return false}}
 async function googleServerLogin(cred,prof){
- for(let i=0;i<15;i++){try{const{r,d}=await pandyRaw('/auth/google',{method:'POST',body:JSON.stringify({id_token:cred,android_auto:isAndroidUA()})});
+ for(let i=0;i<(isAndroidUA()?3:15);i++){try{const{r,d}=await pandyRaw('/auth/google',{method:'POST',body:JSON.stringify({id_token:cred,android_auto:isAndroidUA()})});
    if(r.ok&&d.user){enterServerAccount(d,prof);return}
    if(r.status===404){socialAccount('google',prof);return}
    if(r.status===401||r.status===403){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត');return}
   }catch(e){}
   if(i===0)toast('Server កំពុងភ្ញាក់ សូមរង់ចាំបន្តិច…');
   await new Promise(res=>setTimeout(res,4000))}
- toast('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google ម្ដងទៀត គណនីរបស់អ្នកនៅដដែល')}
+ toast(isAndroidUA()?'Server ជាប់កំណត់ថ្ងៃនេះ សូមចុច Google ម្ដងទៀតបន្តិចទៀត គណនីរបស់អ្នកនៅដដែល មិនបាត់ទេ':'ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google ម្ដងទៀត គណនីរបស់អ្នកនៅដដែល');if(isAndroidUA())renderAuth()}
 function socialAccount(provider,prof){
+if(provider==='google'&&isAndroidUA()){let ex=users.find(x=>x.provider==='google'&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));if(!ex){const base=(prof.email?prof.email.split('@')[0]:'pandy').toLowerCase().replace(/[^a-z0-9.]+/g,'.');ex={id:'u'+Date.now(),name:prof.name||'PANDY',user:base,pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:prof.picture||null,interests:[],created:Date.now()};users.push(ex)}ex.provider='google';ex.providerId=prof.id;ex.email=prof.email||ex.email;ex.googleEmail=prof.email||'';if(prof.picture)ex.avatarData=prof.picture;ex.otpVerified=true;ex.permsDone=true;save('users',users);session=ex.id;save('session',session);wiz=null;view='home';markPermsGateDone();render();toast('សូមស្វាគមន៍ '+ex.name);return}
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
 if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture)wiz.avatarData=prof.picture;
@@ -4268,6 +4269,7 @@ else toast('ចូលដោយ Facebook មិនបាន')});
 else toast('អ្នកមិនបានអនុញ្ញាត Facebook ទេ')},{scope:'public_profile,email'});
 }catch(e){toast('ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}}
 function renderAuth(){try{document.body.classList.add('pandy-auth-open')}catch(e){}
+if(isAndroidUA()&&!me()){markPermsGateDone();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div><div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button><div id="a-err" class="err" style="text-align:center"></div><button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button></div></div>';mountGoogle();return}
 if(!permsGateDone()&&!isAndroidUA()){if(hasOldAccount())markPermsGateDone();else{renderFirstPerms();return}}
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
@@ -4297,7 +4299,7 @@ Object.keys(CATS).map(k=>'<button class="chip '+(wiz.interests.includes(k)?'on':
 '<div class="err" id="w-err"></div><button class="btn" onclick="wizStep3()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=2;renderAuth()">ត្រឡប់</button>'}
 else if(wiz.step===4){const c=COUNTRIES.find(x=>x[0]===wiz.country)||COUNTRIES[0];
 inner=wizHead(4,'កូដពី Admin PANDY','')+
-'<label>លេខទូរស័ព្ទ</label><div class="phonerow"><div class="countrybox">'+flagSVG(c[0])+'<select id="w-country" aria-label="ប្រទេស" onchange="wiz.phone=document.getElementById(\'w-phone\').value;wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=false;renderAuth()">'+
+'<label>លេខទូរស័ព្ទ</label><div class="phonerow"><div class="countrybox"><span style="display:inline-block;width:26px;height:18px;flex:0 0 26px;overflow:hidden;border-radius:3px">'+flagSVG(c[0])+'</span><select id="w-country" aria-label="ប្រទេស" onchange="wiz.phone=document.getElementById(\'w-phone\').value;wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=false;renderAuth()">'+
 COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+'>'+x[2]+'</option>').join('')+'</select></div>'+
 '<input id="w-phone" type="tel" inputmode="tel" autocomplete="tel-national" value="'+esc(wiz.phone)+'" placeholder="012 345 678" oninput="wiz.phone=this.value;wiz.phoneSkipped=false" onchange="wiz.phone=this.value;wiz.otpSent=false;wiz.otpVerified=false"></div>'+
 (wiz.otpWaiting?'<div class="bellnote" style="text-align:center;padding:18px 10px;font-size:15px">⏳ កំពុងរង់ចាំទទួលកូដ…</div><div class="err" id="w-err"></div>'
@@ -4593,7 +4595,7 @@ if(standalone){if(wiz)wiz.perms.home='granted';renderAuth();toast('PANDY នៅ�
 if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice;
 if(wiz)wiz.perms.home=r.outcome==='accepted'?'granted':'seen';deferredInstall=null;renderAuth();
 toast(r.outcome==='accepted'?'កំពុងដាក់ PANDY លើ Home Screen':'សូមដាក់ PANDY លើ Home Screen');return}
-if(wiz)wiz.perms.home='seen';renderAuth();
+if(wiz)wiz.perms.home='seen';if(!isAndroidUA())renderAuth();
 openSheet('<h3>ដាក់ PANDY លើ Home Screen</h3><div style="line-height:1.9;font-size:15px"><b>iPhone៖</b> ចុចប៊ូតុង <b>Share</b> ខាងក្រោម → <b>Add to Home Screen</b> → <b>Add</b><br><b>Android៖</b> ចុចម៉ឺនុយ <b>⋮</b> → <b>Add to Home screen / Install app</b><br><br>បន្ទាប់មកបើក PANDY ពីរូបតំណាងលើ Home Screen ហើយចុច <b>Allow</b> ពេលវាសុំការជូនដំណឹង កាមេរ៉ា និងមីក្រូ។</div><button class="btn" style="margin-top:14px" onclick="closeSheet()">យល់ហើយ</button>')}
 async function askAllPerms(auto){if(!wiz||wiz.step!==5)return;
 await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await askMic(auto);
@@ -7865,7 +7867,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=209;
+ var WEB=210;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9896,7 +9898,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=209;
+ var WEB=210;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10318,5 +10320,10 @@ body.p207-land .p207-unmute{bottom:132px}
  tick();
 })();
 </script>
+<style>/* web210 Android Google straight Home; flag fix; install guidance */
+.countrybox svg{width:26px!important;height:18px!important;max-width:26px!important;max-height:18px!important}
+html.android .phonerow{max-width:100%}html.android .countrybox{flex:0 0 124px;overflow:hidden}
+html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
+</style>
 </body>
 </html>
