@@ -8144,7 +8144,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=236;
+ var WEB=237;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8704,9 +8704,16 @@ function chunks(text){
 }
 function ttsFetch(text){
  var tok='';try{tok=pandyToken()}catch(e){}
- return fetch(PANDY_API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang})})
- .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
- .then(function(b){return URL.createObjectURL(b)});
+ var bases=[];try{if(window.PANDY_DB3_BASE)bases.push(window.PANDY_DB3_BASE)}catch(e){}
+ bases.push(PANDY_API_BASE);
+ function attempt(i){
+  if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
+  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang})})
+  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
+  .then(function(b){if(!b||b.size<200)throw new Error('tts empty');return URL.createObjectURL(b)})
+  .catch(function(e){return attempt(i+1)});
+ }
+ return attempt(0);
 }
 function pickVoice(l){
  try{var vs=speechSynthesis.getVoices()||[],pre=l.split('-')[0].toLowerCase(),best=null,bs=-1;
@@ -8740,10 +8747,11 @@ function claudeFallback(text){
  var cid=(typeof ownerReportNewId==='function')?ownerReportNewId():('translate-'+Date.now());
  return pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:'',client_id:cid,view:'aiagent-ai-translate',theme:document.documentElement.getAttribute('data-theme')||''})})
  .then(function(sent){
+  if(!sent||!sent.id)throw new Error('Server មិនបានទទួល សាកម្ដងទៀត');
   return new Promise(function(resolve,reject){
    var started=Date.now();
    (function step(){
-    if(Date.now()-started>300000){reject(new Error('timeout'));return}
+    if(Date.now()-started>90000){reject(new Error('timeout'));return}
     aiReportOne(sent.id).then(function(r){
      if(r&&r.status==='done'){var t=String(r.result_text||'').trim();if(t)resolve(t);else reject(new Error('empty'));return}
      setTimeout(step,700);
@@ -8758,7 +8766,7 @@ window.aiTranslateGo=function(){
  var text=ta?ta.value.trim():'';lang=sel?sel.value:'en';
  if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
  seq++;var mySeq=seq;result='';voiceUrls=[];pct=0;enableBtns();goBusy(true);
- stage('កំពុងបកប្រែ…',false);animateTo(45,1600);
+ stage('កំពុងបកប្រែ…',false);animateTo(88,9000);
  aiUse('lyrics').then(function(ok){
   if(!ok)throw new Error('limit');
   return ensureServerSession();
@@ -8769,9 +8777,9 @@ window.aiTranslateGo=function(){
  }).then(function(t){
   if(mySeq!==seq)return;
   if(!t)throw new Error('empty');
-  result=t;clearInterval(pctTimer);setPct(50);
-  stage('បកប្រែរួចហើយ ✓',true);setPct(50);enableBtns();
-  return new Promise(function(res){setTimeout(res,450)}).then(createVoice);
+  result=t;clearInterval(pctTimer);setPct(70);
+  stage('បកប្រែរួចហើយ ✓',true);setPct(70);enableBtns();
+  return new Promise(function(res){setTimeout(res,250)}).then(createVoice).catch(function(){voiceUrls=[]});
  }).then(function(){
   if(mySeq!==seq)return;
   setStageTxt('សំឡេងរួចហើយ ✓');setPct(100);finishStage();goBusy(false);enableBtns();
@@ -10226,7 +10234,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=236;
+ var WEB=237;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}

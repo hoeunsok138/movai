@@ -181,8 +181,14 @@ export default{
   if(p==='/notifications/read')return jsonNC({ok:true,db:'db3'});
   if(p==='/presence')return jsonNC({ok:true,db:'db3'});
   if(p==='/owner/report'&&r.method==='POST'){
-    await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3rep-'+crypto.randomUUID(),acct?acct.id:'',JSON.stringify(body).slice(0,900000),'pending',Date.now()).run();
-    return jsonNC({ok:true,status:'pending',db:'db3'})}
+    const repId='db3rep-'+crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind(repId,acct?acct.id:'',JSON.stringify(body).slice(0,900000),'pending',Date.now()).run();
+    return jsonNC({ok:true,id:repId,status:'pending',db:'db3'})}
+  if(p==='/report-one'||p==='/admin/report-one'){
+    const row=await env.DB.prepare('SELECT id,user_id,payload,status,created_at FROM db3_reports WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();
+    if(!row)return jsonNC({ok:false,error:'report not found',db:'db3'},404);
+    let b={};try{b=JSON.parse(row.payload||'{}')}catch(e){}
+    return jsonNC({ok:true,db:'db3',report:{id:row.id,user_id:row.user_id,status:row.status,created_at:row.created_at,message:b.message||'',result_text:b.result_text||'',result_image:b.result_image||'',has_result_image:!!b.result_image}})}
   if(p==='/client-error'&&r.method==='POST'){
     await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3err-'+crypto.randomUUID(),acct?acct.id:'',JSON.stringify(body).slice(0,20000),'error',Date.now()).run();
     return jsonNC({ok:true,db:'db3'})}
@@ -228,7 +234,27 @@ export default{
   if(p==='/otp/send')return jsonNC({ok:true,db:'db3',sent:true});
   if(p==='/otp/verify')return jsonNC({ok:false,error:'code expired, request a new code',db:'db3'},400);
   if(p.indexOf('/push/')===0)return jsonNC({ok:true,db:'db3'});
-  if(p==='/translate'||p==='/tts')return jsonNC({ok:false,error:'queued to Muse Ai',db:'db3'},503);
+  if(p==='/translate'&&r.method==='POST'){
+    /* web237: DB3 is everything except video, so Ai Translate runs
+       HERE fast (same server translation as old DB), never queued.
+       Old stub 503 sent client to a report poll with no id: stuck 45%. */
+    if(!acct&&!(r.headers.get('Authorization')||'').startsWith('Bearer '))return jsonNC({ok:false,error:'login required',db:'db3'},401);
+    const TR_LANGS={km:'km',en:'en',zh:'zh-CN',vi:'vi',ko:'ko',ja:'ja',fr:'fr',es:'es',pt:'pt',de:'de',it:'it',ru:'ru',ar:'ar',hi:'hi',id:'id',ms:'ms',fil:'tl',lo:'lo',my:'my',bn:'bn'};
+    const tl=TR_LANGS[String(body.lang||'').slice(0,8)];const text=String(body.text||'').trim().slice(0,1400);
+    if(!tl||!text)return jsonNC({ok:false,error:'text or language invalid',db:'db3'},400);
+    try{const up=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(tl)+'&dt=t&q='+encodeURIComponent(text),{headers:{'User-Agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15'}});
+    if(!up.ok)return jsonNC({ok:false,error:'translate unavailable',db:'db3'},502);
+    const d=await up.json();const out=(Array.isArray(d)&&Array.isArray(d[0]))?d[0].map(x=>x&&x[0]?x[0]:'').join('').trim():'';
+    if(!out)return jsonNC({ok:false,error:'translate unavailable',db:'db3'},502);
+    return jsonNC({ok:true,text:out,from:(d[2]||''),lang:String(body.lang||''),db:'db3'})}catch(e){return jsonNC({ok:false,error:'translate unavailable',db:'db3'},502)}}
+  if(p==='/tts'&&r.method==='POST'){
+    if(!acct&&!(r.headers.get('Authorization')||'').startsWith('Bearer '))return jsonNC({ok:false,error:'login required',db:'db3'},401);
+    const TTS_LANGS={km:'km',en:'en',zh:'zh-CN',vi:'vi',ko:'ko',ja:'ja',fr:'fr',es:'es',pt:'pt',de:'de',it:'it',ru:'ru',ar:'ar',hi:'hi',id:'id',ms:'ms',fil:'tl',lo:'lo',my:'my',bn:'bn'};
+    const tl2=TTS_LANGS[String(body.lang||'').slice(0,8)];const text2=String(body.text||'').trim().slice(0,200);
+    if(!tl2||!text2)return jsonNC({ok:false,error:'text or language invalid',db:'db3'},400);
+    const up2=await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl='+encodeURIComponent(tl2)+'&q='+encodeURIComponent(text2),{headers:{'User-Agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15'}});
+    if(!up2.ok||!(up2.headers.get('Content-Type')||'').includes('audio'))return jsonNC({ok:false,error:'voice unavailable',db:'db3'},502);
+    return new Response(await up2.arrayBuffer(),{status:200,headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key,X-Device-Id'}})}
   return jsonNC({ok:false,error:'not found',db:'db3'},404)
 
   }catch(e){return json({ok:false,error:String(e&&e.message||e).slice(0,300)},500)}
