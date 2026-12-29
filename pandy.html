@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=201;
+ var WEB=202;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9655,6 +9655,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  else setTimeout(load,800);
  setInterval(function(){loaded=false;load()},30*60*1000);
  window.pandyKaraokeAuto=load;
+})();
+</script>
+<script>
+/* Oun 2026-12-29: each category up to 10,000 videos, server catalogue.
+   Phone fetches one page at a time (60), never carries the catalogue. */
+(function(){
+ var cache={},loading={};
+ function fmt(n){return String(n||0).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+ window.openCatVideo=function(cat,i){var c=cache[cat];if(!c||!c.items[i])return;openYtWatch(c.items[i],'all')};
+ window.catLoadMore=function(cat){fetchCat(cat,true)};
+ function fetchCat(cat,more){
+  if(loading[cat])return;loading[cat]=true;
+  var c=cache[cat]||(cache[cat]={items:[],total:0,target:10000});
+  var off=more?c.items.length:0;
+  pandyRaw('/catalog?cat='+encodeURIComponent(cat)+'&limit=60&offset='+off).then(function(x){
+   loading[cat]=false;
+   if(x.d&&x.d.ok){
+    var seen={};c.items.forEach(function(v){seen[v.yt]=1});
+    (x.d.videos||[]).forEach(function(v){if(!seen[v.yt])c.items.push({cat:cat,yt:v.yt,title:v.title,by:v.by})});
+    c.total=x.d.total||c.items.length;c.target=x.d.target||10000;
+   }
+   if(typeof render==='function')render();
+  }).catch(function(){loading[cat]=false});
+ }
+ var orig=window.ytAllHTML;
+ if(typeof orig!=='function')return;
+ window.ytAllHTML=function(){
+  var html=orig();
+  var cat=(typeof ytAllCat!=='undefined')?ytAllCat:'all';
+  if(cat==='all')return html;
+  var c=cache[cat];
+  if(!c){fetchCat(cat,false);return html}
+  if(!c.items.length)return html;
+  var rm=(typeof ytRemoved==='function')?ytRemoved():[];
+  var list=c.items.filter(function(v){return rm.indexOf(v.yt)<0});
+  var cards=list.map(function(v){
+   var i=c.items.indexOf(v);
+   return '<button onclick="openCatVideo(\''+cat+'\','+i+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'
+   +'<span style="position:relative;display:block"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'
+   +'<span style="position:absolute;left:6px;bottom:6px;background:linear-gradient(100deg,#00b050,#00863a);color:#fff;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:900">▶</span></span>'
+   +'<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.title)+'</b><small style="color:#16a34a">'+esc(v.by)+'</small></span></button>';
+  }).join('');
+  var more=c.items.length<c.total?'<div style="padding:4px 12px 14px"><button onclick="catLoadMore(\''+cat+'\')" style="width:100%;border:0;border-radius:14px;padding:13px;font-weight:900;cursor:pointer;background:#00a152;color:#fff">'+T4('បង្ហាញបន្ថែម','Show more','显示更多','Xem thêm')+'</button></div>':'';
+  return html
+   +'<div style="margin:10px 12px 8px;display:flex;align-items:center;gap:8px"><b style="font-size:15px">'+ytAllLabel(cat)+'</b><span style="background:#e7f7ee;color:#00863a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900">'+fmt(c.total)+' / '+fmt(c.target)+' '+T4('វីដេអូ','videos','视频','video')+'</span></div>'
+   +'<div class="chgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'+cards+'</div>'+more;
+ };
 })();
 </script>
 </body>
