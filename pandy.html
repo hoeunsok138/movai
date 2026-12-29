@@ -4563,9 +4563,11 @@ if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
 if(wiz.phone.trim()&&wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
 wiz.phoneSkipped=false;wiz.otpWaiting=true;wiz.otpSent=false;renderAuth();
 let code='';const t0=Date.now();
-try{const r=await pandyApi('/otp/send',{method:'POST',body:JSON.stringify({identity:otpIdentity()})});code=r.bell_code||''}catch(e){}
+let sentOk=false;try{const r=await pandyApi('/otp/send',{method:'POST',body:JSON.stringify({identity:otpIdentity()})});code=r.bell_code||'';sentOk=!!r.ok}catch(e){}
 const waitMs=3000-(Date.now()-t0);if(waitMs>0)await new Promise(r=>setTimeout(r,waitMs)); /* waiting to receive, not instant */
 wiz.otpWaiting=false;
+if(!code&&sentOk){/* web242: server sent code to account bell (existing identity) - show boxes, never blame internet */
+wiz.otpSent=true;wiz.otpVerified=false;renderAuth();return wizErr('កូដផ្ញើទៅកណ្ដឹងគណនីហើយ សូមមើលកណ្ដឹង ហើយដាក់កូដ 6 ខ្ទង់')}
 if(!code){renderAuth();return wizErr('ផ្ញើកូដមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត')}
 wiz.otp=code;wiz.otpSent=true;wiz.otpVerified=false;
 notify('កូដពី Admin PANDY របស់អ្នកគឺ '+code);
@@ -8165,7 +8167,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=241;
+ var WEB=242;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10264,7 +10266,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=241;
+ var WEB=242;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
