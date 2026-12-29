@@ -167,13 +167,23 @@ html.pandy-light [class*="blur"],html.pandy-light [class*="glow"],html.pandy-lig
     Independent timers from <head>: once app has content, or after 4.5s
     no matter what, remove splash. Tap also dismisses it. */
  var __spT0=Date.now();
+ /* web239 APK white-blank fix (Oun 2026-12-29): splash used to fade at
+    1.15s and be removed at 4.5s even when the 1.8MB page had not rendered
+    yet on the old Android phone -> white blank screen. Splash now stays
+    until #app really has content; after 12s it shows a retry button
+    instead of disappearing into white. */
  var __spKill=setInterval(function(){try{
   var sp=document.getElementById('splash');
   if(!sp){clearInterval(__spKill);return}
   var a=document.getElementById('app'),age=Date.now()-__spT0;
-  if((a&&a.children.length>0&&age>1600)||age>4500){sp.remove();clearInterval(__spKill)}
+  if(a&&a.children.length>0&&age>900){sp.remove();clearInterval(__spKill);return}
+  if(age>12000&&!document.getElementById('sp-retry')){
+   var d=document.createElement('div');d.id='sp-retry';
+   d.innerHTML='<div style="font-weight:800;color:#14532d;margin-top:6px">កំពុងបើក PANDY… អ៊ីនធឺណិតយឺតបន្តិច</div><button id="sp-retry-btn" style="margin-top:12px;background:#16a34a;color:#fff;border:0;border-radius:99px;padding:13px 34px;font-weight:900;font-size:15px">បើកម្ដងទៀត</button>';
+   var rb=d.querySelector('#sp-retry-btn');if(rb)rb.onclick=function(){location.replace(location.pathname+location.search+(location.search?'&':'?')+'r='+Date.now())};
+   sp.appendChild(d);
+  }
  }catch(e){}},400);
- document.addEventListener('click',function(){try{var sp=document.getElementById('splash');if(sp&&Date.now()-__spT0>900)sp.remove()}catch(e){}},true);
  window.addEventListener('error',function(e){try{if(!window.__pandyBootErr)window.__pandyBootErr=String((e&&e.message)||'script error').slice(0,200)}catch(x){}},true);
  if(!Promise.allSettled)Promise.allSettled=function(a){return Promise.all([].map.call(a,function(p){return Promise.resolve(p).then(function(v){return{status:'fulfilled',value:v}},function(r){return{status:'rejected',reason:r}})}))};
  if(!Promise.prototype.finally)Promise.prototype.finally=function(f){var P=this.constructor;return this.then(function(v){return P.resolve(f()).then(function(){return v})},function(e){return P.resolve(f()).then(function(){throw e})})};
@@ -193,11 +203,11 @@ html.pandy-light [class*="blur"],html.pandy-light [class*="glow"],html.pandy-lig
  setTimeout(function(){try{
   var a=document.getElementById('app');
   if(a&&a.children.length===0){
-   if(!sessionStorage.getItem('pandyHeal168')){sessionStorage.setItem('pandyHeal168','1');location.replace(location.pathname+'?v=168'+(location.search.indexOf('apk=')>-1?'&apk=26':''));return}
+   if(!sessionStorage.getItem('pandyHeal239')){sessionStorage.setItem('pandyHeal239','1');var q=new URLSearchParams(location.search);q.set('v','239');location.replace(location.pathname+'?'+q.toString());return}
    var sp=document.getElementById('splash');if(sp)sp.remove();
    a.innerHTML='<div style="padding:90px 24px;text-align:center;font-family:sans-serif"><h2>PANDY</h2><p>ទំព័រមានបញ្ហាបន្តិច សូមចុចបើកម្ដងទៀត</p><p style="color:#888;font-size:12px">'+(window.__pandyBootErr||'')+'</p><button onclick="location.replace(location.pathname+\'?v=168\')" style="background:#16a34a;color:#fff;border:0;border-radius:99px;padding:13px 34px;font-weight:900;font-size:15px">បើកម្ដងទៀត</button></div>';
   }
- }catch(e){}},7000);
+ }catch(e){}},15000);
 })();
 </script>
 
@@ -900,7 +910,7 @@ video:fullscreen{width:100%;height:100%;object-fit:contain;background:#000}
 .notif{display:flex;gap:10px;padding:12px 2px;border-bottom:1px solid #f3f4f6;font-size:14px;line-height:1.5;overflow:hidden}.notif>div{min-width:0;overflow-wrap:anywhere}
 
 /* splash: panda blinks, then fades into login/home */
-#splash{position:fixed;inset:0;z-index:200;background:linear-gradient(180deg,#f0fdf4,#fff 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;animation:splashOut .35s ease 1.15s forwards}
+#splash{position:fixed;inset:0;z-index:200;background:linear-gradient(180deg,#f0fdf4,#fff 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;animation:none}
 #splash .sp-panda{animation:spBob 1.2s ease-in-out}
 #splash h1{margin:0;font-size:34px;letter-spacing:4px;font-weight:900;display:flex}
 #splash h1 span{display:inline-block;background:linear-gradient(90deg,#16a34a,#14b8a6,#84cc16,#22c55e);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:spName .85s cubic-bezier(.2,1.6,.4,1) forwards,spShine 1.1s ease-in-out forwards;filter:drop-shadow(0 2px 10px rgba(34,197,94,.45))}
@@ -1550,8 +1560,8 @@ body:has(#chatwrap.open)::before,body:has(#chatwrap.open)::after{background:line
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2054594080044398" crossorigin="anonymous"></script>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><svg class="sp-panda pandylogo" width="128" height="128" viewBox="0 0 100 100" aria-label="PANDY logo"><circle cx="24" cy="24" r="15" fill="#111"/><circle cx="76" cy="24" r="15" fill="#111"/><ellipse cx="50" cy="56" rx="36" ry="34" fill="#fff" stroke="#111" stroke-width="3"/><ellipse cx="35" cy="50" rx="9" ry="12" fill="#111" transform="rotate(-18 35 50)"/><ellipse cx="65" cy="50" rx="9" ry="12" fill="#111" transform="rotate(18 65 50)"/><g class="plook"><circle class="peye" cx="36" cy="48" r="3.4" fill="#fff"/></g><g class="plook"><circle class="peye" cx="64" cy="48" r="3.4" fill="#fff"/></g><ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#111"/><path class="psmile" d="M42 72q8 6 16 0" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path class="pleaf" d="M62 14q10-10 20-8-2 10-12 13-6 1-8-5z" fill="#22C55E"/><ellipse class="ppaw" cx="84" cy="78" rx="7" ry="9" fill="#111"/></g></svg><h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1><div class="sp-dot"></div></div>
-<script>(function(){function k(){var e=document.getElementById('splash');if(e)e.remove()}setTimeout(k,1550);setTimeout(k,2600);setTimeout(k,4200)})()</script>
+<div id="splash" aria-hidden="true"><svg class="sp-panda pandylogo" width="128" height="128" viewBox="0 0 100 100" aria-label="PANDY logo"><circle cx="24" cy="24" r="15" fill="#111"/><circle cx="76" cy="24" r="15" fill="#111"/><ellipse cx="50" cy="56" rx="36" ry="34" fill="#fff" stroke="#111" stroke-width="3"/><ellipse cx="35" cy="50" rx="9" ry="12" fill="#111" transform="rotate(-18 35 50)"/><ellipse cx="65" cy="50" rx="9" ry="12" fill="#111" transform="rotate(18 65 50)"/><g class="plook"><circle class="peye" cx="36" cy="48" r="3.4" fill="#fff"/></g><g class="plook"><circle class="peye" cx="64" cy="48" r="3.4" fill="#fff"/></g><ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#111"/><path class="psmile" d="M42 72q8 6 16 0" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path class="pleaf" d="M62 14q10-10 20-8-2 10-12 13-6 1-8-5z" fill="#22C55E"/><ellipse class="ppaw" cx="84" cy="78" rx="7" ry="9" fill="#111"/></g></svg><h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1><div class="sp-dot"></div><div style="font-weight:800;color:#14532d">កំពុងបើក PANDY…</div></div>
+<script>(function(){function k(){var e=document.getElementById('splash'),a=document.getElementById('app');if(e&&a&&a.children.length>0)e.remove()}setTimeout(k,1550);setTimeout(k,2600);setTimeout(k,4200);setTimeout(k,8000)})()</script>
 <div id="app"></div>
 <div class="sheetwrap" id="sheetwrap" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -8132,7 +8142,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  if(!Object.fromEntries)Object.fromEntries=function(e){var o={};[].forEach.call(e,function(p){o[p[0]]=p[1]});return o};
  setTimeout(function(){try{var a=document.getElementById('app');
   if(a&&a.children.length===0&&!sessionStorage.getItem('pandyHeal165')){sessionStorage.setItem('pandyHeal165','1');location.replace(location.pathname+'?v=165')}
- }catch(e){}},7000);
+ }catch(e){}},15000);
 }catch(e){}})();
 </script>
 <script>
@@ -8144,7 +8154,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=238;
+ var WEB=239;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10243,7 +10253,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=238;
+ var WEB=239;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
