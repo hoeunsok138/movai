@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=202;
+ var WEB=203;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9701,6 +9701,46 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   return html
    +'<div style="margin:10px 12px 8px;display:flex;align-items:center;gap:8px"><b style="font-size:15px">'+ytAllLabel(cat)+'</b><span style="background:#e7f7ee;color:#00863a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900">'+fmt(c.total)+' / '+fmt(c.target)+' '+T4('វីដេអូ','videos','视频','video')+'</span></div>'
    +'<div class="chgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px">'+cards+'</div>'+more;
+ };
+})();
+</script>
+<script>
+/* Oun 2026-12-29 agreed: search-on-demand. Searching any song/video
+   searches YouTube instantly via Oun server, shows results, server
+   saves them into PANDY catalogue gradually. Light on phone/money. */
+(function(){
+ var cache={},loading={};
+ window.pandySearchOpen=function(q,i){var c=cache[q];if(!c||!c[i])return;openYtWatch(c[i],c[i].cat==='karaoke'?'all':'all')};
+ function fetchSearch(q){
+  if(loading[q]||cache[q])return;loading[q]=true;
+  pandyRaw('/search?q='+encodeURIComponent(q)).then(function(x){
+   loading[q]=false;
+   if(x.d&&x.d.ok){cache[q]=x.d.videos||[];
+    if(typeof KH_KARAOKE!=='undefined'){var have={};KH_KARAOKE.forEach(function(v){have[v.yt]=1});
+     cache[q].forEach(function(v){if(v.cat==='karaoke'&&!have[v.yt])KH_KARAOKE.push({yt:v.yt,title:v.title,by:v.by})})}
+   }else cache[q]=[];
+   if(typeof view!=='undefined'&&view==='search'&&typeof render==='function'){render();var el=document.getElementById('q');if(el){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}
+  }).catch(function(){loading[q]=false;cache[q]=[]});
+ }
+ var orig=window.searchHTML;
+ if(typeof orig!=='function')return;
+ window.searchHTML=function(){
+  var html=orig();
+  var q=(typeof searchQ!=='undefined'?String(searchQ||''):'').trim();
+  if(q.length<2)return html;
+  var list=cache[q];
+  if(!list){fetchSearch(q);
+   return html.replace('</div>','<div style="padding:14px;text-align:center;font-weight:900;color:#00863a">'+T4('កំពុងស្វែងរក…','Searching…','搜索中…','Đang tìm…')+'</div></div>')}
+  if(!list.length)return html;
+  var cards=list.map(function(v,i){
+   return '<button onclick="pandySearchOpen(\''+q.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\','+i+')" style="text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:14px;padding:0;overflow:hidden;cursor:pointer">'
+   +'<span style="position:relative;display:block"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+v.yt+'/hqdefault.jpg" style="width:100%;height:96px;object-fit:cover;display:block" alt="">'
+   +'<span style="position:absolute;left:6px;bottom:6px;background:linear-gradient(100deg,#00b050,#00863a);color:#fff;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:900">▶</span></span>'
+   +'<span style="padding:8px 10px;display:block"><b style="font-size:13px;line-height:1.35;display:block;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(v.title)+'</b><small style="color:#16a34a">'+esc(v.by)+'</small></span></button>';
+  }).join('');
+  var sec='<div style="margin:10px 12px 8px"><b style="font-size:15px">🎬 '+T4('វីដេអូ','Videos','视频','Video')+' ('+list.length+')</b></div>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 14px">'+cards+'</div>';
+  return html.replace(/<\/div>$/,sec+'</div>');
  };
 })();
 </script>
