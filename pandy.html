@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=207;
+ var WEB=208;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9852,11 +9852,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   try{
    pandyRaw('/catalog/stats').then(function(x){
     if(x&&x.d&&x.d.ok){var by={};(x.d.categories||[]).forEach(function(c){by[c.cat]=c.total||0});
-     stats={by:by,total:x.d.total||0};saveCounts();}
+     var _nb={};Object.keys(by).forEach(function(k){_nb[k]=Math.max(by[k]||0,(stats&&stats.by&&stats.by[k])||0)});stats={by:_nb,total:Math.max(x.d.total||0,(stats&&stats.total)||0)};saveCounts();}
     fin();
    }).catch(fin);
    pandyRaw('/karaoke?limit=1').then(function(x){
-    if(x&&x.d&&x.d.ok){karTotal=x.d.total||0;saveCounts()}
+    if(x&&x.d&&x.d.ok){karTotal=Math.max(karTotal||0,x.d.total||0);saveCounts()}
     fin();
    }).catch(fin);
   }catch(e){loading=false}
@@ -9885,7 +9885,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=207;
+ var WEB=208;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10063,27 +10063,57 @@ body.p207-land .p207-unmute{bottom:132px}
       unmuted autoplay -> red facade), then auto-unmute; if the phone
       still keeps it muted, one small sound button shows. */
 (function(){
- var DB2='';try{DB2=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'')}catch(e){}
+ var DB2='__PANDY_DB2_BASE__';try{var _o=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'');if(_o)DB2=_o}catch(e){}
+ if(DB2.indexOf('__PANDY')===0)DB2='';
  window.PANDY_DB2_BASE=DB2;
+ /* Oun 2026-12-29: AUTO ROTATION cycle (វល់ជុំ) for heavy video reads/
+    writes only (karaoke/catalog/search): one database hits its daily
+    limit -> automatically switch to the other, keep adding videos to
+    whichever is active, switch back when the limited one resets
+    (00:00 UTC / 07:00 ICT). No tap, no visible interruption, last
+    working database remembered, limited database never hammered
+    (backoff until reset). Core account/chat/report NEVER rotates. */
+ var ROT={active:'primary',limitedUntil:{primary:0,db2:0},lastOk:0};
+ try{var _r=JSON.parse(localStorage.getItem('pandy_db_rotate')||'null');if(_r&&_r.limitedUntil)ROT=_r}catch(e){}
+ function rotSave(){try{localStorage.setItem('pandy_db_rotate',JSON.stringify(ROT))}catch(e){}}
+ function nextResetUTC(){var d=new Date();return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1,0,0,0)}
+ function rotOrder(){
+  var now=Date.now(),names=['primary','db2'];
+  /* a database whose limit just reset gets probed first: rotate back */
+  var due=names.filter(function(n){return ROT.limitedUntil[n]&&ROT.limitedUntil[n]<=now});
+  var alive=names.filter(function(n){return !ROT.limitedUntil[n]||ROT.limitedUntil[n]<=now});
+  if(!DB2)alive=['primary'];
+  if(due.length&&DB2)return due.concat(alive.filter(function(n){return due.indexOf(n)<0}));
+  if(alive.indexOf(ROT.active)>=0)return [ROT.active].concat(alive.filter(function(n){return n!==ROT.active}));
+  return alive.length?alive:names;
+ }
+ function rotMarkLimited(n){ROT.limitedUntil[n]=nextResetUTC();ROT.active=(n==='primary'?'db2':'primary');rotSave()}
+ function rotMarkOk(n){ROT.active=n;ROT.limitedUntil[n]=0;ROT.lastOk=Date.now();rotSave()}
+ window.PANDY_ROTATE={state:function(){return JSON.parse(JSON.stringify(ROT))},order:rotOrder,
+  markLimited:rotMarkLimited,markOk:rotMarkOk,nextResetUTC:nextResetUTC};
  if(typeof window.pandyRaw==='function'&&!window.pandyRaw.__db2){
   var origRaw=window.pandyRaw;
+  function callDb(name,path,opts){
+   if(name==='db2'){
+    return fetch(DB2+path,{headers:{'Content-Type':'application/json'}})
+     .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db2:true}})});
+   }
+   return origRaw(path,opts);
+  }
+  function bad(x){return !x||!x.r||x.r.status>=500||x.r.status===429||(x.d&&x.d.ok===false&&x.r.status>=400)}
   window.pandyRaw=function(path,opts){
-   return origRaw(path,opts).then(function(x){
-    var heavy=/^\/(karaoke|catalog|search)(\?|\/|$)/.test(path);
-    if(heavy&&DB2&&x&&x.r&&(x.r.status>=500||x.r.status===429)){
-     return fetch(DB2+path,{headers:{'Content-Type':'application/json'}})
-      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db2:true}})})
-      .catch(function(){return x});
-    }
-    return x;
-   }).catch(function(e){
-    var heavy=/^\/(karaoke|catalog|search)(\?|\/|$)/.test(path);
-    if(heavy&&DB2){
-     return fetch(DB2+path,{headers:{'Content-Type':'application/json'}})
-      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db2:true}})});
-    }
-    throw e;
-   });
+   var heavy=/^\/(karaoke|catalog|search)(\?|\/|$)/.test(path);
+   if(!heavy||!DB2)return origRaw(path,opts);
+   var order=rotOrder(),i=0,lastX=null;
+   function attempt(){
+    if(i>=order.length)return Promise.resolve(lastX);
+    var name=order[i++];
+    return callDb(name,path,opts).then(function(x){
+     if(bad(x)){lastX=x;rotMarkLimited(name);return attempt()}
+     rotMarkOk(name);return x;
+    }).catch(function(e){rotMarkLimited(name);if(i<order.length)return attempt();throw e});
+   }
+   return attempt();
   };
   window.pandyRaw.__db2=1;
  }
