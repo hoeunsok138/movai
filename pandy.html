@@ -8167,7 +8167,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=242;
+ var WEB=243;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8196,20 +8196,17 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  function check(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   /* web238 Oun: never pop Update blocking use. Web update applies itself
-      silently (AUTO UPDATE NEW below); APK loads live site so no APK
-      download popup either. Small APK opens straight to use. */
+   /* web243 Oun: pop "Update New" immediately on whatever screen is open
+      (incl. Create Account code screen). No silent wait, no session guard
+      hiding it. Main handler below shows the forced popup; tap Update to
+      continue. */
    if(d.webVersion&&d.webVersion>WEB){
-     try{
-       if(!sessionStorage.getItem('pandyAutoUpd'+d.webVersion)){
-         sessionStorage.setItem('pandyAutoUpd'+d.webVersion,'1');
-         location.replace(location.pathname+'?v='+d.webVersion+(apk?'&apk='+encodeURIComponent(apk):'')+(code?'&apkcode='+code:''));
-       }
-     }catch(e){}
+     if(window.pandyShowUpdateNew)window.pandyShowUpdateNew(d.webVersion);
+     else window.__pandyPendingUpdateNew=d.webVersion;
    }
   }).catch(function(){});
  }
- setTimeout(check,4000);
+ setTimeout(check,600);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
  setInterval(check,1800000);
 }catch(e){}})();
@@ -10266,7 +10263,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=242;
+ var WEB=243;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10356,7 +10353,42 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  rankArrays();
  setInterval(rankArrays,15000);
  /* ---------- AUTO UPDATE NEW ---------- */
+ /* web243 Oun 2026-12-29 21:42 ICT: "Update New" pops immediately on the
+    screen that is open (Create Account code screen included), must tap
+    Update to continue. No busy wait, no silent reload, no session guard
+    hiding it. After updating, it pops once on the new version too. */
  var pendingVer=0,checking=false;
+ function showUpdateNew(ver,fresh){
+  var ex=document.getElementById('pandyUpdateNew');
+  if(ex){if(fresh||ex.getAttribute('data-fresh')!=='1')return;ex.remove()}
+  var w=document.createElement('div');w.id='pandyUpdateNew';w.setAttribute('data-fresh',fresh?'1':'0');
+  w.setAttribute('role','alertdialog');w.setAttribute('aria-label','Update New');
+  w.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(6,20,12,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:inherit';
+  var body=fresh?'Update រួចហើយ ជា Version ថ្មីបំផុត គណនីនៅដដែល។':'មាន Update ថ្មី សូមចុច Update ដើម្បីបន្តប្រើ គណនីនៅដដែល មិនបាច់ Download APK ទេ។';
+  var btn=fresh?'ប្រើឥឡូវ':'Update';
+  w.innerHTML='<div style="background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box">'
+   +'<div style="font-weight:900;font-size:26px;letter-spacing:.3px">Update New</div>'
+   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">'+body+'</div>'
+   +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">'+btn+'</button></div>';
+  document.body.appendChild(w);
+  document.getElementById('pandyUpdateNewGo').onclick=function(){
+   if(fresh){try{localStorage.setItem('pandySeenWeb',String(WEB))}catch(e){}w.remove();return}
+   this.disabled=true;this.textContent='កំពុង Update…';
+   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
+   var q=new URLSearchParams(location.search),keep=[];
+   ['apk','apkcode'].forEach(function(k){if(q.get(k))keep.push(k+'='+encodeURIComponent(q.get(k)))});
+   setTimeout(function(){
+    location.replace(location.pathname+'?v='+ver+'&upd='+Date.now()+(keep.length?'&'+keep.join('&'):''));
+   },350);
+  };
+ }
+ window.pandyShowUpdateNew=function(ver){showUpdateNew(ver,false)};
+ if(window.__pandyPendingUpdateNew)showUpdateNew(window.__pandyPendingUpdateNew,false);
+ /* just updated to this version: pop Update New once, immediately */
+ try{
+  var seen=parseInt(localStorage.getItem('pandySeenWeb')||'0',10)||0;
+  if(seen<WEB&&!document.getElementById('pandyUpdateNew'))showUpdateNew(WEB,true);
+ }catch(e){}
  function busy(){
   try{
    var a=document.activeElement;
@@ -10385,8 +10417,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  function tryApply(){
   if(!pendingVer)return;
-  if(busy()){setTimeout(tryApply,45000);return}  /* wait, never interrupt */
-  applyUpdate(pendingVer);
+  showUpdateNew(pendingVer,false);  /* pop immediately, even on code screen */
  }
  function checkUpdate(){
   if(checking)return;checking=true;
@@ -10397,10 +10428,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    .catch(function(){checking=false});
  }
  window.pandyAutoUpdateCheck=checkUpdate;
- setTimeout(checkUpdate,2500);
+ setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
  window.addEventListener('focus',checkUpdate);
- setInterval(checkUpdate,5*60*1000);
+ setInterval(checkUpdate,60*1000);
 })();
 </script>
 <style>
