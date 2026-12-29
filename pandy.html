@@ -8159,7 +8159,8 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
 }catch(e){}})();
 </script>
 <script>
-/* web167 Android/APK auto-update (Oun 2026-12-28: Update APK, no repeated
+/* web167 Android/APK update check. web244 Oun 2026-12-29 21:47 ICT:
+   NO Update Auto. Only forced "Update New" popup; tap Update to continue.
    downloads). APK always loads live pandy.html fresh (LOAD_NO_CACHE in APK
    2.6+, SW network passthrough), so web updates apply inside the app on
    reopen or one Update tap - NO APK re-download. Popup distinguishes:
@@ -8167,7 +8168,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=243;
+ var WEB=244;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8178,28 +8179,11 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   if(apk)localStorage.setItem('pandyApkTag',apk);
   else apk=localStorage.getItem('pandyApkTag')||'';
  }catch(e){}
- function popup(kind,ver,url){
-  if(document.getElementById('pandyUpd167'))return;
-  try{if(sessionStorage.getItem('pandyUpdLater'+kind+ver))return}catch(e){}
-  var w=document.createElement('div');w.id='pandyUpd167';
-  w.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:inherit';
-  var title=kind==='web'?'មាន Update ថ្មី':'មាន APK ថ្មី '+ver;
-  var body=kind==='web'?'ចុច Update នៅក្នុង App តែម្ដង មិនបាច់ Download APK ទេ គណនីនៅដដែល។':'APK ថ្មីនេះកម្រណាស់ ទាញយកដំឡើងជាន់លើអាចាស់បាន គណនីនៅដដែល។';
-  w.innerHTML='<div style="font-weight:900;font-size:17px">'+title+'</div><div style="margin:6px 0 12px;font-size:14px;line-height:1.5">'+body+'</div><div style="display:flex;gap:10px"><button id="pandyUpdGo" style="flex:1;border:0;border-radius:99px;padding:12px;background:#fff;color:#15803d;font-weight:900;font-size:15px;font-family:inherit">Update</button><button id="pandyUpdLater" style="border:1.5px solid rgba(255,255,255,.7);border-radius:99px;padding:12px 18px;background:transparent;color:#fff;font-weight:800;font-family:inherit">ក្រោយ</button></div>';
-  document.body.appendChild(w);
-  document.getElementById('pandyUpdLater').onclick=function(){try{sessionStorage.setItem('pandyUpdLater'+kind+ver,'1')}catch(e){}w.remove()};
-  document.getElementById('pandyUpdGo').onclick=function(){
-   if(kind==='web'){location.replace(location.pathname+'?v='+ver+(apk?'&apk='+encodeURIComponent(apk):''))}
-   else if(url){location.href=url}
-  };
- }
  function check(){
-  try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   /* web243 Oun: pop "Update New" immediately on whatever screen is open
-      (incl. Create Account code screen). No silent wait, no session guard
-      hiding it. Main handler below shows the forced popup; tap Update to
-      continue. */
+   /* web244 Oun: NO auto update. Pop forced "Update New" immediately on
+      whatever screen is open (incl. Create Account code screen). Nothing
+      reloads by itself; only tapping Update continues. */
    if(d.webVersion&&d.webVersion>WEB){
      if(window.pandyShowUpdateNew)window.pandyShowUpdateNew(d.webVersion);
      else window.__pandyPendingUpdateNew=d.webVersion;
@@ -10255,15 +10239,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <script>
-/* Oun 2026-12-29 08:42 ICT: AUTO UPDATE NEW + new/popular on top by
-   interest like YouTube, every category. New version applies itself
-   (no Update tap) unless Oun is typing / music or video is playing /
-   in a call - then it waits and retries, never interrupts.
+/* Oun 2026-12-29: forced "Update New" popup (NO auto update - tap Update
+   only, web244) + new/popular on top by interest like YouTube.
    Ranking score = newest first + most popular (views) + interest
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=243;
+ var WEB=244;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10352,27 +10334,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  rankArrays();
  setInterval(rankArrays,15000);
- /* ---------- AUTO UPDATE NEW ---------- */
- /* web243 Oun 2026-12-29 21:42 ICT: "Update New" pops immediately on the
-    screen that is open (Create Account code screen included), must tap
-    Update to continue. No busy wait, no silent reload, no session guard
-    hiding it. After updating, it pops once on the new version too. */
+ /* ---------- FORCED UPDATE NEW (NO AUTO) ---------- */
+ /* web244 Oun 2026-12-29 21:47 ICT: "មិនត្រូវ Update Auto ទែ" - never update
+    by itself. When a newer version exists, "Update New" pops immediately
+    on whatever screen is open (Create Account code screen included) and
+    blocks it; the ONLY way to continue is tapping Update. No Later, no
+    silent reload, no fresh-version popup after updating. */
  var pendingVer=0,checking=false;
- function showUpdateNew(ver,fresh){
-  var ex=document.getElementById('pandyUpdateNew');
-  if(ex){if(fresh||ex.getAttribute('data-fresh')!=='1')return;ex.remove()}
-  var w=document.createElement('div');w.id='pandyUpdateNew';w.setAttribute('data-fresh',fresh?'1':'0');
+ function showUpdateNew(ver){
+  if(document.getElementById('pandyUpdateNew'))return;
+  var w=document.createElement('div');w.id='pandyUpdateNew';
   w.setAttribute('role','alertdialog');w.setAttribute('aria-label','Update New');
   w.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(6,20,12,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:inherit';
-  var body=fresh?'Update រួចហើយ ជា Version ថ្មីបំផុត គណនីនៅដដែល។':'មាន Update ថ្មី សូមចុច Update ដើម្បីបន្តប្រើ គណនីនៅដដែល មិនបាច់ Download APK ទេ។';
-  var btn=fresh?'ប្រើឥឡូវ':'Update';
   w.innerHTML='<div style="background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box">'
    +'<div style="font-weight:900;font-size:26px;letter-spacing:.3px">Update New</div>'
-   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">'+body+'</div>'
-   +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">'+btn+'</button></div>';
+   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">មាន Update ថ្មី សូមចុច Update ដើម្បីបន្តប្រើ គណនីនៅដដែល មិនបាច់ Download APK ទេ។</div>'
+   +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">Update</button></div>';
   document.body.appendChild(w);
   document.getElementById('pandyUpdateNewGo').onclick=function(){
-   if(fresh){try{localStorage.setItem('pandySeenWeb',String(WEB))}catch(e){}w.remove();return}
    this.disabled=true;this.textContent='កំពុង Update…';
    try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
    var q=new URLSearchParams(location.search),keep=[];
@@ -10382,52 +10361,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    },350);
   };
  }
- window.pandyShowUpdateNew=function(ver){showUpdateNew(ver,false)};
- if(window.__pandyPendingUpdateNew)showUpdateNew(window.__pandyPendingUpdateNew,false);
- /* just updated to this version: pop Update New once, immediately */
- try{
-  var seen=parseInt(localStorage.getItem('pandySeenWeb')||'0',10)||0;
-  if(seen<WEB&&!document.getElementById('pandyUpdateNew'))showUpdateNew(WEB,true);
- }catch(e){}
- function busy(){
-  try{
-   var a=document.activeElement;
-   if(a&&(/INPUT|TEXTAREA/.test(a.tagName)||a.isContentEditable)){
-     if(String(a.value||a.textContent||'').trim())return true;}
-   var media=document.querySelectorAll('audio,video');
-   for(var i=0;i<media.length;i++){
-     if(!media[i].paused&&!media[i].ended&&media[i].currentTime>0)return true;}
-   if(document.querySelector('.callui,.pc-call,.incoming-call'))return true;
-  }catch(e){}
-  return false;
- }
- function applyUpdate(ver){
-  try{
-   if(sessionStorage.getItem('pandyAutoUpd'+ver))return; /* no loop */
-   sessionStorage.setItem('pandyAutoUpd'+ver,'1');
-  }catch(e){}
-  try{if(typeof toast==='function')toast('មាន Update ថ្មី កំពុង Update ឲ្យខ្លួនឯង…')}catch(e){}
-  try{if('serviceWorker' in navigator)
-    navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
-  var q=new URLSearchParams(location.search),keep=[];
-  ['apk','apkcode'].forEach(function(k){if(q.get(k))keep.push(k+'='+encodeURIComponent(q.get(k)))});
-  setTimeout(function(){
-   location.replace(location.pathname+'?v='+ver+(keep.length?'&'+keep.join('&'):''));
-  },900);
- }
- function tryApply(){
-  if(!pendingVer)return;
-  showUpdateNew(pendingVer,false);  /* pop immediately, even on code screen */
- }
+ window.pandyShowUpdateNew=function(ver){showUpdateNew(ver)};
+ if(window.__pandyPendingUpdateNew)showUpdateNew(window.__pandyPendingUpdateNew);
  function checkUpdate(){
   if(checking)return;checking=true;
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'})
    .then(function(r){return r.json()})
    .then(function(d){checking=false;
-     if(d&&d.webVersion&&d.webVersion>WEB){pendingVer=d.webVersion;tryApply()}})
+     if(d&&d.webVersion&&d.webVersion>WEB){pendingVer=d.webVersion;showUpdateNew(pendingVer)}})
    .catch(function(){checking=false});
  }
- window.pandyAutoUpdateCheck=checkUpdate;
+ window.pandyUpdateNewCheck=checkUpdate;
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
  window.addEventListener('focus',checkUpdate);
