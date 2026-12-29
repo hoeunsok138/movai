@@ -7,11 +7,10 @@ html{-webkit-text-size-adjust:100%;text-rendering:optimizeSpeed}
 body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 #app,.page,.feed,.chatthread,.sheetbody,.modalbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 button,a,input,textarea,select{touch-action:manipulation}
-.post,.card,.notif,.vcard,.songcard,.menurow,.ecard,.aicard,.airtile,.livetile,.vp-card,.yt-card,.pm-song,.chatrow,.friendrow{content-visibility:auto;contain-intrinsic-size:auto 300px;contain:layout paint style}
+.post,.vcard,.songcard,.ecard,.aicard,.airtile,.livetile,.vp-card,.yt-card,.pm-song{content-visibility:auto;contain-intrinsic-size:auto 420px}
 .vcard,.yt-card{contain-intrinsic-size:auto 240px}
 .songcard,.pm-song{contain-intrinsic-size:auto 180px}
 .menurow,.chatrow,.friendrow{contain-intrinsic-size:auto 64px}
-img{content-visibility:auto}
 video,iframe{contain:layout paint}
 .topbar,.bottomnav,.tabbar,.navbar,header,footer{transform:translateZ(0)}
 body.p235-hidden *,body.p235-hidden *::before,body.p235-hidden *::after{animation-play-state:paused!important}
@@ -41,7 +40,7 @@ html.pandy-light *{text-shadow:none!important}
     heavy paint/rank/scan loops. Names are checked, features stay. */
  try{
   var _si=window.setInterval;
-  var keep=/^(callTick|beep|musicTrialTick|buyBannerRender|aiProgTick|aiPctTick|checkUpdate)$/;
+  var keep=/^(callTick|beep|musicTrialTick|buyBannerRender|buyPoll|aiProgTick|aiPctTick|checkUpdate)$/;
   window.setInterval=function(fn,delay){
    var d=Number(delay)||0,name=(fn&&fn.name)||'';
    if(name==='paint'&&d<3000)d=3000;
@@ -131,8 +130,7 @@ html.pandy-light *{text-shadow:none!important}
 
 <style id="p234-light-css">/* web234 Light Smooth (Oun 2026-12-29): old Android/iPhone smooth, one section runs at a time */
 html.pandy-light *,html.pandy-light *::before,html.pandy-light *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;will-change:auto!important}
-html.pandy-light .post,html.pandy-light .card,html.pandy-light .notif,html.pandy-light .vcard,html.pandy-light .songcard,html.pandy-light .menurow{content-visibility:auto;contain-intrinsic-size:auto 320px;box-shadow:0 1px 4px rgba(0,0,0,.08)!important}
-html.pandy-light img{content-visibility:auto}
+html.pandy-light .post,html.pandy-light .vcard,html.pandy-light .songcard{content-visibility:auto;contain-intrinsic-size:auto 420px;box-shadow:0 1px 4px rgba(0,0,0,.08)!important}
 html.pandy-light .navai,html.pandy-light .ail{animation:none!important}
 html.pandy-light [class*="blur"],html.pandy-light [class*="glow"],html.pandy-light [class*="shadow"]{filter:none!important}
 .p234-light-card{display:block;border:2px solid #22c55e;border-radius:18px;padding:16px;background:var(--card,#fff)}
@@ -152,7 +150,10 @@ html.pandy-light [class*="blur"],html.pandy-light [class*="glow"],html.pandy-lig
  window.__pandyLight=on;window.__pandyLightAuto=!!low;
  if(on)document.documentElement.classList.add('pandy-light');
  if(on&&window.setInterval){var _si=window.setInterval;window.setInterval=function(fn,delay){var d=Number(delay)||0;
-   /* keep call/buy/ai progress usable; slow decorative/background repeat work */
+   /* Oun 2026-12-29: yellow/red/green purchase status must run NORMAL.
+      Never slow buyBannerRender/buyPoll/call/AI progress timers. */
+   if(/^(buyBannerRender|buyPoll|callTick|beep|musicTrialTick|aiProgTick|aiPctTick|checkUpdate)$/.test((fn&&fn.name)||''))return _si.call(window,fn,d);
+   /* slow decorative/background repeat work only */
    if(d>0&&d<500)d=500; else if(d>=500&&d<1000)d=2000; else if(d>=1000&&d<2500)d=3000; else if(d>=2500&&d<8000)d=8000;
    return _si.call(window,fn,d)}}
 }catch(e){}})();
@@ -3642,7 +3643,7 @@ function buyBannerRender(){buyEnsureStyle();let wrap=document.getElementById('bu
  if(document.body.classList.contains('musicfullopen'))bbBottom=null;
  else if(miniOn)bbBottom=Math.round(window.innerHeight-mini.getBoundingClientRect().top)+10;
  else{const nav=document.querySelector('nav');if(nav&&getComputedStyle(nav).display!=='none'&&nav.getBoundingClientRect().height>0)bbBottom=Math.round(window.innerHeight-nav.getBoundingClientRect().top)+10}
- wrap.style.bottom=bbBottom===null?'':bbBottom+'px';
+ {var _bb=bbBottom===null?'':bbBottom+'px';if(wrap.style.bottom!==_bb)wrap.style.bottom=_bb}
  const now=Date.now(),liveIds=new Set();
  /* prune expired first (shatter only while expanded list is visible) */
  let pruned=false;
@@ -8143,7 +8144,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=235;
+ var WEB=236;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10225,7 +10226,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=235;
+ var WEB=236;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10714,8 +10715,13 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
   try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}
   document.documentElement.classList.toggle('pandy-light',on);
   stopOtherSections(window.__pandySection||'settings',true);
+  /* web236: update toggle in place, no full render() = no jitter/flash */
+  try{document.querySelectorAll('.p234-switch').forEach(function(el){el.classList.toggle('on',on)});
+   document.querySelectorAll('.p234-light-row').forEach(function(el){el.setAttribute('aria-pressed',String(on))});
+   var card=document.querySelector('.p234-light-card');if(card){var b=card.querySelector('div b');if(b)b.textContent=label()}
+   var row=document.querySelector('.p234-profile-row span[style]');if(row)row.textContent=label();
+  }catch(e){}
   if(typeof toast==='function')toast(on?'Light Smooth បើកហើយ ទូរស័ព្ទស្រាល ស្មូត':'Light Smooth បិទហើយ');
-  if(typeof render==='function')render();
  };
  function callActive(){try{return !!(window.pcCall&&(pcCall.pc||pcCall.startedAt))}catch(e){return false}}
  function pauseMedia(dest){
@@ -10734,7 +10740,6 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
  function stopOtherSections(dest,force){
   dest=String(dest||'home');window.__pandySection=dest;
   pauseMedia(dest);
-  try{document.querySelectorAll('img').forEach(function(im){try{im.loading='lazy';im.decoding='async'}catch(e){}})}catch(e){}
  }
  window.pandyStopOtherSections=stopOtherSections;
  /* Wrap navigation: before the new section renders, stop the old one. */
@@ -10809,14 +10814,14 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
  function scan(){
   queued=false;
   try{
-   var vh=window.innerHeight||700,imgs=document.querySelectorAll('img:not([data-p235])'),n=0;
-   for(var i=0;i<imgs.length&&n<160;i++){
+   var imgs=document.querySelectorAll('img:not([data-p235])'),n=0;
+   for(var i=0;i<imgs.length&&n<60;i++){
     var im=imgs[i];im.setAttribute('data-p235','1');n++;
     try{
      im.decoding='async';
-     var r=im.getBoundingClientRect();
-     if(r.top>vh*1.4){if(!im.loading)im.loading='lazy';try{im.fetchPriority='low'}catch(e){}}
-     else if(r.top<vh&&i<4){try{im.fetchPriority='high'}catch(e){}}
+     /* web236: no rect measurement (layout thrash = jitter at start) */
+     if(i>8){if(!im.complete&&!im.loading)im.loading='lazy';try{im.fetchPriority='low'}catch(e){}}
+     else if(i<4){try{im.fetchPriority='high'}catch(e){}}
     }catch(e){}
    }
    if(imgs.length>n)queue();
@@ -10831,8 +10836,28 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
  window.pandySmoothScan=queue;
  try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue);else queue();
- setTimeout(queue,1500);
+ setTimeout(queue,2500);
 })();
 </script>
+<style id="p236-status-css">/* web236 Oun 2026-12-29: Smooth must NEVER disable the
+   yellow(pending/wait) red(rejected/not-true) green(approved/success)
+   purchase status banners, toast or bell. They run exactly as normal
+   in Light Smooth, reduced-motion and hidden-pause rules. */
+#buyBanners{content-visibility:visible!important;contain:none!important;transition:bottom .45s cubic-bezier(.22,1,.36,1)!important}
+#buyBanners .buyBanner{content-visibility:visible!important;contain:none!important;box-shadow:0 8px 24px rgba(0,0,0,.28)!important;filter:none!important;text-shadow:none!important;animation-play-state:running!important;transition:width .65s cubic-bezier(.22,1,.36,1),height .65s cubic-bezier(.22,1,.36,1),padding .65s cubic-bezier(.22,1,.36,1),gap .4s ease,opacity .45s ease,margin .65s cubic-bezier(.22,1,.36,1)!important}
+#buyBanners .buyBanner.pending{background:linear-gradient(90deg,#facc15,#eab308)!important;color:#422006!important}
+#buyBanners .buyBanner.ok{background:linear-gradient(90deg,#22c55e,#16a34a)!important;color:#fff!important}
+#buyBanners .buyBanner.bad{background:linear-gradient(90deg,#ef4444,#dc2626)!important;color:#fff!important}
+#buyBanners .buyBanner .bb-stage,#buyBanners .buyBanner .bb-time{transition:opacity .3s ease,flex-basis .65s cubic-bezier(.22,1,.36,1),width .65s cubic-bezier(.22,1,.36,1)!important}
+#buyBanners .buyBanner .bb-pkg{animation:bbPkgRoll var(--bb-dur,10s) ease-in-out 1 forwards!important;animation-play-state:running!important}
+#buyBanners .buyBanner .bb-reason span{animation:bbReasonWalk var(--bb-dur,10s) linear 1 forwards!important;animation-play-state:running!important}
+#buyBanners .buyBanner.pending .bb-ic svg{animation:bbhourspin 2.4s ease-in-out infinite!important;animation-play-state:running!important}
+#buyBanners .buyBanner .bb-spin{animation:tapspin .7s linear infinite!important;animation-play-state:running!important}
+#buyBanners .buyBanner.shattering{animation:bbCrack 1.45s ease-in forwards!important;animation-play-state:running!important}
+.bb-shard{animation:bbShardFall 1.45s cubic-bezier(.3,.7,.4,1) forwards!important;animation-play-state:running!important}
+.bellslide{transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .3s!important;animation-play-state:running!important}
+.bellslide.on{transform:translateX(0)!important;opacity:1!important}
+#toast,.toast{transition:.3s!important;animation-play-state:running!important;content-visibility:visible!important;contain:none!important}
+</style>
 </body>
 </html>
