@@ -1461,16 +1461,16 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
      if(r.ok&&d.token){setPandySession(d);return true}}}}
   catch(e){}
   try{let m2=null;try{m2=(typeof me==='function')?me():null}catch(e){}
-   if(m2&&m2.serverId&&m2.user&&m2.name&&m2.dob){
+   if(m2&&m2.serverId&&m2.user&&m2.name){
      const{r,d}=await pandyRaw('/session/claim-device',{method:'POST',body:JSON.stringify({user_id:m2.serverId,username:m2.user,name:m2.name,dob:m2.dob,phone:m2.phone||''})});
      if(r.ok&&d.token){setPandySession(d);return true}}
    /* Local-only account (never landed on the server, e.g. the owner):
       claim/create it on the server automatically with a device secret
       kept on this phone - no password prompt, same account. */
-   if(m2&&m2.user&&m2.name&&m2.dob){
+   if(m2&&m2.user&&m2.name){
      let ds=pandyStored('pandy_device_secret');
      if(!ds||ds.length<24){ds='pandy_ds_'+[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');pandyStore('pandy_device_secret',ds)}
-     const{r,d}=await pandyRaw('/session/claim-local',{method:'POST',body:JSON.stringify({name:m2.name,username:m2.user,dob:m2.dob,phone:m2.phone||'',location:m2.location||'',interests:m2.interests||[],local_id:m2.id||'',local_created:m2.created||0,device_secret:ds})});
+     const{r,d}=await pandyRaw('/session/claim-local',{method:'POST',body:JSON.stringify({name:m2.name,username:m2.user,dob:m2.dob||'',email:m2.googleEmail||m2.email||'',phone:m2.phone||'',location:m2.location||'',interests:m2.interests||[],local_id:m2.id||'',local_created:m2.created||0,device_secret:ds})});
      if(r.ok&&d.token){setPandySession(d);if(d.user){m2.serverId=d.user.id;m2.isOwner=!!d.user.is_owner;try{save('users',users)}catch(e){}}return true}}}catch(e){}
   /* Token still valid but no refresh yet (older login): mint one now so
      this phone can recover by itself forever after. */
@@ -7987,7 +7987,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=227;
+ var WEB=228;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10018,7 +10018,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=227;
+ var WEB=228;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10256,7 +10256,7 @@ body.p207-land .p207-unmute{bottom:132px}
       .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db3:true}})})};
     if(coreLimited>Date.now())return callDb3().catch(function(){return origRaw(path,opts)});
     return origRaw(path,opts).then(function(x){
-     if(x&&x.r&&(x.r.status>=500||x.r.status===429)){
+     if(x&&x.r&&(x.r.status>=500||x.r.status===429||(x.r.status===401&&!/^\/(login|signup|session\/|logout)/.test(path)))){
       try{localStorage.setItem('pandy_core_limited_until',String(nextResetUTC()))}catch(e){}
       return callDb3().then(function(y){return(y&&y.r&&y.r.ok)?y:x}).catch(function(){return x});
      }
