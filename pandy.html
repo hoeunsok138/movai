@@ -7987,7 +7987,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=232;
+ var WEB=233;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9751,24 +9751,57 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     el.dataset.pdisc=pkg+discs[pkg].price;
     el.innerHTML=t.replace('$'+m[1],'<s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:2px">$'+m[1]+'</s> <b style="color:#16a34a">'+fmt(discs[pkg].price)+'</b>');
    });
+   var card=document.querySelector('#pmBannerWrap .pmb-card');
+   if(card){
+    var badge=card.querySelector('.pmb-disc-badge');
+    if(active('music')){
+     if(!badge){badge=document.createElement('div');badge.className='pmb-disc-badge';
+      badge.style.cssText='position:absolute;top:9%;left:50%;transform:translateX(-50%);z-index:5;background:rgba(255,255,255,.96);border:3px solid #16a34a;border-radius:999px;padding:8px 22px;font-size:30px;font-weight:950;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+      card.appendChild(badge)}
+     var want='<s style="color:#dc2626;text-decoration:line-through;text-decoration-thickness:3px">$2.99</s> <b style="color:#16a34a">'+fmt(discs.music.price)+'/month</b>';
+     if(badge.innerHTML!==want)badge.innerHTML=want;
+    }else if(badge)badge.remove();
+   }
   }catch(e){}
  }
- function load(){
-  var bases=[];try{if(typeof PANDY_API_BASE!=='undefined'&&PANDY_API_BASE)bases.push(PANDY_API_BASE)}catch(e){}
-  try{if(typeof PANDY_DB3_BASE!=='undefined'&&PANDY_DB3_BASE&&bases.indexOf(PANDY_DB3_BASE)<0)bases.push(PANDY_DB3_BASE)}catch(e){}
-  bases.forEach(function(base){
-   fetch(base+'/feature-flags?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
-    if(j&&j.features){
-     if(j.features.discounts)discs=j.features.discounts;
-     else if(j.features.music_discount!==undefined)discs.music={on:j.features.music_discount===true,price:parseFloat(j.features.music_discount_price)||0.99,expires_at:+j.features.music_discount_expires_at||0};
-     apply();
-    }
-   }).catch(function(){});
+ function parseFlags(f){
+  var out=null;
+  if(f.discounts&&Object.keys(f.discounts).length)out=f.discounts;
+  var md=f.music_discount;
+  if(md!==undefined){
+   var m=(md&&typeof md==='object')?{on:md.on===true,price:parseFloat(md.price)||0.99,expires_at:+md.expires_at||0,days:+md.days||7}
+     :{on:md===true,price:parseFloat(f.music_discount_price)||0.99,expires_at:+f.music_discount_expires_at||0,days:+f.music_discount_days||7};
+   out=out||{};if(!out.music||m.on)out.music=m;
+  }
+  return out;
+ }
+ function setDiscs(next){
+  if(!next)return false;
+  discs=next;
+  try{localStorage.setItem('pandy_discounts_v1',JSON.stringify({t:Date.now(),discs:discs}))}catch(e){}
+  apply();return true;
+ }
+ function fetchFlags(base){
+  return fetch(base+'/feature-flags?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+   if(j&&j.features)return parseFlags(j.features);
+   throw 0;
   });
  }
+ function load(){
+  /* DB3 is where Admin saves Discount: it is the ONLY source of truth.
+     Old DB flags must never overwrite it (race made Discount vanish). */
+  var db3='';try{if(typeof PANDY_DB3_BASE!=='undefined')db3=PANDY_DB3_BASE||''}catch(e){}
+  var old='';try{if(typeof PANDY_API_BASE!=='undefined')old=PANDY_API_BASE||''}catch(e){}
+  var first=db3||old, second=(db3&&old&&old!==db3)?old:'';
+  if(!first)return;
+  fetchFlags(first).then(function(next){if(!setDiscs(next)&&second)throw 0}).catch(function(){
+   if(second)fetchFlags(second).then(setDiscs).catch(function(){});
+  });
+ }
+ try{var cached=JSON.parse(localStorage.getItem('pandy_discounts_v1')||'null');if(cached&&cached.discs)discs=cached.discs}catch(e){}
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<500)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
- load();setInterval(load,30000);setInterval(apply,2000);
+ load();setInterval(load,15000);setInterval(apply,2000);document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});window.addEventListener('focus',load);
 })();
 </script>
 <script>
@@ -10036,7 +10069,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=232;
+ var WEB=233;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}

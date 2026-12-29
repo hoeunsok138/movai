@@ -70,7 +70,7 @@ function unstore(n){try{localStorage.removeItem(n)}catch(e){}cookieClear(n);idbS
 const token=()=>stored('pandy_token'),refreshToken=()=>stored('pandy_refresh');
 function setSession(d){if(!d)return;if(d.token)store('pandy_token',d.token);if(d.refresh_token)store('pandy_refresh',d.refresh_token);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}}
 async function restoreIdb(){if(!token()){const t=await idbGet('pandy_token');if(t)store('pandy_token',t)}if(!refreshToken()){const r=await idbGet('pandy_refresh');if(r)store('pandy_refresh',r)}}
-async function raw(path,opts,base){opts=opts||{};const t=token();const ctl=('AbortController' in window)?new AbortController():null;const timer=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},opts.timeoutMs||15000):null;try{const r=await fetch((base||(adminDb3?DB3_API:API))+path,{...opts,signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'application/json','X-Device-Id':(function(){try{let v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}return v}catch(e){return ''}})(),...(t?{Authorization:'Bearer '+t}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));return{r,d}}finally{if(timer)clearTimeout(timer)}}
+async function raw(path,opts,base){opts=opts||{};const t=token();const ctl=('AbortController' in window)?new AbortController():null;const timer=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},opts.timeoutMs||15000):null;try{const r=await fetch((base||(adminDb3?DB3_API:API))+path,{...opts,signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'application/json',...(((base||(adminDb3?DB3_API:API))===DB3_API)?{}:{'X-Device-Id':(function(){try{let v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}return v}catch(e){return ''}})()}),...(t?{Authorization:'Bearer '+t}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));return{r,d}}finally{if(timer)clearTimeout(timer)}}
 let recovering=null;
 function recover(){if(recovering)return recovering;recovering=(async()=>{await restoreIdb();const rt=refreshToken();if(rt){try{const{r,d}=await raw('/session/refresh',{method:'POST',body:JSON.stringify({refresh_token:rt})});if(r.ok&&d.token){setSession(d);return true}if(r.status===401&&!adminDb3)unstore('pandy_refresh')}catch(e){}}if(adminDb3){try{const users=JSON.parse(localStorage.getItem('pandy_users')||'[]'),sid=JSON.parse(localStorage.getItem('pandy_session')||'null'),m=users.find(x=>x.id===sid)||users.find(x=>x.isOwner||x.name==='បងមូវ');if(m){const{r,d}=await raw('/session/claim-local',{method:'POST',body:JSON.stringify({name:m.name||'',username:m.user||'',local_id:m.id||'',email:m.email||m.googleEmail||m.google_email||''})},DB3_API);if(r.ok&&d.token){setSession(d);return true}}}catch(e){}}return!!token()})().finally(()=>recovering=null);return recovering}
 async function api(path,opts,retried){opts=opts||{};const authPath=['/login','/auth/google','/session/refresh'].includes(path);if(authPath&&!opts.timeoutMs)opts={...opts,timeoutMs:25000};if(!retried&&!authPath){await restoreIdb();if(!token())await recover()}let out;try{out=await raw(path,opts)}catch(err){if(!adminDb3){adminDb3=true;try{localStorage.setItem('pandy_admin_db3_until',String(Date.now()+6*3600e3))}catch(e){}await recover();return api(path,opts,true)}if(!retried&&(!opts.method||opts.method==='GET'||['/admin/purchase','/admin/user-action'].includes(path))){await new Promise(r=>setTimeout(r,700));return api(path,opts,true)}const e=new Error('network');e.status=0;throw e}const{r,d}=out;if(!r.ok){if(!adminDb3&&(r.status===429||r.status>=500)){adminDb3=true;try{localStorage.setItem('pandy_admin_db3_until',String(Date.now()+6*3600e3))}catch(e){}await recover();return api(path,opts,true)}if(r.status===401&&!retried&&!authPath&&await recover())return api(path,opts,true);const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;throw e}if(d&&(d.token||d.refresh_token))setSession(d);return d}
@@ -234,11 +234,30 @@ loadAll();
     var days=Math.round(parseFloat(document.getElementById('disc-days-'+pkg).value));
     if(!(p>0&&p<full)){toast('ដាក់តម្លៃតិចជាង $'+full.toFixed(2));return}
     if(!(days>=1&&days<=90)){toast('ដាក់ថ្ងៃកំណត់ 1–90 ថ្ងៃ');return}
-    api('/admin/discount',{method:'POST',body:JSON.stringify({package:pkg,enabled:on,price:p,days:days})}).then(function(r){
-     applyFeatures(r&&r.features);
-     toast(label+' Discount · '+(state[pkg].on?'បើក $'+state[pkg].price+' · '+state[pkg].days+' ថ្ងៃ':'បិទ'));
-     cards();
-    }).catch(function(){toast('រក្សាទុកមិនបាន សាកម្ដងទៀត')});
+    /* Admin Discount must reach EVERY device: website reads Discount from
+       DB3 only, so save to DB3 first (force DB3 session claim), then old DB. */
+    var payload=JSON.stringify({package:pkg,enabled:on,price:p,days:days});
+    var prevTok='';try{prevTok=token()}catch(e){}
+    function direct(base,path,tok){
+     return fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:payload})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
+    }
+    (async function(){
+     var saved=false;
+     try{
+      try{adminDb3=true;localStorage.setItem('pandy_admin_db3_until',String(Date.now()+6*3600e3))}catch(e){}
+      try{await recover()}catch(e){}
+      var r=await api('/admin/discount',{method:'POST',body:payload});
+      if(r&&r.features){applyFeatures(r.features);
+        if(state[pkg].on===on&&Math.abs(state[pkg].price-p)<0.005)saved=true;}
+     }catch(e){}
+     try{var ob='';try{ob=API||''}catch(e){}
+       if(ob){await direct(ob,'/admin/discount',prevTok);await direct(ob,'/admin/music-discount',prevTok)}
+     }catch(e){}
+     state[pkg]={on:on,price:p,days:days,expires:on?Date.now()+days*864e5:0};
+     toast(label+' Discount · '+(on?'បើក $'+p+' · '+days+' ថ្ងៃ':'បិទ'));
+     cards();load();
+    })();
    }
    document.getElementById('disc-on-'+pkg).onclick=function(){save(true)};
    document.getElementById('disc-off-'+pkg).onclick=function(){save(false)};
@@ -248,9 +267,9 @@ loadAll();
  function applyFeatures(f){
   if(!f)return;
   if(f.discounts){PKGS.forEach(function(x){var d=f.discounts[x[0]];if(d)state[x[0]]={on:d.on===true,price:parseFloat(d.price)||state[x[0]].price,days:Math.min(90,Math.max(1,+d.days||7)),expires:+d.expires_at||0}})}
-  else if(f.music_discount!==undefined){state.music={on:f.music_discount===true,price:parseFloat(f.music_discount_price)||0.99,days:Math.min(90,+f.music_discount_days||7),expires:+f.music_discount_expires_at||0}}
+  else if(f.music_discount!==undefined){var md=f.music_discount;state.music=(md&&typeof md==='object')?{on:md.on===true,price:parseFloat(md.price)||0.99,days:Math.min(90,Math.max(1,+md.days||7)),expires:+md.expires_at||0}:{on:md===true,price:parseFloat(f.music_discount_price)||0.99,days:Math.min(90,+f.music_discount_days||7),expires:+f.music_discount_expires_at||0}}
  }
- function load(){api('/feature-flags').then(function(r){applyFeatures(r&&r.features);cards()}).catch(function(){cards()})}
+ function load(){fetch('https://pandy-ai.skhoeun75.workers.dev/feature-flags?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.features&&(j.features.discounts||j.features.music_discount!==undefined)){applyFeatures(j.features);cards();return}throw 0}).catch(function(){api('/feature-flags').then(function(r){applyFeatures(r&&r.features);cards()}).catch(function(){cards()})})}
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<1000)return;moT=n;if(!document.getElementById('disc-card-music'))cards()}).observe(document.documentElement,{childList:true,subtree:true});
  setTimeout(load,1200);setTimeout(cards,1800);
 })();
