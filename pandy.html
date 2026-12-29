@@ -2760,7 +2760,7 @@ function watchLogoArm(){watchLogoShow();
 function watch4Top(closeFn){
  return '<div class="watch4-overlay"><div class="watch4-ovtop"><button class="watch4-back" onclick="'+closeFn+'" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button>'
  +'<span class="watch4-logo">'+panda(36)+'PANDY 🌿</span>'
- +'<button class="watch4-cast" onclick="toast(\''+T4('ចាក់ទៅទូរទស្សន៍មិនទាន់បើកទេ','Cast is not available yet','投屏暂未开放','Chưa hỗ trợ chiếu')+'\')" aria-label="Cast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 16a5 5 0 0 1 5 5M3 12a9 9 0 0 1 9 9"/><circle cx="4" cy="20" r="1" fill="currentColor"/></svg></button>'
+ +'<button class="watch4-cast" onclick="pandyWatchExpand(this)" aria-label="'+T4('ពេញអេក្រង់','Full screen','全屏','Toàn màn hình')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>'
  +'<button class="watch4-ovdots" onclick="'+closeFn+';go(\'search\')" aria-label="'+T4('ស្វែងរក','Search','搜索','Tìm kiếm')+'">'+icon('dots')+'</button></div></div>'}
 function watch4Bottom(closeFn){
  const m=me();
@@ -5041,7 +5041,7 @@ const data={title:'PANDY',text:p.text||'PANDY',url};
 try{if(navigator.share){await navigator.share(data);announceEvent('share');notifyOwnerPush('share',person(p.by))}else throw 0}
 catch(e){try{await navigator.clipboard.writeText(url);announceEvent('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
 function openSheet(html){document.getElementById('sheet').innerHTML='<button class="backbtn sheetback" onclick="closeSheet()" aria-label="ថយក្រោយ">'+icon('back')+'ថយក្រោយ</button>'+html;document.getElementById('sheetwrap').classList.add('open')}
-function closeSheet(){document.getElementById('sheetwrap').classList.remove('open')}
+function closeSheet(){try{if(typeof pandyQrStopCam==='function')pandyQrStopCam()}catch(e){}document.getElementById('sheetwrap').classList.remove('open')}
 function showComments(id){const it=interOf(id),post=findPost(id),ac=post?autoComments(post):[],allC=ac.concat(it.comments).sort((a,b)=>a.time-b.time),ae=post?autoEngage(post):{comments:0};
 openSheet('<h3>មតិយោបល់</h3>'+(allC.length?allC.map(c=>{const a=person(c.by);
 return '<div class="comment"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+a.id+'\')">'+avatar(a,36)+'</button><div><b style="cursor:pointer" onclick="viewPersonProfile(\''+a.id+'\')">'+esc(a.name)+vbadge(a)+'</b>'+(a.country?' <span style="display:inline-block;width:20px;vertical-align:middle">'+flagSVG(a.country)+'</span>':'')+' <span style="color:#6b7280;font-size:12px">'+ago(c.time)+'</span><div>'+esc(c.text)+'</div></div></div>'}).join('')+(ae.comments>ac.length?'<div class="empty">និងមតិទៀត '+fmtCount((ae.comments-ac.length))+'</div>':''):'<div class="empty">មិនទាន់មានមតិទេ</div>')+
@@ -5805,21 +5805,101 @@ function openPandyQr(){const m=me()||{};const link=pandyQrLink();
 function pandyQrShare(){const link=pandyQrLink();const m=me()||{};
  if(navigator.share)navigator.share({title:'PANDY QR Add Friend',text:'PANDY @'+(m.user||''),url:link}).catch(()=>{});
  else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast(T4('បានចម្លង Link ហើយ','Link copied','链接已复制','Đã sao chép liên kết')))}
+/* web261 Oun: Scan must work iPhone + Android. Root cause iPhone dead:
+   old code required BarcodeDetector (absent iOS Safari 16) BEFORE opening
+   camera, so tap only toasted. Now camera opens first on both, decode via
+   BarcodeDetector when present, else jsQR (lazy-loaded, CDN fallbacks).
+   Focus frame corners + scan line + tap-to-focus + torch + photo fallback. */
+let pandyQrStream=null,pandyQrStop=false;
+function pandyQrLoadJsQR(){
+ if(window.jsQR)return Promise.resolve(true);
+ if(window._pandyJsQrP)return window._pandyJsQrP;
+ const urls=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+  'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'];
+ window._pandyJsQrP=(async()=>{for(const u of urls){
+   try{await new Promise((res,rej)=>{const sc=document.createElement('script');
+     sc.src=u;sc.async=true;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+    if(window.jsQR)return true}catch(e){}}
+  return false})();
+ return window._pandyJsQrP}
+function pandyQrStopCam(){pandyQrStop=true;
+ if(pandyQrStream){try{pandyQrStream.getTracks().forEach(t=>t.stop())}catch(e){}pandyQrStream=null}}
+async function pandyQrDecodeCanvas(cv){
+ if('BarcodeDetector' in window){try{const det=new BarcodeDetector({formats:['qr_code']});
+   const codes=await det.detect(cv);if(codes&&codes[0]&&codes[0].rawValue)return codes[0].rawValue}catch(e){}}
+ if(await pandyQrLoadJsQR()){try{const x=cv.getContext('2d',{willReadFrequently:true});
+   const img=x.getImageData(0,0,cv.width,cv.height);
+   const r=window.jsQR(img.data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
+   if(r&&r.data)return r.data}catch(e){}}
+ return ''}
 async function pandyQrScan(){
- if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-  toast(T4('ទូរស័ព្ទនេះ Scan QR ក្នុង Website មិនបានទេ សូមប្រើ Camera ទូរស័ព្ទ Scan QR គេ','This phone cannot scan QR inside the website; use the phone Camera to scan their QR','此手机无法在网站内扫码，请用手机相机扫描','Điện thoại này không quét QR trong web được, hãy dùng Camera điện thoại'));return}
+ pandyQrStopCam();pandyQrStop=false;
+ const hint=T4('ដាក់ QR ឲ្យចំក្នុងស៊ុម ចុចលើអេក្រង់ដើម្បីផ្ដោត','Put the QR inside the frame, tap screen to focus','把二维码放进框内，点按屏幕对焦','Đặt QR vào khung, chạm màn hình để lấy nét');
+ openSheet('<h3 style="text-align:center;margin:2px 0 10px">Scan QR</h3>'
+  +'<div class="p261-scanwrap" id="p261ScanWrap"><video id="pandyQrVideo" playsinline autoplay muted></video>'
+  +'<div class="p261-scanframe"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="p261-scanline"></i></div>'
+  +'<div class="p261-scanhint" id="p261ScanHint">'+hint+'</div></div>'
+  +'<div class="p261-scanbtns"><button type="button" id="p261Torch" style="display:none">🔦 '+T4('ភ្លើង','Torch','手电筒','Đèn pin')+'</button>'
+  +'<label class="p261-scanphoto">📷 '+T4('ថតរូប QR','Photo of QR','拍二维码','Chụp QR')
+  +'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pandyQrPhoto(this)"></label>'
+  +'<button type="button" onclick="pandyQrStopCam();closeSheet()">'+T4('បិទ','Close','关闭','Đóng')+'</button></div>');
+ pandyQrLoadJsQR(); /* parallel, never blocks camera */
+ const v=document.getElementById('pandyQrVideo');
+ const hintEl=document.getElementById('p261ScanHint');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  if(hintEl)hintEl.textContent=T4('បើក Camera ក្នុង Website មិនបាន សូមចុច «ថតរូប QR»','Camera cannot open here, tap Photo of QR','此处无法打开相机，请点拍二维码','Không mở được Camera, hãy chạm Chụp QR');return}
  let stream=null;
- try{const det=new BarcodeDetector({formats:['qr_code']});
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-  openSheet('<h3 style="text-align:center">Scan QR</h3><video id="pandyQrVideo" playsinline autoplay muted style="width:100%;border-radius:18px;background:#000"></video>');
-  const v=document.getElementById('pandyQrVideo');v.srcObject=stream;await v.play();
-  const t0=Date.now();
-  const tick=async()=>{if(!document.getElementById('pandyQrVideo')){stream.getTracks().forEach(t=>t.stop());return}
-   try{const codes=await det.detect(v);if(codes&&codes[0]&&codes[0].rawValue){stream.getTracks().forEach(t=>t.stop());pandyQrOpen(codes[0].rawValue);return}}catch(e){}
-   if(Date.now()-t0<60000)setTimeout(tick,350);else{stream.getTracks().forEach(t=>t.stop());closeSheet()}};
-  tick();
- }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());
-  toast(T4('បើក Camera មិនបានទេ សូមអនុញ្ញាត Camera','Could not open Camera, please allow Camera','无法打开相机，请允许相机','Không mở được Camera, hãy cho phép Camera'))}}
+ try{
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},advanced:[{focusMode:'continuous'}]}})}
+  catch(e1){stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment'}})}
+ }catch(e){
+  if(hintEl)hintEl.textContent=T4('បើក Camera មិនបានទេ សូមអនុញ្ញាត Camera ឬចុច «ថតរូប QR»','Could not open Camera, please allow Camera or tap Photo of QR','无法打开相机，请允许相机或点拍二维码','Không mở được Camera, hãy cho phép Camera hoặc chạm Chụp QR');
+  return}
+ if(pandyQrStop||!document.getElementById('pandyQrVideo')){stream.getTracks().forEach(t=>t.stop());return}
+ pandyQrStream=stream;v.srcObject=stream;
+ try{await v.play()}catch(e){}
+ const track=stream.getVideoTracks()[0];
+ const caps=(track&&track.getCapabilities)?track.getCapabilities():{};
+ const torchBtn=document.getElementById('p261Torch');
+ if(torchBtn&&caps.torch){torchBtn.style.display='';let on=false;
+  torchBtn.onclick=async()=>{on=!on;try{await track.applyConstraints({advanced:[{torch:on}]})}catch(e){}
+   torchBtn.classList.toggle('on',on)}}
+ const wrap=document.getElementById('p261ScanWrap');
+ if(wrap)wrap.onclick=async e=>{try{const r=wrap.getBoundingClientRect();
+   const adv=[{focusMode:'continuous'}];
+   if(caps.pointsOfInterest)adv.push({pointsOfInterest:[{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}]});
+   await track.applyConstraints({advanced:adv})}catch(_){}};
+ const cv=document.createElement('canvas');
+ const t0=Date.now();let busy=false;
+ const tick=async()=>{
+  if(pandyQrStop||!document.getElementById('pandyQrVideo')){pandyQrStopCam();return}
+  if(Date.now()-t0>120000){pandyQrStopCam();closeSheet();return}
+  if(!busy&&v.videoWidth>0){busy=true;
+   try{const side=Math.min(v.videoWidth,v.videoHeight);
+    const out=Math.min(720,side);cv.width=out;cv.height=out;
+    cv.getContext('2d',{willReadFrequently:true}).drawImage(v,(v.videoWidth-side)/2,(v.videoHeight-side)/2,side,side,0,0,out,out);
+    const raw=await pandyQrDecodeCanvas(cv);
+    if(raw){pandyQrStopCam();pandyQrOpen(raw);return}
+   }catch(e){}
+   busy=false}
+  setTimeout(tick,220)};
+ tick()}
+async function pandyQrPhoto(inp){
+ const f=inp&&inp.files&&inp.files[0];if(inp)inp.value='';if(!f)return;
+ const hintEl=document.getElementById('p261ScanHint');
+ if(hintEl)hintEl.textContent=T4('កំពុងអាន QR…','Reading QR…','正在读取二维码…','Đang đọc QR…');
+ try{const url=URL.createObjectURL(f);const img=new Image();
+  await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+  const sc=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+  const cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(img.naturalWidth*sc));cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
+  cv.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,cv.width,cv.height);
+  URL.revokeObjectURL(url);
+  const raw=await pandyQrDecodeCanvas(cv);
+  if(raw){pandyQrStopCam();pandyQrOpen(raw);return}
+  if(hintEl)hintEl.textContent=T4('អាន QR ក្នុងរូបមិនឃើញ សូមថតឲ្យចំ និងច្បាស់ជាងនេះ','QR not found in photo, take a clearer centred photo','照片中未找到二维码，请拍更清晰居中','Không thấy QR trong ảnh, chụp rõ và chính giữa hơn');
+ }catch(e){if(hintEl)hintEl.textContent=T4('អានរូបមិនបាន សូមសាកម្ដងទៀត','Could not read photo, please try again','无法读取照片，请重试','Không đọc được ảnh, hãy thử lại')}}
 function pandyQrOpen(raw){let add='';try{add=new URL(raw).searchParams.get('add')||''}catch(e){}
  if(!add){toast(T4('QR នេះមិនមែន QR Add Friend របស់ PANDY ទេ','This is not a PANDY Add Friend QR','这不是 PANDY 添加好友二维码','Đây không phải QR kết bạn PANDY'));return}
  pandyOpenAddTarget(add)}
@@ -8334,7 +8414,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=260;
+ var WEB=261;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10412,7 +10492,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=260;
+ var WEB=261;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11334,5 +11414,86 @@ html[data-homebar="6"] nav .navai{font-size:28px}
 .hbprev6 .hbp-on{color:#fff}
 html[data-theme="dark"] .hbprev1,html[data-theme="dark"] .hbprev4{background:#0c110e;border-color:#27332c}
 </style>
+
+<style id="p261-css">
+/* web261 QR scan frame */
+.p261-scanwrap{position:relative;width:100%;aspect-ratio:1/1;max-height:62dvh;border-radius:20px;overflow:hidden;background:#000}
+.p261-scanwrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.p261-scanframe{position:absolute;left:50%;top:46%;width:min(68%,300px);aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
+.p261-scanframe .c{position:absolute;width:34px;height:34px;border:4px solid #22c55e}
+.p261-scanframe .tl{left:-3px;top:-3px;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+.p261-scanframe .tr{right:-3px;top:-3px;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+.p261-scanframe .bl{left:-3px;bottom:-3px;border-right:0;border-top:0;border-radius:0 0 0 18px}
+.p261-scanframe .br{right:-3px;bottom:-3px;border-left:0;border-top:0;border-radius:0 0 18px 0}
+.p261-scanline{position:absolute;left:6%;right:6%;top:8%;height:3px;border-radius:3px;background:#22c55e;box-shadow:0 0 12px #22c55e;animation:p261scan 1.8s ease-in-out infinite alternate}
+@keyframes p261scan{from{top:8%}to{top:90%}}
+.p261-scanhint{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;color:#fff;font-weight:800;font-size:13.5px;line-height:1.45;text-shadow:0 2px 8px rgba(0,0,0,.8);pointer-events:none}
+.p261-scanbtns{display:flex;gap:9px;margin-top:12px}
+.p261-scanbtns button,.p261-scanphoto{flex:1;border:0;border-radius:999px;background:var(--soft,#e9f6e4);color:var(--ink,#111);font-weight:900;font-size:14px;padding:12px 8px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+.p261-scanbtns button.on{background:#facc15;color:#111}
+/* web261 rotate = full screen. Root cause Android not full: dvh + a
+   max-height:700px media query both fail on some Android WebViews, and
+   .yt-stage aspect-ratio kept the stage short with white below.
+   body.p207-land (JS: watch open + width>height) now pins everything
+   fixed inset:0 with vh fallback first, dvh second. */
+body.p207-land #vpWatch.open,body.p207-land #ytReels.open{background:#000}
+body.p207-land #vpWatch .yt-watch-top,body.p207-land #ytReels .yt-watch-top{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:140;background:#000}
+body.p207-land #vpWatch .yt-stage,body.p207-land #ytReels .yt-stage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;margin:0!important}
+body.p207-land .yt-stage iframe,body.p207-land .yt-stage video,body.p207-land .yt-stage #ytMusicPlayer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+body.p207-land .yt-watch-scroll,body.p207-land .watch4-bottom{display:none!important}
+/* strip pinned to the very bottom of the screen, compact, one-line */
+body.p207-land .p207-strip{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:145;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,transparent,rgba(0,0,0,.88) 30%)!important}
+body.p207-land .p207-card{flex:0 0 132px!important;border-radius:10px!important}
+body.p207-land .p207-card img{height:62px!important}
+body.p207-land .p207-card b{height:auto!important;min-height:0!important;padding:5px 7px!important;font-size:11px!important;line-height:1.25!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+body.p207-land .p207-ctl{position:fixed!important;inset:0!important;z-index:144}
+body.p207-land .p207-tap{position:fixed!important;inset:0!important;z-index:143}
+body.p207-land .p207-seekrow{bottom:calc(104px + env(safe-area-inset-bottom))!important}
+body.p207-land .p207-unmute{bottom:calc(150px + env(safe-area-inset-bottom))!important;z-index:146}
+body.p207-land .watch4-overlay{z-index:146}
+.p207-expand{width:44px!important;height:44px!important;flex:0 0 44px;font-size:22px!important}
+/* iOS fake-full (no element fullscreen for iframe/div on iPhone Safari) */
+.yt-stage.p261-full{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;aspect-ratio:auto!important;margin:0!important;z-index:9999!important;background:#000}
+.yt-stage.p261-full iframe,.yt-stage.p261-full video,.yt-stage.p261-full #ytMusicPlayer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+</style>
+<script>
+/* web261 expand icon really expands: native fullscreen (Android/desktop),
+   video webkitEnterFullscreen / fixed fake-full (iPhone), tap again exits. */
+(function(){
+ function stageOfBtn(btn){var st=btn&&btn.closest?btn.closest('.yt-stage'):null;
+  if(!st){var w=document.querySelector('#vpWatch.open .yt-stage,#ytReels.open .yt-stage');st=w}
+  return st}
+ window.pandyWatchExpand=async function(btn){
+  var st=stageOfBtn(btn);if(!st)return;
+  try{
+   if(document.fullscreenElement||document.webkitFullscreenElement){
+    if(document.exitFullscreen)await document.exitFullscreen();
+    else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+    return}
+   if(st.classList.contains('p261-full')){st.classList.remove('p261-full');
+    try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
+    return}
+   var done=false;
+   try{if(st.requestFullscreen){await st.requestFullscreen();done=!!document.fullscreenElement}
+    else if(st.webkitRequestFullscreen){st.webkitRequestFullscreen();done=true}}catch(e){}
+   if(!done){var v=st.querySelector('video');
+    if(v&&v.webkitEnterFullscreen&&/iPhone|iPod/i.test(navigator.userAgent||'')){
+     try{v.webkitEnterFullscreen();done=true}catch(e){}}}
+   if(!done)st.classList.add('p261-full');
+   try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+  }catch(e){try{st.classList.add('p261-full')}catch(_){}}};
+ /* add expand button into landscape seek row when controls are built */
+ function addExpand(){
+  document.querySelectorAll('.p207-seekrow').forEach(function(row){
+   if(row.querySelector('.p207-expand'))return;
+   var b=document.createElement('button');b.type='button';b.className='p207-expand';
+   b.setAttribute('aria-label','Full screen');
+   b.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>';
+   b.onclick=function(ev){ev.stopPropagation();window.pandyWatchExpand(b)};
+   row.appendChild(b)})}
+ new MutationObserver(function(){addExpand()}).observe(document.documentElement,{childList:true,subtree:true});
+ addExpand();
+})();
+</script>
 </body>
 </html>
