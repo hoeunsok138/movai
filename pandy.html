@@ -2186,7 +2186,20 @@ let view='home',feedTab='foryou',authMode='signup',pendingFile=null,pendingURL=n
 let wiz=null,deferredInstall=null,androidCreateMode=false;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 function me(){return users.find(u=>u.id===session)||null}
-function person(id){const m=me();if(m&&m.id===id)return m;const f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id);if(f){if(!f.name)f.name=f.user||'PANDY';if(!f.user)f.user=f.name;return f}return{id,name:String(id||'PANDY'),user:String(id||'pandy'),color:'#22C55E',bio:''}}
+/* Oun 2026-12-29 22:44 ICT web254: broken name db3u-... on profile.
+   Root cause: person(id) only searched PEOPLE_ALL + local users, so a
+   real server account found by Search fell back to name=id (db3u-...).
+   Now also search server people results + users by serverId, and an
+   internal db3u-/tok: id is NEVER shown as a name or @user. */
+function _cleanPerson(p){if(!p)return p;const bad=v=>/^(db3u-|tok:|db3img-|db3ai-)/.test(String(v||''));
+ if(bad(p.name))p.name=(!bad(p.user)&&p.user)||(!bad(p.username)&&p.username)||'PANDY';
+ if(bad(p.user)||!p.user)p.user=(!bad(p.username)&&p.username)||p.name||'pandy';
+ if(!p.name)p.name=p.user||'PANDY';return p}
+function person(id){const m=me();if(m&&(m.id===id||m.serverId===id))return _cleanPerson(m);
+ let f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id||u.serverId===id);
+ if(!f){try{const R=window._pandyPeopleResults||{};for(const q in R){f=(R[q]||[]).find(p=>p.id===id);if(f)break}}catch(e){}}
+ if(f)return _cleanPerson(f);
+ return{id,name:'PANDY',user:'pandy',color:'#22C55E',bio:''}}
 /* Dharma / mind education: official YouTube embeds only (youtube-nocookie
    player). Videos stay on the owners' YouTube channels - never downloaded
    or re-uploaded to PANDY. */
@@ -5935,7 +5948,7 @@ const _norm=s=>String(s||'').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').
 const _ownerQ=/^(\u1794\u1784\u1798\u17bc\u179c|bong ?mov|mov|oun)$/.test(q);
 const _seen={},_pool=[];
 const _add=p=>{if(!p||!p.id)return;const k=String(p.id);if(_seen[k])return;_seen[k]=1;
- if(!p.name)p.name=p.user||p.username||'PANDY';if(!p.user)p.user=p.username||p.name;_pool.push(p)};
+ if(typeof _cleanPerson==='function')_cleanPerson(p);if(!p.name)p.name=p.user||p.username||'PANDY';if(!p.user)p.user=p.username||p.name;_pool.push(p)};
 try{(users||[]).forEach(_add)}catch(e){}
 try{((window._pandyPeopleResults||{})[q]||[]).forEach(_add)}catch(e){}
 PEOPLE_ALL.forEach(_add);
@@ -6844,7 +6857,7 @@ function aiAgentHTML(){aiPctTickInit();aiLoadFeatureFlags();if(!aiFeatureOn(aiTa
  }
  aiSortCreations();const aiRecentList=aiCreations.filter(x=>x.kind===aiTab);
  const recent=(aiTab==='image'?aiPctSuccessHTML('image'):aiTab==='song'?aiPctSuccessHTML('song'):aiTab==='video'?aiPctSuccessHTML('video'):'')+'<div class="airecent"><div class="airh"><b>'+(aiTab==='song'?T4('បទចម្រៀងថ្មីៗរបស់ខ្ញុំ','My Recent Songs','我的最近歌曲','Bài hát gần đây của tôi'):aiTab==='video'?T4('វីដេអូថ្មីៗរបស់ខ្ញុំ','My Recent Videos','我的最近视频','Video gần đây của tôi'):aiTab==='builder'?T4('វេបសាយថ្មីៗរបស់ខ្ញុំ','My Recent Websites','我的最近网站','Website gần đây của tôi'):aiTab==='game'?T4('ហ្គេមថ្មីៗរបស់ខ្ញុំ','My Recent Games','我的最近游戏','Game gần đây của tôi'):T4('រូបភាពថ្មីៗរបស់ខ្ញុំ','My Recent Images','我的最近图片','Ảnh gần đây của tôi'))+'</b><span>'+aiCreations.length+' · '+T4('ថ្មីនៅឆ្វេង ចាស់ទៅស្ដាំ','Newest left, older right','最新在左，旧的在右','Mới bên trái, cũ bên phải')+'</span></div><div class="airgrid">'
-  +((aiTab==='image')?aiImageQueuedTileHTML():'')+((aiPendingTile&&aiTab==='image')?Array.from({length:aiPendingTile},(_,i)=>aiPctTileHTML('image',aiProgStart||Date.now(),T4('កំពុងបង្កើត…','Creating…','生成中…','Đang tạo…')+' '+(i+1),i)).join(''):'')+(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='game'?'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:38px;background:linear-gradient(150deg,#7c3aed,#06b6d4 55%,#f97316);color:#fff">'+aiGameLogo(42)+'</span>':x.kind==='builder'?'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:38px;background:linear-gradient(150deg,#ec4899,#2563eb 55%,#dc2626);color:#fff">'+aiBuilderLogo('company',42)+'</span>':x.kind==='image'?(x.url?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async">':'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#dcfce7,#bbf7d0)">🖼️</span>'):'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':x.kind==='builder'?'WEB':x.kind==='game'?'GAME':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
+  +((aiTab==='image')?aiImageQueuedTileHTML():'')+((aiPendingTile&&aiTab==='image')?Array.from({length:aiPendingTile},(_,i)=>aiPctTileHTML('image',aiProgStart||Date.now(),T4('កំពុងបង្កើត…','Creating…','生成中…','Đang tạo…')+' '+(i+1),i)).join(''):'')+(aiRecentList.length?aiRecentList.map(x=>'<button class="airtile" onclick="aiOpenCreation(\''+esc(aiCreationKey(x))+'\')" aria-label="'+esc(x.title||x.kind)+'">'+(x.kind==='game'?'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:38px;background:linear-gradient(150deg,#7c3aed,#06b6d4 55%,#f97316);color:#fff">'+aiGameLogo(42)+'</span>':x.kind==='builder'?'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:38px;background:linear-gradient(150deg,#ec4899,#2563eb 55%,#dc2626);color:#fff">'+aiBuilderLogo('company',42)+'</span>':x.kind==='image'?(x.url?'<img src="'+esc(x.url)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';try{aiSyncCreations(true)}catch(e){}">':'<span style="position:absolute;inset:0;display:grid;place-items:center;font-size:15px;background:linear-gradient(135deg,#dcfce7,#bbf7d0);color:#15803d;padding:8px;text-align:center">⏳ កំពុងទាញរូបភាព…</span>'):'<img src="'+genreLogo(x)+'" alt="PANDY Music" loading="lazy" decoding="async" style="object-fit:contain;background:radial-gradient(circle at 50% 42%,'+musicTheme(x).accent+' 0%,'+musicTheme(x).bg+' 80%)"><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.45)">▶</span>')+'<span class="airkind">'+(x.kind==='image'?'IMAGE':x.kind==='song'?'SONG':x.kind==='builder'?'WEB':x.kind==='game'?'GAME':'VIDEO')+'</span><span class="airlab">'+esc(x.title||x.prompt||(x.kind==='image'?'Create Image':'PANDY AI Song'))+'</span></button>').join(''):'<div class="airempty">'+T4('មិនទាន់មានការបង្កើតទេ','No creations yet','还没有创作','Chưa có sáng tạo nào')+'</div>')
   +'</div></div>';
  return '<div class="aipg" data-aitab="'+aiTab+'"><div class="aiwave"></div>'
   + '<div class="aitop"><button class="aiback" onclick="goBack()" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button><div class="ailogo">🐼</div><div><b>PAND<i>Y</i></b><small>AI Agent</small></div><button class="aibell" onclick="showNotifs()" aria-label="Notifications">'+icon('bell')+'</button><button class="aisellcredit" id="aiSellCreditBtn" onclick="aiSellCredits()" aria-label="Credit · Ai Image"><span class="aifliplabel">'+(window.__aiCreditFlipAi?'Ai Image':'Credit')+'</span></button></div>'
@@ -6958,7 +6971,7 @@ async function aiImgTranslatePrompt(prompt){
  })();
  aiImgTrInflight[key]=job;try{return await job}finally{delete aiImgTrInflight[key]}
 }
-function aiImgPreTranslate(){if(aiImgEngine==='henda')return;clearTimeout(aiImgTrTimer);aiImgTrTimer=setTimeout(()=>{const e=document.getElementById('aiImgPrompt');const t=e?e.value.trim():'';if(t.length>=6&&aiImgNeedsTranslate(t))aiImgTranslatePrompt(t).catch(()=>{})},1200)}
+function aiImgPreTranslate(){return;/* web254 Muse himself reads Oun text - never Oun AI translate for image */if(aiImgEngine==='henda')return;clearTimeout(aiImgTrTimer);aiImgTrTimer=setTimeout(()=>{const e=document.getElementById('aiImgPrompt');const t=e?e.value.trim():'';if(t.length>=6&&aiImgNeedsTranslate(t))aiImgTranslatePrompt(t).catch(()=>{})},1200)}
 
 /* Oun 2026-12-29 web212: Android Create Image parity with iPhone.
    Root cause: Android Google entered Home offline (web211) with no
@@ -7014,8 +7027,20 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db3-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
-  await new Promise(r=>setTimeout(r,1000))}}finally{}}
-function aiResumeDb2Image(){try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB3_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
+  await new Promise(r=>setTimeout(r,1000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
+let aiMineBusy=false;
+async function aiImportMineImages(){if(aiMineBusy||!window.PANDY_DB3_BASE)return;aiMineBusy=true;
+ try{const base=window.PANDY_DB3_BASE;const tok=(typeof pandyToken==='function')?pandyToken():'';
+  const r=await fetch(base+'/ai-image/mine?account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});
+  const d=await r.json().catch(()=>null);if(!d||!d.ok||!Array.isArray(d.jobs))return;
+  let added=0;for(const job of d.jobs){if(!job.result_image)continue;
+   if(aiCreations.some(x=>x.id==='db3-'+job.id))continue;
+   let img=job.result_image;try{img=await aiProcessResultImage(img,aiImgQuality)}catch(e){}
+   const prompt=String(job.prompt||'').split('<<<OUN_TEXT>>>')[1];const clean=prompt?prompt.split('<<<END_OUN_TEXT>>>')[0].trim():String(job.prompt||'Create Image');
+   aiAddCreation('image',img,clean,clean,{id:'db3-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});added++}
+  if(added&&view==='aiagent')render();
+ }catch(e){}finally{aiMineBusy=false}}
+function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB3_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
 
 /* Oun 2026-12-29 13:52 AUTO ALL rotation: ALL heavy/Ai/video/
@@ -7034,50 +7059,37 @@ async function aiDb2QueueJob(id){const base=window.PANDY_DB3_BASE||'';if(!base||
 window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 
 
-/* Oun 2026-12-29 web225: direct fast creation primary like before.
-   Henda/DB3 queue (10-min watcher) made images take >30 min when
-   primary D1 limited. Direct provider returns in seconds; Muse
-   queue remains fallback only if direct truly fails. No Allow. */
-async function aiGenImageDirect(prompt,batchIdx,batchTotal,batchId,enPrompt){
- const wh=aiImgDims(),qInfo=aiImgQualityInfo();const started=Date.now();
- try{
-  aiImgStage(5,'កំពុងបង្កើតរូបភាពភ្លាម…');render();
-  const sendPrompt=(enPrompt||prompt)+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2]+', no logo, no watermark, no text';
-  let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:800});
-  if(!j.ok&&j.needLogin){serverSessionCheck=null;await ensureServerSession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:800})}
-  if(!j.ok)throw new Error(j.error||'image failed');
-  for(let i=0;!j.imageUrl&&j.jobId&&i<220&&Date.now()-started<90000;i++){await new Promise(r=>setTimeout(r,i<40?300:500));
-   let st=null;try{st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true},{tries:1,timeout:6000})}catch(e){continue}
-   if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
-  if(!j.imageUrl)throw new Error('image timeout');
-  aiImgStage(90,'រូបភាពមកដល់ហើយ កំពុងដាក់ចូលគណនី…');
-  let img=await aiCropToSize(j.imageUrl,aiImgSizeVal);img=await aiProcessResultImage(img,aiImgQuality);
-  aiImageUrl=img;aiAddCreation('image',img,prompt,prompt,{id:'direct-'+batchId+'-'+batchIdx,engine:'henda',quality:'fullhd',enhanced:false});
-  if(!aiCreations.some(x=>x.kind==='image'&&x.url===img))throw new Error('image not in account');
-  aiImgArrived++;try{localStorage.setItem('pandy_ai_image',img)}catch(e){}
-  aiPendingDone();if(!aiPendingTile){aiBusy=false;aiStopProgress();aiPctSuccess('image')}
-  aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100% ('+Math.max(1,Math.round((Date.now()-started)/1000))+' វិនាទី)';render();return true;
- }catch(e){return false}
-}
+/* Oun 2026-12-29 22:44 ICT web254: Create Image is Muse HIMSELF
+   only. web225 wrongly called Oun's own AI (/api/gen/image provider
+   auto) as the primary creator - Oun forbade that: "image not Muse,
+   from my AI, told you do not use my AI to create images". That direct
+   path and the dead provider code are REMOVED entirely. Creation now
+   goes only to Muse: DB3 queue (watcher generates + returns into the
+   account), owner Report as fallback when face photos are attached or
+   DB3 submit fails, local queue saved if both fail. No Allow, no
+   logo/watermark, exact Oun text, account never touched. */
 async function aiGenImage(opts){opts=opts||{};if(aiBusy&&!aiPendingTile)aiBusy=false;aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  let finalPrompt=prompt;if(aiThumbMode){const tt=(aiDraft.aiThumbTitle||'').trim(),ch=(aiDraft.aiThumbChannel||'').trim();if(!tt){toast(T4('សូមដាក់ចំណងជើង Thumbnail ជាមុនសិន','Add the thumbnail title first','请先填写缩略图标题','Hãy nhập tiêu đề thumbnail trước'));return}finalPrompt='បង្កើត Thumbnail មួយផ្ទាំងគត់ បែប YouTube thumbnail ទាក់ទាញខ្លាំង ដោយកាត់ និងផ្គុំរូបភាពតាមការពណ៌នានេះចូលគ្នាក្នុងផ្ទាំងតែមួយ៖ '+prompt+'។ ដាក់អក្សរចំណងជើងធំច្បាស់លើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+tt+'"'+(ch?'។ ដាក់ឈ្មោះ Channel នៅលើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+ch+'"':'។ មិនបាច់ដាក់ឈ្មោះ Channel ទេ')+'។ អក្សរត្រូវធំ ច្បាស់ អានបានភ្លាម ពណ៌ផ្ទុយគ្នាខ្លាំង មិនកាត់ មិនខុសអក្ខរាវិរុទ្ធ។'}
- const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();const _use=opts.charged?true:await Promise.race([aiUse('image',batchCount),new Promise(r=>setTimeout(()=>r('server-limited'),600))]);if(_use===false){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}/* web224 fast like before: Henda direct primary even if old DB limited; DB3 queue only if Henda submit fails (below) */if(!opts.charged)aiLocalUsedAdd(batchCount);aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);try{await Promise.race([aiEnsureIdentity(),new Promise(r=>setTimeout(r,3000))])}catch(e){}const enPrompt=await Promise.race([aiImgTranslatePrompt(finalPrompt),new Promise(r=>setTimeout(()=>r(finalPrompt),6000))]);let results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageDirect(finalPrompt,i+1,batchCount,batchId,enPrompt)));let okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount<batchCount){const missing=batchCount-okCount;aiPendingTile=missing;aiBusy=true;const fb=await Promise.allSettled(Array.from({length:missing},(_,i)=>aiGenImageHenda(finalPrompt,okCount+i+1,batchCount,batchId)));results=results.concat(fb);okCount+=fb.filter(r=>r.status==='fulfilled'&&r.value===true).length}if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);else if(!aiHendaJobsLoad().length){const _db2b=await aiDb2ImageSubmit(finalPrompt,batchCount-okCount);if(_db2b)return results;aiImageQueueSave(finalPrompt,batchCount,true);aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯង');render()}return results;
- const wh=aiImgDims(),qInfo=aiImgQualityInfo();
- aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
- try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
-  const enPrompt=await Promise.race([aiImgTranslatePrompt(prompt),new Promise(r=>setTimeout(()=>r(prompt),8000))]);
-  const sendPrompt=enPrompt+(aiImgStyle?', '+aiImgStyle:'')+', '+qInfo[2];
-  let j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:3,timeout:35000,wait:800});
-  if(!j.ok&&j.needLogin){serverSessionCheck=null;await _idP;await recoverPandySession();await aiEnsureIdentity();j=await aiPost('/api/gen/image',{email:aiEmail(),prompt:sendPrompt,provider:'auto',brand:'pandy',fast:true,width:wh[0],height:wh[1],quality:aiImgQuality},{tries:2,timeout:35000,wait:800})}
-  if(!j.ok)throw new Error(j.error||'image failed')
-  for(let i=0;!j.imageUrl&&j.jobId&&i<220&&Date.now()-imgStarted<90000;i++){await new Promise(r=>setTimeout(r,i<40?300:500));
-   let st=null;try{st=await aiPost('/api/gen/image/status',{provider:j.provider||'auto',jobId:j.jobId,brand:'pandy',fast:true},{tries:1,timeout:6000})}catch(e){continue}
-   if(st.ok&&st.status==='done'&&st.imageUrl)j=st;else if(st.ok===false)throw new Error(st.error||'image failed')}
-  if(!j.imageUrl)throw new Error(T4('រូបភាពយូរជាង 90 វិនាទី ខ្ញុំបញ្ឈប់ការរង់ចាំហើយ សូមចុចបង្កើតម្ដងទៀត ឬប្ដូរទៅ PANDY AI Pro','Image took over 90 seconds, stopped waiting — tap create again or switch to PANDY AI Pro','图片超过90秒，已停止等待，请重试','Ảnh quá 90 giây, đã dừng chờ, hãy thử lại'));
-  aiImageUrl=j.imageUrl;aiAddCreation('image',aiImageUrl,prompt,prompt,{quality:aiImgQuality});try{localStorage.setItem('pandy_ai_image',aiImageUrl)}catch(e){}try{const _im=new Image();_im.src=aiImageUrl;_im.decode&&_im.decode().catch(()=>{})}catch(e){}
-  aiBusy=false;aiStopProgress();aiPctSuccess('image');aiStatus=T4('រូបភាពបង្កើតហើយ ✅ 100%','Image created ✅','图片已生成 ✅','Đã tạo ảnh ✅')+' · '+aiQualityLabel(aiImgQuality)+' '+aiQualityWidth(aiImgQuality)+'px';render();
- }catch(e){aiFail(e)}}
+ const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();
+ const _use=opts.charged?true:await Promise.race([aiUse('image',batchCount),new Promise(r=>setTimeout(()=>r('server-limited'),600))]);
+ if(_use===false){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}
+ if(!opts.charged)aiLocalUsedAdd(batchCount);
+ aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();
+ const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+ try{await Promise.race([aiEnsureIdentity(),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+ const hasFace=(typeof aiFaceList==='function'&&aiFaceList('image').length>0);
+ if(!hasFace){
+  const jobs=await aiDb2ImageSubmit(finalPrompt,batchCount);
+  if(jobs&&jobs.length)return jobs;
+ }
+ const fb=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));
+ const okCount=fb.filter(r=>r.status==='fulfilled'&&r.value===true).length;
+ if(okCount===batchCount){aiBatchDoneNotify(batchCount,batchId);return fb}
+ if(aiHendaJobsLoad().length)return fb;
+ if(hasFace){const jobs=await aiDb2ImageSubmit(finalPrompt,batchCount);if(jobs&&jobs.length)return jobs}
+ aiImageQueueSave(finalPrompt,batchCount,true);aiPendingTile=batchCount;aiBusy=false;aiStopProgress();
+ aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯង');render();return fb}
 async function aiPostImage(){if(!aiImageUrl)return;const m=me();if(!m)return;let src=aiImageUrl;
  const post={id:'ai'+Date.now(),author:session,text:T4('រូបភាពបង្កើតដោយ AI Agent 🤖','Image created with AI Agent 🤖','由 AI Agent 生成的图片 🤖','Ảnh tạo bằng AI Agent 🤖'),src:src,cat:'tech',time:Date.now(),type:'photo'};
  try{myPosts.unshift(post);save('posts',myPosts)}catch(e){}
@@ -8265,7 +8277,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=253;
+ var WEB=254;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10348,7 +10360,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=253;
+ var WEB=254;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
