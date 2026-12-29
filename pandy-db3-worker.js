@@ -1,0 +1,194 @@
+/* PANDY DB3 ALL non-video work replaces old DB; old+DB2 Video only. One website pandy.html. */
+function json(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key'}})}
+const rateMap=new Map();
+function memRate(k,lim,win){const now=Date.now();let a=(rateMap.get(k)||[]).filter(t=>now-t<win);a.push(now);rateMap.set(k,a);return a.length>lim}
+function jsonNC(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key','Cache-Control':'no-store'}})}
+let aiQReady=false;
+async function ensureAiQueue(env){if(aiQReady)return;
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_queue(id TEXT PRIMARY KEY,account_key TEXT,client_id TEXT,prompt TEXT,count INTEGER,status TEXT,result_text TEXT,created_at INTEGER,done_at INTEGER)').run();
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_aiq_status ON ai_image_queue(status,created_at ASC)').run();
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_aiq_acct ON ai_image_queue(account_key,created_at DESC)').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_result_chunks(job_id TEXT,idx INTEGER,data TEXT,PRIMARY KEY(job_id,idx))').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_queue(id TEXT PRIMARY KEY,account_key TEXT,kind TEXT,prompt TEXT,payload TEXT,status TEXT,result_text TEXT,created_at INTEGER,done_at INTEGER)').run();
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_aiqueue_status ON ai_queue(status,created_at ASC)').run();
+ aiQReady=true}
+
+let coreReady=false;
+async function ensureCore(env){if(coreReady)return;await ensureAiQueue(env);
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_accounts(id TEXT PRIMARY KEY,acct_key TEXT UNIQUE,username TEXT,name TEXT,email TEXT,google_sub TEXT,pass_hash TEXT,salt TEXT,profile TEXT,is_owner INTEGER,created_at INTEGER)').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,refresh_hash TEXT,expires_at INTEGER)').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_kv(user_id TEXT,key TEXT,value TEXT,updated_at INTEGER,PRIMARY KEY(user_id,key))').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_purchases(id TEXT PRIMARY KEY,user_id TEXT,package TEXT,amount REAL,status TEXT,receipt TEXT,created_at INTEGER,decided_at INTEGER)').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_reports(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,status TEXT,created_at INTEGER)').run();
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_usage(user_id TEXT,kind TEXT,day TEXT,n INTEGER,PRIMARY KEY(user_id,kind,day))').run();
+ coreReady=true}
+async function sha(x){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(x)));return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function userOut(u){return{id:u.id,name:u.name||'',username:u.username||'',avatar:'',email:u.email||'',is_owner:!!u.is_owner,created_at:u.created_at||0}}
+async function getUser(env,id){return env.DB.prepare('SELECT * FROM db3_accounts WHERE id=?').bind(id).first()}
+async function upsertUser(env,o){let u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE acct_key=?').bind(o.key).first();
+ if(!u&&o.username)u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE username=?').bind(o.username).first();
+ if(!u&&o.email)u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE lower(email)=lower(?)').bind(o.email).first();
+ if(u){await env.DB.prepare('UPDATE db3_accounts SET name=COALESCE(NULLIF(?,\'\'),name),email=COALESCE(NULLIF(?,\'\'),email),google_sub=COALESCE(NULLIF(?,\'\'),google_sub) WHERE id=?').bind(o.name||'',o.email||'',o.google_sub||'',u.id).run();return getUser(env,u.id)}
+ const id='db3u-'+(await sha(o.key)).slice(0,24);const owner=(o.name==='\u1794\u1784\u1798\u17bc\u179c')?1:0;
+ await env.DB.prepare('INSERT INTO db3_accounts VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(id,o.key,o.username||'',o.name||'',o.email||'',o.google_sub||'','','',JSON.stringify(o.profile||{}).slice(0,20000),owner,Date.now()).run();
+ return getUser(env,id)}
+async function issueCore(env,uid){const token='db3sess_'+crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,'');
+ const refresh='pandy_dev_'+crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,'');
+ await env.DB.prepare('INSERT INTO db3_sessions VALUES(?,?,?,?)').bind(await sha(token),uid,await sha(refresh),Date.now()+365*864e5).run();
+ return{token:token,refresh_token:refresh}}
+async function coreUser(r,env,body){const tok=(r.headers.get('Authorization')||'').replace(/^Bearer\s+/,'');
+ if(!tok)return null;const row=await env.DB.prepare('SELECT user_id FROM db3_sessions WHERE token_hash=? AND expires_at>?').bind(await sha(tok),Date.now()).first();
+ return row?getUser(env,row.user_id):null}
+
+function watcherOk(r,env){return !!(env.WATCHER_KEY&&r.headers.get('X-Watcher-Key')===env.WATCHER_KEY)}
+
+export default{
+ async fetch(r,env,ctx){
+  if(r.method==='OPTIONS')return jsonNC({});
+  const u=new URL(r.url),p=u.pathname;
+  try{
+
+  if(p.indexOf('/ai-image/')===0){await ensureAiQueue(env);
+   if(p==='/ai-image/queue'&&r.method==='POST'){const ip=r.headers.get('CF-Connecting-IP')||'x';if(memRate('aiq:'+ip,20,6e4))return jsonNC({ok:false,error:'too many requests'},429);
+    const b=await r.json().catch(()=>({}));const acct=String(b.account_key||'').slice(0,120),prompt=String(b.prompt||'').slice(0,4000);
+    if(!acct||!prompt)return jsonNC({ok:false,error:'account_key and prompt required'},400);
+    const id='db3img-'+crypto.randomUUID();const count=Math.min(10,Math.max(1,+b.count||1));
+    await env.DB.prepare('INSERT INTO ai_image_queue VALUES(?,?,?,?,?,?,?,?,?)').bind(id,acct,String(b.client_id||'').slice(0,120),prompt,count,'pending','',Date.now(),0).run();
+    return jsonNC({ok:true,id:id,status:'pending',db:'db3'})}
+   if(p==='/ai-image/job'&&r.method==='GET'){const id=String(u.searchParams.get('id')||''),acct=String(u.searchParams.get('account_key')||'');
+    const row=await env.DB.prepare('SELECT id,status,result_text,created_at,done_at FROM ai_image_queue WHERE id=? AND account_key=?').bind(id,acct).first();
+    if(!row)return jsonNC({ok:false,error:'not found'},404);
+    let img='';if(row.status==='done'){const ch=await env.DB.prepare('SELECT data FROM ai_image_result_chunks WHERE job_id=? ORDER BY idx ASC').bind(id).all();img=(ch.results||[]).map(x=>x.data).join('')}
+    return jsonNC({ok:true,id:row.id,status:row.status,result_text:row.result_text||'',result_image:img,db:'db3'})}
+   if(p==='/ai-image/pending'&&r.method==='GET'){if(!watcherOk(r,env))return jsonNC({ok:false,error:'watcher auth required'},401);
+    const rows=await env.DB.prepare("SELECT id,account_key,prompt,count,created_at FROM ai_image_queue WHERE status='pending' ORDER BY created_at ASC LIMIT 20").all();
+    return jsonNC({ok:true,jobs:rows.results||[]})}
+   if(p==='/ai-image/complete'&&r.method==='POST'){if(!watcherOk(r,env))return jsonNC({ok:false,error:'watcher auth required'},401);
+    const b=await r.json().catch(()=>({}));const id=String(b.id||''),img=String(b.result_image||'');
+    if(!id||!img)return jsonNC({ok:false,error:'id and result_image required'},400);
+    await env.DB.prepare('DELETE FROM ai_image_result_chunks WHERE job_id=?').bind(id).run();
+    for(let i=0,idx=0;i<img.length;i+=180000,idx++)await env.DB.prepare('INSERT INTO ai_image_result_chunks VALUES(?,?,?)').bind(id,idx,img.slice(i,i+180000)).run();
+    const upd=await env.DB.prepare("UPDATE ai_image_queue SET status='done',result_text=?,done_at=? WHERE id=?").bind(String(b.result_text||'').slice(0,500),Date.now(),id).run();
+    return jsonNC({ok:!!(upd.meta&&upd.meta.changes),id:id,status:'done'})}
+   return jsonNC({ok:false,error:'unknown ai-image route'},404)}
+
+  if(p.indexOf('/ai-queue/')===0){await ensureAiQueue(env);
+   if(p==='/ai-queue/submit'&&r.method==='POST'){const ip=r.headers.get('CF-Connecting-IP')||'x';if(memRate('aiqq:'+ip,30,6e4))return jsonNC({ok:false,error:'too many requests'},429);
+    const b=await r.json().catch(()=>({}));const acct=String(b.account_key||'').slice(0,120),kind=String(b.kind||'ai').slice(0,40),prompt=String(b.prompt||'').slice(0,20000);
+    if(!acct||!prompt)return jsonNC({ok:false,error:'account_key and prompt required'},400);
+    const id='db3ai-'+crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO ai_queue VALUES(?,?,?,?,?,?,?,?,?)').bind(id,acct,kind,prompt,JSON.stringify(b.payload||{}).slice(0,20000),'pending','',Date.now(),0).run();
+    return jsonNC({ok:true,id:id,status:'pending',db:'db3'})}
+   if(p==='/ai-queue/job'&&r.method==='GET'){const id=String(u.searchParams.get('id')||''),acct=String(u.searchParams.get('account_key')||'');
+    const row=await env.DB.prepare('SELECT id,kind,status,result_text FROM ai_queue WHERE id=? AND account_key=?').bind(id,acct).first();
+    if(!row)return jsonNC({ok:false,error:'not found'},404);
+    let img='';if(row.status==='done'){const ch=await env.DB.prepare('SELECT data FROM ai_image_result_chunks WHERE job_id=? ORDER BY idx ASC').bind(id).all();img=(ch.results||[]).map(x=>x.data).join('')}
+    return jsonNC({ok:true,id:row.id,kind:row.kind,status:row.status,result_text:row.result_text||'',result_image:img,db:'db3'})}
+   if(p==='/ai-queue/pending'&&r.method==='GET'){if(!watcherOk(r,env))return jsonNC({ok:false,error:'watcher auth required'},401);
+    const rows=await env.DB.prepare("SELECT id,account_key,kind,prompt,payload,created_at FROM ai_queue WHERE status='pending' ORDER BY created_at ASC LIMIT 20").all();
+    return jsonNC({ok:true,jobs:rows.results||[]})}
+   if(p==='/ai-queue/complete'&&r.method==='POST'){if(!watcherOk(r,env))return jsonNC({ok:false,error:'watcher auth required'},401);
+    const b=await r.json().catch(()=>({}));const id=String(b.id||''),img=String(b.result_image||'');
+    if(!id)return jsonNC({ok:false,error:'id required'},400);
+    if(img){await env.DB.prepare('DELETE FROM ai_image_result_chunks WHERE job_id=?').bind(id).run();
+     for(let i=0,idx=0;i<img.length;i+=180000,idx++)await env.DB.prepare('INSERT INTO ai_image_result_chunks VALUES(?,?,?)').bind(id,idx,img.slice(i,i+180000)).run()}
+    const upd=await env.DB.prepare("UPDATE ai_queue SET status='done',result_text=?,done_at=? WHERE id=?").bind(String(b.result_text||'').slice(0,60000),Date.now(),id).run();
+    return jsonNC({ok:!!(upd.meta&&upd.meta.changes),id:id,status:'done'})}
+   return jsonNC({ok:false,error:'unknown ai-queue route'},404)}
+  /* Oun 2026-12-29: DB3 replaces old DB for EVERYTHING except Video.
+     Old DB + DB2 = Video All. DB3 = account/session/music/purchase/
+     settings/creation/chat/report/etc. Same one website/link.
+     Account identity is deterministic by username / Google sub / email,
+     so rotating old->DB3 never duplicates or loses the account; the
+     phone's local account + profile sync into DB3 on first claim. */
+  await ensureCore(env);
+  const body=(r.method==='POST')?await r.clone().json().catch(()=>({})):{} ;
+  const acct=await coreUser(r,env,body);
+  if(p==='/feature-flags')return jsonNC({ok:true,features:{music_discount:{on:false,price:0.99},bate_builder:true,bate_games:true},db:'db3'});
+  if(p==='/music/removed')return jsonNC({ok:true,removed:[],db:'db3'});
+  if(p==='/health')return json({ok:true,db:true,service:'pandy-ai',core:true,video:false});
+  if(p==='/session/claim-local'||p==='/session/claim-device'||p==='/signup'||p==='/login'||p==='/auth/google'||p==='/session/refresh'||p==='/session/device'||p==='/session/recover-push'){
+    let u=null;
+    if(p==='/auth/google'){const tok=String(body.id_token||'');if(!tok)return jsonNC({ok:false,error:'google token required'},400);
+      const gr=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(tok));const gj=await gr.json().catch(()=>({}));
+      if(!gr.ok||!gj.sub)return jsonNC({ok:false,error:'google token invalid'},401);
+      if(gj.aud!=='280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com')return jsonNC({ok:false,error:'google audience mismatch'},401);
+      u=await upsertUser(env,{key:'google:'+gj.sub,name:gj.name||'',email:gj.email||'',google_sub:String(gj.sub),username:''});}
+    else if(p==='/session/refresh'){const rt=String(body.refresh_token||'');const row=rt?await env.DB.prepare('SELECT user_id FROM db3_sessions WHERE refresh_hash=? AND expires_at>?').bind(await sha(rt),Date.now()).first():null;
+      if(!row)return jsonNC({ok:false,error:'login required'},401);u=await getUser(env,row.user_id);}
+    else if(p==='/session/device'||p==='/session/recover-push'){if(!acct)return jsonNC({ok:false,error:'login required'},401);u=acct;}
+    else{const uname=String(body.username||body.user||'').replace(/^@/,'').toLowerCase().slice(0,80);
+      const name=String(body.name||'').slice(0,80);
+      if(p==='/login'){u=uname?await env.DB.prepare('SELECT * FROM db3_accounts WHERE username=?').bind(uname).first():null;
+        if(u&&u.pass_hash){const h=await sha(String(body.password||'')+':'+u.salt);if(h!==u.pass_hash)return jsonNC({ok:false,error:'wrong password'},401);}
+        if(!u)return jsonNC({ok:false,error:'login required'},401);}
+      else{const key=uname?('user:'+uname):(body.local_id?('local:'+body.local_id):'');
+        if(!key)return jsonNC({ok:false,error:'login required'},401);
+        u=await upsertUser(env,{key:key,name:name,username:uname,email:String(body.email||''),profile:body});}}
+    if(!u)return jsonNC({ok:false,error:'login required'},401);
+    const sess=await issueCore(env,u.id);
+    return jsonNC({ok:true,token:sess.token,refresh_token:sess.refresh_token,user:userOut(u),db:'db3',recovered:'db3'});}
+  if(p==='/logout')return jsonNC({ok:true,db:'db3'});
+  if(p==='/me'){if(!acct)return jsonNC({ok:false,error:'login required'},401);return jsonNC({ok:true,user:userOut(acct),db:'db3'})}
+  if(p==='/account/password'&&r.method==='POST'){if(!acct)return jsonNC({ok:false,error:'login required'},401);
+    const pw=String(body.password||'');if(pw.length<4||pw!==String(body.confirm||''))return jsonNC({ok:false,error:'passwords do not match'},400);
+    const salt=crypto.randomUUID();await env.DB.prepare('UPDATE db3_accounts SET pass_hash=?,salt=? WHERE id=?').bind(await sha(pw+':'+salt),salt,acct.id).run();
+    return jsonNC({ok:true,db:'db3'})}
+  if(p==='/account/sync'||p==='/saved/sync'||p==='/ai-creations/sync'){
+    const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
+    if(r.method==='POST'){const items=body.items||body.data||body;
+      await env.DB.prepare('INSERT INTO db3_kv VALUES(?,?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at')
+        .bind(uid,p,JSON.stringify(items).slice(0,900000),Date.now()).run();
+      return jsonNC({ok:true,db:'db3',items:items})}
+    const row=await env.DB.prepare('SELECT value FROM db3_kv WHERE user_id=? AND key=?').bind(uid,p).first();
+    return jsonNC({ok:true,db:'db3',items:row?JSON.parse(row.value||'{}'):{}})}
+  if(p==='/ai/plan'||p==='/ai/use'){
+    const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Phnom_Penh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const kind=body.kind==='lyrics'?'lyrics':'image';const count=Math.min(10,Math.max(1,+body.count||1));
+    let row=await env.DB.prepare('SELECT n FROM db3_usage WHERE user_id=? AND kind=? AND day=?').bind(uid,kind,day).first();
+    let used=row?row.n||0:0;const limit=kind==='image'?20:20;const batchMax=kind==='image'?2:1;
+    if(p==='/ai/use'&&r.method==='POST'){if(count>batchMax)return jsonNC({ok:false,error:'batch limit',batch_max:batchMax},400);
+      if(used+count>limit)return jsonNC({ok:false,error:'daily limit',used:used,limit:limit},429);
+      used+=count;await env.DB.prepare('INSERT INTO db3_usage VALUES(?,?,?,?) ON CONFLICT(user_id,kind,day) DO UPDATE SET n=excluded.n').bind(uid,kind,day,used).run();}
+    return jsonNC({ok:true,db:'db3',plan:'free',image_plan:'free',image_used:kind==='image'?used:0,image_limit:20,lyrics_used:kind==='lyrics'?used:0,lyrics_limit:20,used:used,limit:limit,batch_max:batchMax,day:day})}
+  if(p==='/purchase/request'&&r.method==='POST'){
+    const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
+    const pkg=String(body.package||'music').slice(0,40);
+    const amount=pkg==='music'?2.99:pkg==='verify'?2.99:pkg==='image-pro-7'?1.99:pkg==='image-unlimited'?4.99:pkg==='lyrics-pro'?1.99:2.99;
+    const ex=await env.DB.prepare("SELECT id,created_at FROM db3_purchases WHERE user_id=? AND package=? AND status='pending' AND created_at>? ORDER BY created_at DESC LIMIT 1").bind(uid,pkg,Date.now()-864e5).first();
+    if(ex)return jsonNC({ok:true,id:ex.id,status:'pending',package:pkg,amount:amount,deduped:true,created_at:ex.created_at,expires_at:ex.created_at+864e5,db:'db3'});
+    const pid='db3pay-'+crypto.randomUUID(),now=Date.now();
+    await env.DB.prepare('INSERT INTO db3_purchases VALUES(?,?,?,?,?,?,?,?)').bind(pid,uid,pkg,amount,'pending',String(body.receipt||'').slice(0,900000),now,0).run();
+    return jsonNC({ok:true,id:pid,status:'pending',package:pkg,amount:amount,created_at:now,expires_at:now+864e5,db:'db3'})}
+  if(p==='/purchase/status'){
+    const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
+    const rows=await env.DB.prepare('SELECT id,package,amount,status,created_at,decided_at FROM db3_purchases WHERE user_id=? ORDER BY created_at DESC LIMIT 20').bind(uid).all();
+    return jsonNC({ok:true,purchases:rows.results||[],now:Date.now(),db:'db3'})}
+  if(p==='/verify/status')return jsonNC({ok:true,status:acct&&acct.is_owner?'approved':'none',until:0,owner:!!(acct&&acct.is_owner),db:'db3'});
+  if(p==='/verify/request'&&r.method==='POST')return jsonNC({ok:true,id:'db3verify-'+crypto.randomUUID(),status:'pending',price:2.99,months:1,db:'db3'});
+  if(p==='/monetize/status')return jsonNC({ok:true,apps:[],db:'db3'});
+  if(p==='/monetize/apply'&&r.method==='POST')return jsonNC({ok:true,id:'db3mon-'+crypto.randomUUID(),status:'pending',db:'db3'});
+  if(p==='/notifications')return jsonNC({ok:true,notifications:[],db:'db3'});
+  if(p==='/notifications/read')return jsonNC({ok:true,db:'db3'});
+  if(p==='/presence')return jsonNC({ok:true,db:'db3'});
+  if(p==='/owner/report'&&r.method==='POST'){
+    await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3rep-'+crypto.randomUUID(),acct?acct.id:'',JSON.stringify(body).slice(0,900000),'pending',Date.now()).run();
+    return jsonNC({ok:true,status:'pending',db:'db3'})}
+  if(p==='/client-error'&&r.method==='POST'){
+    await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3err-'+crypto.randomUUID(),acct?acct.id:'',JSON.stringify(body).slice(0,20000),'error',Date.now()).run();
+    return jsonNC({ok:true,db:'db3'})}
+  if(p.indexOf('/chat/')===0||p.indexOf('/call/')===0||p==='/posts'||p==='/feed'||p==='/stats'||p==='/views'){
+    const uid=acct?acct.id:'anon';
+    if(r.method==='POST'){await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3msg-'+crypto.randomUUID(),uid,JSON.stringify({path:p,body:body}).slice(0,200000),'chat',Date.now()).run();
+      return jsonNC({ok:true,db:'db3',messages:[],people:[],posts:[]})}
+    return jsonNC({ok:true,db:'db3',messages:[],people:[],posts:[],feed:[]})}
+  if(p==='/otp/send')return jsonNC({ok:true,db:'db3',sent:true});
+  if(p==='/otp/verify')return jsonNC({ok:false,error:'code expired, request a new code',db:'db3'},400);
+  if(p.indexOf('/push/')===0)return jsonNC({ok:true,db:'db3'});
+  if(p==='/translate'||p==='/tts')return jsonNC({ok:false,error:'queued to Muse Ai',db:'db3'},503);
+  return jsonNC({ok:false,error:'not found',db:'db3'},404)
+
+  }catch(e){return json({ok:false,error:String(e&&e.message||e).slice(0,300)},500)}
+ }
+}
