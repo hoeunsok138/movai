@@ -3422,16 +3422,16 @@ function ensureMusicFull(){let el=document.getElementById('musicFull');if(el)ret
 let myMusicList=[],myMusicGenre='',myMusicSeq=false;
 function renderMyMusic(){const list=document.getElementById('pmMmList'),badge=document.getElementById('pmMmGenre');if(!list)return;
  if(badge&&musicCurrent)badge.textContent=musicGenreLabel(musicCurrent);
- list.dataset.cur=musicCurrent?musicCurrent.url:'';
+ const _keepScroll=list.scrollTop,_sameCur=list.dataset.cur===(musicCurrent?musicCurrent.url:'');list.dataset.cur=musicCurrent?musicCurrent.url:'';
  list.innerHTML=myMusicList.length?myMusicList.map((x,i)=>{const on=musicCurrent&&musicCurrent.url===x.url;
   return '<button class="pm-mm-row'+(on?' on':'')+'" aria-current="'+(on?'true':'false')+'" onclick="playMyMusic('+i+')"><span class="pm-mm-num">'+(i+1)+'</span><img loading="lazy" decoding="async" src="'+genreLogo(x)+'" alt="PANDY Music"><span class="pm-mm-t"><b>'+esc(x.title||'MovAi')+'</b><small>'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+'</small></span>'+(on?'<span class="pm-mm-mark">✓</span>':'')+'<span class="pm-mm-play">'+pmIcon(on&&musicAudioEl&&!musicAudioEl.paused?'pause':'play',16)+'</span></button>'}).join('')
- :'<div style="padding:18px;text-align:center;font-weight:800">'+T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.')+'</div>'}
-function openMyMusic(){if(!musicCurrent)return;ensureMusicFull();
+ :'<div style="padding:18px;text-align:center;font-weight:800">'+T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.')+'</div>';if(_sameCur&&_keepScroll)list.scrollTop=_keepScroll;}
+function openMyMusic(){if(!musicCurrent)return;ensureMusicFull();document.body.classList.add('mymusicopen');
  myMusicGenre=musicGenreOf(musicCurrent);
  myMusicList=musicFilterRemoved((musicCache||[]).filter(x=>musicGenreOf(x)===myMusicGenre));
  const w=document.getElementById('pmMyMusicWrap');if(!w)return;
  renderMyMusic();w.classList.add('open')} /* sheet only: audio element untouched, song keeps playing */
-function closeMyMusic(){const w=document.getElementById('pmMyMusicWrap');if(w)w.classList.remove('open')}
+function closeMyMusic(){const w=document.getElementById('pmMyMusicWrap');if(w)w.classList.remove('open');document.body.classList.remove('mymusicopen')}
 function playMyMusic(i){const x=myMusicList[i];if(!x)return;
  if(musicCurrent&&musicCurrent.url===x.url){musicTogglePlay();renderMyMusic();return}
  /* Oun 2026-12-29: My Music top-down order 1->2->3, never swap/shuffle */
@@ -5670,7 +5670,7 @@ openSheet('<div style="text-align:center;padding:6px 0 2px"><button style="backg
 (posts.length?'<div style="margin-top:12px;text-align:left">'+postHTML(posts[0])+'</div>':'<div class="empty">'+T4('មិនទាន់មានការផុសទេ','No posts yet','暂无帖子','Chưa có bài viết')+'</div>')+
 '<button class="btn" onclick="viewPersonProfile(\''+p.id+'\')">'+T4('មើលប្រូហ្វាល','View profile','查看主页','Xem hồ sơ')+'</button>'+
 (isRealChatPerson(p)?'<button class="btn ghost" onclick="closeSheet();openChat(\''+p.id+'\')">'+T4('ផ្ញើសារ','Message','发消息','Nhắn tin')+'</button>':'')+'</div>')}
-function viewPersonProfile(id){if(id==='pandy'){closeSheet();go('channel');return}if(id===session){closeSheet();go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id),on=follows.includes(id);
+function viewPersonProfile(id){if(id==='pandy'){closeSheet();go('channel');return}if(id==='pandymusic'){closeSheet();go('music');return}if(id===session){closeSheet();go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id),on=follows.includes(id);
 const following=180+([...(p.id||'')].reduce((a,c)=>a+c.charCodeAt(0),0)%1400);
 const friendsN=p.friends!=null?p.friends:60+([...(p.id||'')].reduce((a,c)=>a*17+c.charCodeAt(0),3)%1100);
 openSheet('<div class="cover" style="border-radius:18px;height:110px;'+coverStyle(p)+'"></div>'+
@@ -5759,8 +5759,72 @@ window.pandySetAddFriend=function(closed){closeSheet();afTries=0;
 setTimeout(()=>{if(afPending()&&addFriendIsOwner())afAttempt(false)},2500);
 window.addEventListener('online',()=>{if(afPending())afAttempt(false)});
 
-function personRow(p){const on=follows.includes(p.id);
-return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+p.id+'\')">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
+
+/* Oun 2026-12-29 23:06 ICT web256: important friends FIRST everywhere:
+   1 Admin himself (owner), 2 PANDY Channel, 3 PANDY Music, then others.
+   QR Add Friend top-left near Profile. Test accounts never shown. */
+function pandyIsTestAcct(p){const u=String((p&&(p.user||p.username))||'').toLowerCase();return /^pandytest/.test(u)||/^test\d+$/.test(u)||u==='test-db3'}
+function pandyPinnedPeople(){
+ const out=[];const m=(typeof me==='function')?me():null;
+ let owner=null;
+ try{owner=(users||[]).find(u=>u.isOwner||u.is_owner||String(u.name||'').trim()==='បងមូវ')}catch(e){}
+ if(!owner){try{const R=window._pandyPeopleResults||{};for(const q in R){owner=(R[q]||[]).find(u=>u.isOwner||u.is_owner);if(owner)break}}catch(e){}}
+ if(!owner)owner={id:'owner-bongmov',name:'បងមូវ',user:'បងមូវ',isOwner:true,verified:true,gender:'m',bio:'ម្ចាស់ PANDY · Admin',color:'#16A34A'};
+ out.push(Object.assign({},owner,{pin:1,pinLabel:'Admin'}));
+ out.push({id:'pandy',name:'PANDY Channel',user:'pandy',channel:true,verified:true,pin:2,pinLabel:'PANDY Channel',bio:'ឆានែលផ្លូវការរបស់ PANDY',color:'#16A34A'});
+ out.push({id:'pandymusic',name:'PANDY Music',user:'pandymusic',channel:true,verified:true,pin:3,pinLabel:'PANDY Music',bio:'ឆានែលចម្រៀងផ្លូវការ',color:'#EC4899',avatarData:(typeof MUSIC_STYLE4!=='undefined'?MUSIC_STYLE4:'')});
+ return out}
+function pandyPinRank(p){if(!p)return 99;if(p.pin)return p.pin;
+ if(p.isOwner||p.is_owner||String(p.name||'').trim()==='បងមូវ')return 1;
+ if(p.id==='pandy'||String(p.user||'')==='pandy')return 2;
+ if(p.id==='pandymusic'||String(p.user||'')==='pandymusic')return 3;return 99}
+function pandyQrLink(){const m=me()||{};const key=encodeURIComponent(m.user||m.serverId||m.id||'');
+ return location.origin+location.pathname+'?add='+key}
+function pandyQrIcon(){return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>'}
+function openPandyQr(){const m=me()||{};const link=pandyQrLink();
+ openSheet('<div style="text-align:center"><h3>QR Add Friend</h3>'
+ +'<div style="display:flex;justify-content:center;margin:10px 0">'+avatar(m,64)+'</div>'
+ +'<div style="font-weight:900;font-size:18px">'+esc(m.name||'PANDY')+vbadge(m)+'</div>'
+ +'<div class="psub">@'+esc(m.user||'')+'</div>'
+ +'<div style="display:inline-block;background:#fff;padding:14px;border-radius:20px;margin:14px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)">'+pandyQrSVG(link,220)+'</div>'
+ +'<div class="notif" style="display:block">'+T4('ឲ្យគេ Scan QR នេះ ដើម្បី Add Friend អ្នក','Let them scan this QR to add you as a friend','让对方扫描此二维码添加你为好友','Để họ quét mã QR này để kết bạn với bạn')+'</div>'
+ +'<div style="display:flex;gap:10px;margin-top:12px"><button class="primary" style="flex:1" onclick="pandyQrShare()">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button>'
+ +'<button style="flex:1" onclick="pandyQrScan()">'+T4('Scan QR គេ','Scan their QR','扫描对方二维码','Quét QR của họ')+'</button></div></div>')}
+function pandyQrShare(){const link=pandyQrLink();const m=me()||{};
+ if(navigator.share)navigator.share({title:'PANDY QR Add Friend',text:'PANDY @'+(m.user||''),url:link}).catch(()=>{});
+ else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast(T4('បានចម្លង Link ហើយ','Link copied','链接已复制','Đã sao chép liên kết')))}
+async function pandyQrScan(){
+ if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  toast(T4('ទូរស័ព្ទនេះ Scan QR ក្នុង Website មិនបានទេ សូមប្រើ Camera ទូរស័ព្ទ Scan QR គេ','This phone cannot scan QR inside the website; use the phone Camera to scan their QR','此手机无法在网站内扫码，请用手机相机扫描','Điện thoại này không quét QR trong web được, hãy dùng Camera điện thoại'));return}
+ let stream=null;
+ try{const det=new BarcodeDetector({formats:['qr_code']});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  openSheet('<h3 style="text-align:center">Scan QR</h3><video id="pandyQrVideo" playsinline autoplay muted style="width:100%;border-radius:18px;background:#000"></video>');
+  const v=document.getElementById('pandyQrVideo');v.srcObject=stream;await v.play();
+  const t0=Date.now();
+  const tick=async()=>{if(!document.getElementById('pandyQrVideo')){stream.getTracks().forEach(t=>t.stop());return}
+   try{const codes=await det.detect(v);if(codes&&codes[0]&&codes[0].rawValue){stream.getTracks().forEach(t=>t.stop());pandyQrOpen(codes[0].rawValue);return}}catch(e){}
+   if(Date.now()-t0<60000)setTimeout(tick,350);else{stream.getTracks().forEach(t=>t.stop());closeSheet()}};
+  tick();
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());
+  toast(T4('បើក Camera មិនបានទេ សូមអនុញ្ញាត Camera','Could not open Camera, please allow Camera','无法打开相机，请允许相机','Không mở được Camera, hãy cho phép Camera'))}}
+function pandyQrOpen(raw){let add='';try{add=new URL(raw).searchParams.get('add')||''}catch(e){}
+ if(!add){toast(T4('QR នេះមិនមែន QR Add Friend របស់ PANDY ទេ','This is not a PANDY Add Friend QR','这不是 PANDY 添加好友二维码','Đây không phải QR kết bạn PANDY'));return}
+ pandyOpenAddTarget(add)}
+async function pandyOpenAddTarget(add){add=String(add||'').trim();if(!add)return;
+ try{localStorage.setItem('pandy_pending_add',add)}catch(e){}
+ searchQ=add;go('search');
+ if(typeof window._pandyPeopleFetch==='function')window._pandyPeopleFetch(add.toLowerCase());
+ setTimeout(()=>{try{const R=(window._pandyPeopleResults||{})[add.toLowerCase()]||[];
+  const hit=R.find(p=>String(p.user||p.username||'')===add||String(p.id)===add)||R[0];
+  if(hit&&!pandyIsTestAcct(hit)){viewPersonProfile(hit.id);try{localStorage.removeItem('pandy_pending_add')}catch(e){}}
+ }catch(e){}},1400)}
+(function(){try{const add=new URLSearchParams(location.search).get('add');
+ if(add)setTimeout(()=>pandyOpenAddTarget(add),900)}catch(e){}})();
+
+function personRow(p){if(pandyIsTestAcct(p))return'';const on=follows.includes(p.id);
+const _click=p.id==='pandymusic'?"go('music')":p.id==='pandy'?"go('channel')":("viewPersonProfile('"+p.id+"')");
+return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="'+_click+'">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="'+_click+'">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
 (isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+((on||canAddFriend())?'<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button>':'')+'</div>'}
 function toggleFollow(id){const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{
@@ -5769,8 +5833,9 @@ if(i>=0)follows.splice(i,1);else{
  follows.push(id);addFriendRecord(id);addFriendServer(id);
  notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
 save('follows',follows);render()}
-function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p));
+function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p)&&p.id!=='pandy'&&!pandyIsTestAcct(p));
 return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
+'<div class="sec">'+T4('មិត្តសំខាន់បំផុត','Most important friends','最重要的朋友','Bạn quan trọng nhất')+'</div>'+pandyPinnedPeople().map(personRow).join('')+
 '<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+membersTotal()))+' នាក់)</div>'+
 (fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')</div>'+fresh.slice(0,20).map(personRow).join('')+(membersTodayTotal()>20?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-20))+' នាក់ថ្ងៃនេះ</div>':''):'')+
 '<div class="sec">អ្នកបង្កើត PANDY</div>'+rest.slice(0,24).map(personRow).join('')+'</div>'}
@@ -5831,7 +5896,7 @@ URL.revokeObjectURL(coverEdit.url);coverEdit=null;closeSheet();render()}catch(e)
 function removeCover(){const m=me();if(m){delete m.cover;delete m.coverColor;save('users',users);setTopColor('#22C55E');try{queueAccountSync(true)}catch(e){}}closeSheet();render()}
 function profileHTML(){ensureOwner();const m=me(),mine=allPosts().filter(p=>p.author===session),
 saved=savedPostsList();queueSavedSync(false);
-return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
+return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="coverhit" for="coverfile" aria-label="'+T4('ចុចដាក់រូប Banner','Tap to add cover photo','点按添加封面图','Chạm để thêm ảnh bìa')+'"><input type="file" id="coverfile" accept="image/*" onchange="pickCover(this)"><span class="coverbtn">'+icon('image')+T4('ដាក់រូប Banner','Add cover photo','添加封面图','Thêm ảnh bìa')+'</span></label><button class="coverback" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button class="coverqr" onclick="openPandyQr()" aria-label="QR Add Friend">'+pandyQrIcon()+'</button><button class="gearbtn" onclick="go(\'settings\')" aria-label="ការកំណត់">'+icon('gear')+'</button></div>'+
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><label class="profava"><input type="file" accept="image/*" onchange="pickProfilePhoto(this)"><span>'+avatar(m,92)+'</span><span class="epcam">'+icon('image')+'</span></label><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
@@ -5947,16 +6012,18 @@ function searchHTML(){const q=String(searchQ||'').trim().replace(/^@/,'').toLowe
 const _norm=s=>String(s||'').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').trim();
 const _ownerQ=/^(\u1794\u1784\u1798\u17bc\u179c|bong ?mov|mov|oun)$/.test(q);
 const _seen={},_pool=[];
-const _add=p=>{if(!p||!p.id)return;const k=String(p.id);if(_seen[k])return;_seen[k]=1;
+const _add=p=>{if(!p||!p.id||pandyIsTestAcct(p))return;const k=String(p.id);if(_seen[k])return;
+ if(String(p.name||'').trim()==='បងមូវ'&&_pool.some(x=>String(x.name||'').trim()==='បងមូវ'))return;_seen[k]=1;
  if(typeof _cleanPerson==='function')_cleanPerson(p);if(!p.name)p.name=p.user||p.username||'PANDY';if(!p.user)p.user=p.username||p.name;_pool.push(p)};
-try{(users||[]).forEach(_add)}catch(e){}
-try{((window._pandyPeopleResults||{})[q]||[]).forEach(_add)}catch(e){}
-PEOPLE_ALL.forEach(_add);
+pandyPinnedPeople().forEach(_add);
+try{(users||[]).filter(p=>!pandyIsTestAcct(p)).forEach(_add)}catch(e){}
+try{((window._pandyPeopleResults||{})[q]||[]).filter(p=>!pandyIsTestAcct(p)).forEach(_add)}catch(e){}
+PEOPLE_ALL.filter(p=>!pandyIsTestAcct(p)).forEach(_add);
 if(q&&q.length>=1&&typeof window._pandyPeopleFetch==='function')window._pandyPeopleFetch(q);
 const people=(!q?_pool:_pool.filter(p=>{const hay=_norm(p.name)+' '+_norm(p.user);
  if(hay.includes(q))return true;
  if(_ownerQ&&(p.isOwner||p.is_owner||_norm(p.name)==='\u1794\u1784\u1798\u17bc\u179c'))return true;
- return false})).slice().sort((a,b)=>(((b.isOwner||b.is_owner||_norm(b.name)==='\u1794\u1784\u1798\u17bc\u179c')?1:0)-((a.isOwner||a.is_owner||_norm(a.name)==='\u1794\u1784\u1798\u17bc\u179c')?1:0)));
+ return false})).slice().sort((a,b)=>pandyPinRank(a)-pandyPinRank(b));
 const posts=allPosts().filter(p=>(p.text||'').toLowerCase().includes(q)||CATS[p.cat][0].includes(searchQ));
 let karHTML='';
 if(karaokeQuery(searchQ)){const rest=searchQ.replace(/ខារ៉ាអូខេ|karaoke|ភ្លេងសុទ្ធ|pleng\s*sot/gi,'').trim().toLowerCase();
@@ -6507,7 +6574,7 @@ function aiProgTick(){const el=document.getElementById('aiElapsed'),st=document.
 function aiStartProgress(kind,startedAt){aiProgKind=kind;aiProgStart=startedAt||Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
 function aiStopProgress(){clearInterval(aiProgTimer);aiProgTimer=null}
 let aiPctDoneAt={},aiImgRealPct=0,aiImgStageLabel='',aiImgExpected=0,aiImgArrived=0,aiImgStartedAt=0,aiImgDisplayPct=0,aiImgPctLastAt=0;function aiImgStage(pct,label){if(pct===0&&label&&/ពិនិត្យ Server/.test(label)){aiImgStartedAt=Date.now();aiImgDisplayPct=0;aiImgPctLastAt=0;aiPctDoneAt.image=0;aiImgArrived=0}aiImgRealPct=Math.max(0,Math.min(99,+pct||0));if(label)aiImgStageLabel=label;aiStatus=label||aiStatus;try{aiPctTick()}catch(e){}const st=document.getElementById('aiStage');if(st&&label)st.textContent=label}
-function aiPct(kind,started){if(kind==='image'){if(aiImgExpected>0&&aiImgArrived>=aiImgExpected){aiImgDisplayPct=100;return 100}const now=Date.now(),t=Math.max(0,now-(aiImgStartedAt||started||now));let target=Math.floor(99*(1-Math.exp(-t/16000)));if(aiImgExpected>0&&aiImgArrived>0)target=Math.max(target,Math.floor(99*aiImgArrived/aiImgExpected));if(aiImgRealPct>=90)target=Math.max(target,97);target=Math.min(99,target);if(target>aiImgDisplayPct&&now-aiImgPctLastAt>=240){aiImgPctLastAt=now;aiImgDisplayPct=Math.min(target,aiImgDisplayPct+Math.max(1,Math.ceil((target-aiImgDisplayPct)/3)))}return aiImgDisplayPct}const exp={image:75000,song:150000,video:120000,builder:180000,game:180000}[kind]||120000;const t=Math.max(0,Date.now()-(started||Date.now()));return Math.min(99,Math.floor(100*(1-Math.exp(-t/(exp/2.4)))))}
+function aiPct(kind,started){if(kind==='image'){if(aiImgExpected>0&&aiImgArrived>=aiImgExpected){aiImgDisplayPct=100;return 100}const now=Date.now(),t=Math.max(0,now-(aiImgStartedAt||started||now));let target=Math.floor(90*(1-Math.exp(-t/45000)));if(aiImgExpected>0&&aiImgArrived>0)target=Math.max(target,Math.floor(95*aiImgArrived/aiImgExpected));if(aiImgRealPct>=90)target=Math.max(target,92);target=Math.min(95,target);if(target>aiImgDisplayPct&&now-aiImgPctLastAt>=240){aiImgPctLastAt=now;aiImgDisplayPct=Math.min(target,aiImgDisplayPct+Math.max(1,Math.ceil((target-aiImgDisplayPct)/3)))}return aiImgDisplayPct}const exp={image:75000,song:150000,video:120000,builder:180000,game:180000}[kind]||120000;const t=Math.max(0,Date.now()-(started||Date.now()));return Math.min(99,Math.floor(100*(1-Math.exp(-t/(exp/2.4)))))}
 function aiShadowsHTML(){return '<i class="airshadow s1"></i><i class="airshadow s2"></i><i class="airshadow s3"></i>'}
 function aiPctTileHTML(kind,started,label,i){const pct=aiPct(kind,started);return '<div class="airtile airpending" style="--d:'+((i||0)*-0.9)+'s">'+aiShadowsHTML()+'<span class="airpct" data-aipct="'+kind+'" data-started="'+(started||Date.now())+'">'+pct+'<small>%</small></span><span class="airbar"><i data-aipctbar style="width:'+pct+'%"></i></span><span class="airlab">'+label+'</span></div>'}
 function aiPctSuccess(kind){aiPctDoneAt[kind]=Date.now();aiPctTickInit();setTimeout(()=>{if(view==='aiagent')render()},4200)}
@@ -6658,7 +6725,7 @@ async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureF
 let aiFeatureFlags=(()=>{try{const f=JSON.parse(localStorage.getItem('pandy_ai_features')||'null');if(f&&typeof f==='object')return{bate_ai_builder:f.bate_ai_builder!==false,bate_ai_create_games:f.bate_ai_create_games!==false}}catch(e){}return{bate_ai_builder:true,bate_ai_create_games:true}})();
 let aiFeatureFlagsAt=0,aiFeatureFlagsLoading=false;
 function aiFeatureOn(tab){return tab==='builder'?aiFeatureFlags.bate_ai_builder!==false:tab==='game'?aiFeatureFlags.bate_ai_create_games!==false:true}
-async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<300000)return;aiFeatureFlagsLoading=true;try{const r=await fetch(PANDY_API_BASE+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
+async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<300000)return;aiFeatureFlagsLoading=true;try{const r=await fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
 
 /* Oun 2026-12-27: + face upload in creation text boxes. Hand-written SVG
    image+plus logo only. Uploaded own photo (male/female) is sent with the
@@ -6964,16 +7031,18 @@ try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}
    serving DB, rotates back after reset. DB2 endpoint placeholder
    disables this until real base patched (never fake endpoint). */
 function aiDb2JobKey(){return 'pandy_ai_db2_image_job_'+(aiAcctKey()||'guest')}
-async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB3_BASE||'';if(!base)return null;
+async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB3_BASE||''].filter(Boolean);/* web257: DB3 fixed, NO auto-rotate to old DB */if(!bases.length)return null;
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
  const jobs=[];
  try{const results=await Promise.allSettled(Array.from({length:count},async(_,i)=>{
   const idx=i+1;
   const message='[HENDA_AI_IMAGE batch='+batchId+' idx='+idx+' total='+count+'] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបទី '+idx+' ក្នុងចំណោម '+count+' សន្លឹកក្នុងពេលតែមួយ — បង្កើតមួយសន្លឹកនេះឲ្យខុសប្លែកពីសន្លឹកផ្សេងបន្តិច (មុំ/ពន្លឺ/ការរៀបចំ) តែប្រធានបទ និងអត្ថបទនៅដដែល។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+sizeLabel+' (សមាមាត្រ '+sizeLabel.split(' ')[0]+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nច្បាប់ដាច់ខាត: អានអត្ថបទខ្មែរមួយពាក្យៗ បង្កើតតាមអត្ថបទនោះតែប៉ុណ្ណោះ ហាមបន្ថែមអ្វីដែលមិនបានសរសេរ ហាម logo/watermark/អក្សរ។ មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើមិនត្រូវបង្កើតម្ដងទៀត។';
-  const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web220-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
-  const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok||!d.id)throw new Error('db3 queue failed');
-  return {id:d.id,account_key:aiAcctKey()||'guest',prompt:prompt,count:1,idx:idx,total:count,batchId:batchId,size:aiImgSizeVal,at:Date.now()};
+  let d=null,usedBase='';
+  for(const base of bases){try{const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web257-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
+   const dd=await r.json().catch(()=>null);if(r.ok&&dd&&dd.ok&&dd.id){d=dd;usedBase=base;break}}catch(e){}}
+  if(!d)throw new Error('queue failed all databases');
+  return {id:d.id,base:usedBase,account_key:aiAcctKey()||'guest',prompt:prompt,count:1,idx:idx,total:count,batchId:batchId,size:aiImgSizeVal,at:Date.now()};
  }));
  results.forEach(r=>{if(r.status==='fulfilled')jobs.push(r.value)});
  if(!jobs.length)return null;
@@ -6982,12 +7051,12 @@ async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB3_BASE||
 let aiDb2PollToken=0;
 async function aiCropToSize(url,sizeVal){try{const b=(sizeVal||'1024x1024').split('x').map(Number);const tr=b[0]/b[1];const img=await aiLoadImageForResize(url);const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;if(!sw||!sh||Math.abs(sw/sh-tr)<0.03)return url;let cw=sw,ch=Math.round(sw/tr);if(ch>sh){ch=sh;cw=Math.round(sh*tr)}const c=document.createElement('canvas');const scale=Math.min(1,1080/Math.max(cw,ch));c.width=Math.max(1,Math.round(cw*scale));c.height=Math.max(1,Math.round(ch*scale));const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9)}catch(e){return url}}
 async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(jobsIn&&jobsIn.id?[jobsIn]:[]);if(!jobs.length)return;const myToken=++aiDb2PollToken;const doneIds=new Set();
- try{for(let i=0;i<1200;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(!base)break;
+ try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages()}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db3-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
   for(const job of jobs){if(doneIds.has(job.id))continue;
-   try{const r=await fetch(base+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
+   try{const r=await fetch((job.base||base)+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
     const d=await r.json().catch(()=>null);
     if(d&&d.ok&&d.status==='done'&&d.result_image){doneIds.add(job.id);aiImgStage(90,'រូបភាពមកដល់ហើយ កំពុងដាក់ចូលគណនី…');
-     let img=await aiCropToSize(d.result_image,job.size||aiImgSizeVal);img=await aiProcessResultImage(img,aiImgQuality);
+     let img=d.result_image;try{img=await aiCropToSize(d.result_image,job.size||aiImgSizeVal);img=await aiProcessResultImage(img,aiImgQuality)}catch(e){img=d.result_image}if(!img)img=d.result_image;
      aiAddCreation('image',img,job.prompt,job.prompt,{id:'db3-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});
      if(aiCreations.some(x=>x.kind==='image'&&x.url===img)){aiImgArrived++;aiImageUrl=img;aiPendingTile=Math.max(0,(job.total||jobs.length)-aiImgArrived);
       try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(jobs.filter(j=>!doneIds.has(j.id))))}catch(e){}
@@ -6996,7 +7065,7 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db3-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
-  await new Promise(r=>setTimeout(r,1000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
+  await new Promise(r=>setTimeout(r,2000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
 let aiMineBusy=false;
 async function aiImportMineImages(){if(aiMineBusy||!window.PANDY_DB3_BASE)return;aiMineBusy=true;
  try{const base=window.PANDY_DB3_BASE;const tok=(typeof pandyToken==='function')?pandyToken():'';
@@ -8245,7 +8314,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=255;
+ var WEB=257;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8796,8 +8865,8 @@ function chunks(text){
 }
 function ttsFetch(text){
  var tok='';try{tok=pandyToken()}catch(e){}
- var bases=[];try{if(window.PANDY_DB3_BASE)bases.push(window.PANDY_DB3_BASE)}catch(e){}
- bases.push(PANDY_API_BASE);
+  var bases=[];try{if(window.PANDY_DB3_BASE)bases.push(window.PANDY_DB3_BASE)}catch(e){}
+  /* web257: third database fixed, no auto-rotate to old DB. */
  function attempt(i){
   if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
   return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang})})
@@ -10049,13 +10118,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function load(){
   /* DB3 is where Admin saves Discount: it is the ONLY source of truth.
      Old DB flags must never overwrite it (race made Discount vanish). */
-  var db3='';try{if(typeof PANDY_DB3_BASE!=='undefined')db3=PANDY_DB3_BASE||''}catch(e){}
-  var old='';try{if(typeof PANDY_API_BASE!=='undefined')old=PANDY_API_BASE||''}catch(e){}
-  var first=db3||old, second=(db3&&old&&old!==db3)?old:'';
-  if(!first)return;
-  fetchFlags(first).then(function(next){if(!setDiscs(next)&&second)throw 0}).catch(function(){
-   if(second)fetchFlags(second).then(setDiscs).catch(function(){});
-  });
+   /* web257: third database fixed, no auto-rotate/fallback to old DB. */
+   var db3='';try{if(typeof PANDY_DB3_BASE!=='undefined')db3=PANDY_DB3_BASE||''}catch(e){}
+   if(!db3)return;
+   fetchFlags(db3).then(setDiscs).catch(function(){});
  }
  try{var cached=JSON.parse(localStorage.getItem('pandy_discounts_v1')||'null');if(cached&&cached.discs)discs=cached.discs}catch(e){}
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
@@ -10326,7 +10392,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=255;
+ var WEB=257;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10639,9 +10705,13 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
  var DB2='__PANDY_DB2_BASE__';try{var _o=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'');if(_o)DB2=_o}catch(e){}
  if(DB2.indexOf('__PANDY')===0)DB2='';
  window.PANDY_DB2_BASE=DB2;
- var DB3='https://pandy-ai.skhoeun75.workers.dev';try{var _o3=(localStorage.getItem('pandy_db3_base')||'').replace(/\/$/,'');if(_o3)DB3=_o3}catch(e){}
- if(DB3.indexOf('__PANDY')===0)DB3='';
- window.PANDY_DB3_BASE=DB3; /* DB3 all non-video work replaces old DB; video old+DB2 */
+ var DB3='https://pandy-ai.skhoeun75.workers.dev';
+ window.PANDY_DB3_BASE=DB3; window.PANDY_DB3_FIXED=true;
+ /* Oun 2026-12-29 23:07 ICT web257: third database NO auto-rotate.
+    DB3 is fixed: its work always goes to DB3 only, never old DB
+    first, never falls back to old DB, never rotates back. Clear the
+    old rotation state so no phone keeps bouncing between databases. */
+ try{localStorage.removeItem('pandy_core_limited_until');localStorage.removeItem('pandy_db3_base');localStorage.removeItem('pandy_admin_db3_until')}catch(e){}
  /* Oun 2026-12-29: AUTO ROTATION cycle (វល់ជុំ) for heavy video reads/
     writes only (karaoke/catalog/search): one database hits its daily
     limit -> automatically switch to the other, keep adding videos to
@@ -10650,7 +10720,7 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
     working database remembered, limited database never hammered
     (backoff until reset). Core account/chat/report NEVER rotates. */
  var ROT={active:'primary',limitedUntil:{primary:0,db2:0},lastOk:0};
- try{var _r=JSON.parse(localStorage.getItem('pandy_db_rotate')||'null');if(_r&&_r.limitedUntil)ROT=_r}catch(e){}
+ try{var _r=JSON.parse(localStorage.getItem('pandy_db_rotate')||'null');if(_r&&_r.limitedUntil){ROT={active:(_r.active==='db2'?'db2':'primary'),limitedUntil:{primary:+_r.limitedUntil.primary||0,db2:+_r.limitedUntil.db2||0},lastOk:+_r.lastOk||0}}}catch(e){}
  function rotSave(){try{localStorage.setItem('pandy_db_rotate',JSON.stringify(ROT))}catch(e){}}
  function nextResetUTC(){var d=new Date();return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1,0,0,0)}
  function rotOrder(){
@@ -10679,30 +10749,21 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
   function bad(x){return !x||!x.r||x.r.status>=500||x.r.status===429||(x.d&&x.d.ok===false&&x.r.status>=400)}
   window.pandyRaw=function(path,opts){
    var heavy=/^\/(karaoke|catalog|search)(\?|\/|$)/.test(path);
-   /* Oun 2026-12-29 web221: EVERYTHING except Video moves to DB3.
-      Old DB limited (5xx/429/network) -> same request auto-rotates to
-      DB3 (account/session/music/purchase/settings/creation/chat).
-      Video/karaoke/catalog/search stay old+DB2 rotation below.
-      Same account identity, no duplicate, no loss, one website. */
-   if(!heavy&&DB3){
-    var coreLimited=0;try{coreLimited=+localStorage.getItem('pandy_core_limited_until')||0}catch(e){}
-    var callDb3=function(){if(opts&&opts.headers){try{delete opts.headers['X-Device-Id']}catch(e){}}var tok='';try{tok=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
-     var dev='';try{dev=(typeof pandyDeviceId==='function')?pandyDeviceId():''}catch(e){}
+    /* Oun 2026-12-29 23:07 ICT web257: third database NO auto-rotate.
+       Fixed assignment, decided by route only, never by limit/error:
+       DB3-owned work (account/session/OTP/purchase/verify/AI/creations/
+       people/Admin settings/report) always DB3 only. If DB3 fails the
+       error is shown/retried on DB3 - it never switches to the old
+       database, so accounts/data can never split. Work DB3 does not
+       own (chat/call/dub/CV) stays fixed on the old database and never
+       rotates into DB3. Video stays primary<->DB2 below. */
+    var db3Fixed=/^\/(login|signup|logout|me|auth\/google|account\/(password|sync)|saved\/sync|owner\/report|report-one|people\/search|friends\/add|add-friend|feature-flags|update-announce|notifications|presence|stats|views|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|feature-toggle|music-plan|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
+    if(!heavy&&DB3&&db3Fixed){
+     if(opts&&opts.headers){try{delete opts.headers['X-Device-Id']}catch(e){}}
+     var tok='';try{tok=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
      return fetch(DB3+path,Object.assign({},opts||{},{headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{},(opts&&opts.headers)||{})}))
-      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db3:true}})})};
-    if(coreLimited>Date.now())return callDb3().catch(function(){return origRaw(path,opts)});
-    return origRaw(path,opts).then(function(x){
-     if(x&&x.r&&(x.r.status>=500||x.r.status===429||(x.r.status===401&&!/^\/(login|signup|session\/|logout)/.test(path)))){
-      try{localStorage.setItem('pandy_core_limited_until',String(nextResetUTC()))}catch(e){}
-      return callDb3().then(function(y){return(y&&y.r&&y.r.ok)?y:x}).catch(function(){return x});
-     }
-     try{localStorage.removeItem('pandy_core_limited_until')}catch(e){}
-     return x;
-    }).catch(function(e){
-     try{localStorage.setItem('pandy_core_limited_until',String(nextResetUTC()))}catch(_){}
-     return callDb3().catch(function(){throw e});
-    });
-   }
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db3:true,db3Fixed:true}})});
+    }
    if(!heavy||!DB2)return origRaw(path,opts);
    var order=rotOrder(),i=0,lastX=null;
    function attempt(){
@@ -11100,5 +11161,20 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
  };
 })();
 </script>
+
+<style>
+/* web256 Oun 23:06: QR top-left near Profile; My Music scroll must work;
+   smooth inner scroll everywhere, no stuck sheet. */
+.cover .coverqr{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:62px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.94);color:#14532d;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:3;border:0;cursor:pointer;padding:0;line-height:0}
+#pmMyMusicWrap{touch-action:pan-y!important}
+#pmMyMusicWrap.open{display:flex!important}
+.pm-mm-sheet{height:72dvh!important;max-height:72dvh!important;touch-action:pan-y!important}
+.pm-mm-list{flex:1 1 auto!important;min-height:0!important;overflow-y:scroll!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;touch-action:pan-y!important;scrollbar-width:none}
+.pm-mm-list::-webkit-scrollbar{display:none}
+.pm-mm-row,.pm-mm-list *{touch-action:pan-y!important}
+.pm-mm-list{scroll-behavior:auto!important}
+body.mymusicopen #musicFull{overflow:hidden!important}
+#app{touch-action:pan-y}
+</style>
 </body>
 </html>
