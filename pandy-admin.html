@@ -210,21 +210,25 @@ loadAll();
 <script>/* PANDY Music Discount Admin (Oun 2026-12-29): set price, open/close.
    When open, Music $2.99 shows red strikethrough + remaining price. */
 (function(){
- var state={on:false,price:1};
+ var state={on:false,price:0.99,days:7,expires:0};
  function card(){
   var sec=document.getElementById('features');if(!sec||document.getElementById('music-discount-card'))return;
   var d=document.createElement('div');d.className='card';d.id='music-discount-card';
   d.innerHTML='<b style="font-size:18px">🎵 PANDY Music Discount</b> <span class="pill '+(state.on?'':'no')+'" id="md-pill">'+(state.on?'បើក':'បិទ')+'</span>'
    +'<div style="margin:12px 0;font-size:20px;font-weight:900"><s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:3px">$2.99</s> <span style="color:#16a34a" id="md-show">$'+state.price+'</span><span style="font-size:14px">/ខែ</span></div>'
    +'<label style="font-weight:900">តម្លៃនៅសល់ $ <input id="md-price" type="number" min="0.01" max="2.98" step="0.01" value="'+state.price+'" style="width:110px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"></label>'
+   +'<div style="margin-top:12px"><label style="font-weight:900">ថ្ងៃកំណត់ <input id="md-days" type="number" min="1" max="90" step="1" value="'+state.days+'" style="width:90px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"> ថ្ងៃ</label> <span style="font-size:13px;color:#64748b">1–90 ថ្ងៃ (1 ថ្ងៃ ដល់ 3 ខែ)</span></div>'
+   +(state.on&&state.expires?'<div style="margin-top:8px;font-size:14px;font-weight:800;color:#16a34a">ផុតកំណត់៖ '+new Date(state.expires).toLocaleString('km-KH')+' · នៅសល់ '+Math.max(0,Math.ceil((state.expires-Date.now())/864e5))+' ថ្ងៃ រួចលោតតម្លៃពេញ $2.99 វិញ</div>':'')
    +'<div class="row" style="margin-top:12px"><button class="btn red" id="md-off">បិទ Discount</button><button class="btn" id="md-on">បើក Discount</button></div>';
   sec.appendChild(d);
   function save(on){
    var p=parseFloat(document.getElementById('md-price').value);
+   var days=Math.round(parseFloat(document.getElementById('md-days').value));
    if(!(p>0&&p<2.99)){toast('ដាក់តម្លៃតិចជាង $2.99');return}
-   api('/admin/music-discount',{method:'POST',body:JSON.stringify({enabled:on,price:p})}).then(function(r){
-    state.on=r.features.music_discount===true;state.price=parseFloat(r.features.music_discount_price)||p;
-    toast('PANDY Music Discount · '+(state.on?'បើក $'+state.price:'បិទ'));
+   if(!(days>=1&&days<=90)){toast('ដាក់ថ្ងៃកំណត់ 1–90 ថ្ងៃ');return}
+   api('/admin/music-discount',{method:'POST',body:JSON.stringify({enabled:on,price:p,days:days})}).then(function(r){
+    state.on=r.features.music_discount===true;state.price=parseFloat(r.features.music_discount_price)||p;state.days=+r.features.music_discount_days||days;state.expires=+r.features.music_discount_expires_at||0;
+    toast('PANDY Music Discount · '+(state.on?'បើក $'+state.price+' · '+state.days+' ថ្ងៃ':'បិទ'));
     var c=document.getElementById('music-discount-card');if(c)c.remove();card();
    }).catch(function(){toast('រក្សាទុកមិនបាន សាកម្ដងទៀត')});
   }
@@ -233,7 +237,7 @@ loadAll();
   document.getElementById('md-price').oninput=function(){document.getElementById('md-show').textContent='$'+this.value};
  }
  function load(){
-  api('/feature-flags').then(function(r){if(r&&r.features){state.on=r.features.music_discount===true;var p=parseFloat(r.features.music_discount_price);if(p>0)state.price=p;var c=document.getElementById('music-discount-card');if(c)c.remove();card()}}).catch(function(){});
+  api('/feature-flags').then(function(r){if(r&&r.features){state.on=r.features.music_discount===true;var p=parseFloat(r.features.music_discount_price);if(p>0)state.price=p;if(+r.features.music_discount_days>=1)state.days=Math.min(90,+r.features.music_discount_days);state.expires=+r.features.music_discount_expires_at||0;var c=document.getElementById('music-discount-card');if(c)c.remove();card()}}).catch(function(){});
  }
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<800)return;moT=n;card()}).observe(document.documentElement,{childList:true,subtree:true});
  setTimeout(load,1500);setTimeout(card,2000);

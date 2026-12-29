@@ -42,6 +42,14 @@ async function coreUser(r,env,body){const tok=(r.headers.get('Authorization')||'
 
 function watcherOk(r,env){return !!(env.WATCHER_KEY&&r.headers.get('X-Watcher-Key')===env.WATCHER_KEY)}
 
+
+async function musicDiscount(env){
+ let d={on:false,price:0.99,days:7,expires_at:0};
+ try{const row=await env.DB.prepare("SELECT value FROM db3_kv WHERE user_id='__global__' AND key='music_discount'").first();
+  if(row&&row.value){const j=JSON.parse(row.value);d={on:j.on===true,price:Math.min(2.98,Math.max(0.01,+j.price||0.99)),days:Math.min(90,Math.max(1,Math.round(+j.days||7))),expires_at:+j.expires_at||0}}}catch(e){}
+ if(d.on&&d.expires_at&&d.expires_at<=Date.now())d.on=false;
+ return d}
+function discountFeatures(d){return{music_discount:d.on===true,music_discount_price:d.price,music_discount_days:d.days,music_discount_expires_at:d.expires_at,bate_builder:true,bate_games:true,builder:true,games:true}}
 export default{
  async fetch(r,env,ctx){
   if(r.method==='OPTIONS')return jsonNC({});
@@ -104,7 +112,7 @@ export default{
   await ensureCore(env);
   const body=(r.method==='POST')?await r.clone().json().catch(()=>({})):{} ;
   const acct=await coreUser(r,env,body);
-  if(p==='/feature-flags')return jsonNC({ok:true,features:{music_discount:{on:false,price:0.99},bate_builder:true,bate_games:true},db:'db3'});
+  if(p==='/feature-flags'){const d=await musicDiscount(env);return jsonNC({ok:true,features:discountFeatures(d),db:'db3'})}
   if(p==='/music/removed')return jsonNC({ok:true,removed:[],db:'db3'});
   if(p==='/health')return json({ok:true,db:true,service:'pandy-ai',core:true,video:false});
   if(p==='/session/claim-local'||p==='/session/claim-device'||p==='/signup'||p==='/login'||p==='/auth/google'||p==='/session/refresh'||p==='/session/device'||p==='/session/recover-push'){
@@ -155,7 +163,7 @@ export default{
   if(p==='/purchase/request'&&r.method==='POST'){
     const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
     const pkg=String(body.package||'music').slice(0,40);
-    const amount=pkg==='music'?2.99:pkg==='verify'?2.99:pkg==='image-pro-7'?1.99:pkg==='image-unlimited'?4.99:pkg==='lyrics-pro'?1.99:2.99;
+    const md=pkg==='music'?await musicDiscount(env):null;const amount=pkg==='music'?(md.on?md.price:2.99):pkg==='verify'?2.99:pkg==='image-pro-7'?1.99:pkg==='image-unlimited'?4.99:pkg==='lyrics-pro'?1.99:2.99;
     const ex=await env.DB.prepare("SELECT id,created_at FROM db3_purchases WHERE user_id=? AND package=? AND status='pending' AND created_at>? ORDER BY created_at DESC LIMIT 1").bind(uid,pkg,Date.now()-864e5).first();
     if(ex)return jsonNC({ok:true,id:ex.id,status:'pending',package:pkg,amount:amount,deduped:true,created_at:ex.created_at,expires_at:ex.created_at+864e5,db:'db3'});
     const pid='db3pay-'+crypto.randomUUID(),now=Date.now();
@@ -193,7 +201,7 @@ export default{
       const errs=await env.DB.prepare("SELECT id,payload,created_at FROM db3_reports WHERE status='error' ORDER BY created_at DESC LIMIT 50").all();
       const reports=(reps.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,user_id:x.user_id,status:x.status,created_at:x.created_at,message:b.message||b.text||b.report||'',name:b.name||'',image:b.image?'1':''}});
       const errors=(errs.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,created_at:x.created_at,message:b.message||b.error||'',page:b.page||''}});
-      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:isOwnerAcct(u)})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:{builder:true,games:true,music_discount:{on:false,price:0.99}},health:{ok:true,db:true,db3:true}})}
+      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:isOwnerAcct(u)})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:discountFeatures(await musicDiscount(env)),health:{ok:true,db:true,db3:true}})}
     if(p==='/admin/channel-api-keys')return jsonNC({ok:true,keys:[],db:'db3'});
     if(p==='/admin/security')return jsonNC({ok:true,db:'db3',bans:[],events:[],health:{db:true}});
     if(p==='/admin/report-image'){const row=await env.DB.prepare('SELECT payload FROM db3_reports WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();let b={};try{b=JSON.parse(row&&row.payload||'{}')}catch(e){}return jsonNC({ok:true,image:b.image||'',db:'db3'})}
@@ -201,7 +209,14 @@ export default{
     if(r.method==='POST'){
       if(p==='/admin/purchase'||p==='/admin/purchase-decision'){const st=body.action==='approve'||body.decision==='approve'?'approved':'rejected';await env.DB.prepare('UPDATE db3_purchases SET status=?,decided_at=? WHERE id=?').bind(st,Date.now(),String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
       if(p==='/admin/report-approval'||p==='/admin/report-status'){const st=(body.decision==='done'||body.status==='done')?'done':'pending';await env.DB.prepare('UPDATE db3_reports SET status=? WHERE id=?').bind(st,String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
-      if(['/admin/feature-toggle','/admin/music-discount','/admin/music-plan','/admin/music-restore','/admin/verify-user','/admin/user-action','/admin/copyright','/admin/appeal','/admin/security/ban','/admin/security/unban'].includes(p)){
+      if(p==='/admin/music-discount'){
+        const days=Math.min(90,Math.max(1,Math.round(+body.days||7)));
+        const price=Math.min(2.98,Math.max(0.01,+body.price||0.99));
+        const on=body.enabled===true||body.on===true;
+        const d={on:on,price:price,days:days,expires_at:on?Date.now()+days*864e5:0};
+        await env.DB.prepare("INSERT INTO db3_kv VALUES('__global__','music_discount',?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(JSON.stringify(d),Date.now()).run();
+        return jsonNC({ok:true,db:'db3',features:discountFeatures(d)})}
+      if(['/admin/feature-toggle','/admin/music-plan','/admin/music-restore','/admin/verify-user','/admin/user-action','/admin/copyright','/admin/appeal','/admin/security/ban','/admin/security/unban'].includes(p)){
         await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3admin-'+crypto.randomUUID(),acct.id,JSON.stringify({path:p,body:body}).slice(0,20000),'admin-action',Date.now()).run();
         return jsonNC({ok:true,db:'db3',features:{builder:true,games:true}})}
       if(p==='/admin/channel-api-key'||p==='/admin/channel-api-key/revoke')return jsonNC({ok:false,error:'Channel API Key នៅ Database ចាស់ សូមរង់ចាំ Database ចាស់បើកវិញ',db:'db3'},503);
