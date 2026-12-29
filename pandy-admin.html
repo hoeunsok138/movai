@@ -207,40 +207,52 @@ loadAll();
 .iconbtn>svg,button>svg{display:block;margin:auto}
 .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 </style>
-<script>/* PANDY Music Discount Admin (Oun 2026-12-29): set price, open/close.
-   When open, Music $2.99 shows red strikethrough + remaining price. */
+<script>/* PANDY Discount Admin ALL purchase places (Oun 2026-12-29): every
+   purchasable package has Discount price + days 1-90, always shown. */
 (function(){
- var state={on:false,price:0.99,days:7,expires:0};
- function card(){
-  var sec=document.getElementById('features');if(!sec||document.getElementById('music-discount-card'))return;
-  var d=document.createElement('div');d.className='card';d.id='music-discount-card';
-  d.innerHTML='<b style="font-size:18px">🎵 PANDY Music Discount</b> <span class="pill '+(state.on?'':'no')+'" id="md-pill">'+(state.on?'បើក':'បិទ')+'</span>'
-   +'<div style="margin:12px 0;font-size:20px;font-weight:900"><s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:3px">$2.99</s> <span style="color:#16a34a" id="md-show">$'+state.price+'</span><span style="font-size:14px">/ខែ</span></div>'
-   +'<label style="font-weight:900">តម្លៃនៅសល់ $ <input id="md-price" type="number" min="0.01" max="2.98" step="0.01" value="'+state.price+'" style="width:110px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"></label>'
-   +'<div style="margin-top:12px"><label style="font-weight:900">ថ្ងៃកំណត់ <input id="md-days" type="number" min="1" max="90" step="1" value="'+state.days+'" style="width:90px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"> ថ្ងៃ</label> <span style="font-size:13px;color:#64748b">1–90 ថ្ងៃ (1 ថ្ងៃ ដល់ 3 ខែ)</span></div>'
-   +(state.on&&state.expires?'<div style="margin-top:8px;font-size:14px;font-weight:800;color:#16a34a">ផុតកំណត់៖ '+new Date(state.expires).toLocaleString('km-KH')+' · នៅសល់ '+Math.max(0,Math.ceil((state.expires-Date.now())/864e5))+' ថ្ងៃ រួចលោតតម្លៃពេញ $2.99 វិញ</div>':'')
-   +'<div class="row" style="margin-top:12px"><button class="btn red" id="md-off">បិទ Discount</button><button class="btn" id="md-on">បើក Discount</button></div>';
-  sec.appendChild(d);
-  function save(on){
-   var p=parseFloat(document.getElementById('md-price').value);
-   var days=Math.round(parseFloat(document.getElementById('md-days').value));
-   if(!(p>0&&p<2.99)){toast('ដាក់តម្លៃតិចជាង $2.99');return}
-   if(!(days>=1&&days<=90)){toast('ដាក់ថ្ងៃកំណត់ 1–90 ថ្ងៃ');return}
-   api('/admin/music-discount',{method:'POST',body:JSON.stringify({enabled:on,price:p,days:days})}).then(function(r){
-    state.on=r.features.music_discount===true;state.price=parseFloat(r.features.music_discount_price)||p;state.days=+r.features.music_discount_days||days;state.expires=+r.features.music_discount_expires_at||0;
-    toast('PANDY Music Discount · '+(state.on?'បើក $'+state.price+' · '+state.days+' ថ្ងៃ':'បិទ'));
-    var c=document.getElementById('music-discount-card');if(c)c.remove();card();
-   }).catch(function(){toast('រក្សាទុកមិនបាន សាកម្ដងទៀត')});
-  }
-  document.getElementById('md-on').onclick=function(){save(true)};
-  document.getElementById('md-off').onclick=function(){save(false)};
-  document.getElementById('md-price').oninput=function(){document.getElementById('md-show').textContent='$'+this.value};
+ var PKGS=[['music','🎵 PANDY Music',2.99],['verify','✅ Verify',2.99],['image-pro-7','🖼️ Ai Image Pro 50/ថ្ងៃ · 7 ថ្ងៃ',1.99],['image-unlimited','🖼️ Ai Image Pro មិនកំណត់',4.99],['lyrics-pro','✨ Ai អត្ថបទ Pro',1.99],['credit-starter','🪙 Song Credits Starter',4.99],['credit-pro','🪙 Song Credits Pro',9.99],['credit-premium','🪙 Song Credits Premium',18.99]];
+ var state={};
+ PKGS.forEach(function(x){state[x[0]]={on:false,price:Math.max(0.01,x[2]-2),days:7,expires:0}});
+ function host(){
+  return document.getElementById('features')||document.querySelector('main')||document.querySelector('.wrap')||document.body;
  }
- function load(){
-  api('/feature-flags').then(function(r){if(r&&r.features){state.on=r.features.music_discount===true;var p=parseFloat(r.features.music_discount_price);if(p>0)state.price=p;if(+r.features.music_discount_days>=1)state.days=Math.min(90,+r.features.music_discount_days);state.expires=+r.features.music_discount_expires_at||0;var c=document.getElementById('music-discount-card');if(c)c.remove();card()}}).catch(function(){});
+ function cards(){
+  var sec=host();if(!sec)return;
+  PKGS.forEach(function(x){
+   var pkg=x[0],label=x[1],full=x[2],st=state[pkg];
+   var old=document.getElementById('disc-card-'+pkg);if(old)old.remove();
+   var d=document.createElement('div');d.className='card';d.id='disc-card-'+pkg;
+   d.innerHTML='<b style="font-size:18px">'+label+' Discount</b> <span class="pill '+(st.on?'':'no')+'">'+(st.on?'បើក':'បិទ')+'</span>'
+    +'<div style="margin:12px 0;font-size:20px;font-weight:900"><s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:3px">$'+full.toFixed(2)+'</s> <span style="color:#16a34a" id="disc-show-'+pkg+'">$'+st.price+'</span></div>'
+    +'<label style="font-weight:900">តម្លៃនៅសល់ $ <input id="disc-price-'+pkg+'" type="number" min="0.01" max="'+(full-0.01)+'" step="0.01" value="'+st.price+'" style="width:110px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"></label>'
+    +'<div style="margin-top:12px"><label style="font-weight:900">ថ្ងៃកំណត់ <input id="disc-days-'+pkg+'" type="number" min="1" max="90" step="1" value="'+st.days+'" style="width:90px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"> ថ្ងៃ</label> <span style="font-size:13px;color:#64748b">1–90 ថ្ងៃ (1 ថ្ងៃ ដល់ 3 ខែ)</span></div>'
+    +(st.on&&st.expires?'<div style="margin-top:8px;font-size:14px;font-weight:800;color:#16a34a">ផុតកំណត់៖ '+new Date(st.expires).toLocaleString('km-KH')+' · នៅសល់ '+Math.max(0,Math.ceil((st.expires-Date.now())/864e5))+' ថ្ងៃ រួចលោតតម្លៃពេញ $'+full.toFixed(2)+' វិញ</div>':'')
+    +'<div class="row" style="margin-top:12px"><button class="btn red" id="disc-off-'+pkg+'">បិទ Discount</button><button class="btn" id="disc-on-'+pkg+'">បើក Discount</button></div>';
+   sec.appendChild(d);
+   function save(on){
+    var p=parseFloat(document.getElementById('disc-price-'+pkg).value);
+    var days=Math.round(parseFloat(document.getElementById('disc-days-'+pkg).value));
+    if(!(p>0&&p<full)){toast('ដាក់តម្លៃតិចជាង $'+full.toFixed(2));return}
+    if(!(days>=1&&days<=90)){toast('ដាក់ថ្ងៃកំណត់ 1–90 ថ្ងៃ');return}
+    api('/admin/discount',{method:'POST',body:JSON.stringify({package:pkg,enabled:on,price:p,days:days})}).then(function(r){
+     applyFeatures(r&&r.features);
+     toast(label+' Discount · '+(state[pkg].on?'បើក $'+state[pkg].price+' · '+state[pkg].days+' ថ្ងៃ':'បិទ'));
+     cards();
+    }).catch(function(){toast('រក្សាទុកមិនបាន សាកម្ដងទៀត')});
+   }
+   document.getElementById('disc-on-'+pkg).onclick=function(){save(true)};
+   document.getElementById('disc-off-'+pkg).onclick=function(){save(false)};
+   document.getElementById('disc-price-'+pkg).oninput=function(){document.getElementById('disc-show-'+pkg).textContent='$'+this.value};
+  });
  }
- var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<800)return;moT=n;card()}).observe(document.documentElement,{childList:true,subtree:true});
- setTimeout(load,1500);setTimeout(card,2000);
+ function applyFeatures(f){
+  if(!f)return;
+  if(f.discounts){PKGS.forEach(function(x){var d=f.discounts[x[0]];if(d)state[x[0]]={on:d.on===true,price:parseFloat(d.price)||state[x[0]].price,days:Math.min(90,Math.max(1,+d.days||7)),expires:+d.expires_at||0}})}
+  else if(f.music_discount!==undefined){state.music={on:f.music_discount===true,price:parseFloat(f.music_discount_price)||0.99,days:Math.min(90,+f.music_discount_days||7),expires:+f.music_discount_expires_at||0}}
+ }
+ function load(){api('/feature-flags').then(function(r){applyFeatures(r&&r.features);cards()}).catch(function(){cards()})}
+ var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<1000)return;moT=n;if(!document.getElementById('disc-card-music'))cards()}).observe(document.documentElement,{childList:true,subtree:true});
+ setTimeout(load,1200);setTimeout(cards,1800);
 })();
 </script>
 </body>

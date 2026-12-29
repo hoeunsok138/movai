@@ -7987,7 +7987,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=231;
+ var WEB=232;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9723,34 +9723,52 @@ var _dubMoT=0;new MutationObserver(function(){var n=Date.now();if(n-_dubMoT<700)
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',injectTab);else injectTab();
 })();
 </script>
-<script>/* PANDY Music Discount (Oun 2026-12-29): Admin sets price + opens;
-   $2.99 red strikethrough, remaining price shown, buy amount = discount. */
+<script>/* PANDY Discount ALL purchase places (Oun 2026-12-29): every purchasable
+   package has its own Admin Discount price + days 1-90; always shown the same,
+   never sometimes show sometimes hide. Expired = full price back. */
 (function(){
- var disc={on:false,price:0.99};
+ var PKGS={music:{full:2.99,kw:['PANDY Music','Music']},verify:{full:2.99,kw:['Verify']},'credit-starter':{full:4.99,kw:['Starter']},'credit-pro':{full:9.99,kw:['Song Credits','Pro']},'credit-premium':{full:18.99,kw:['Premium']},'image-pro-7':{full:1.99,kw:['50/','images/day','រូប/ថ្ងៃ']},'image-unlimited':{full:4.99,kw:['Unlimited','មិនកំណត់']},'lyrics-pro':{full:1.99,kw:['100/','Lyrics','អត្ថបទ']}};
+ var discs={};
  function fmt(p){return '$'+Number(p).toFixed(2).replace(/\.00$/,'')}
+ function active(pkg){var d=discs[pkg];return d&&d.on===true&&(!d.expires_at||d.expires_at>Date.now())&&d.price>0&&d.price<PKGS[pkg].full}
+ window.pandyDiscountPrice=function(pkg,full){return active(pkg)?discs[pkg].price:full};
+ function pkgFor(el,full){
+  var ctx='';var n=el;for(var i=0;i<5&&n;i++){ctx+=' '+(n.textContent||'');n=n.parentElement}
+  var cands=Object.keys(PKGS).filter(function(k){return PKGS[k].full===full});
+  for(var j=0;j<cands.length;j++){var kw=PKGS[cands[j]].kw;for(var m=0;m<kw.length;m++)if(ctx.indexOf(kw[m])>=0)return cands[j]}
+  return cands.length===1?cands[0]:null;
+ }
  function apply(){
   try{
-   if(typeof buyFlow!=='undefined'&&buyFlow&&buyFlow.pkg==='music')buyFlow.amount=disc.on?disc.price:2.99;
-   if(!disc.on)return;
-   var nodes=document.querySelectorAll('button,b,span,div,p');
+   if(typeof buyFlow!=='undefined'&&buyFlow&&PKGS[buyFlow.pkg])buyFlow.amount=active(buyFlow.pkg)?discs[buyFlow.pkg].price:PKGS[buyFlow.pkg].full;
+   var nodes=document.querySelectorAll('button,b,span,div,p,h3');
    nodes.forEach(function(el){
-    if(el.children.length||el.dataset.pmd)return;
+    if(el.children.length)return;
     var t=el.textContent||'';
-    if(t.indexOf('$2.99')<0)return;
-    if(/Verify/.test(t))return;
-    el.dataset.pmd='1';
-    el.innerHTML=t.replace(/\$2\.99/g,'<s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:2px">$2.99</s> <b style="color:#16a34a">'+fmt(disc.price)+'</b>');
+    var m=t.match(/\$(2\.99|1\.99|4\.99|9\.99|18\.99)/);if(!m)return;
+    var full=parseFloat(m[1]);var pkg=pkgFor(el,full);if(!pkg||!active(pkg))return;
+    if(el.dataset.pdisc===pkg+discs[pkg].price)return;
+    el.dataset.pdisc=pkg+discs[pkg].price;
+    el.innerHTML=t.replace('$'+m[1],'<s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:2px">$'+m[1]+'</s> <b style="color:#16a34a">'+fmt(discs[pkg].price)+'</b>');
    });
   }catch(e){}
  }
  function load(){
-  fetch(PANDY_API_BASE+'/feature-flags?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
-   if(j&&j.features){var exp=+j.features.music_discount_expires_at||0;disc.on=j.features.music_discount===true&&(!exp||exp>Date.now());var p=parseFloat(j.features.music_discount_price);if(p>0&&p<2.99)disc.price=p;apply()}
-  }).catch(function(){});
+  var bases=[];try{if(typeof PANDY_API_BASE!=='undefined'&&PANDY_API_BASE)bases.push(PANDY_API_BASE)}catch(e){}
+  try{if(typeof PANDY_DB3_BASE!=='undefined'&&PANDY_DB3_BASE&&bases.indexOf(PANDY_DB3_BASE)<0)bases.push(PANDY_DB3_BASE)}catch(e){}
+  bases.forEach(function(base){
+   fetch(base+'/feature-flags?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+    if(j&&j.features){
+     if(j.features.discounts)discs=j.features.discounts;
+     else if(j.features.music_discount!==undefined)discs.music={on:j.features.music_discount===true,price:parseFloat(j.features.music_discount_price)||0.99,expires_at:+j.features.music_discount_expires_at||0};
+     apply();
+    }
+   }).catch(function(){});
+  });
  }
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
- var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<800)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
- load();setInterval(load,60000);
+ var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<500)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
+ load();setInterval(load,30000);setInterval(apply,2000);
 })();
 </script>
 <script>
@@ -10018,7 +10036,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=231;
+ var WEB=232;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
