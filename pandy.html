@@ -5846,8 +5846,23 @@ function infoHTML(kind){if(kind==='terms')return termsHTML();const T={
 privacy:['ឯកជនភាព','គណនី និងការផុសរបស់អ្នកទុកនៅលើ Server PANDY។ អ្នកគ្រប់គ្រងរូបភាព វីដេអូ និងព័ត៌មានប្រូហ្វាលរបស់អ្នក។ កុំចែករំលែកពាក្យសម្ងាត់ ឬកូដ OTP ជាមួយអ្នកណាម្នាក់។'],
 help:['ជំនួយ','បើចូលគណនីមិនបាន សូមពិនិត្យឈ្មោះ និងពាក្យសម្ងាត់។ បើវីដេអូមិនចាក់ សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត។ PANDY ជា Website សង្គមរបស់អ្នក។']}[kind];
 return '<div class="page"><h2 style="margin-top:14px">'+T[0]+'</h2><div class="notif" style="line-height:1.8">'+T[1]+'</div></div>'}
-function searchHTML(){const q=searchQ.toLowerCase();
-const people=PEOPLE_ALL.filter(p=>(p.name+' '+p.user).toLowerCase().includes(q));
+function searchHTML(){const q=String(searchQ||'').trim().replace(/^@/,'').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'');
+/* Oun 2026-12-29 web250: search must find REAL accounts (owner
+   \u1794\u1784\u1798\u17bc\u179c first), not only starter PEOPLE_ALL.
+   Local real users + server people search merged, deduped. */
+const _norm=s=>String(s||'').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').trim();
+const _ownerQ=/^(\u1794\u1784\u1798\u17bc\u179c|bong ?mov|mov|oun)$/.test(q);
+const _seen={},_pool=[];
+const _add=p=>{if(!p||!p.id)return;const k=String(p.id);if(_seen[k])return;_seen[k]=1;
+ if(!p.name)p.name=p.user||p.username||'PANDY';if(!p.user)p.user=p.username||p.name;_pool.push(p)};
+try{(users||[]).forEach(_add)}catch(e){}
+try{((window._pandyPeopleResults||{})[q]||[]).forEach(_add)}catch(e){}
+PEOPLE_ALL.forEach(_add);
+if(q&&q.length>=1&&typeof window._pandyPeopleFetch==='function')window._pandyPeopleFetch(q);
+const people=(!q?_pool:_pool.filter(p=>{const hay=_norm(p.name)+' '+_norm(p.user);
+ if(hay.includes(q))return true;
+ if(_ownerQ&&(p.isOwner||p.is_owner||_norm(p.name)==='\u1794\u1784\u1798\u17bc\u179c'))return true;
+ return false})).slice().sort((a,b)=>(((b.isOwner||b.is_owner||_norm(b.name)==='\u1794\u1784\u1798\u17bc\u179c')?1:0)-((a.isOwner||a.is_owner||_norm(a.name)==='\u1794\u1784\u1798\u17bc\u179c')?1:0)));
 const posts=allPosts().filter(p=>(p.text||'').toLowerCase().includes(q)||CATS[p.cat][0].includes(searchQ));
 let karHTML='';
 if(karaokeQuery(searchQ)){const rest=searchQ.replace(/ខារ៉ាអូខេ|karaoke|ភ្លេងសុទ្ធ|pleng\s*sot/gi,'').trim().toLowerCase();
@@ -8169,7 +8184,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=249;
+ var WEB=250;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10248,7 +10263,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=249;
+ var WEB=250;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11003,5 +11018,24 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
 .bellslide.on{transform:translateX(0)!important;opacity:1!important}
 #toast,.toast{transition:.3s!important;animation-play-state:running!important;content-visibility:visible!important;contain:none!important}
 </style>
+<script>
+/* Oun 2026-12-29 web250: real-people search on Server (DB3).
+   Typing a name finds real accounts on every phone, owner first.
+   Light: cached per query, one fetch, no polling. */
+(function(){
+ window._pandyPeopleResults=window._pandyPeopleResults||{};
+ var loading={};
+ window._pandyPeopleFetch=function(q){
+  q=String(q||'').trim().toLowerCase();if(!q||loading[q]||window._pandyPeopleResults[q])return;
+  var base='';try{base=window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev'}catch(e){base='https://pandy-ai.skhoeun75.workers.dev'}
+  if(!base)return;loading[q]=true;
+  fetch(base+'/people/search?q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){
+   loading[q]=false;window._pandyPeopleResults[q]=(d&&d.people)||[];
+   if(typeof view!=='undefined'&&view==='search'&&typeof render==='function'){render();
+    var el=document.getElementById('q');if(el){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}
+  }).catch(function(){loading[q]=false;window._pandyPeopleResults[q]=[]});
+ };
+})();
+</script>
 </body>
 </html>
