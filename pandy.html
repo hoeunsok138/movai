@@ -6322,13 +6322,14 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 function pickProfilePhoto(inp,inEdit){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const keep=inEdit?{n:(document.getElementById('ep-name')||{}).value,b:(document.getElementById('ep-bio')||{}).value,l:(document.getElementById('ep-loc')||{}).value}:null;const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{try{const c=document.createElement('canvas'),S=512;c.width=S;c.height=S;const x=c.getContext('2d');const mm=Math.min(img.width,img.height);x.drawImage(img,(img.width-mm)/2,(img.height-mm)/2,mm,mm,0,0,S,S);const m=me();if(m){m.avatarData=c.toDataURL('image/jpeg',.85);save('users',users);try{queueAccountSync(true)}catch(e){}}}catch(e){toast(T4('ដាក់រូបមិនបាន សូមសាករូបផ្សេង','Could not set photo, try another image','无法设置图片，请换一张','Không đặt được ảnh, hãy thử ảnh khác'));URL.revokeObjectURL(url);return}URL.revokeObjectURL(url);if(inEdit){editProfile();if(keep){const en=document.getElementById('ep-name'),eb=document.getElementById('ep-bio'),el=document.getElementById('ep-loc');if(en&&keep.n!=null)en.value=keep.n;if(eb&&keep.b!=null)eb.value=keep.b;if(el&&keep.l!=null)el.value=keep.l}}else render()};img.onerror=()=>{URL.revokeObjectURL(url);toast(T4('បើករូបមិនបាន','Could not open the image','无法打开图片','Không mở được ảnh'))};img.src=url}
 function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);try{queueAccountSync(true)}catch(e){}closeSheet();render()}
 
-/* ---------- AI Agent (Oun 2026-12-26) ----------
-   Image: existing MovAi image system (/api/gen/image, auto provider,
-   free daily quota on the account). Song: existing Suno API system
-   (/api/gen/song provider suno, 12 Song Credits, 2 songs). Both run
-   on Oun's server with his stored keys; the existing PANDY account identity
-   is what credits/quota attach to - no Google gate (Oun order). Video: fal.ai not yet
-   connected - honest placeholder, no fake generation. */
+/* ---------- AI Agent ----------
+   Oun 2026-12-29 22:45-22:46 ICT web255: delete Oun's AI completely.
+   Image, lyrics/text, translate, CV, dub, builder and games are Muse
+   HIMSELF only (DB3 queue / owner Report return into the account).
+   Oun's server AI is never called to create, translate a prompt, or
+   assist creation. The only remaining MovAi-server generation call is
+   the song system Oun separately ordered and pays Song Credits for;
+   aiPost/aiSongFetch below hard-block every other path. */
 const AI_API='https://movai-proxy-wasr.onrender.com';
 let aiTab='image',aiBusy=false,aiStatus='',aiImageUrl='',aiSongs=[],aiImgSizeVal='1024x1024',aiImgQuality=(function(){try{localStorage.setItem('pandy_ai_img_quality','fullhd')}catch(e){}return 'fullhd'})(),aiImgStyle='',aiImgEngine='henda',aiSongChip='Pop',aiVidDur='15s',aiVidSize='9:16',aiSongModel='v6_1',aiSongSeries='suno',aiMagicDur=2,aiInstrumental=false,aiVoice='auto',aiPendingAction='',aiIdentityAt=0,aiWarmAt=0,aiProgStart=0,aiProgTimer=null,aiProgKind='image',aiLyricsBusy=false,aiImgPanel='',aiSongPanel='';
 let aiCreations=[],aiCreationsAcct='',aiCreationsSyncBusy=false,aiCreationsSyncAt=0,aiCreationsIdbDb=null;
@@ -6870,7 +6871,7 @@ async function aiEnsureIdentity(){const m=me();if(!m)throw new Error(T4('សូ�
  const u=r&&r.user;if(u){m.serverId=u.id||m.serverId;m.isOwner=!!u.is_owner;if(u.google_email){m.googleEmail=u.google_email;m.email=u.google_email}try{save('users',users)}catch(e){}}
  aiIdentityAt=Date.now();if(!pandyRefreshToken())recoverPandySession();
  return true}
-async function aiPost(path,data,opts){opts=opts||{};const maxTry=opts.tries||8,timeoutMs=opts.timeout||45000;let lastErr=null;
+async function aiPost(path,data,opts){if(path!=='/api/gen/song')throw new Error('Oun AI removed: Muse only');opts=opts||{};const maxTry=opts.tries||8,timeoutMs=opts.timeout||45000;let lastErr=null;
  for(let i=0;i<maxTry;i++){const tok=pandyToken();
   try{const ctl=('AbortController' in window)?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),timeoutMs):null;let r;try{r=await fetch(AI_API+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})}finally{if(tm)clearTimeout(tm)}
    const j=await r.json().catch(()=>null);
@@ -6939,40 +6940,8 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batc
   aiPendingDone();aiStatus='⚡ PANDY AI Pro កំពុងបង្កើតនៅឡើយ (លើស 90 វិនាទី) — រូបមកដល់ពេលណា វានឹងលោតចូលទីនេះខ្លួនឯង។ Oun ចុចបង្កើតរូបថ្មីទៀតក៏បាន។';render();aiResumeHendaImage();return false;
  }catch(e){aiPendingDone();aiStatus=T4('បង្កើតមិនបាន៖ ','Creation failed: ','生成失败：','Tạo thất bại: ')+((e&&e.message)||e||'');render();return false}}
 
-/* Oun 2026-12-27 IMG_1042: PANDY AI Free image came out wrong (turtle
-   reading a book) because the Khmer prompt reached the image provider
-   untranslated — the server-side translate inside /api/gen/image is
-   raced at 6s in fast mode and silently falls back to raw Khmer.
-   Fix: translate Khmer/non-English to a detailed English image prompt
-   BEFORE sending, using Oun's existing server AI (/api/chat short
-   mode, JSON-only reply). Pre-translates while typing (debounced,
-   cached) so SUPER SPEED+++ stays fast; on tap it runs in parallel
-   with identity check, capped at 8s, and any failure falls back to
-   the original text so creation never blocks. The user's visible
-   text and stored prompt stay exactly as typed. PANDY AI Pro path
-   is untouched. */
-let aiImgTrCache={},aiImgTrTimer=0,aiImgTrInflight={};
-function aiImgNeedsTranslate(t){return /[\u1780-\u17FF]/.test(t||'')||(/[^\x00-\x7F]/.test(t||'')&&!/^[\x00-\x7F]*$/.test(t||''))}
-async function aiImgTranslatePrompt(prompt){
- const key=prompt.trim();if(!key||!aiImgNeedsTranslate(key))return prompt;
- if(aiImgTrCache[key])return aiImgTrCache[key];
- if(aiImgTrInflight[key])return aiImgTrInflight[key];
- const job=(async()=>{
-  try{
-   const msg='JSON only. You are a Khmer-to-English image prompt translator. Read the Khmer carefully word by word (for example តុក្កតា means doll/toy figure, never an animal). Translate to a vivid detailed English visual prompt preserving every subject, count/plural, action, emotion, setting, style and detail exactly; if many subjects, say a group of many; do not invent a setting, style, animal or object that is not written. Reply ONLY JSON {"prompt":"..."} no other text.\nKhmer: '+key;
-   const j=await aiPost('/api/chat',{email:aiEmail(),wt:1,message:msg,history:[]},{tries:1,timeout:12000});
-   let out=(j&&j.ok&&typeof j.reply==='string')?j.reply.trim():'';
-   if(out){const m=out.match(/\{[\s\S]*\}/);if(m){try{const o=JSON.parse(m[0]);if(o&&typeof o.prompt==='string')out=o.prompt.trim()}catch(e){}}}
-   out=out.replace(/^["'“”]+|["'“”]+$/g,'').trim();
-   /* Accept only a real English prompt: mostly ASCII, no Khmer left. */
-   if(out&&out.length>=8&&!/[\u1780-\u17FF]/.test(out)&&(out.replace(/[^\x00-\x7F]/g,'').length/out.length)>0.85){aiImgTrCache[key]=out.slice(0,900);return aiImgTrCache[key]}
-  }catch(e){}
-  return prompt;
- })();
- aiImgTrInflight[key]=job;try{return await job}finally{delete aiImgTrInflight[key]}
-}
-function aiImgPreTranslate(){return;/* web254 Muse himself reads Oun text - never Oun AI translate for image */if(aiImgEngine==='henda')return;clearTimeout(aiImgTrTimer);aiImgTrTimer=setTimeout(()=>{const e=document.getElementById('aiImgPrompt');const t=e?e.value.trim():'';if(t.length>=6&&aiImgNeedsTranslate(t))aiImgTranslatePrompt(t).catch(()=>{})},1200)}
-
+/* web255: Oun-AI prompt translator deleted completely. Muse himself
+   reads Oun's exact text; no other AI translates or assists it. */
 /* Oun 2026-12-29 web212: Android Create Image parity with iPhone.
    Root cause: Android Google entered Home offline (web211) with no
    server token while primary D1 is daily-limited, so /ai/use threw
@@ -7060,8 +7029,7 @@ window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 
 
 /* Oun 2026-12-29 22:44 ICT web254: Create Image is Muse HIMSELF
-   only. web225 wrongly called Oun's own AI (/api/gen/image provider
-   auto) as the primary creator - Oun forbade that: "image not Muse,
+   only. web225 wrongly called Oun's own AI as the primary creator - Oun forbade that: "image not Muse,
    from my AI, told you do not use my AI to create images". That direct
    path and the dead provider code are REMOVED entirely. Creation now
    goes only to Muse: DB3 queue (watcher generates + returns into the
@@ -7189,7 +7157,7 @@ let aiSongPolling=false;
 function aiSongJobLoad(){try{const j=JSON.parse(localStorage.getItem('pandy_ai_song_job_v1')||'null');return j&&j.jobId?j:null}catch(e){return null}}
 function aiSongJobSave(j){try{localStorage.setItem('pandy_ai_song_job_v1',JSON.stringify(j))}catch(e){}}
 function aiSongJobClear(){try{localStorage.removeItem('pandy_ai_song_job_v1')}catch(e){}}
-async function aiSongFetch(path,data,ms){const tok=pandyToken();let ctl=null,tm=null;
+async function aiSongFetch(path,data,ms){if(path!=='/api/gen/song/status'&&path!=='/api/gen/song/timeout')throw new Error('Oun AI removed: Muse only');const tok=pandyToken();let ctl=null,tm=null;
  try{if(window.AbortController){ctl=new AbortController();tm=setTimeout(()=>{try{ctl.abort()}catch(e){}},ms||20000)}}catch(e){}
  try{const r=await fetch(AI_API+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined});
   const j=await r.json().catch(()=>null);if(j)return j;throw new Error('Server '+r.status)}
@@ -8277,7 +8245,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=254;
+ var WEB=255;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8895,9 +8863,7 @@ window.aiTranslateGo=function(){
   if(!ok)throw new Error('limit');
   return ensureServerSession();
  }).then(function(){
-  return pandyApi('/translate',{method:'POST',body:JSON.stringify({text:text,lang:lang})})
-   .then(function(d){return String(d.text||'').trim()})
-   .catch(function(){return claudeFallback(text)});
+  return claudeFallback(text); /* web255 Muse himself only */
  }).then(function(t){
   if(mySeq!==seq)return;
   if(!t)throw new Error('empty');
@@ -10360,7 +10326,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=254;
+ var WEB=255;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
