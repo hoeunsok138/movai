@@ -6634,8 +6634,8 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batc
   if(!sent||!sent.id)throw lastErr||new Error('ផ្ញើបង្កើតរូបភាពមិនបាន');
   aiImgStage(5,'ហៅ Muse បានហើយ កំពុងរង់ចាំរូបភាព…');render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal,batchId:batchId});
-  for(let i=0;i<180;i++){
-   await new Promise(r=>setTimeout(r,1500));
+  for(let i=0;i<150;i++){
+   await new Promise(r=>setTimeout(r,800));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
@@ -6760,7 +6760,7 @@ window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 async function aiGenImage(opts){opts=opts||{};if(aiBusy&&!aiPendingTile)aiBusy=false;aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  let finalPrompt=prompt;if(aiThumbMode){const tt=(aiDraft.aiThumbTitle||'').trim(),ch=(aiDraft.aiThumbChannel||'').trim();if(!tt){toast(T4('សូមដាក់ចំណងជើង Thumbnail ជាមុនសិន','Add the thumbnail title first','请先填写缩略图标题','Hãy nhập tiêu đề thumbnail trước'));return}finalPrompt='បង្កើត Thumbnail មួយផ្ទាំងគត់ បែប YouTube thumbnail ទាក់ទាញខ្លាំង ដោយកាត់ និងផ្គុំរូបភាពតាមការពណ៌នានេះចូលគ្នាក្នុងផ្ទាំងតែមួយ៖ '+prompt+'។ ដាក់អក្សរចំណងជើងធំច្បាស់លើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+tt+'"'+(ch?'។ ដាក់ឈ្មោះ Channel នៅលើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+ch+'"':'។ មិនបាច់ដាក់ឈ្មោះ Channel ទេ')+'។ អក្សរត្រូវធំ ច្បាស់ អានបានភ្លាម ពណ៌ផ្ទុយគ្នាខ្លាំង មិនកាត់ មិនខុសអក្ខរាវិរុទ្ធ។'}
- const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();const _use=opts.charged?true:await Promise.race([aiUse('image',batchCount),new Promise(r=>setTimeout(()=>r('server-limited'),1200))]);if(_use==='server-limited'){const _db2=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2){if(!opts.charged)aiLocalUsedAdd(batchCount);try{localStorage.removeItem(aiImageQueueKey())}catch(e){}render();return}aiImageQueueSave(finalPrompt,batchCount,false);aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgStage(0,'រង់ចាំ Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងហៅ Muse បង្កើតឲ្យខ្លួនឯង រូបនឹងលោតចូលទីនេះខ្លួនឯង');render();toast('Server ជាប់កំណត់ថ្ងៃនេះ បានទុកអត្ថបទក្នុងគណនីហើយ');return}if(!_use){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}if(!opts.charged)aiLocalUsedAdd(batchCount);aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);else if(!aiHendaJobsLoad().length){const _db2b=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2b)return results;aiImageQueueSave(finalPrompt,batchCount,true);aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក');render()}return results;
+ const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();const _use=opts.charged?true:await Promise.race([aiUse('image',batchCount),new Promise(r=>setTimeout(()=>r('server-limited'),600))]);if(_use===false){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}/* web224 fast like before: Henda direct primary even if old DB limited; DB3 queue only if Henda submit fails (below) */if(!opts.charged)aiLocalUsedAdd(batchCount);aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);else if(!aiHendaJobsLoad().length){const _db2b=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2b)return results;aiImageQueueSave(finalPrompt,batchCount,true);aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក');render()}return results;
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
@@ -7961,7 +7961,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=223;
+ var WEB=224;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9992,7 +9992,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=223;
+ var WEB=224;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
