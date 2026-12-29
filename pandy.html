@@ -2587,6 +2587,9 @@ function musicAccessText(){if(musicPaid())return T4('បង់ហើយ ស្�
    blocks embedding (error 101/150) the player skips to the next song.
    Autoplay-next uses the YouTube IFrame API where the browser allows. */
 const YT_MUSIC=[
+ {yt:'tMev8yi39Co',genre:'sad',title:'Nick - កាដូគ្មានន័យ Kado Kmean Ney',artist:'Nick'},
+ {yt:'uxtslCmvHoM',genre:'sad',title:'មួន ម៉ារ៉ា បទពិរោះៗ - Moun Mara Popular Music Song',artist:'មួន ម៉ារ៉ា'},
+ {yt:'nGLzptM9Ero',genre:'sad',title:'បង្រៀន ហ្គីតានិងរបៀបច្រៀង បទ កាដូគ្មានន័យ វគ្គ១ | Moon Mara',artist:'Moon Mara'},
  {yt:'3YyM-s4Qpok',genre:'sad',title:'ក្បែរបង តែអូននឹកគេ',artist:'Sophai Ven'},
  {yt:'DxDeWLMOPxA',genre:'sad',title:'សន្យា (The Promise)',artist:'CBN Entertainment'},
  {yt:'MxusKRok3FI',genre:'hiphop',title:'DO YOU',artist:'VANNDA'},
@@ -3072,7 +3075,10 @@ function musicEqReset(){
  if(musicStageImgEl){musicStageImgEl.style.transform='';musicStageImgEl.style.filter=''}
  if(musicRingsEl){musicRingsEl.style.setProperty('--pm-ring','.55');musicRingsEl.style.setProperty('--pm-ring-op','.15');musicRingsEl.style.setProperty('--pm-bass-icon','1')}}
 function musicEqStop(){if(musicRaf)cancelAnimationFrame(musicRaf);musicRaf=0;musicEqReset()}
+function musicEqStill(){return !(window.pandyLightOn&&window.pandyLightOn())} /* Oun web259: Light Smooth OFF -> bars stay still, no beat jump */
+function musicEqStillApply(){const st=musicEqEls();if(musicBarEls)musicBarEls.forEach((b,i)=>{b.style.transform='scaleY('+(0.34+((i*37)%5)*0.09).toFixed(2)+')';b.style.opacity='.85'});if(musicStageImgEl){musicStageImgEl.style.transform='';musicStageImgEl.style.filter=''}}
 function musicEqStart(){
+ if(musicEqStill()){if(musicRaf)cancelAnimationFrame(musicRaf);musicRaf=0;musicEqStillApply();return}
  if(musicRaf)return;
  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){musicEqReset();return}
  if(!musicFullOpen||!musicAudioEl||musicAudioEl.paused||document.hidden)return;
@@ -3095,6 +3101,8 @@ function drumStep(d,e,dt,now,o){ /* Oun 2026-12-27 00:07/00:19: jump per hit of 
 function musicEqFrame(ts){
  musicRaf=0;if(ts&&ts-musicEqLast<16){musicRaf=requestAnimationFrame(musicEqFrame);return}musicEqLast=ts||0;
  const a=musicAudioEl,st=musicEqEls();
+ if(musicEqStill()){musicEqStillApply();return}
+ if(document.body.classList.contains('mymusicopen')){musicRaf=requestAnimationFrame(musicEqFrame);return} /* web259: My Music scroll first, audio untouched */
  if(!musicFullOpen||!a||a.paused||document.hidden||!st){musicEqReset();return}
  const bars=musicBarEls||[],n=bars.length;
  let vals=null,bass=0,level=0,groupE=[0,0,0,0,0,0,0,0];
@@ -3427,6 +3435,7 @@ function renderMyMusic(){const list=document.getElementById('pmMmList'),badge=do
   return '<button class="pm-mm-row'+(on?' on':'')+'" aria-current="'+(on?'true':'false')+'" onclick="playMyMusic('+i+')"><span class="pm-mm-num">'+(i+1)+'</span><img loading="lazy" decoding="async" src="'+genreLogo(x)+'" alt="PANDY Music"><span class="pm-mm-t"><b>'+esc(x.title||'MovAi')+'</b><small>'+esc(x.name||'បងមូវ')+' · '+musicGenreLabel(x)+'</small></span>'+(on?'<span class="pm-mm-mark">✓</span>':'')+'<span class="pm-mm-play">'+pmIcon(on&&musicAudioEl&&!musicAudioEl.paused?'pause':'play',16)+'</span></button>'}).join('')
  :'<div style="padding:18px;text-align:center;font-weight:800">'+T4('មិនទាន់មានបទក្នុងប្រភេទនេះទេ។','No songs in this genre yet.','此类型暂无歌曲。','Chưa có bài hát thuộc thể loại này.')+'</div>';if(_sameCur&&_keepScroll)list.scrollTop=_keepScroll;}
 function openMyMusic(){if(!musicCurrent)return;ensureMusicFull();document.body.classList.add('mymusicopen');
+ const _pw=document.getElementById('pmMyMusicWrap');if(_pw&&_pw.parentNode!==document.body)document.body.appendChild(_pw); /* web259: sheet out of #musicFull overflow/transform so list scrolls */
  myMusicGenre=musicGenreOf(musicCurrent);
  myMusicList=musicFilterRemoved((musicCache||[]).filter(x=>musicGenreOf(x)===myMusicGenre));
  const w=document.getElementById('pmMyMusicWrap');if(!w)return;
@@ -5533,7 +5542,8 @@ function vpWatchRender(){
  if(v.yt)stage='<iframe src="https://www.youtube-nocookie.com/embed/'+v.yt+'?autoplay=1&mute=0&rel=0&playsinline=1&enablejsapi=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="YouTube"></iframe>';
  else if(v.post)stage='<video id="vpWatchVideo" controls autoplay playsinline '+(v.post.src?'src="'+esc(v.post.src)+'"':'data-blob="'+v.post.mediaId+'"')+(origPoster(v.post)?' poster="'+origPoster(v.post)+'"':'')+' onended="vpWatchStep(1,true)"></video>';
  else stage='<video id="vpWatchVideo" controls autoplay playsinline src="'+esc(v.src||'')+'"'+(origPoster(v)?' poster="'+origPoster(v)+'"':'')+' onended="vpWatchStep(1,true)"></video>';
- const nextList=vpWatchQueue.map((x,i)=>{
+ const _nw0=Math.max(0,vpWatchPos-5),_nw1=Math.min(vpWatchQueue.length,vpWatchPos+26);
+ const nextList=vpWatchQueue.slice(_nw0,_nw1).map((x,_j)=>{const i=_nw0+_j;
   const cur=i===vpWatchPos;
   const thumb=origPoster(x)||origPoster(x.post);
   const dur=x.dur||(x.post&&x.post.dur)||'';
@@ -5782,14 +5792,14 @@ function pandyQrLink(){const m=me()||{};const key=encodeURIComponent(m.user||m.s
  return location.origin+location.pathname+'?add='+key}
 function pandyQrIcon(){return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>'}
 function openPandyQr(){const m=me()||{};const link=pandyQrLink();
- openSheet('<div style="text-align:center"><h3>QR Add Friend</h3>'
- +'<div style="display:flex;justify-content:center;margin:10px 0">'+avatar(m,64)+'</div>'
- +'<div style="font-weight:900;font-size:18px">'+esc(m.name||'PANDY')+vbadge(m)+'</div>'
- +'<div class="psub">@'+esc(m.user||'')+'</div>'
- +'<div style="display:inline-block;background:#fff;padding:14px;border-radius:20px;margin:14px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)">'+pandyQrSVG(link,220)+'</div>'
- +'<div class="notif" style="display:block">'+T4('ឲ្យគេ Scan QR នេះ ដើម្បី Add Friend អ្នក','Let them scan this QR to add you as a friend','让对方扫描此二维码添加你为好友','Để họ quét mã QR này để kết bạn với bạn')+'</div>'
- +'<div style="display:flex;gap:10px;margin-top:12px"><button class="primary" style="flex:1" onclick="pandyQrShare()">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button>'
- +'<button style="flex:1" onclick="pandyQrScan()">'+T4('Scan QR គេ','Scan their QR','扫描对方二维码','Quét QR của họ')+'</button></div></div>')}
+ openSheet('<div class="p259-qr-card"><div class="p259-qr-head">'+pandyQrIcon()+'<span>QR Add Friend</span></div>'
+ +'<div class="p259-qr-name">'+esc(m.name||'PANDY')+vbadge(m)+'</div>'
+ +'<div class="p259-qr-user">@'+esc(m.user||'')+'</div>'
+ +'<div class="p259-qr-box">'+pandyQrSVG(link,228,{level:'H',skipCenter:true,round:true,gradient:true})
+ +'<div class="p259-qr-ava">'+avatar(m,58)+'</div></div>'
+ +'<div class="p259-qr-hint">'+T4('ឲ្យគេ Scan QR នេះ ដើម្បី Add Friend អ្នក','Let them scan this QR to add you as a friend','让对方扫描此二维码添加你为好友','Để họ quét mã QR này để kết bạn với bạn')+'</div>'
+ +'<div class="p259-qr-btns"><button class="p259-qr-scan" onclick="pandyQrScan()">'+pandyQrScanIcon()+'<span>'+T4('Scan QR គេ','Scan their QR','扫描对方二维码','Quét QR của họ')+'</span></button>'
+ +'<button class="p259-qr-share" onclick="pandyQrShare()">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>')}
 function pandyQrShare(){const link=pandyQrLink();const m=me()||{};
  if(navigator.share)navigator.share({title:'PANDY QR Add Friend',text:'PANDY @'+(m.user||''),url:link}).catch(()=>{});
  else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast(T4('បានចម្លង Link ហើយ','Link copied','链接已复制','Đã sao chép liên kết')))}
@@ -6257,10 +6267,18 @@ const PANDY_KHQR_LINK='https://pay.canadiabank.com.kh/K6EkJR30W0BM3VVK';
 function pandyKhqrPayload(){let crc=65535;const p=PANDY_KHQR_BASE+'6304';
  for(let i=0;i<p.length;i++){crc^=p.charCodeAt(i)<<8;for(let b=0;b<8;b++)crc=(crc&32768)?((crc<<1)^4129)&65535:(crc<<1)&65535}
  return p+('0000'+crc.toString(16).toUpperCase()).slice(-4)}
-function pandyQrSVG(text,size){if(typeof qrcode!=='function')return '';
- try{const qr=qrcode(0,'M');qr.addData(text);qr.make();const n=qr.getModuleCount(),cell=size/n;let r='';
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))r+='<rect x="'+(x*cell).toFixed(2)+'" y="'+(y*cell).toFixed(2)+'" width="'+(cell+.4).toFixed(2)+'" height="'+(cell+.4).toFixed(2)+'"/>';
-  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" fill="#111827" role="img" aria-label="KHQR">'+r+'</svg>'}catch(e){return ''}}
+function pandyQrSVG(text,size,opts){if(typeof qrcode!=='function')return '';
+ opts=opts||{};
+ try{const qr=qrcode(0,opts.level||'M');qr.addData(text);qr.make();const n=qr.getModuleCount(),cell=size/n;let r='';
+  const c0=size/2,skip=opts.skipCenter?size*.155:0;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){if(!qr.isDark(y,x))continue;
+   const cx=(x+.5)*cell,cy=(y+.5)*cell;
+   if(skip&&Math.abs(cx-c0)<skip&&Math.abs(cy-c0)<skip)continue;
+   const rad=opts.round?(cell*.32).toFixed(2):0;
+   r+='<rect x="'+(x*cell).toFixed(2)+'" y="'+(y*cell).toFixed(2)+'" width="'+(cell+.35).toFixed(2)+'" height="'+(cell+.35).toFixed(2)+'"'+(rad?' rx="'+rad+'"':'')+'/>'}
+  const defs=opts.gradient?'<defs><linearGradient id="pandyQrGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052e16"/><stop offset=".55" stop-color="#14532d"/><stop offset="1" stop-color="#15803d"/></linearGradient></defs>':'';
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" fill="'+(opts.gradient?'url(#pandyQrGrad)':'#111827')+'" role="img" aria-label="QR">'+defs+r+'</svg>'}catch(e){return ''}}
+function pandyQrScanIcon(){return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>'}
 function openVerify(){ensureOwner();
  openSheet('<div style="text-align:center"><h3>'+T4('សញ្ញា Verify','Verified badge','认证徽章','Dấu xác minh')+'</h3>'+
  '<div class="notif" style="display:block"><b>'+verifyStatusText()+'</b></div>'+
@@ -8314,7 +8332,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=258;
+ var WEB=259;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10392,7 +10410,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=258;
+ var WEB=259;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11004,6 +11022,7 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
   try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}
   document.documentElement.classList.toggle('pandy-light',on);
   stopOtherSections(window.__pandySection||'settings',true);
+  try{if(typeof musicEqStart==='function')musicEqStart()}catch(e){} /* web259 Smooth off/on -> Pulse Bars still/jump at once */
   /* web236: update toggle in place, no full render() = no jitter/flash */
   try{document.querySelectorAll('.p234-switch').forEach(function(el){el.classList.toggle('on',on)});
    document.querySelectorAll('.p234-light-row').forEach(function(el){el.setAttribute('aria-pressed',String(on))});
@@ -11181,6 +11200,59 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
 .pm-mm-list{scroll-behavior:auto!important}
 body.mymusicopen #musicFull{overflow:hidden!important}
 #app{touch-action:pan-y}
+</style>
+
+<style>/* web259 Oun 2026-12-30 06:22 */
+.p259-qr-card{text-align:center;background:linear-gradient(165deg,#052e16,#14532d 52%,#16a34a);border-radius:26px;padding:18px 16px 16px;color:#fff;box-shadow:0 18px 44px rgba(5,46,22,.35)}
+.p259-qr-head{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:950;font-size:17px;letter-spacing:.2px}
+.p259-qr-head svg{width:24px;height:24px}
+.p259-qr-name{margin-top:10px;font-weight:950;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p259-qr-user{font-size:12.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p259-qr-box{position:relative;display:inline-block;background:#fff;padding:16px;border-radius:28px;margin:14px auto 10px;box-shadow:0 14px 34px rgba(0,0,0,.28);line-height:0}
+.p259-qr-box>svg{display:block}
+.p259-qr-ava{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:#fff;padding:3px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center;overflow:hidden}
+.p259-qr-ava .avatar{border-radius:50%}
+.p259-qr-hint{font-size:13px;line-height:1.5;opacity:.92}
+.p259-qr-btns{display:flex;gap:10px;margin-top:14px}
+.p259-qr-scan{flex:1.25;border:0;border-radius:999px;background:#fff;color:#14532d;font-weight:950;font-size:15px;padding:13px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.p259-qr-share{flex:1;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;background:transparent;color:#fff;font-weight:900;font-size:15px;padding:13px 10px;cursor:pointer}
+/* Watch text: smaller, ONE line, ellipsis everywhere (Oun web259) */
+.watch4-title{padding:10px 14px 0;font-size:15.5px;line-height:1.35;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch4-meta{padding:4px 14px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch4-chan{margin:9px 12px 2px;padding:8px 10px;border-radius:14px}
+.watch4-chan .vp-chanava,.watch4-chan .avatar{width:38px;height:38px}
+.watch4-chan b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch4-chan small{font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch4-sub{font-size:13px;padding:8px 15px;flex:0 0 auto}
+.watch4-actions{padding:10px 14px 2px;gap:7px}
+.watch4-actions>button,.watch4-likebox{font-size:12.5px;padding:8px 13px}
+.watch4-likebox button{padding:8px 11px}
+.watch4-desc{margin:11px 14px 2px;padding:10px 12px;font-size:12.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch4-desc br{display:none}
+.yt-next b{font-size:13.5px;line-height:1.35;-webkit-line-clamp:1}
+.yt-next small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt-next-head,.watch4-nexthead{font-size:15px;padding:14px 14px 8px}
+.vp-txt b{font-size:12.5px}
+.vp-txt small{font-size:11px}
+.vp-channel b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.vp-channel small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp-channel>span{min-width:0}
+.yt-meta b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt-meta small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* My Music scroll (web259): own layer, no blur repaint, rows skipped off-screen */
+#pmMyMusicWrap{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;z-index:220}
+.pm-mm-sheet{will-change:transform}
+.pm-mm-list{scroll-padding:8px}
+.pm-mm-row{content-visibility:auto;contain-intrinsic-size:auto 66px}
+.pm-mm-row img{pointer-events:none}
+/* Landscape: video full screen by CSS alone, portrait normal (Oun web259) */
+@media (orientation:landscape) and (max-height:700px){
+ #vpWatch.open,#ytReels.open{background:#000}
+ #vpWatch .yt-watch-top,#ytReels .yt-watch-top{width:100dvw;height:100dvh;flex:0 0 100dvh}
+ #vpWatch .yt-stage,#ytReels .yt-stage{width:100dvw!important;height:100dvh!important;max-width:none!important;aspect-ratio:auto!important;margin:0!important}
+ #vpWatch .yt-stage iframe,#vpWatch .yt-stage video,#ytReels .yt-stage iframe,#ytReels .yt-stage video{width:100%!important;height:100%!important}
+ #vpWatch .yt-watch-scroll,#ytReels .yt-watch-scroll,#vpWatch .watch4-bottom,#ytReels .watch4-bottom{display:none!important}
+}
 </style>
 </body>
 </html>
