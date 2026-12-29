@@ -8169,7 +8169,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=246;
+ var WEB=247;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10248,7 +10248,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=246;
+ var WEB=247;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10411,7 +10411,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   w.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(6,20,12,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:inherit';
   w.innerHTML='<div style="background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box">'
    +'<div style="font-weight:900;font-size:26px;letter-spacing:.3px">Update New</div>'
-   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">មានមុខងារថ្មីបន្ថែម សូមចុច Update ដើម្បីបន្តប្រើ។ គណនីនៅដដែល មិនប៉ះពាល់ Account ទេ មិនបាច់ Download APK ទេ។</div>'
+   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">update ឥឡូវនេះដើម្បីបានកំណែថ្មី</div>'
    +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">Update</button></div>';
   document.body.appendChild(w);
   document.getElementById('pandyUpdateNewGo').onclick=function(){
@@ -10445,10 +10445,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     Account untouched: claim token is used for this request only and
     never replaces the saved session. */
  window.pandyAnnounceUpdate=function(){
-  function post(tok){
+  function post(tok,target){
    return fetch(DB3U+'/admin/update-announce',{method:'POST',
     headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
-    body:JSON.stringify({announce:true,webVersion:WEB})})
+    body:JSON.stringify({announce:true,webVersion:target||WEB})})
     .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
   }
   function done(res){
@@ -10457,14 +10457,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    }else if(typeof toast==='function')toast('ប្រកាស Update មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចម្ដងទៀត');
   }
   var tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
-  post(tok).then(function(res){
+  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){return Math.max(WEB,+j.webVersion||0)}).catch(function(){return WEB}).then(function(target){return post(tok,target).then(function(res){res.target=target;return res})}).then(function(res){
    if(res.ok)return done(res);
    var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
    if(!m)return done(res);
    return fetch(DB3U+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
     .then(function(r){return r.json().catch(function(){return{}})})
-    .then(function(j){return post((j&&j.token)||'')}).then(done);
+    .then(function(j){return post((j&&j.token)||'',res.target)}).then(done);
   }).catch(function(){done(null)});
  };
  window.pandyUpdateNewCheck=checkUpdate;
