@@ -1,8 +1,8 @@
 /* PANDY DB3 ALL non-video work replaces old DB; old+DB2 Video only. One website pandy.html. */
-function json(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key'}})}
+function json(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key,X-Device-Id'}})}
 const rateMap=new Map();
 function memRate(k,lim,win){const now=Date.now();let a=(rateMap.get(k)||[]).filter(t=>now-t<win);a.push(now);rateMap.set(k,a);return a.length>lim}
-function jsonNC(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key','Cache-Control':'no-store'}})}
+function jsonNC(o,st){return new Response(JSON.stringify(o),{status:st||200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization,X-Watcher-Key,X-Device-Id','Cache-Control':'no-store'}})}
 let aiQReady=false;
 async function ensureAiQueue(env){if(aiQReady)return;
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_queue(id TEXT PRIMARY KEY,account_key TEXT,client_id TEXT,prompt TEXT,count INTEGER,status TEXT,result_text TEXT,created_at INTEGER,done_at INTEGER)').run();
