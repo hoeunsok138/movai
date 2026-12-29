@@ -8144,7 +8144,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=237;
+ var WEB=238;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8173,8 +8173,17 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  function check(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   if(d.webVersion&&d.webVersion>WEB)popup('web',d.webVersion,'');
-   else if(code&&d.versionCode&&d.versionCode>code&&d.apk_url)popup('apk',d.versionName||d.versionCode,d.apk_url);
+   /* web238 Oun: never pop Update blocking use. Web update applies itself
+      silently (AUTO UPDATE NEW below); APK loads live site so no APK
+      download popup either. Small APK opens straight to use. */
+   if(d.webVersion&&d.webVersion>WEB){
+     try{
+       if(!sessionStorage.getItem('pandyAutoUpd'+d.webVersion)){
+         sessionStorage.setItem('pandyAutoUpd'+d.webVersion,'1');
+         location.replace(location.pathname+'?v='+d.webVersion+(apk?'&apk='+encodeURIComponent(apk):'')+(code?'&apkcode='+code:''));
+       }
+     }catch(e){}
+   }
   }).catch(function(){});
  }
  setTimeout(check,4000);
@@ -10234,7 +10243,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=237;
+ var WEB=238;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
