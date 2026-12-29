@@ -2,6 +2,133 @@
 <html lang="km">
 <head>
 <meta charset="UTF-8">
+<style id="p235-smooth-css">/* web235 Smooth 89 (Oun 2026-12-29): whole-site performance, design unchanged */
+html{-webkit-text-size-adjust:100%;text-rendering:optimizeSpeed}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#app,.page,.feed,.chatthread,.sheetbody,.modalbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+button,a,input,textarea,select{touch-action:manipulation}
+.post,.card,.notif,.vcard,.songcard,.menurow,.ecard,.aicard,.airtile,.livetile,.vp-card,.yt-card,.pm-song,.chatrow,.friendrow{content-visibility:auto;contain-intrinsic-size:auto 300px;contain:layout paint style}
+.vcard,.yt-card{contain-intrinsic-size:auto 240px}
+.songcard,.pm-song{contain-intrinsic-size:auto 180px}
+.menurow,.chatrow,.friendrow{contain-intrinsic-size:auto 64px}
+img{content-visibility:auto}
+video,iframe{contain:layout paint}
+.topbar,.bottomnav,.tabbar,.navbar,header,footer{transform:translateZ(0)}
+body.p235-hidden *,body.p235-hidden *::before,body.p235-hidden *::after{animation-play-state:paused!important}
+html.pandy-light .post,html.pandy-light .card,html.pandy-light .vcard,html.pandy-light .songcard{box-shadow:none!important;filter:none!important}
+html.pandy-light *{text-shadow:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+<script>/* web235 early performance: coalesce observers, pause hidden timers,
+   passive scroll, dedupe/cache repeat GETs. Critical call/buy/AI/music
+   timers keep running; explicit passive:false handlers are respected. */
+(function(){try{
+ window.__p235={mo:0,moSaved:0,timerSkipped:0,fetchDedup:0,fetchCache:0};
+ /* Passive scroll/wheel/touchstart unless caller explicitly chose false. */
+ try{
+  var _add=EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener=function(type,fn,opt){
+   try{
+    if((type==='scroll'||type==='wheel'||type==='touchstart')&&!(opt&&typeof opt==='object'&&opt.passive===false)){
+     if(!opt||typeof opt==='boolean')opt={capture:!!opt,passive:true};
+     else if(opt.passive===undefined){var o={};for(var k in opt)o[k]=opt[k];o.passive=true;opt=o}
+    }
+   }catch(e){}
+   return _add.call(this,type,fn,opt);
+  };
+ }catch(e){}
+ /* Timers: skip decorative/background work while hidden; slow known
+    heavy paint/rank/scan loops. Names are checked, features stay. */
+ try{
+  var _si=window.setInterval;
+  var keep=/^(callTick|beep|musicTrialTick|buyBannerRender|aiProgTick|aiPctTick|checkUpdate)$/;
+  window.setInterval=function(fn,delay){
+   var d=Number(delay)||0,name=(fn&&fn.name)||'';
+   if(name==='paint'&&d<3000)d=3000;
+   else if(name==='rankArrays'&&d<60000)d=60000;
+   else if(name==='scan'&&d>0&&d<6000)d=6000;
+   else if(name==='tick'&&d===1200)d=2000;
+   else if(d>0&&d<100&&!keep.test(name))d=100;
+   var wrapped=fn;
+   if(typeof fn==='function'&&!keep.test(name)){
+    wrapped=function(){if(document.hidden){window.__p235.timerSkipped++;return}return fn.apply(this,arguments)};
+    try{Object.defineProperty(wrapped,'name',{value:name})}catch(e){}
+   }
+   return _si.call(window,wrapped,d);
+  };
+ }catch(e){}
+ /* MutationObservers: 14 subtree observers used to fire on every DOM
+    change. Merge records and deliver at most once per frame/48ms. */
+ try{
+  var NativeMO=window.MutationObserver;
+  if(NativeMO){
+   window.MutationObserver=function(cb){
+    var pending=[],timer=0,raf=0,self=this;
+    function flush(){
+     if(timer){clearTimeout(timer);timer=0}
+     if(raf&&window.cancelAnimationFrame){cancelAnimationFrame(raf);raf=0}
+     if(!pending.length)return;
+     var recs=pending;pending=[];window.__p235.mo++;
+     cb(recs,self);
+    }
+    function schedule(){
+     if(timer||raf)return;
+     if(window.requestAnimationFrame)raf=requestAnimationFrame(function(){raf=0;flush()});
+     timer=setTimeout(flush,48);
+    }
+    var native=new NativeMO(function(recs){
+     if(pending.length)window.__p235.moSaved++;
+     for(var i=0;i<recs.length;i++)pending.push(recs[i]);
+     schedule();
+    });
+    this.observe=function(t,o){return native.observe(t,o)};
+    this.disconnect=function(){pending=[];if(timer)clearTimeout(timer);if(raf&&window.cancelAnimationFrame)cancelAnimationFrame(raf);timer=0;raf=0;return native.disconnect()};
+    this.takeRecords=function(){var r=pending.concat(native.takeRecords());pending=[];return r};
+   };
+  }
+ }catch(e){}
+ /* Fetch: one in-flight request for identical GETs; short cache only
+    for catalogue/flags/counts. Chat/call/AI/purchase/version stay fresh. */
+ try{
+  if(window.fetch){
+   var _fetch=window.fetch,inflight={},cache={};
+   var fresh=/pandy-version|chat|call|notif|purchase|ai-image|ai-queue|ai\/|presence|otp|login|signup|session|me(\?|$)/i;
+   var cacheable=/feature-flags|catalog|karaoke|video-count|counts|search\?/i;
+   window.fetch=function(input,init){
+    var url='',method='GET';
+    try{
+     url=typeof input==='string'?input:((input&&input.url)||'');
+     method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+    }catch(e){}
+    if(method!=='GET'||!url||fresh.test(url))return _fetch.apply(this,arguments);
+    var now=Date.now(),hit=cache[url];
+    var ttl=/feature-flags/.test(url)?10000:60000;
+    if(hit&&cacheable.test(url)&&now-hit.at<ttl){
+     window.__p235.fetchCache++;
+     return Promise.resolve(hit.res.clone());
+    }
+    if(inflight[url]){
+     window.__p235.fetchDedup++;
+     return inflight[url].then(function(res){return res.clone()});
+    }
+    var args=arguments,self=this;
+    var pr=_fetch.apply(self,args).then(function(res){
+     try{if(res&&res.ok&&cacheable.test(url))cache[url]={at:Date.now(),res:res.clone()}}catch(e){}
+     return res;
+    });
+    inflight[url]=pr;
+    var done=function(){if(inflight[url]===pr)delete inflight[url]};
+    pr.then(done,done);
+    return pr.then(function(res){return res.clone()});
+   };
+  }
+ }catch(e){}
+ document.addEventListener('visibilitychange',function(){
+  try{document.body&&document.body.classList.toggle('p235-hidden',!!document.hidden)}catch(e){}
+ });
+}catch(e){}})();
+</script>
+
 <style id="p234-light-css">/* web234 Light Smooth (Oun 2026-12-29): old Android/iPhone smooth, one section runs at a time */
 html.pandy-light *,html.pandy-light *::before,html.pandy-light *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;will-change:auto!important}
 html.pandy-light .post,html.pandy-light .card,html.pandy-light .notif,html.pandy-light .vcard,html.pandy-light .songcard,html.pandy-light .menurow{content-visibility:auto;contain-intrinsic-size:auto 320px;box-shadow:0 1px 4px rgba(0,0,0,.08)!important}
@@ -8016,7 +8143,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=234;
+ var WEB=235;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10098,7 +10225,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=234;
+ var WEB=235;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10670,6 +10797,41 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
  }
  new MutationObserver(function(){clearTimeout(window.__p234insT);window.__p234insT=setTimeout(insertToggle,250)}).observe(document.documentElement,{childList:true,subtree:true});
  insertToggle();
+})();
+</script>
+
+<script>/* web235 late: idle image/video optimisation. No design change:
+   below-fold images lazy+async, first images priority, off-screen
+   video preload off. Scans run in idle time, never during scroll. */
+(function(){
+ var idle=window.requestIdleCallback?function(fn){requestIdleCallback(fn,{timeout:1200})}:function(fn){setTimeout(fn,120)};
+ var queued=false;
+ function scan(){
+  queued=false;
+  try{
+   var vh=window.innerHeight||700,imgs=document.querySelectorAll('img:not([data-p235])'),n=0;
+   for(var i=0;i<imgs.length&&n<160;i++){
+    var im=imgs[i];im.setAttribute('data-p235','1');n++;
+    try{
+     im.decoding='async';
+     var r=im.getBoundingClientRect();
+     if(r.top>vh*1.4){if(!im.loading)im.loading='lazy';try{im.fetchPriority='low'}catch(e){}}
+     else if(r.top<vh&&i<4){try{im.fetchPriority='high'}catch(e){}}
+    }catch(e){}
+   }
+   if(imgs.length>n)queue();
+   var vids=document.querySelectorAll('video:not([data-p235])');
+   for(var j=0;j<vids.length;j++){
+    var v=vids[j];v.setAttribute('data-p235','1');
+    try{v.playsInline=true;if(v.paused&&!v.currentTime)v.preload='metadata'}catch(e){}
+   }
+  }catch(e){}
+ }
+ function queue(){if(queued)return;queued=true;idle(scan)}
+ window.pandySmoothScan=queue;
+ try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue);else queue();
+ setTimeout(queue,1500);
 })();
 </script>
 </body>
