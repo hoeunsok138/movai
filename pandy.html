@@ -46,7 +46,7 @@
 
 <link rel="preconnect" href="https://movai-proxy-wasr.onrender.com" crossorigin><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>PANDY · Panda Social</title>
-<meta name="theme-color" content="#a78bfa">
+<meta name="theme-color" content="#a78bfa"><script>if(/Android/i.test(navigator.userAgent||''))document.querySelector('meta[name="theme-color"]').setAttribute('content','#f0fdf4')</script>
 <script>/* PANDY day/night (Oun 2026-12-25): auto follows phone, day/night saved */
 (function(){try{var m=localStorage.getItem('pandy_theme_mode')||'auto';var dark=m==='night'||(m==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themeMode=m;document.body&&document.body.classList.toggle('dark',dark)}catch(e){document.documentElement.dataset.theme='light'}})();
 </script>
@@ -3976,11 +3976,18 @@ function goBack(){if(viewStack.length){try{history.back();return}catch(e){}}view
    (chat thread -> chat list -> close chat -> previous page -> Home)
    instead of leaving the website/app. */
 try{history.replaceState({pandyView:view,depth:0},'',location.pathname+location.search)}catch(e){}
+const _isAndroid=/Android/i.test(navigator.userAgent||'');
+function _backSentinel(){if(_isAndroid)try{history.pushState({pandyView:view,depth:viewStack.length,pandyBack:1},'',location.pathname+location.search)}catch(e){}}
+if(_isAndroid)_backSentinel();
 window.addEventListener('popstate',()=>{
  const cw=document.getElementById('chatwrap');
- if(cw&&cw.classList.contains('open')){if(typeof chatWith!=='undefined'&&chatWith){chatList();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}closeChat();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}
+ if(cw&&cw.classList.contains('open')){if(typeof chatWith!=='undefined'&&chatWith){chatList()}else{closeChat()}try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}
+ const fi=document.querySelector('.aifullimg');if(fi){fi.remove();_backSentinel();return}
  const sh=document.getElementById('sheetwrap');if(sh&&sh.classList.contains('open')){closeSheet();try{history.pushState({pandyView:view,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}return}
- view=viewStack.pop()||'home';_navRender()});
+ const mf=document.getElementById('musicFull');if(mf&&mf.classList.contains('open')&&typeof closeMusicFull==='function'){closeMusicFull();_backSentinel();return}
+ if(viewStack.length){view=viewStack.pop();_navRender();_backSentinel();return}
+ if(view!=='home'){view='home';_navRender();_backSentinel();return}
+ _backSentinel()});
 const VIEW_TITLES={channel:'PANDY Channel',music:'PANDY Music',video:'វីដេអូ',create:'បង្កើតការផុស',friends:'មិត្តភក្តិ',profile:'ប្រូហ្វាល',search:'ស្វែងរក',settings:'ការកំណត់',monetize:'ការរកប្រាក់ចំណូល',analytics:'អ្នកមើលតាមប្រទេស',saved:'ការផុសដែលរក្សាទុក',aiagent:'AI Agent',privacy:'ឯកជនភាព',terms:'លក្ខខណ្ឌប្រើប្រាស់',help:'ជំនួយ',security:'ការការពារ PANDY'};
 function backBar(){if(view==='home'||view==='video')return '';return '<div class="backbar"><button class="backbtn" onclick="goBack()" aria-label="ថយក្រោយ">'+icon('back')+'</button></div>'}
 
@@ -6223,17 +6230,17 @@ function aiWarmServer(){}
    download/post. Applied to PANDY AI Pro (Muse) results here; the existing
    PANDY AI system already embeds the same mark on the server. */
 async function aiWatermarkPandy(src){return src}
-let aiThumbMode=false;aiDraft.aiThumbMode=false;let aiPlan=null,aiPlanAt=0,aiPendingTile=0;let aiImgCount=(function(){try{return Math.min(10,Math.max(1,+localStorage.getItem('pandy_ai_img_count')||1))}catch(e){return 1}})();
+let aiThumbMode=false;aiDraft.aiThumbMode=false;let aiPlan=(function(){try{return JSON.parse(localStorage.getItem('pandy_ai_plan_cache')||'null')}catch(e){return null}})(),aiPlanAt=0,aiPendingTile=0;let aiImgCount=(function(){try{return Math.min(10,Math.max(1,+localStorage.getItem('pandy_ai_img_count')||1))}catch(e){return 1}})();
 function aiImageIsPro(){return !!(aiPlan&&aiPlan.image_plan&&aiPlan.image_plan!=='free')}
 function aiBatchMax(){return aiImageIsPro()?10:2} /* Oun: Free badge (incl. owner not bought) choose 1-2 only, 3-10 locked; bought Pro unlocks */
 function aiPickCount(n){aiSaveDraft();n=Math.min(10,Math.max(1,+n||1));if(n>aiBatchMax()){toast(T4('Free បង្កើតបានត្រឹម 2 សន្លឹកក្នុងពេលតែមួយ សូមទិញកញ្ចប់ Pro ដើម្បីបង្កើតដល់ 10 សន្លឹក','Free can create up to 2 images at once. Buy Pro to create up to 10 at once','Free 一次最多 2 张，购买 Pro 可一次最多 10 张','Free tạo tối đa 2 ảnh một lần. Mua Pro để tạo tối đa 10 ảnh'));aiSellCredits();return}aiImgCount=n;try{localStorage.setItem('pandy_ai_img_count',String(n))}catch(e){}aiImgPanel='';aiKeepScroll(()=>render())}
 function aiCountPanelHTML(){const max=aiBatchMax();if(aiImgCount>max)aiImgCount=max;const lockSvg='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="10.5" rx="2.5" fill="currentColor"/><circle cx="12" cy="14.6" r="1.7" fill="#f3f4f6"/><path d="M12 15.8v1.9" stroke="#f3f4f6" stroke-width="1.7" stroke-linecap="round"/></svg>';return '<div class="aiimgpanel"><div class="aicounts">'+Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="'+(aiImgCount===n?'on':'')+(n>max?' locked':'')+'" aria-label="'+n+' '+T4('សន្លឹក','images','张','ảnh')+'" onclick="aiPickCount('+n+')">'+(n>max?lockSvg:'')+n+'</button>').join('')+'</div></div>'}
 function aiPendingDone(){aiPendingTile=Math.max(0,(+aiPendingTile||0)-1);if(!aiPendingTile){aiBusy=false;aiStopProgress()}}
-async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<300000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();if(view==='aiagent')render()}catch(e){}return aiPlan}
+async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<300000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();try{localStorage.setItem('pandy_ai_plan_cache',JSON.stringify(d))}catch(e){}if(view==='aiagent')render()}catch(e){}return aiPlan}
 function aiDayResetLeft(){const off=7*36e5,now=Date.now();return Math.max(0,Math.ceil((Math.floor((now+off)/864e5)*864e5+864e5-off-now)/1000))}
 function aiDayResetText(){let n=aiDayResetLeft();const h=Math.floor(n/3600),m=Math.floor(n%3600/60),x=n%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')}
 function aiDayResetWatch(){if(window.__aiDayResetTimer)return;window.__aiDayResetTimer=setInterval(()=>{const e=document.getElementById('aiDayReset');if(!e)return;if(aiDayResetLeft()<=1){e.textContent='00:00:00';aiLoadPlan(true).then(()=>{try{aiSaveDraft()}catch(_){}if(view==='aiagent')render()})}else e.textContent=aiDayResetText()},1000)}
-function aiLocalUsedKey(){const d=new Date(Date.now()+7*36e5);return 'pandy_ai_img_used_'+(aiAcctKey()||'guest')+'_'+d.toISOString().slice(0,10)}function aiLocalUsed(){try{return +localStorage.getItem(aiLocalUsedKey())||0}catch(e){return 0}}function aiLocalUsedAdd(n){try{localStorage.setItem(aiLocalUsedKey(),String(aiLocalUsed()+Math.max(0,+n||0)))}catch(e){}}function aiPlanHTML(kind){const p=aiPlan||{};if(kind==='image'){const pro=p.image_plan&&p.image_plan!=='free';const rawUsed=Math.max(p.image_used||0,aiLocalUsed());const lim=pro?p.image_limit:20;const used=lim==null?rawUsed:Math.min(rawUsed,lim);const exhausted=lim!=null&&rawUsed>=lim;if(exhausted)aiDayResetWatch();return '<div class="aiplanrow">'+(pro?'<span class="aipro-badge">⚡ Pro</span>':'<span class="aifree-badge">Free</span>')+'<b'+(exhausted?' style="color:#e11d48"':'')+'>'+used+'/'+(lim==null?'∞':lim)+'Day</b>'+(exhausted?'<b id="aiDayReset" style="color:#e11d48">'+aiDayResetText()+'</b><button class="aiupgrade" onclick="aiSellCredits()">Upgrade</button>':'')+'</div>'}
+function aiLocalUsedKey(){const d=new Date(Date.now()+7*36e5);return 'pandy_ai_img_used_'+(aiAcctKey()||'guest')+'_'+d.toISOString().slice(0,10)}function aiLocalUsed(){try{return +localStorage.getItem(aiLocalUsedKey())||0}catch(e){return 0}}function aiLocalUsedAdd(n){try{localStorage.setItem(aiLocalUsedKey(),String(aiLocalUsed()+Math.max(0,+n||0)))}catch(e){}}function aiPlanHTML(kind){const p=aiPlan||{};if(kind==='image'){const pro=p.image_plan&&p.image_plan!=='free';const rawUsed=Math.max(p.image_used||0,aiLocalUsed());const lim=pro?p.image_limit:20;const used=lim==null?rawUsed:Math.min(rawUsed,lim);const exhausted=lim!=null&&rawUsed>=lim;if(exhausted)aiDayResetWatch();const priceBtns=(p.image_plan==='unlimited'?'':(!pro?'<button class="aiupgrade" onclick="openBuyPrice(\'image-pro-7\',\'Pro 50 '+T4('រូប/ថ្ងៃ','images/day','张/天','ảnh/ngày')+' · 7 '+T4('ថ្ងៃ','days','天','ngày')+'\',1.99)">$1.99 · 50/'+T4('ថ្ងៃ','day','天','ngày')+' · 7 '+T4('ថ្ងៃ','days','天','ngày')+'</button>':'')+'<button class="aiupgrade" onclick="openBuyPrice(\'image-unlimited\',\'Pro '+T4('មិនកំណត់','Unlimited','不限','Không giới hạn')+'\',4.99)">$4.99/'+T4('ខែ','month','月','tháng')+' · '+T4('មិនកំណត់','Unlimited','不限','Không giới hạn')+'</button>');return '<div class="aiplanrow">'+(pro?'<span class="aipro-badge">⚡ Pro</span>':'<span class="aifree-badge">Free</span>')+'<b'+(exhausted?' style="color:#e11d48"':'')+'>'+used+'/'+(lim==null?'∞':lim)+'Day</b>'+(exhausted?'<b id="aiDayReset" style="color:#e11d48">'+aiDayResetText()+'</b>':'')+priceBtns+'</div>'}
  const pro=!!p.lyrics_pro;const lyrLim=pro?100:20;const lyrUsed=Math.min(p.lyrics_used||0,lyrLim);const lyrFull=(p.lyrics_used||0)>=lyrLim;if(lyrFull)aiDayResetWatch();return '<div class="aiplanrow">'+(pro?'<span class="aipro-badge">⚡ Pro</span>':'<span class="aifree-badge">Free</span>')+'<b'+(lyrFull?' style="color:#e11d48"':'')+'>'+lyrUsed+'/'+lyrLim+'Day</b>'+(lyrFull?'<b id="aiDayReset" style="color:#e11d48">'+aiDayResetText()+'</b>':'')+(!pro?'<button onclick="openBuyPrice(\'lyrics-pro\',\'Ai '+T4('អត្ថបទ','Lyrics','歌词','Lời bài hát')+' Pro 100/'+T4('ថ្ងៃ','day','天','ngày')+'\',1.99)">$1.99/'+T4('ខែ','month','月','tháng')+' · 100/'+T4('ថ្ងៃ','day','天','ngày')+'</button>':'')+'</div>'}
 async function aiUse(kind,count){count=Math.max(1,+count||1);try{await ensureServerSession();const d=await pandyApi('/ai/use',{method:'POST',body:JSON.stringify({kind,count})});if(d&&d.image_used!=null&&kind==='image')d.image_used=(+d.image_used||0)+count;if(d&&d.lyrics_used!=null&&kind!=='image')d.lyrics_used=(+d.lyrics_used||0)+count;aiPlan=d;aiPlanAt=Date.now();return true}catch(e){if(!e.status||e.status>=500||e.status===401)return 'server-limited';if(e.status===429||e.status===403){await aiLoadPlan(true);toast(kind==='image'?T4('អស់កម្រិតរូបភាពថ្ងៃនេះហើយ សូមទិញកញ្ចប់ Pro','Daily image limit reached, please buy Pro','今日图片额度已用完，请购买 Pro','Đã hết lượt ảnh hôm nay, hãy mua Pro'):T4('អស់កម្រិត Ai អត្ថបទថ្ងៃនេះហើយ សូមទិញកញ្ចប់ Pro','Daily AI lyrics limit reached, please buy Pro','今日歌词额度已用完，请购买 Pro','Đã hết lượt lời bài hát hôm nay, hãy mua Pro'));if(kind==='image')aiSellCredits();else openSheet('<h3>✨ Ai អត្ថបទ</h3>'+aiPlanHTML(kind));return false}throw e}}
 function aiScrollGallery(){setTimeout(()=>{const e=document.querySelector('.airecent');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
@@ -6628,7 +6635,7 @@ async function aiGenImageHenda(prompt,batchIdx,batchTotal,batchId){batchIdx=batc
   aiImgStage(5,'ហៅ Muse បានហើយ កំពុងរង់ចាំរូបភាព…');render();requestAnimationFrame(aiProgTick);
   const started=Date.now();aiHendaJobAdd({id:sent.id,prompt:prompt,quality:aiImgQuality,started:started,batchIdx:batchIdx,batchTotal:batchTotal,batchId:batchId});
   for(let i=0;i<180;i++){
-   await new Promise(r=>setTimeout(r,3750));
+   await new Promise(r=>setTimeout(r,1500));
    let r=null;try{r=await aiReportOne(sent.id)}catch(e){continue}
    if(!r)continue;
    if(r.status==='done'){
@@ -6706,7 +6713,7 @@ async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB3_BASE||
  try{const results=await Promise.allSettled(Array.from({length:count},async(_,i)=>{
   const idx=i+1;
   const message='[HENDA_AI_IMAGE batch='+batchId+' idx='+idx+' total='+count+'] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបទី '+idx+' ក្នុងចំណោម '+count+' សន្លឹកក្នុងពេលតែមួយ — បង្កើតមួយសន្លឹកនេះឲ្យខុសប្លែកពីសន្លឹកផ្សេងបន្តិច (មុំ/ពន្លឺ/ការរៀបចំ) តែប្រធានបទ និងអត្ថបទនៅដដែល។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+sizeLabel+' (សមាមាត្រ '+sizeLabel.split(' ')[0]+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nច្បាប់ដាច់ខាត: អានអត្ថបទខ្មែរមួយពាក្យៗ បង្កើតតាមអត្ថបទនោះតែប៉ុណ្ណោះ ហាមបន្ថែមអ្វីដែលមិនបានសរសេរ ហាម logo/watermark/អក្សរ។ មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើមិនត្រូវបង្កើតម្ដងទៀត។';
-  const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web219-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
+  const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web220-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
   const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok||!d.id)throw new Error('db3 queue failed');
   return {id:d.id,account_key:aiAcctKey()||'guest',prompt:prompt,count:1,idx:idx,total:count,batchId:batchId,size:aiImgSizeVal,at:Date.now()};
  }));
@@ -6731,7 +6738,7 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=99;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db3-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
-  await new Promise(r=>setTimeout(r,2500))}}finally{}}
+  await new Promise(r=>setTimeout(r,1000))}}finally{}}
 function aiResumeDb2Image(){try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB3_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
 
@@ -6753,7 +6760,7 @@ window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 async function aiGenImage(opts){opts=opts||{};if(aiBusy&&!aiPendingTile)aiBusy=false;aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  let finalPrompt=prompt;if(aiThumbMode){const tt=(aiDraft.aiThumbTitle||'').trim(),ch=(aiDraft.aiThumbChannel||'').trim();if(!tt){toast(T4('សូមដាក់ចំណងជើង Thumbnail ជាមុនសិន','Add the thumbnail title first','请先填写缩略图标题','Hãy nhập tiêu đề thumbnail trước'));return}finalPrompt='បង្កើត Thumbnail មួយផ្ទាំងគត់ បែប YouTube thumbnail ទាក់ទាញខ្លាំង ដោយកាត់ និងផ្គុំរូបភាពតាមការពណ៌នានេះចូលគ្នាក្នុងផ្ទាំងតែមួយ៖ '+prompt+'។ ដាក់អក្សរចំណងជើងធំច្បាស់លើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+tt+'"'+(ch?'។ ដាក់ឈ្មោះ Channel នៅលើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+ch+'"':'។ មិនបាច់ដាក់ឈ្មោះ Channel ទេ')+'។ អក្សរត្រូវធំ ច្បាស់ អានបានភ្លាម ពណ៌ផ្ទុយគ្នាខ្លាំង មិនកាត់ មិនខុសអក្ខរាវិរុទ្ធ។'}
- const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();const _use=opts.charged?true:await aiUse('image',batchCount);if(_use==='server-limited'){const _db2=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2){if(!opts.charged)aiLocalUsedAdd(batchCount);try{localStorage.removeItem(aiImageQueueKey())}catch(e){}render();return}aiImageQueueSave(finalPrompt,batchCount,false);aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgStage(0,'រង់ចាំ Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងហៅ Muse បង្កើតឲ្យខ្លួនឯង រូបនឹងលោតចូលទីនេះខ្លួនឯង មិនបាច់ចុច Allow ទេ');render();toast('Server ជាប់កំណត់ថ្ងៃនេះ បានទុកអត្ថបទក្នុងគណនីហើយ');return}if(!_use){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}if(!opts.charged)aiLocalUsedAdd(batchCount);aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);else if(!aiHendaJobsLoad().length){const _db2b=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2b)return results;aiImageQueueSave(finalPrompt,batchCount,true);aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក មិនបាច់ចុច Allow ទេ');render()}return results;
+ const batchCount=Math.min(aiImgCount,aiBatchMax());aiImgExpected=batchCount;aiImgArrived=0;aiPendingTile=batchCount;aiBusy=true;aiImgStage(0,'កំពុងពិនិត្យ Server…');aiStartProgress('image');render();aiScrollGallery();const _use=opts.charged?true:await Promise.race([aiUse('image',batchCount),new Promise(r=>setTimeout(()=>r('server-limited'),1200))]);if(_use==='server-limited'){const _db2=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2){if(!opts.charged)aiLocalUsedAdd(batchCount);try{localStorage.removeItem(aiImageQueueKey())}catch(e){}render();return}aiImageQueueSave(finalPrompt,batchCount,false);aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgStage(0,'រង់ចាំ Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងហៅ Muse បង្កើតឲ្យខ្លួនឯង រូបនឹងលោតចូលទីនេះខ្លួនឯង មិនបាច់ចុច Allow ទេ');render();toast('Server ជាប់កំណត់ថ្ងៃនេះ បានទុកអត្ថបទក្នុងគណនីហើយ');return}if(!_use){aiPendingTile=0;aiBusy=false;aiStopProgress();render();return}if(!opts.charged)aiLocalUsedAdd(batchCount);aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);else if(!aiHendaJobsLoad().length){const _db2b=await aiDb2ImageSubmit(finalPrompt,batchCount);if(_db2b)return results;aiImageQueueSave(finalPrompt,batchCount,true);aiImgStage(0,'ហៅ Muse មិនទាន់បានទេ អត្ថបទរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងសាកហៅម្ដងទៀតខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក មិនបាច់ចុច Allow ទេ');render()}return results;
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
@@ -7954,7 +7961,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=219;
+ var WEB=220;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9985,7 +9992,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=219;
+ var WEB=220;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
