@@ -6699,14 +6699,14 @@ try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}
    serving DB, rotates back after reset. DB2 endpoint placeholder
    disables this until real base patched (never fake endpoint). */
 function aiDb2JobKey(){return 'pandy_ai_db2_image_job_'+(aiAcctKey()||'guest')}
-async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB2_BASE||'';if(!base)return null;
+async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB3_BASE||'';if(!base)return null;
  try{const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web214-'+Date.now(),prompt:prompt,count:count})});
   const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok||!d.id)return null;
   const job={id:d.id,prompt:prompt,count:count,at:Date.now()};try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(job))}catch(e){}
-  aiImgExpected=count;aiImgArrived=0;aiPendingTile=count;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ថ្មីហើយ កំពុងរង់ចាំ Muse បង្កើតរូបភាព…');aiStartProgress('image');render();aiDb2ImagePoll(job);return job}catch(e){return null}}
+  aiImgExpected=count;aiImgArrived=0;aiPendingTile=count;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiStartProgress('image');render();aiDb2ImagePoll(job);return job}catch(e){return null}}
 let aiDb2Polling=false;
 async function aiDb2ImagePoll(job){if(aiDb2Polling||!job||!job.id)return;aiDb2Polling=true;
- try{for(let i=0;i<240;i++){const base=window.PANDY_DB2_BASE||'';if(!base)break;
+ try{for(let i=0;i<240;i++){const base=window.PANDY_DB3_BASE||'';if(!base)break;
   try{const r=await fetch(base+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
    const d=await r.json().catch(()=>null);
    if(d&&d.ok&&d.status==='done'&&d.result_image){aiImgStage(90,'រូបភាពមកដល់ហើយ កំពុងដាក់ចូលគណនី…');
@@ -6718,7 +6718,23 @@ async function aiDb2ImagePoll(job){if(aiDb2Polling||!job||!job.id)return;aiDb2Po
      aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(job.count||1,'db2-'+job.id);if(view==='aiagent')render();return}}
   }catch(e){}
   await new Promise(r=>setTimeout(r,15000))}}finally{aiDb2Polling=false}}
-function aiResumeDb2Image(){try{const job=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');if(job&&job.id&&window.PANDY_DB2_BASE){aiImgExpected=job.count||1;aiPendingTile=job.count||1;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ថ្មីហើយ កំពុងរង់ចាំ Muse បង្កើតរូបភាព…');aiDb2ImagePoll(job)}}catch(e){}}
+function aiResumeDb2Image(){try{const job=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');if(job&&job.id&&window.PANDY_DB3_BASE){aiImgExpected=job.count||1;aiPendingTile=job.count||1;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(job)}}catch(e){}}
+
+
+/* Oun 2026-12-29 13:52 AUTO ALL rotation: ALL heavy/Ai/video/
+   search/image paths rotate primary<->DB2, one at limit other
+   takes over, rotate back after reset, no tap. Video/search via
+   pandyRaw rotation above; Create Image via DB2 queue; other Ai
+   kinds via generic DB2 ai-queue below. Core account/chat/report
+   data never splits: same account_key, queue/sync only, account
+   itself stays primary and is never lost or duplicated. */
+async function aiDb2QueueSubmit(kind,prompt,payload){const base=window.PANDY_DB3_BASE||'';if(!base)return null;
+ try{const r=await fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',kind:kind,prompt:prompt,payload:payload||{}})});
+  const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok&&d.id)?d.id:null}catch(e){return null}}
+async function aiDb2QueueJob(id){const base=window.PANDY_DB3_BASE||'';if(!base||!id)return null;
+ try{const r=await fetch(base+'/ai-queue/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
+  const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok)?d:null}catch(e){return null}}
+window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 
 async function aiGenImage(opts){opts=opts||{};if(aiBusy&&!aiPendingTile)aiBusy=false;aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
@@ -7924,7 +7940,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=214;
+ var WEB=216;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9955,7 +9971,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=214;
+ var WEB=216;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10140,6 +10156,9 @@ body.p207-land .p207-unmute{bottom:132px}
  var DB2='__PANDY_DB2_BASE__';try{var _o=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'');if(_o)DB2=_o}catch(e){}
  if(DB2.indexOf('__PANDY')===0)DB2='';
  window.PANDY_DB2_BASE=DB2;
+ var DB3='__PANDY_DB3_BASE__';try{var _o3=(localStorage.getItem('pandy_db3_base')||'').replace(/\/$/,'');if(_o3)DB3=_o3}catch(e){}
+ if(DB3.indexOf('__PANDY')===0)DB3='';
+ window.PANDY_DB3_BASE=DB3; /* DB3 creation only image/song/other, no video */
  /* Oun 2026-12-29: AUTO ROTATION cycle (វល់ជុំ) for heavy video reads/
     writes only (karaoke/catalog/search): one database hits its daily
     limit -> automatically switch to the other, keep adding videos to
