@@ -8159,8 +8159,9 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
 }catch(e){}})();
 </script>
 <script>
-/* web167 Android/APK update check. web244 Oun 2026-12-29 21:47 ICT:
+/* web167 Android/APK update check. web245 Oun 2026-12-29 21:49 ICT:
    NO Update Auto. Only forced "Update New" popup; tap Update to continue.
+   Update adds new features only and must never affect the Account.
    downloads). APK always loads live pandy.html fresh (LOAD_NO_CACHE in APK
    2.6+, SW network passthrough), so web updates apply inside the app on
    reopen or one Update tap - NO APK re-download. Popup distinguishes:
@@ -8168,7 +8169,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=244;
+ var WEB=245;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8181,7 +8182,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  }catch(e){}
  function check(){
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   /* web244 Oun: NO auto update. Pop forced "Update New" immediately on
+   /* web245 Oun: NO auto update. Pop forced "Update New" immediately on
       whatever screen is open (incl. Create Account code screen). Nothing
       reloads by itself; only tapping Update continues. */
    if(d.webVersion&&d.webVersion>WEB){
@@ -10245,7 +10246,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=244;
+ var WEB=245;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10334,13 +10335,73 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  rankArrays();
  setInterval(rankArrays,15000);
- /* ---------- FORCED UPDATE NEW (NO AUTO) ---------- */
- /* web244 Oun 2026-12-29 21:47 ICT: "មិនត្រូវ Update Auto ទែ" - never update
-    by itself. When a newer version exists, "Update New" pops immediately
-    on whatever screen is open (Create Account code screen included) and
-    blocks it; the ONLY way to continue is tapping Update. No Later, no
-    silent reload, no fresh-version popup after updating. */
- var pendingVer=0,checking=false;
+ /* ---------- FORCED UPDATE NEW (NO AUTO, ACCOUNT SAFE) ---------- */
+ /* web245 Oun 2026-12-29 21:49 ICT: Update is only adding new features;
+    it must not affect the Account. Therefore this code never logs out,
+    never clears local/session storage, cookies, IndexedDB or caches, and
+    never unregisters the service worker. Before the one Update tap reloads
+    the same origin, it flushes the current users/session/token/refresh and
+    temporarily snapshots an unfinished Create Account wizard (sessionStorage
+    only, deleted immediately after restore) so the same account and the
+    same signup step come back. Query and hash are preserved. */
+ var pendingVer=0,checking=false,SNAP='pandy_update_account_safe_v1';
+ function clone(v){try{return v==null?v:JSON.parse(JSON.stringify(v))}catch(e){return null}}
+ function captureWizard(){
+  try{
+   if(typeof wiz==='undefined'||!wiz)return null;
+   var w=clone(wiz);if(!w)return null;
+   var put=function(id,key){var e=document.getElementById(id);if(e)w[key]=e.value};
+   put('w-name','name');put('w-user','user');put('w-pass','pass');
+   put('w-loc','location');put('w-dob','dob');put('w-country','country');put('w-phone','phone');
+   var otp='';for(var i=0;i<6;i++){var e=document.getElementById('otp-'+i);if(e)otp+=String(e.value||'').replace(/\D/g,'')}
+   if(otp)w.otp=otp.slice(0,6);
+   w.otpWaiting=false;w.otpVerifying=false;w.otpAuto=false;w.permAuto=false;
+   return w;
+  }catch(e){return null}
+ }
+ function preserveAccount(ver){
+  try{
+   /* Flush only real current account state. Never overwrite a saved
+      session with null/empty during signup or a transient boot state. */
+   if(typeof users!=='undefined'&&Array.isArray(users)&&users.length&&typeof window.save==='function')window.save('users',users);
+   if(typeof session!=='undefined'&&session&&typeof window.save==='function')window.save('session',session);
+   if(typeof pandyToken==='function'&&pandyToken()&&typeof pandyStore==='function')pandyStore('pandy_token',pandyToken());
+   if(typeof pandyRefreshToken==='function'&&pandyRefreshToken()&&typeof pandyStore==='function')pandyStore('pandy_refresh',pandyRefreshToken());
+   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+   var snap={at:Date.now(),ver:ver,session:(typeof session!=='undefined'&&session)?String(session):'',
+    authMode:(typeof authMode!=='undefined')?authMode:'signup',
+    androidCreateMode:!!(typeof androidCreateMode!=='undefined'&&androidCreateMode),
+    wiz:captureWizard()};
+   sessionStorage.setItem(SNAP,JSON.stringify(snap));
+  }catch(e){}
+ }
+ function restoreAccount(){
+  var snap=null;
+  try{snap=JSON.parse(sessionStorage.getItem(SNAP)||'null');sessionStorage.removeItem(SNAP)}catch(e){}
+  if(!snap||!snap.at||Date.now()-snap.at>15*60*1000)return;
+  try{
+   /* If boot somehow lost only the session pointer, restore that same
+      account id when it still exists in saved users. Never create one. */
+   if(snap.session&&typeof session!=='undefined'&&!session&&typeof users!=='undefined'&&
+      Array.isArray(users)&&users.some(function(u){return u&&String(u.id)===String(snap.session)})){
+    session=snap.session;if(typeof window.save==='function')window.save('session',session);
+   }
+   var signedIn=typeof me==='function'&&!!me();
+   if(!signedIn&&snap.wiz&&typeof wiz!=='undefined'){
+    wiz=snap.wiz;
+    if(typeof authMode!=='undefined')authMode=snap.authMode||'signup';
+    if(typeof androidCreateMode!=='undefined')androidCreateMode=!!snap.androidCreateMode;
+    if(typeof renderAuth==='function')renderAuth();
+    if(wiz&&wiz.step===4&&wiz.otp){
+     String(wiz.otp).slice(0,6).split('').forEach(function(ch,i){
+      var e=document.getElementById('otp-'+i);if(e)e.value=ch;
+     });
+    }
+   }else if(signedIn&&typeof render==='function'){
+    render();
+   }
+  }catch(e){}
+ }
  function showUpdateNew(ver){
   if(document.getElementById('pandyUpdateNew'))return;
   var w=document.createElement('div');w.id='pandyUpdateNew';
@@ -10348,20 +10409,22 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   w.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(6,20,12,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:inherit';
   w.innerHTML='<div style="background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box">'
    +'<div style="font-weight:900;font-size:26px;letter-spacing:.3px">Update New</div>'
-   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">មាន Update ថ្មី សូមចុច Update ដើម្បីបន្តប្រើ គណនីនៅដដែល មិនបាច់ Download APK ទេ។</div>'
+   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">មានមុខងារថ្មីបន្ថែម សូមចុច Update ដើម្បីបន្តប្រើ។ គណនីនៅដដែល មិនប៉ះពាល់ Account ទេ មិនបាច់ Download APK ទេ។</div>'
    +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">Update</button></div>';
   document.body.appendChild(w);
   document.getElementById('pandyUpdateNewGo').onclick=function(){
    this.disabled=true;this.textContent='កំពុង Update…';
+   preserveAccount(ver);
    try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
-   var q=new URLSearchParams(location.search),keep=[];
-   ['apk','apkcode'].forEach(function(k){if(q.get(k))keep.push(k+'='+encodeURIComponent(q.get(k)))});
+   var q=new URLSearchParams(location.search);
+   q.delete('v');q.delete('upd');q.set('v',String(ver));q.set('upd',String(Date.now()));
    setTimeout(function(){
-    location.replace(location.pathname+'?v='+ver+'&upd='+Date.now()+(keep.length?'&'+keep.join('&'):''));
+    location.replace(location.pathname+'?'+q.toString()+(location.hash||''));
    },350);
   };
  }
  window.pandyShowUpdateNew=function(ver){showUpdateNew(ver)};
+ restoreAccount();
  if(window.__pandyPendingUpdateNew)showUpdateNew(window.__pandyPendingUpdateNew);
  function checkUpdate(){
   if(checking)return;checking=true;
