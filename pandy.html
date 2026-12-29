@@ -2183,7 +2183,7 @@ if(!interest||typeof interest!=='object'||Array.isArray(interest))interest={};
 for(const k in interest)if(!CATS[k]||!isFinite(+interest[k]))delete interest[k];
 if(!Array.isArray(notifs))notifs=[];notifs=notifs.filter(n=>n&&typeof n==='object');
 let view='home',feedTab='foryou',authMode='signup',pendingFile=null,pendingURL=null,searchQ='';
-let wiz=null,deferredInstall=null;
+let wiz=null,deferredInstall=null,androidCreateMode=false;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 function me(){return users.find(u=>u.id===session)||null}
 function person(id){const m=me();if(m&&m.id===id)return m;const f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id);if(f){if(!f.name)f.name=f.user||'PANDY';if(!f.user)f.user=f.name;return f}return{id,name:String(id||'PANDY'),user:String(id||'pandy'),color:'#22C55E',bio:''}}
@@ -4372,7 +4372,7 @@ const FB_APP_ID="";
    account session to APK via verified https app link /pandy-auth. */
 function isPandyApk(){try{return /PANDY-Android/.test(navigator.userAgent||'')||new URLSearchParams(location.search).get('apk')==='small'}catch(e){return false}}
 function googleExtMode(){try{return new URLSearchParams(location.search).get('ext')==='1'}catch(e){return false}}
-function googleApkStart(){location.href='https://movai-78r6.onrender.com/pandy.html?googleapk=1&ext=1&v=240'}
+function googleApkStart(){location.href='https://movai-78r6.onrender.com/pandy.html?googleapk=1&ext=1&v=241'}
 function googleReturnToApk(payload){try{var b=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href='https://movai-78r6.onrender.com/pandy-auth#pandy_auth='+b}catch(e){}}
 function handleApkAuthHash(){try{if(!location.hash||location.hash.indexOf('pandy_auth=')<0)return false;var h=new URLSearchParams(location.hash.slice(1)),b=h.get('pandy_auth');if(!b)return false;history.replaceState(null,'',location.pathname+location.search);var j=JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&j.user){enterServerAccount({token:j.token||'',refresh_token:j.refresh_token||'',user:j.user},j.prof||null);if(j.cred){try{localStorage.setItem('pandy_pending_google_sync',JSON.stringify({cred:j.cred,prof:j.prof,queuedAt:Date.now()}))}catch(e){}}return true}if(j&&j.prof){androidEnterHomeOffline(j.cred||'',j.prof);return true}}catch(e){}return false}
 function enterServerAccount(r,prof){setPandySession(r);const su=r.user||{};
@@ -4464,8 +4464,10 @@ if(me&&!me.error)socialAccount('facebook',{id:me.id,name:me.name,email:me.email,
 else toast('ចូលដោយ Facebook មិនបាន')});
 else toast('អ្នកមិនបានអនុញ្ញាត Facebook ទេ')},{scope:'public_profile,email'});
 }catch(e){toast('ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}}
+function openCreateAccount(){androidCreateMode=true;authMode='signup';wiz=null;renderAuth()}
+function backToGoogleEntry(){androidCreateMode=false;authMode='signup';wiz=null;renderAuth()}
 function renderAuth(){try{document.body.classList.add('pandy-auth-open')}catch(e){}
-if(isAndroidUA()&&!me()){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button>')+'<div id="a-err" class="err" style="text-align:center"></div>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
+if(isAndroidUA()&&!me()&&!androidCreateMode){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button>')+'<div id="a-err" class="err" style="text-align:center"></div><button class="btn" onclick="openCreateAccount()">បង្កើតគណនី · Create Account</button>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
 if(!permsGateDone()&&!isAndroidUA()){if(hasOldAccount())markPermsGateDone();else{renderFirstPerms();return}}
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
@@ -4518,7 +4520,7 @@ prow('home','Home Screen','Share → Add to Home Screen → Add','installPandy()
 '<button class="btn" '+(allPermsDone()?'':'disabled')+' onclick="finishSignup()">ចូល PANDY</button>'}
 app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card">'+inner+
-(wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+
+(wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+(androidCreateMode&&wiz.step===1?'<button class="btn ghost" onclick="backToGoogleEntry()">ត្រឡប់ទៅចូលដោយ Google</button>':'')+
 ((wiz.provider||wiz.existingId)?'<button class="btn ghost" onclick="cancelWizard()">បោះបង់ / ចាកចេញ</button>':'')+
 '</div></div>';mountGoogle();
 if(wiz.step===4&&!wiz.otpSent&&!wiz.otpVerified&&!wiz.otpAuto){wiz.otpAuto=true;setTimeout(()=>sendOTP(),350)}
@@ -4850,7 +4852,7 @@ async function pandyRestoreSameAccount(){try{
    session=local.id;save('session',session);save('users',users);render();return true}
 }catch(e){}return false}
 try{setTimeout(()=>{pandyRestoreSameAccount()},600)}catch(e){}
-function logout(){try{presenceOffline()}catch(e){}try{aiCreations=[];aiCreationsAcct='';aiImageUrl=''}catch(e){}try{pandyRaw('/logout',{method:'POST',body:JSON.stringify({refresh_token:pandyRefreshToken()})}).catch(()=>{})}catch(e){}session=null;save('session',null);clearPandyToken();wiz=null;authMode='signin';render()}
+function logout(){try{presenceOffline()}catch(e){}try{aiCreations=[];aiCreationsAcct='';aiImageUrl=''}catch(e){}try{pandyRaw('/logout',{method:'POST',body:JSON.stringify({refresh_token:pandyRefreshToken()})}).catch(()=>{})}catch(e){}session=null;save('session',null);clearPandyToken();wiz=null;androidCreateMode=false;authMode='signin';render()}
 let feedOrderIds=null;
 function dedupePosts(posts){const seen={},out=[];
  for(const p of posts){const k=p.id+'|'+(p.src||p.mediaId||'')+'|'+p.author+'|'+(p.title||'');
@@ -8163,7 +8165,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=240;
+ var WEB=241;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10262,7 +10264,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=240;
+ var WEB=241;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
