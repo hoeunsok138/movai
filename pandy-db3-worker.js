@@ -183,6 +183,30 @@ export default{
     if(r.method==='POST'){await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3msg-'+crypto.randomUUID(),uid,JSON.stringify({path:p,body:body}).slice(0,200000),'chat',Date.now()).run();
       return jsonNC({ok:true,db:'db3',messages:[],people:[],posts:[]})}
     return jsonNC({ok:true,db:'db3',messages:[],people:[],posts:[],feed:[]})}
+
+  if(p.indexOf('/admin/')===0){
+    if(!acct||!acct.is_owner)return jsonNC({ok:false,error:'owner required',db:'db3'},403);
+    if(p==='/admin/overview'){
+      const users=await env.DB.prepare('SELECT id,name,username,email,is_owner,created_at FROM db3_accounts ORDER BY created_at DESC LIMIT 500').all();
+      const pays=await env.DB.prepare('SELECT p.id,p.user_id,p.package,p.amount,p.status,p.created_at,p.decided_at,u.name,u.username FROM db3_purchases p LEFT JOIN db3_accounts u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200').all();
+      const reps=await env.DB.prepare("SELECT id,user_id,payload,status,created_at FROM db3_reports WHERE status IN ('pending','done') ORDER BY created_at DESC LIMIT 100").all();
+      const errs=await env.DB.prepare("SELECT id,payload,created_at FROM db3_reports WHERE status='error' ORDER BY created_at DESC LIMIT 50").all();
+      const reports=(reps.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,user_id:x.user_id,status:x.status,created_at:x.created_at,message:b.message||b.text||b.report||'',name:b.name||'',image:b.image?'1':''}});
+      const errors=(errs.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,created_at:x.created_at,message:b.message||b.error||'',page:b.page||''}});
+      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:!!u.is_owner})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:{builder:true,games:true,music_discount:{on:false,price:0.99}},health:{ok:true,db:true,db3:true}})}
+    if(p==='/admin/channel-api-keys')return jsonNC({ok:true,keys:[],db:'db3'});
+    if(p==='/admin/security')return jsonNC({ok:true,db:'db3',bans:[],events:[],health:{db:true}});
+    if(p==='/admin/report-image'){const row=await env.DB.prepare('SELECT payload FROM db3_reports WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();let b={};try{b=JSON.parse(row&&row.payload||'{}')}catch(e){}return jsonNC({ok:true,image:b.image||'',db:'db3'})}
+    if(p==='/admin/purchase-receipt'){const row=await env.DB.prepare('SELECT receipt FROM db3_purchases WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();return jsonNC({ok:true,receipt:row&&row.receipt||'',db:'db3'})}
+    if(r.method==='POST'){
+      if(p==='/admin/purchase'||p==='/admin/purchase-decision'){const st=body.action==='approve'||body.decision==='approve'?'approved':'rejected';await env.DB.prepare('UPDATE db3_purchases SET status=?,decided_at=? WHERE id=?').bind(st,Date.now(),String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
+      if(p==='/admin/report-approval'||p==='/admin/report-status'){const st=(body.decision==='done'||body.status==='done')?'done':'pending';await env.DB.prepare('UPDATE db3_reports SET status=? WHERE id=?').bind(st,String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
+      if(['/admin/feature-toggle','/admin/music-discount','/admin/music-plan','/admin/music-restore','/admin/verify-user','/admin/user-action','/admin/copyright','/admin/appeal','/admin/security/ban','/admin/security/unban'].includes(p)){
+        await env.DB.prepare('INSERT INTO db3_reports VALUES(?,?,?,?,?)').bind('db3admin-'+crypto.randomUUID(),acct.id,JSON.stringify({path:p,body:body}).slice(0,20000),'admin-action',Date.now()).run();
+        return jsonNC({ok:true,db:'db3',features:{builder:true,games:true}})}
+      if(p==='/admin/channel-api-key'||p==='/admin/channel-api-key/revoke')return jsonNC({ok:false,error:'Channel API Key នៅ Database ចាស់ សូមរង់ចាំ Database ចាស់បើកវិញ',db:'db3'},503);
+    }
+    return jsonNC({ok:false,error:'admin route not found',db:'db3'},404)}
   if(p==='/otp/send')return jsonNC({ok:true,db:'db3',sent:true});
   if(p==='/otp/verify')return jsonNC({ok:false,error:'code expired, request a new code',db:'db3'},400);
   if(p.indexOf('/push/')===0)return jsonNC({ok:true,db:'db3'});
