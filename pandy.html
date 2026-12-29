@@ -7859,7 +7859,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=194;
+ var WEB=195;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8848,7 +8848,7 @@ function voiceChain(ctx,ch,gainVal){
  return input;
 }
 var EMO={pain:[-120,0.9,0.9],joy:[160,1.08,1.05],heartbreak:[-200,0.85,0.85],complain:[90,1.12,1.1],calm:[0,1,1]};
-var file=null,fileUrl='',duration=0,parts=[],busy=false,srcLang='auto',tgtLang='km',audioBuf=null,playCtx=null,playSrc=null,playTimer=null,storedInAccount=false,restoring=false,previewCache={},serverVideoId='',serverStreamUrl='',serverStored=false,uploadPromise=null,uploadPct=-1;
+var file=null,fileUrl='',duration=0,parts=[],busy=false,srcLang='auto',tgtLang='km',audioBuf=null,playCtx=null,playSrc=null,playTimer=null,storedInAccount=false,restoring=false,previewCache={},serverVideoId='',serverStreamUrl='',serverStored=false,uploadPromise=null,uploadPct=-1,uploadPaused=false,centreUpload=false;
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fmt(t){t=Math.max(0,Math.round(t));var m=Math.floor(t/60),s=t%60;return m+':'+(s<10?'0':'')+s}
 function khToast(m){var t=document.getElementById('toast');if(t)t.classList.add('notranslate');toast(m);setTimeout(function(){if(t)t.classList.remove('notranslate')},2800)}
@@ -8937,7 +8937,7 @@ async function uploadVideoToServer(f){
    var todo=[];for(var i=0;i<total;i++)if(!have[i])todo.push(i);
    var done=total-todo.length;uploadPct=Math.round(done/total*100);dubInfo();
    var uploadErr=null;
-   await pool(todo,3,async function(idx){
+   await pool(todo,6,async function(idx){while(uploadPaused)await new Promise(function(r){setTimeout(r,400)});
     var blob=f.slice(idx*cs,Math.min(f.size,(idx+1)*cs));
     var lastErr=null;
     for(var att=0;att<3;att++){
@@ -9043,6 +9043,7 @@ window.aiDubOpen=function(){
  if(typeof aiLoadPlan==='function')aiLoadPlan(true).then(function(){if(window.aiSharedPlanRefresh)window.aiSharedPlanRefresh()});
 };
 function dubInfo(){
+ if(centreUpload&&uploadPct>=0)centre(1,Math.max(1,parts.length),'កំពុងដាក់វីដេអូចូល Server…',Math.max(2,uploadPct));
  var e=document.getElementById('aiDubInfo');if(!e||!file)return;
  var n=Math.max(1,Math.ceil(duration/600));
  e.textContent=file.name+' · '+fmt(duration)+' · '+n+' វគ្គ (វគ្គនីមួយៗ 10 នាទី)'+(serverStored?' · នៅក្នុង Server របស់ Oun ហើយ ✓ ចាក់រលូន':(uploadPct>=0?' · កំពុងដាក់ចូល Server '+uploadPct+'%':(storedInAccount?' · បានរក្សាទុកក្នុងគណនីហើយ ✓':'')));
@@ -9061,7 +9062,7 @@ function dubPoster(v){
 }
 function dubWireVideo(v){
  if(!v||v.dataset.wired)return;v.dataset.wired='1';
- v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='auto';
+ v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='metadata';
  v.addEventListener('play',function(){var b=document.getElementById('aiDubBigPlay');if(b)b.style.display='none'});
  v.addEventListener('pause',function(){var b=document.getElementById('aiDubBigPlay');if(b&&fileUrl)b.style.display='flex'});
  /* web194: seek-on-loadeddata stalled iOS at 0:00 black; poster on canplay only. */
@@ -9075,7 +9076,19 @@ function dubSetVideo(v){
  if(!v||!fileUrl)return;
  dubWireVideo(v);
  v.style.display='block';if(!playState)v.muted=false;var bp=document.getElementById('aiDubBigPlay');if(bp)bp.style.display=v.paused?'flex':'none';
- if(v.src!==fileUrl){delete v.dataset.poster;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}}else if(v.error||v.networkState===3){try{v.load()}catch(e){}}
+ if(v.src!==fileUrl){delete v.dataset.poster;delete v.dataset.painted;v.removeAttribute('poster');v.src=fileUrl;try{v.load()}catch(e){}dubPaintFrame(v)}else if(v.error||v.networkState===3){try{v.load()}catch(e){}}
+}
+function dubPaintFrame(v){
+ /* iOS paints no frame for a big blob video until it plays: muted
+    inline play is allowed, pause on first frame, capture poster.
+    Root cause black box IMG_1270-1274 (136MB RPReplay). */
+ if(!v||v.dataset.painted||playState)return;v.dataset.painted='1';
+ var wasMuted=v.muted;v.muted=true;
+ var done=function(){try{v.pause()}catch(e){}dubPoster(v);v.muted=wasMuted;var b=document.getElementById('aiDubBigPlay');if(b&&fileUrl)b.style.display='flex'};
+ v.addEventListener('playing',function h(){v.removeEventListener('playing',h);setTimeout(done,120)});
+ var pr=null;try{pr=v.play()}catch(e){}
+ if(pr&&pr.catch)pr.catch(function(){v.muted=wasMuted});
+ setTimeout(function(){if(v.paused&&!v.dataset.poster){v.muted=wasMuted}},4000);
 }
 window.aiDubPlayVideo=function(){
  var v=dubVideoEl();if(!v||!fileUrl){khToast('សូមដាក់វីដេអូរឿងជាមុនសិន');return}
@@ -9344,8 +9357,9 @@ window.aiDubGo=function(){
  (async function(){
   try{
    await ensureServerSession();
-   if(!serverStored){centre(1,parts.length,'កំពុងដាក់វីដេអូចូល Server…',2);var upOk=await uploadVideoToServer(file);if(!upOk)upOk=await uploadVideoToServer(file);centreHide()}
+   if(!serverStored&&file&&file.size&&!file.serverOnly){centreUpload=true;centre(1,parts.length,'កំពុងដាក់វីដេអូចូល Server…',Math.max(2,uploadPct));var upP=uploadVideoToServer(file);var waited=0;while(!serverVideoId&&waited<15000){await new Promise(function(r){setTimeout(r,400)});waited+=400}centreUpload=false;centreHide();upP.catch(function(){})}
    centre(1,parts.length,'កំពុងបើកសំឡេងរឿង…',1);
+   uploadPaused=true; /* free iPhone CPU/network for audio decode; upload resumes after */
    var vv=dubVideoEl();if(vv){try{vv.pause();vv.removeAttribute('src');vv.load()}catch(e){}}
    if(!audioBuf){
     /* Listen to the VOICE only: decode just the sound track at 16kHz.
@@ -9358,6 +9372,7 @@ window.aiDubGo=function(){
     ab=null;
     if(actx.close)try{await actx.close()}catch(e){}
       }
+   uploadPaused=false;
    var sr=audioBuf.sampleRate;
    for(var pi=0;pi<parts.length;pi++){
     if(parts[pi].ready)continue;
