@@ -207,5 +207,37 @@ loadAll();
 .iconbtn>svg,button>svg{display:block;margin:auto}
 .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 </style>
+<script>/* PANDY Music Discount Admin (Oun 2026-12-29): set price, open/close.
+   When open, Music $2.99 shows red strikethrough + remaining price. */
+(function(){
+ var state={on:false,price:1};
+ function card(){
+  var sec=document.getElementById('features');if(!sec||document.getElementById('music-discount-card'))return;
+  var d=document.createElement('div');d.className='card';d.id='music-discount-card';
+  d.innerHTML='<b style="font-size:18px">🎵 PANDY Music Discount</b> <span class="pill '+(state.on?'':'no')+'" id="md-pill">'+(state.on?'បើក':'បិទ')+'</span>'
+   +'<div style="margin:12px 0;font-size:20px;font-weight:900"><s style="color:#dc2626;text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:3px">$2.99</s> <span style="color:#16a34a" id="md-show">$'+state.price+'</span><span style="font-size:14px">/ខែ</span></div>'
+   +'<label style="font-weight:900">តម្លៃនៅសល់ $ <input id="md-price" type="number" min="0.01" max="2.98" step="0.01" value="'+state.price+'" style="width:110px;padding:10px;border-radius:12px;border:2px solid #16a34a;font-size:18px;font-weight:900;text-align:center"></label>'
+   +'<div class="row" style="margin-top:12px"><button class="btn red" id="md-off">បិទ Discount</button><button class="btn" id="md-on">បើក Discount</button></div>';
+  sec.appendChild(d);
+  function save(on){
+   var p=parseFloat(document.getElementById('md-price').value);
+   if(!(p>0&&p<2.99)){toast('ដាក់តម្លៃតិចជាង $2.99');return}
+   api('/admin/music-discount',{method:'POST',body:JSON.stringify({enabled:on,price:p})}).then(function(r){
+    state.on=r.features.music_discount===true;state.price=parseFloat(r.features.music_discount_price)||p;
+    toast('PANDY Music Discount · '+(state.on?'បើក $'+state.price:'បិទ'));
+    var c=document.getElementById('music-discount-card');if(c)c.remove();card();
+   }).catch(function(){toast('រក្សាទុកមិនបាន សាកម្ដងទៀត')});
+  }
+  document.getElementById('md-on').onclick=function(){save(true)};
+  document.getElementById('md-off').onclick=function(){save(false)};
+  document.getElementById('md-price').oninput=function(){document.getElementById('md-show').textContent='$'+this.value};
+ }
+ function load(){
+  api('/feature-flags').then(function(r){if(r&&r.features){state.on=r.features.music_discount===true;var p=parseFloat(r.features.music_discount_price);if(p>0)state.price=p;var c=document.getElementById('music-discount-card');if(c)c.remove();card()}}).catch(function(){});
+ }
+ var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<800)return;moT=n;card()}).observe(document.documentElement,{childList:true,subtree:true});
+ setTimeout(load,1500);setTimeout(card,2000);
+})();
+</script>
 </body>
 </html>
