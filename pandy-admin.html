@@ -301,12 +301,19 @@ loadAll();
    body:JSON.stringify({announce:on,webVersion:curVer})})
    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
  }
+ /* web248: same root as pandy.html - old DB3 server had no
+    announce route (404) and the tap was lost blaming internet.
+    Keep the tap and retry by itself until the new server
+    accepts it; Oun does not tap again. */
+ var annTries=0;
  function send(on,btn){
   if(btn)btn.disabled=true;
-  var go=function(){
+  annTries=0;
+  var attempt=function(manual){
+   annTries++;
    var tok='';try{tok=token()}catch(e){}
    post(tok,on).then(function(res){
-    if(res.ok)return res;
+    if(res.ok&&res.j&&res.j.announce)return res;
     var m=(typeof meUser!=='undefined'&&meUser)||{};
     return fetch(DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({name:m.name||'',username:m.username||'',email:m.google_email||m.email||'',local_id:m.id||''})})
@@ -314,10 +321,22 @@ loadAll();
      .then(function(j){return post((j&&j.token)||'',on)});
    }).then(function(res){
     if(res&&res.ok&&res.j&&res.j.announce){ann=res.j.announce;
+     try{localStorage.removeItem('pandyAnnouncePending')}catch(e){}
      toast(on?'📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New':'បិទការប្រកាស Update ហើយ');
-    }else toast('ប្រកាស Update មិនបាន សូមចុចម្ដងទៀត');
+     card();return;
+    }
+    if(manual)toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+    if(annTries<40)setTimeout(function(){attempt(false)},15000);
     card();
-   }).catch(function(){toast('ប្រកាស Update មិនបាន សូមពិនិត្យអ៊ីនធឺណិត');card()});
+   }).catch(function(){
+    if(manual)toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+    if(annTries<40)setTimeout(function(){attempt(false)},15000);
+    card();
+   });
+  };
+  var go=function(){
+   if(on){try{localStorage.setItem('pandyAnnouncePending',JSON.stringify({webVersion:curVer,at:Date.now()}))}catch(e){}}
+   attempt(true);
   };
   if(curVer)go();
   else fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})

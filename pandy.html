@@ -8169,7 +8169,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=247;
+ var WEB=248;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10248,7 +10248,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=247;
+ var WEB=248;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10444,29 +10444,62 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     announcement is stored on the server, so it reaches all phones.
     Account untouched: claim token is used for this request only and
     never replaces the saved session. */
- window.pandyAnnounceUpdate=function(){
-  function post(tok,target){
-   return fetch(DB3U+'/admin/update-announce',{method:'POST',
-    headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
-    body:JSON.stringify({announce:true,webVersion:target||WEB})})
-    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
-  }
-  function done(res){
-   if(res&&res.ok&&res.j&&res.j.announce&&res.j.announce.on){
-    if(typeof toast==='function')toast('📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New');
-   }else if(typeof toast==='function')toast('ប្រកាស Update មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចម្ដងទៀត');
-  }
+ /* web248 Oun 2026-12-29 21:59 ICT: announce tap FAILED with a
+    'check internet' toast. True root: website web247 was Live but
+    the DB3 server was still the old build with no announce route
+    (404), so the tap was lost. Fix: one tap is kept and retried by
+    itself until the new server accepts it - never lost, never
+    blame the internet, Oun does not tap again. */
+ var annBusy=false,annTries=0,annTimer=0;
+ function annPending(){try{var j=JSON.parse(localStorage.getItem('pandyAnnouncePending')||'null');return (j&&j.webVersion)?j:null}catch(e){return null}}
+ function annSave(target){try{localStorage.setItem('pandyAnnouncePending',JSON.stringify({webVersion:target,at:Date.now()}))}catch(e){}}
+ function annClear(){try{localStorage.removeItem('pandyAnnouncePending')}catch(e){}}
+ function annPost(tok,target){
+  return fetch(DB3U+'/admin/update-announce',{method:'POST',
+   headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+   body:JSON.stringify({announce:true,webVersion:target||WEB})})
+   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok&&!!(j&&j.announce&&j.announce.on),j:j}})});
+ }
+ function annAttempt(manual){
+  var pend=annPending();if(!pend||annBusy)return;annBusy=true;annTries++;
+  var target=pend.webVersion;
   var tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
-  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){return Math.max(WEB,+j.webVersion||0)}).catch(function(){return WEB}).then(function(target){return post(tok,target).then(function(res){res.target=target;return res})}).then(function(res){
-   if(res.ok)return done(res);
+  annPost(tok,target).then(function(res){
+   if(res.ok)return res;
    var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
-   if(!m)return done(res);
+   if(!m)return res;
    return fetch(DB3U+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
     .then(function(r){return r.json().catch(function(){return{}})})
-    .then(function(j){return post((j&&j.token)||'',res.target)}).then(done);
-  }).catch(function(){done(null)});
+    .then(function(j){return annPost((j&&j.token)||'',target)});
+  }).then(function(res){
+   annBusy=false;
+   if(res&&res.ok){annClear();annTries=0;
+    if(typeof toast==='function')toast('📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New');
+    return;
+   }
+   if(manual&&typeof toast==='function')toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+   if(annTries<40){clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},15000)}
+  }).catch(function(){
+   annBusy=false;
+   if(manual&&typeof toast==='function')toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
+   if(annTries<40){clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},15000)}
+  });
+ }
+ window.pandyAnnounceUpdate=function(){
+  annTries=0;
+  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+   .then(function(j){return Math.max(WEB,+j.webVersion||0)}).catch(function(){return WEB})
+   .then(function(target){annSave(target);annAttempt(true)});
  };
+ /* A kept announce survives close/reopen: resume it for the owner
+    only, so another account on the same phone never announces. */
+ setTimeout(function(){
+  if(!annPending())return;
+  var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
+  if(m&&(m.isOwner||String(m.name||'').trim()==='បងមូវ'))annAttempt(false);
+ },2500);
+ window.addEventListener('online',function(){if(annPending())annAttempt(false)});
  window.pandyUpdateNewCheck=checkUpdate;
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
