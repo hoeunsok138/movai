@@ -50,6 +50,11 @@ async function allDiscounts(env){let out={};try{const row=await env.DB.prepare("
  if(!out.music){try{const row=await env.DB.prepare("SELECT value FROM db3_kv WHERE user_id='__global__' AND key='music_discount'").first();if(row&&row.value)out.music=JSON.parse(row.value)}catch(e){}}
  let res={};for(const pkg in PKG_PRICES)res[pkg]=normDisc(pkg,out[pkg]);return res}
 async function musicDiscount(env){return (await allDiscounts(env)).music}
+/* web246 Oun 2026-12-29 21:51 ICT: Update announce lives in Admin
+   profile. APK/app pops "Update New" ONLY after Oun taps announce;
+   a new deploy alone never pops any notice. Stored server-side so
+   every phone sees the same announcement. */
+async function updateAnnounce(env){try{const row=await env.DB.prepare("SELECT value FROM db3_kv WHERE user_id='__global__' AND key='update_announce'").first();if(row&&row.value){const j=JSON.parse(row.value)||{};return{on:j.on===true,id:+j.id||0,webVersion:+j.webVersion||0,at:+j.at||0}}}catch(e){}return{on:false,id:0,webVersion:0,at:0}}
 function discountFeatures(discs){const m=discs.music||normDisc('music',null);return{music_discount:m.on===true,music_discount_price:m.price,music_discount_days:m.days,music_discount_expires_at:m.expires_at,discounts:discs,bate_builder:true,bate_games:true,builder:true,games:true}}
 export default{
  async fetch(r,env,ctx){
@@ -113,7 +118,8 @@ export default{
   await ensureCore(env);
   const body=(r.method==='POST')?await r.clone().json().catch(()=>({})):{} ;
   const acct=await coreUser(r,env,body);
-  if(p==='/feature-flags'){return jsonNC({ok:true,features:discountFeatures(await allDiscounts(env)),db:'db3'})}
+  if(p==='/feature-flags'){const f=discountFeatures(await allDiscounts(env));f.update_announce=await updateAnnounce(env);return jsonNC({ok:true,features:f,db:'db3'})}
+  if(p==='/update-announce'){return jsonNC({ok:true,announce:await updateAnnounce(env),db:'db3'})}
   if(p==='/music/removed')return jsonNC({ok:true,removed:[],db:'db3'});
   if(p==='/health')return json({ok:true,db:true,service:'pandy-ai',core:true,video:false});
   if(p==='/session/claim-local'||p==='/session/claim-device'||p==='/signup'||p==='/login'||p==='/auth/google'||p==='/session/refresh'||p==='/session/device'||p==='/session/recover-push'){
@@ -208,7 +214,7 @@ export default{
       const errs=await env.DB.prepare("SELECT id,payload,created_at FROM db3_reports WHERE status='error' ORDER BY created_at DESC LIMIT 50").all();
       const reports=(reps.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,user_id:x.user_id,status:x.status,created_at:x.created_at,message:b.message||b.text||b.report||'',name:b.name||'',image:b.image?'1':''}});
       const errors=(errs.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,created_at:x.created_at,message:b.message||b.error||'',page:b.page||''}});
-      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:isOwnerAcct(u)})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:discountFeatures(await allDiscounts(env)),health:{ok:true,db:true,db3:true}})}
+      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:isOwnerAcct(u)})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:Object.assign(discountFeatures(await allDiscounts(env)),{update_announce:await updateAnnounce(env)}),health:{ok:true,db:true,db3:true}})}
     if(p==='/admin/channel-api-keys')return jsonNC({ok:true,keys:[],db:'db3'});
     if(p==='/admin/security')return jsonNC({ok:true,db:'db3',bans:[],events:[],health:{db:true}});
     if(p==='/admin/report-image'){const row=await env.DB.prepare('SELECT payload FROM db3_reports WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();let b={};try{b=JSON.parse(row&&row.payload||'{}')}catch(e){}return jsonNC({ok:true,image:b.image||'',db:'db3'})}
@@ -216,6 +222,11 @@ export default{
     if(r.method==='POST'){
       if(p==='/admin/purchase'||p==='/admin/purchase-decision'){const st=body.action==='approve'||body.decision==='approve'?'approved':'rejected';await env.DB.prepare('UPDATE db3_purchases SET status=?,decided_at=? WHERE id=?').bind(st,Date.now(),String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
       if(p==='/admin/report-approval'||p==='/admin/report-status'){const st=(body.decision==='done'||body.status==='done')?'done':'pending';await env.DB.prepare('UPDATE db3_reports SET status=? WHERE id=?').bind(st,String(body.id||'')).run();return jsonNC({ok:true,status:st,db:'db3'})}
+      if(p==='/admin/update-announce'){
+        const on=body.announce!==false&&body.on!==false;
+        const ann=on?{on:true,id:Date.now(),webVersion:Math.max(0,Math.round(+body.webVersion||0)),at:Date.now()}:{on:false,id:Date.now(),webVersion:0,at:Date.now()};
+        await env.DB.prepare("INSERT INTO db3_kv VALUES('__global__','update_announce',?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(JSON.stringify(ann),Date.now()).run();
+        return jsonNC({ok:true,db:'db3',announce:ann})}
       if(p==='/admin/discount'||p==='/admin/music-discount'){
         const pkg=p==='/admin/music-discount'?'music':String(body.package||'music');
         if(!PKG_PRICES[pkg])return jsonNC({ok:false,error:'unknown package',db:'db3'},400);

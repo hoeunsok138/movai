@@ -274,5 +274,66 @@ loadAll();
  setTimeout(load,1200);setTimeout(cards,1800);
 })();
 </script>
+
+<script>/* web246 Oun 2026-12-29 21:51 ICT: Update announce in Admin profile.
+   Tap announce -> APK/app pops "Update New", must tap Update to continue.
+   No tap = no Update notice at all, even after a new deploy. */
+(function(){
+ var DB3='https://pandy-ai.skhoeun75.workers.dev';
+ var ann=null,curVer=0;
+ function host(){return document.getElementById('features')||document.querySelector('main')||document.body}
+ function card(){
+  var sec=host();if(!sec||!window.meUser&&typeof meUser!=='undefined'&&!meUser)return;
+  var old=document.getElementById('update-announce-card');if(old)old.remove();
+  var d=document.createElement('div');d.className='card';d.id='update-announce-card';
+  var on=!!(ann&&ann.on);
+  d.innerHTML='<b style="font-size:18px">📣 ប្រកាស Update</b> <span class="pill '+(on?'':'no')+'">'+(on?'បានប្រកាស':'មិនទាន់ប្រកាស')+'</span>'
+   +'<div style="margin:10px 0;line-height:1.7">ចុច <b>ប្រកាស Update</b> ទើប APK លោតពាក្យ <b>Update New</b> ហើយត្រូវចុច Update ទើបបន្តប្រើបាន។<br>បើ Oun មិនចុចប្រកាសទេ គ្មានដំណឹង Update លោតបង្ហាញទេ។ គណនីអ្នកប្រើនៅដដែល មិនប៉ះពាល់ Account ទេ។</div>'
+   +(on?'<div style="font-weight:800;color:#16a34a">បានប្រកាស Version '+ann.webVersion+' · '+new Date(ann.at).toLocaleString('km-KH')+'</div>':'')
+   +'<div class="row" style="margin-top:12px"><button class="btn red" id="upd-ann-off">បិទការប្រកាស</button><button class="btn" id="upd-ann-on">📣 ប្រកាស Update</button></div>';
+  if(sec.firstChild)sec.insertBefore(d,sec.firstChild);else sec.appendChild(d);
+  document.getElementById('upd-ann-on').onclick=function(){send(true,this)};
+  document.getElementById('upd-ann-off').onclick=function(){send(false,this)};
+ }
+ function post(tok,on){
+  return fetch(DB3+'/admin/update-announce',{method:'POST',
+   headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+   body:JSON.stringify({announce:on,webVersion:curVer})})
+   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
+ }
+ function send(on,btn){
+  if(btn)btn.disabled=true;
+  var go=function(){
+   var tok='';try{tok=token()}catch(e){}
+   post(tok,on).then(function(res){
+    if(res.ok)return res;
+    var m=(typeof meUser!=='undefined'&&meUser)||{};
+    return fetch(DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({name:m.name||'',username:m.username||'',email:m.google_email||m.email||'',local_id:m.id||''})})
+     .then(function(r){return r.json().catch(function(){return{}})})
+     .then(function(j){return post((j&&j.token)||'',on)});
+   }).then(function(res){
+    if(res&&res.ok&&res.j&&res.j.announce){ann=res.j.announce;
+     toast(on?'📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New':'បិទការប្រកាស Update ហើយ');
+    }else toast('ប្រកាស Update មិនបាន សូមចុចម្ដងទៀត');
+    card();
+   }).catch(function(){toast('ប្រកាស Update មិនបាន សូមពិនិត្យអ៊ីនធឺណិត');card()});
+  };
+  if(curVer)go();
+  else fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+   .then(function(j){curVer=+j.webVersion||0;go()}).catch(go);
+ }
+ function load(){
+  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+   .then(function(j){curVer=+j.webVersion||0}).catch(function(){});
+  fetch(DB3+'/update-announce?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+   .then(function(j){ann=j&&j.announce;card()}).catch(function(){card()});
+ }
+ var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<1000)return;moT=n;
+  if(!document.getElementById('update-announce-card')&&document.getElementById('features'))card();
+ }).observe(document.documentElement,{childList:true,subtree:true});
+ setTimeout(load,1200);
+})();
+</script>
 </body>
 </html>

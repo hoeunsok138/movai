@@ -5748,7 +5748,7 @@ menuRow('user','កែប្រូហ្វាល','editProfile()')+
 menuRow('friends','មិត្តភក្តិ',"go('friends')")+menuLogoRow(panda(32),'PANDY Channel',"go('channel')")+menuLogoRow('<img src="'+MUSIC_STYLE4+'" alt="PANDY Music logo">','PANDY Music ✓',"go('music')")+
 menuRow('save','ការផុសដែលរក្សាទុក',"go('saved')")+
 menuRow('search','ស្វែងរក',"go('search')")+
-menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()'):'')+
+menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()')+menuRow('bell','📣 ប្រកាស Update','pandyAnnounceUpdate()'):'')+
 '</div><div class="menugroup">'+
 menuRow('gear','ការកំណត់',"go('settings')")+
 menuRow('globe','ភាសា',"go('settings')")+
@@ -8169,7 +8169,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=245;
+ var WEB=246;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8181,13 +8181,15 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   else apk=localStorage.getItem('pandyApkTag')||'';
  }catch(e){}
  function check(){
-  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   /* web245 Oun: NO auto update. Pop forced "Update New" immediately on
-      whatever screen is open (incl. Create Account code screen). Nothing
-      reloads by itself; only tapping Update continues. */
-   if(d.webVersion&&d.webVersion>WEB){
-     if(window.pandyShowUpdateNew)window.pandyShowUpdateNew(d.webVersion);
-     else window.__pandyPendingUpdateNew=d.webVersion;
+  /* web246 Oun 2026-12-29 21:51 ICT: NO notice from a new deploy alone.
+     Pop forced "Update New" ONLY after Oun taps announce in his Admin
+     profile. Nothing reloads by itself; only tapping Update continues,
+     and the Account is never affected. */
+  fetch('https://pandy-ai.skhoeun75.workers.dev/update-announce?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+   var a=d&&d.announce;
+   if(a&&a.on&&a.webVersion&&a.webVersion>WEB){
+     if(window.pandyShowUpdateNew)window.pandyShowUpdateNew(a.webVersion);
+     else window.__pandyPendingUpdateNew=a.webVersion;
    }
   }).catch(function(){});
  }
@@ -10246,7 +10248,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=245;
+ var WEB=246;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10426,14 +10428,45 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  window.pandyShowUpdateNew=function(ver){showUpdateNew(ver)};
  restoreAccount();
  if(window.__pandyPendingUpdateNew)showUpdateNew(window.__pandyPendingUpdateNew);
+ var DB3U='https://pandy-ai.skhoeun75.workers.dev';
  function checkUpdate(){
   if(checking)return;checking=true;
-  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'})
+  /* web246: announce-only. No Admin announce tap = no Update notice,
+     even when a newer version is already deployed. */
+  fetch(DB3U+'/update-announce?t='+Date.now(),{cache:'no-store'})
    .then(function(r){return r.json()})
-   .then(function(d){checking=false;
-     if(d&&d.webVersion&&d.webVersion>WEB){pendingVer=d.webVersion;showUpdateNew(pendingVer)}})
+   .then(function(d){checking=false;var a=d&&d.announce;
+     if(a&&a.on&&a.webVersion&&a.webVersion>WEB){pendingVer=a.webVersion;showUpdateNew(pendingVer)}})
    .catch(function(){checking=false});
  }
+ /* Oun Admin profile: tap announce -> every APK/app older than this
+    version pops "Update New" and must tap Update to continue. The
+    announcement is stored on the server, so it reaches all phones.
+    Account untouched: claim token is used for this request only and
+    never replaces the saved session. */
+ window.pandyAnnounceUpdate=function(){
+  function post(tok){
+   return fetch(DB3U+'/admin/update-announce',{method:'POST',
+    headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+    body:JSON.stringify({announce:true,webVersion:WEB})})
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
+  }
+  function done(res){
+   if(res&&res.ok&&res.j&&res.j.announce&&res.j.announce.on){
+    if(typeof toast==='function')toast('📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New');
+   }else if(typeof toast==='function')toast('ប្រកាស Update មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចម្ដងទៀត');
+  }
+  var tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
+  post(tok).then(function(res){
+   if(res.ok)return done(res);
+   var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
+   if(!m)return done(res);
+   return fetch(DB3U+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
+    .then(function(r){return r.json().catch(function(){return{}})})
+    .then(function(j){return post((j&&j.token)||'')}).then(done);
+  }).catch(function(){done(null)});
+ };
  window.pandyUpdateNewCheck=checkUpdate;
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
