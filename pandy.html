@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=204;
+ var WEB=205;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9778,6 +9778,99 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function start(){var app=document.getElementById('app');if(app)mo.observe(app,{childList:true,subtree:true});scan()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  setInterval(scan,2500);
+})();
+</script>
+<script>
+/* Oun 2026-12-29: show video count at top of Channel, under channel
+   name. Mixed total when nothing selected; per-category count when a
+   category is tapped (e.g. karaoke). True server counts, light fetch. */
+(function(){
+ var stats=null,karTotal=0,loading=false,lastFetch=0;
+ function fmt(n){return String(Math.max(0,Math.round(n||0))).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+ function localCounts(){
+  var by={},total=0;
+  try{var all=(typeof videoCatalog==='function')?videoCatalog():[];
+   total=all.length;all.forEach(function(v){by[v.cat]=(by[v.cat]||0)+1;if(v.post||v.apiId)by.__new=(by.__new||0)+1});
+  }catch(e){}
+  return {by:by,total:total};
+ }
+ function countFor(cat){
+  var lc=localCounts();
+  var serverCat=(stats&&stats.by&&stats.by[cat])||0;
+  if(cat==='karaoke')return Math.max(karTotal,window.PANDY_KARAOKE_TOTAL||0,serverCat,lc.by.karaoke||0,(typeof KH_KARAOKE!=='undefined'?KH_KARAOKE.length:0));
+  if(cat==='all'||!cat){
+   var serverTotal=0;
+   if(stats)serverTotal=(stats.total||0)-((stats.by&&stats.by.karaoke)||0)+Math.max(karTotal,window.PANDY_KARAOKE_TOTAL||0);
+   return Math.max(lc.total,serverTotal);
+  }
+  if(cat==='new')return lc.by.__new||0;
+  return Math.max(serverCat,lc.by[cat]||0);
+ }
+ function labelFor(cat){
+  if(cat==='all'||!cat)return '\uD83C\uDFAC '+T4('\u179C\u17B8\u178A\u17C1\u17A2\u17BC\u179F\u179A\u17BB\u1794\u1785\u1798\u17D2\u179A\u17BB\u17C7','All videos mixed','\u5168\u90E8\u89C6\u9891','T\u1EA5t c\u1EA3 video');
+  if(cat==='new')return '\u2728 '+T4('\u179C\u17B8\u178A\u17C1\u17A2\u17BC\u1790\u17D2\u1798\u17B8','New videos','\u65B0\u89C6\u9891','Video m\u1EDBi');
+  try{return videoCatLabel(cat)}catch(e){return cat}
+ }
+ function lineText(cat){
+  var n=countFor(cat);
+  return labelFor(cat)+' \u00B7 '+fmt(n)+' '+T4('\u179C\u17B8\u178A\u17C1\u17A2\u17BC','videos','\u89C6\u9891','video');
+ }
+ function ensureLine(anchor,cat,id){
+  if(!anchor)return;
+  var el=document.getElementById(id);
+  if(!el){
+   el=document.createElement('small');
+   el.id=id;
+   el.style.cssText='display:block;color:#00863a;font-weight:900;font-size:12.5px;margin-top:1px';
+   anchor.parentNode.insertBefore(el,anchor.nextSibling);
+  }
+  var t=lineText(cat);
+  if(el.textContent!==t)el.textContent=t;
+ }
+ function apply(){
+  try{
+   var hero=document.querySelector('.vp-channel');
+   if(hero){
+    var small=hero.querySelector('span small');
+    ensureLine(small,(typeof videoCat!=='undefined'?videoCat:'all'),'pandyVideoCount');
+   }
+   var head=document.querySelector('.profilehead');
+   if(head&&/PANDY/.test(head.textContent||'')){
+    var sub=head.querySelector('.psub');
+    ensureLine(sub,(typeof ytAllCat!=='undefined'?ytAllCat:'all'),'pandyChannelVideoCount');
+   }
+  }catch(e){}
+ }
+ function load(){
+  var now=Date.now();
+  if(loading||now-lastFetch<120000)return;
+  loading=true;lastFetch=now;
+  var done=0;
+  function fin(){if(++done>=2){loading=false;apply()}}
+  try{
+   pandyRaw('/catalog/stats').then(function(x){
+    if(x&&x.d&&x.d.ok){var by={};(x.d.categories||[]).forEach(function(c){by[c.cat]=c.total||0});
+     stats={by:by,total:x.d.total||0};}
+    fin();
+   }).catch(fin);
+   pandyRaw('/karaoke?limit=1').then(function(x){
+    if(x&&x.d&&x.d.ok)karTotal=x.d.total||0;
+    fin();
+   }).catch(fin);
+  }catch(e){loading=false}
+ }
+ var moT=0;
+ function start(){
+  apply();load();
+  var app=document.getElementById('app');
+  if(app)new MutationObserver(function(){
+   var n=Date.now();if(n-moT<250)return;moT=n;apply();
+  }).observe(app,{childList:true,subtree:true});
+  setInterval(function(){load();apply()},60000);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+ else start();
+ window.pandyVideoCountRefresh=function(){lastFetch=0;load();apply()};
 })();
 </script>
 </body>
