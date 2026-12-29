@@ -23,13 +23,13 @@ async function ensureCore(env){if(coreReady)return;await ensureAiQueue(env);
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS db3_usage(user_id TEXT,kind TEXT,day TEXT,n INTEGER,PRIMARY KEY(user_id,kind,day))').run();
  coreReady=true}
 async function sha(x){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(x)));return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')}
-function userOut(u){return{id:u.id,name:u.name||'',username:u.username||'',avatar:'',email:u.email||'',is_owner:!!u.is_owner,created_at:u.created_at||0}}
+const OWNER_EMAIL='hoeunsok138@gmail.com';function isOwnerAcct(u){return !!(u&&(u.is_owner||String(u.email||'').toLowerCase()===OWNER_EMAIL))}function userOut(u){return{id:u.id,name:u.name||'',username:u.username||'',avatar:'',email:u.email||'',google_email:u.email||'',is_owner:isOwnerAcct(u),created_at:u.created_at||0}}
 async function getUser(env,id){return env.DB.prepare('SELECT * FROM db3_accounts WHERE id=?').bind(id).first()}
 async function upsertUser(env,o){let u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE acct_key=?').bind(o.key).first();
  if(!u&&o.username)u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE username=?').bind(o.username).first();
  if(!u&&o.email)u=await env.DB.prepare('SELECT * FROM db3_accounts WHERE lower(email)=lower(?)').bind(o.email).first();
- if(u){await env.DB.prepare('UPDATE db3_accounts SET name=COALESCE(NULLIF(?,\'\'),name),email=COALESCE(NULLIF(?,\'\'),email),google_sub=COALESCE(NULLIF(?,\'\'),google_sub) WHERE id=?').bind(o.name||'',o.email||'',o.google_sub||'',u.id).run();return getUser(env,u.id)}
- const id='db3u-'+(await sha(o.key)).slice(0,24);const owner=(o.name==='\u1794\u1784\u1798\u17bc\u179c')?1:0;
+ if(u){const own=(String(o.email||u.email||'').toLowerCase()===OWNER_EMAIL||o.name==='\u1794\u1784\u1798\u17bc\u179c')?1:(u.is_owner||0);await env.DB.prepare('UPDATE db3_accounts SET name=COALESCE(NULLIF(?,\'\'),name),email=COALESCE(NULLIF(?,\'\'),email),google_sub=COALESCE(NULLIF(?,\'\'),google_sub),is_owner=? WHERE id=?').bind(o.name||'',o.email||'',o.google_sub||'',own,u.id).run();return getUser(env,u.id)}
+ const id='db3u-'+(await sha(o.key)).slice(0,24);const owner=(o.name==='\u1794\u1784\u1798\u17bc\u179c'||String(o.email||'').toLowerCase()===OWNER_EMAIL)?1:0;
  await env.DB.prepare('INSERT INTO db3_accounts VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(id,o.key,o.username||'',o.name||'',o.email||'',o.google_sub||'','','',JSON.stringify(o.profile||{}).slice(0,20000),owner,Date.now()).run();
  return getUser(env,id)}
 async function issueCore(env,uid){const token='db3sess_'+crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,'');
@@ -113,7 +113,7 @@ export default{
       const gr=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(tok));const gj=await gr.json().catch(()=>({}));
       if(!gr.ok||!gj.sub)return jsonNC({ok:false,error:'google token invalid'},401);
       if(gj.aud!=='280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com')return jsonNC({ok:false,error:'google audience mismatch'},401);
-      u=await upsertUser(env,{key:'google:'+gj.sub,name:gj.name||'',email:gj.email||'',google_sub:String(gj.sub),username:''});}
+      u=await upsertUser(env,{key:'google:'+gj.sub,name:gj.name||'',email:(gj.email_verified==='true'||gj.email_verified===true)?(gj.email||''):'' ,google_sub:String(gj.sub),username:''});}
     else if(p==='/session/refresh'){const rt=String(body.refresh_token||'');const row=rt?await env.DB.prepare('SELECT user_id FROM db3_sessions WHERE refresh_hash=? AND expires_at>?').bind(await sha(rt),Date.now()).first():null;
       if(!row)return jsonNC({ok:false,error:'login required'},401);u=await getUser(env,row.user_id);}
     else if(p==='/session/device'||p==='/session/recover-push'){if(!acct)return jsonNC({ok:false,error:'login required'},401);u=acct;}
@@ -165,7 +165,7 @@ export default{
     const uid=acct?acct.id:('tok:'+(await sha((r.headers.get('Authorization')||'anon'))).slice(0,24));
     const rows=await env.DB.prepare('SELECT id,package,amount,status,created_at,decided_at FROM db3_purchases WHERE user_id=? ORDER BY created_at DESC LIMIT 20').bind(uid).all();
     return jsonNC({ok:true,purchases:rows.results||[],now:Date.now(),db:'db3'})}
-  if(p==='/verify/status')return jsonNC({ok:true,status:acct&&acct.is_owner?'approved':'none',until:0,owner:!!(acct&&acct.is_owner),db:'db3'});
+  if(p==='/verify/status')return jsonNC({ok:true,status:isOwnerAcct(acct)?'approved':'none',until:0,owner:!!(isOwnerAcct(acct)),db:'db3'});
   if(p==='/verify/request'&&r.method==='POST')return jsonNC({ok:true,id:'db3verify-'+crypto.randomUUID(),status:'pending',price:2.99,months:1,db:'db3'});
   if(p==='/monetize/status')return jsonNC({ok:true,apps:[],db:'db3'});
   if(p==='/monetize/apply'&&r.method==='POST')return jsonNC({ok:true,id:'db3mon-'+crypto.randomUUID(),status:'pending',db:'db3'});
@@ -185,7 +185,7 @@ export default{
     return jsonNC({ok:true,db:'db3',messages:[],people:[],posts:[],feed:[]})}
 
   if(p.indexOf('/admin/')===0){
-    if(!acct||!acct.is_owner)return jsonNC({ok:false,error:'owner required',db:'db3'},403);
+    if(!isOwnerAcct(acct))return jsonNC({ok:false,error:'owner required',db:'db3'},403);
     if(p==='/admin/overview'){
       const users=await env.DB.prepare('SELECT id,name,username,email,is_owner,created_at FROM db3_accounts ORDER BY created_at DESC LIMIT 500').all();
       const pays=await env.DB.prepare('SELECT p.id,p.user_id,p.package,p.amount,p.status,p.created_at,p.decided_at,u.name,u.username FROM db3_purchases p LEFT JOIN db3_accounts u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200').all();
@@ -193,7 +193,7 @@ export default{
       const errs=await env.DB.prepare("SELECT id,payload,created_at FROM db3_reports WHERE status='error' ORDER BY created_at DESC LIMIT 50").all();
       const reports=(reps.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,user_id:x.user_id,status:x.status,created_at:x.created_at,message:b.message||b.text||b.report||'',name:b.name||'',image:b.image?'1':''}});
       const errors=(errs.results||[]).map(x=>{let b={};try{b=JSON.parse(x.payload||'{}')}catch(e){}return{id:x.id,created_at:x.created_at,message:b.message||b.error||'',page:b.page||''}});
-      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:!!u.is_owner})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:{builder:true,games:true,music_discount:{on:false,price:0.99}},health:{ok:true,db:true,db3:true}})}
+      return jsonNC({ok:true,db:'db3',users:(users.results||[]).map(u=>({...u,is_owner:isOwnerAcct(u)})),purchase_requests:pays.results||[],owner_reports:reports,client_errors:errors,verify_requests:[],monetize_apps:[],otp_requests:[],removed_songs:[],features:{builder:true,games:true,music_discount:{on:false,price:0.99}},health:{ok:true,db:true,db3:true}})}
     if(p==='/admin/channel-api-keys')return jsonNC({ok:true,keys:[],db:'db3'});
     if(p==='/admin/security')return jsonNC({ok:true,db:'db3',bans:[],events:[],health:{db:true}});
     if(p==='/admin/report-image'){const row=await env.DB.prepare('SELECT payload FROM db3_reports WHERE id=?').bind(String(u.searchParams.get('id')||'')).first();let b={};try{b=JSON.parse(row&&row.payload||'{}')}catch(e){}return jsonNC({ok:true,image:b.image||'',db:'db3'})}
