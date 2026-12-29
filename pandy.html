@@ -4366,6 +4366,15 @@ const FB_APP_ID="";
    signs back into THAT account directly - same name/data, no wizard, no
    password, no 6-digit code, never a duplicate. Unlinked Google (404)
    goes to signup. Network/server-wake failure retries, never signup. */
+/* web240 APK Google login stick: GIS iframe popup inside Android WebView
+   never returns credential (Oun screenshot Continue as So, tap no stick).
+   APK button opens Chrome (ext=1) where GIS works, then returns same
+   account session to APK via verified https app link /pandy-auth. */
+function isPandyApk(){try{return /PANDY-Android/.test(navigator.userAgent||'')||new URLSearchParams(location.search).get('apk')==='small'}catch(e){return false}}
+function googleExtMode(){try{return new URLSearchParams(location.search).get('ext')==='1'}catch(e){return false}}
+function googleApkStart(){location.href='https://movai-78r6.onrender.com/pandy.html?googleapk=1&ext=1&v=240'}
+function googleReturnToApk(payload){try{var b=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href='https://movai-78r6.onrender.com/pandy-auth#pandy_auth='+b}catch(e){}}
+function handleApkAuthHash(){try{if(!location.hash||location.hash.indexOf('pandy_auth=')<0)return false;var h=new URLSearchParams(location.hash.slice(1)),b=h.get('pandy_auth');if(!b)return false;history.replaceState(null,'',location.pathname+location.search);var j=JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&j.user){enterServerAccount({token:j.token||'',refresh_token:j.refresh_token||'',user:j.user},j.prof||null);if(j.cred){try{localStorage.setItem('pandy_pending_google_sync',JSON.stringify({cred:j.cred,prof:j.prof,queuedAt:Date.now()}))}catch(e){}}return true}if(j&&j.prof){androidEnterHomeOffline(j.cred||'',j.prof);return true}}catch(e){}return false}
 function enterServerAccount(r,prof){setPandySession(r);const su=r.user||{};
  let nu=users.find(x=>x.serverId&&x.serverId===su.id)||(prof&&prof.id&&users.find(x=>x.provider==='google'&&x.providerId===prof.id))||(prof&&prof.email&&users.find(x=>x.email===prof.email||x.googleEmail===prof.email))||users.find(x=>su.is_owner&&x.isOwner)||users.find(x=>x.user===su.username&&!su.is_owner);
  if(!nu){nu={id:'u'+Date.now(),name:su.name||'PANDY',user:su.username||'',pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:su.avatar||null,interests:[],created:Number(su.created_at||su.createdAt||0)||Date.now()};users.push(nu)}
@@ -4374,10 +4383,10 @@ function enterServerAccount(r,prof){setPandySession(r);const su=r.user||{};
  nu.otpVerified=true;nu.permsDone=true;nu.provider='google';if(prof&&prof.id)nu.providerId=prof.id;
  if(prof&&prof.email){nu.googleEmail=prof.email;nu.email=prof.email}
  save('users',users);session=nu.id;save('session',session);wiz=null;view='home';homeMusicBannerShown=false;if(isAndroidUA())markPermsGateDone();render();
- toast('សូមស្វាគមន៍ '+nu.name);try{queueAccountSync(true)}catch(e){}return nu}
+ toast('សូមស្វាគមន៍ '+nu.name);try{queueAccountSync(true)}catch(e){}if(googleExtMode()){var _cred='';try{_cred=sessionStorage.getItem('pandy_g_cred')||''}catch(e){}setTimeout(function(){googleReturnToApk({token:r.token||'',refresh_token:r.refresh_token||'',user:r.user||{},prof:prof||null,cred:_cred})},700)}return nu}
 function isAndroidUA(){try{return /Android/i.test(navigator.userAgent||'')}catch(e){return false}}
 function androidEnterHomeOffline(cred,prof){try{localStorage.setItem('pandy_pending_google_sync',JSON.stringify({cred:cred,prof:prof,queuedAt:Date.now()}))}catch(e){}
- socialAccount('google',prof);
+ socialAccount('google',prof);if(googleExtMode())setTimeout(function(){googleReturnToApk({prof:prof,cred:cred})},700);
  setTimeout(()=>toast('Server ជាប់កំណត់ថ្ងៃនេះ អ្នកចូល Home បានហើយ គណនីរបស់អ្នកនៅដដែល មិនបាត់ទេ ប្រព័ន្ធនឹងភ្ជាប់ Server ឲ្យខ្លួនឯងពេលបើកកំណត់វិញ'),600)}
 async function retryPendingGoogleSync(){let q=null;try{q=JSON.parse(localStorage.getItem('pandy_pending_google_sync')||'null')}catch(e){}
  if(!q||!q.cred||!me())return;
@@ -4456,7 +4465,7 @@ else toast('ចូលដោយ Facebook មិនបាន')});
 else toast('អ្នកមិនបានអនុញ្ញាត Facebook ទេ')},{scope:'public_profile,email'});
 }catch(e){toast('ភ្ជាប់ Facebook មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}}
 function renderAuth(){try{document.body.classList.add('pandy-auth-open')}catch(e){}
-if(isAndroidUA()&&!me()){markPermsGateDone();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div><div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button><div id="a-err" class="err" style="text-align:center"></div><button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button></div></div>';mountGoogle();return}
+if(isAndroidUA()&&!me()){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button>')+'<div id="a-err" class="err" style="text-align:center"></div>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
 if(!permsGateDone()&&!isAndroidUA()){if(hasOldAccount())markPermsGateDone();else{renderFirstPerms();return}}
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
@@ -7707,7 +7716,7 @@ let _callPollN=0;setInterval(()=>{if(document.hidden||!me())return;_callPollN++;
 
 updateChatFab();
 
-if(!handleGoogleHash())render();translateDOM();setTimeout(()=>{try{if(me())ensureServerSession()}catch(e){}},600);
+if(!handleApkAuthHash()&&!handleGoogleHash()){render();if(googleExtMode()&&me()&&pandyToken()){var _m=me();setTimeout(function(){googleReturnToApk({token:pandyToken(),refresh_token:pandyRefreshToken?pandyRefreshToken():'',user:{id:_m.serverId||'',name:_m.name||'',username:_m.user||'',avatar:_m.avatarData||'',email:_m.googleEmail||_m.email||'',is_owner:!!_m.isOwner},prof:{id:_m.providerId||'',name:_m.name||'',email:_m.googleEmail||_m.email||'',picture:_m.avatarData||''}})},800)}}translateDOM();setTimeout(()=>{try{if(me())ensureServerSession()}catch(e){}},600);
 </script>
 
 <script>/* PANDY self-heal watchdog (Oun 2026-12-26): if a page/overlay gets
@@ -8154,7 +8163,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=239;
+ var WEB=240;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10253,7 +10262,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=239;
+ var WEB=240;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
