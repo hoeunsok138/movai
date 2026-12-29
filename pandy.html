@@ -6692,10 +6692,10 @@ let aiImageQueueBusy=false;
 async function aiResumeImageQueue(){if(aiImageQueueBusy||aiBusy)return;const q=aiImageQueueLoad();if(!q||!q.prompt)return;aiImageQueueBusy=true;try{if(!(await ensureServerSession()))return;try{localStorage.removeItem(aiImageQueueKey())}catch(e){}aiDraft.aiImgPrompt=q.prompt;aiImgCount=Math.min(q.count||1,aiBatchMax());aiThumbMode=false;await aiGenImage()}catch(e){}finally{aiImageQueueBusy=false}}
 setInterval(()=>{try{aiResumeImageQueue()}catch(e){}},60000);
 try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}catch(e){}
-async function aiGenImage(){aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
+async function aiGenImage(){if(aiBusy&&!aiPendingTile)aiBusy=false;aiSaveDraft();aiPendingAction='image';const prompt=(aiDraft.aiImgPrompt||'').trim();
  if(!prompt){toast(T4('សូមពណ៌នារូបភាពជាមុនសិន','Describe the image first','请先描述图片','Hãy mô tả ảnh trước'));return}
  let finalPrompt=prompt;if(aiThumbMode){const tt=(aiDraft.aiThumbTitle||'').trim(),ch=(aiDraft.aiThumbChannel||'').trim();if(!tt){toast(T4('សូមដាក់ចំណងជើង Thumbnail ជាមុនសិន','Add the thumbnail title first','请先填写缩略图标题','Hãy nhập tiêu đề thumbnail trước'));return}finalPrompt='បង្កើត Thumbnail មួយផ្ទាំងគត់ បែប YouTube thumbnail ទាក់ទាញខ្លាំង ដោយកាត់ និងផ្គុំរូបភាពតាមការពណ៌នានេះចូលគ្នាក្នុងផ្ទាំងតែមួយ៖ '+prompt+'។ ដាក់អក្សរចំណងជើងធំច្បាស់លើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+tt+'"'+(ch?'។ ដាក់ឈ្មោះ Channel នៅលើ Thumbnail ឲ្យត្រូវពាក្យនេះតែម្ដង៖ "'+ch+'"':'។ មិនបាច់ដាក់ឈ្មោះ Channel ទេ')+'។ អក្សរត្រូវធំ ច្បាស់ អានបានភ្លាម ពណ៌ផ្ទុយគ្នាខ្លាំង មិនកាត់ មិនខុសអក្ខរាវិរុទ្ធ។'}
- const batchCount=Math.min(aiImgCount,aiBatchMax());const _use=await aiUse('image',batchCount);if(_use==='server-limited'){aiImageQueueSave(finalPrompt,batchCount);aiPendingTile=batchCount;aiBusy=false;aiStartProgress('image');aiStatus='Server ជាប់កំណត់ថ្ងៃនេះ រូបភាពរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងបង្កើតឲ្យខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក រូបនឹងលោតចូលទីនេះខ្លួនឯង មិនបាច់ចុច Allow ទេ';render();toast('Server ជាប់កំណត់ថ្ងៃនេះ បានទុកការបង្កើតរូបភាពក្នុងគណនីហើយ');return}if(!_use)return;aiPendingTile=batchCount;aiBusy=true;aiStartProgress('image');render();aiScrollGallery();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);return results;
+ const batchCount=Math.min(aiImgCount,aiBatchMax());const _use=await aiUse('image',batchCount);if(_use==='server-limited'){aiImageQueueSave(finalPrompt,batchCount);aiPendingTile=0;aiBusy=false;aiStopProgress();aiStatus='Server ជាប់កំណត់ថ្ងៃនេះ រូបភាពរបស់អ្នកត្រូវបានទុកក្នុងគណនីហើយ ប្រព័ន្ធនឹងបង្កើតឲ្យខ្លួនឯងពេល Server បើកកំណត់វិញ ម៉ោង 07:00 ព្រឹកស្អែក រូបនឹងលោតចូលទីនេះខ្លួនឯង មិនបាច់ចុច Allow ទេ';render();toast('Server ជាប់កំណត់ថ្ងៃនេះ បានទុកការបង្កើតរូបភាពក្នុងគណនីហើយ');return}if(!_use)return;aiPendingTile=batchCount;aiBusy=true;aiStartProgress('image');render();aiScrollGallery();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const results=await Promise.allSettled(Array.from({length:batchCount},(_,i)=>aiGenImageHenda(finalPrompt,i+1,batchCount,batchId)));const okCount=results.filter(r=>r.status==='fulfilled'&&r.value===true).length;if(okCount===batchCount)aiBatchDoneNotify(batchCount,batchId);return results;
  const wh=aiImgDims(),qInfo=aiImgQualityInfo();
  aiBusy=true;aiStatus=T4('កំពុងភ្ជាប់ទៅ AI…','Connecting to AI…','正在连接 AI…','Đang kết nối AI…');aiStartProgress('image');render();requestAnimationFrame(aiProgTick);
  try{const _idP=aiEnsureIdentity().catch(()=>null);const imgStarted=Date.now();
@@ -7896,7 +7896,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=212;
+ var WEB=213;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9927,7 +9927,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=212;
+ var WEB=213;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
