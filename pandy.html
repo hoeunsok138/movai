@@ -6702,12 +6702,12 @@ function aiDb2JobKey(){return 'pandy_ai_db2_image_job_'+(aiAcctKey()||'guest')}
 async function aiDb2ImageSubmit(prompt,count){const base=window.PANDY_DB3_BASE||'';if(!base)return null;
  try{const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web214-'+Date.now(),prompt:prompt,count:count})});
   const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok||!d.id)return null;
-  const job={id:d.id,prompt:prompt,count:count,at:Date.now()};try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(job))}catch(e){}
+  const job={id:d.id,account_key:aiAcctKey()||'guest',prompt:prompt,count:count,at:Date.now()};try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(job))}catch(e){}
   aiImgExpected=count;aiImgArrived=0;aiPendingTile=count;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiStartProgress('image');render();aiDb2ImagePoll(job);return job}catch(e){return null}}
-let aiDb2Polling=false;
-async function aiDb2ImagePoll(job){if(aiDb2Polling||!job||!job.id)return;aiDb2Polling=true;
- try{for(let i=0;i<240;i++){const base=window.PANDY_DB3_BASE||'';if(!base)break;
-  try{const r=await fetch(base+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
+let aiDb2PollToken=0;
+async function aiDb2ImagePoll(job){if(!job||!job.id)return;const myToken=++aiDb2PollToken;
+ try{for(let i=0;i<1200;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(!base)break;
+  try{const r=await fetch(base+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
    const d=await r.json().catch(()=>null);
    if(d&&d.ok&&d.status==='done'&&d.result_image){aiImgStage(90,'រូបភាពមកដល់ហើយ កំពុងដាក់ចូលគណនី…');
     const img=await aiProcessResultImage(d.result_image,aiImgQuality);
@@ -6717,7 +6717,7 @@ async function aiDb2ImagePoll(job){if(aiDb2Polling||!job||!job.id)return;aiDb2Po
      aiPendingTile=0;aiBusy=false;aiStopProgress();aiPctSuccess('image');
      aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(job.count||1,'db2-'+job.id);if(view==='aiagent')render();return}}
   }catch(e){}
-  await new Promise(r=>setTimeout(r,15000))}}finally{aiDb2Polling=false}}
+  await new Promise(r=>setTimeout(r,3000))}}finally{}}
 function aiResumeDb2Image(){try{const job=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');if(job&&job.id&&window.PANDY_DB3_BASE){aiImgExpected=job.count||1;aiPendingTile=job.count||1;aiBusy=true;aiImgStage(25,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(job)}}catch(e){}}
 
 
@@ -7940,7 +7940,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=217;
+ var WEB=218;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9971,7 +9971,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=217;
+ var WEB=218;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
