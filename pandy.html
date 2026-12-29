@@ -7865,7 +7865,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=205;
+ var WEB=206;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -9645,7 +9645,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    if(!j||!j.videos)return;
    var have={};KH_KARAOKE.forEach(function(v){have[v.yt]=1});
    var added=0;
-   j.videos.forEach(function(v){if(v.yt&&!have[v.yt]){have[v.yt]=1;KH_KARAOKE.push({yt:v.yt,title:v.title||'',by:v.by||''});added++}});
+   j.videos.forEach(function(v){if(v.yt&&!have[v.yt]){have[v.yt]=1;KH_KARAOKE.push({yt:v.yt,title:v.title||'',by:v.by||'',pub:v.published_at||0});added++}});
    window.PANDY_KARAOKE_TOTAL=j.total||KH_KARAOKE.length;
    window.PANDY_KARAOKE_CHANNELS=j.channels||0;
    if(added&&typeof render==='function'&&(typeof view==='undefined'||view==='videos'||view==='search'))render();
@@ -9673,8 +9673,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    loading[cat]=false;
    if(x.d&&x.d.ok){
     var seen={};c.items.forEach(function(v){seen[v.yt]=1});
-    (x.d.videos||[]).forEach(function(v){if(!seen[v.yt])c.items.push({cat:cat,yt:v.yt,title:v.title,by:v.by})});
-    c.total=x.d.total||c.items.length;c.target=x.d.target||10000;
+    (x.d.videos||[]).forEach(function(v){if(!seen[v.yt])c.items.push({cat:cat,yt:v.yt,title:v.title,by:v.by,pub:v.published_at||0})});
+    c.total=x.d.total||c.items.length;c.target=x.d.target||10000;if(window.pandyRankSort)window.pandyRankSort(c.items);
    }
    if(typeof render==='function')render();
   }).catch(function(){loading[cat]=false});
@@ -9871,6 +9871,151 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
  else start();
  window.pandyVideoCountRefresh=function(){lastFetch=0;load();apply()};
+})();
+</script>
+
+<script>
+/* Oun 2026-12-29 08:42 ICT: AUTO UPDATE NEW + new/popular on top by
+   interest like YouTube, every category. New version applies itself
+   (no Update tap) unless Oun is typing / music or video is playing /
+   in a call - then it waits and retries, never interrupts.
+   Ranking score = newest first + most popular (views) + interest
+   (categories/channels/artists/words Oun watches, sings, listens to),
+   already-watched pushed down so it keeps changing, not same-same. */
+(function(){
+ var WEB=206;
+ /* ---------- interest memory ---------- */
+ var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
+ try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
+ function save(){try{
+   ['cat','by','word'].forEach(function(k){var ks=Object.keys(store[k]);
+     if(ks.length>300){ks.sort(function(a,b){return store[k][b]-store[k][a]});
+       ks.slice(300).forEach(function(x){delete store[k][x]})}});
+   var sk=Object.keys(store.seen);
+   if(sk.length>800){sk.sort(function(a,b){return store.seen[b]-store.seen[a]});
+     sk.slice(800).forEach(function(x){delete store.seen[x]})}
+   localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+ function words(t){return String(t||'').toLowerCase().split(/[^\p{L}\p{N}]+/u)
+   .filter(function(w){return w.length>=3}).slice(0,14)}
+ function record(v){
+  if(!v)return;
+  if(v.cat)store.cat[v.cat]=(store.cat[v.cat]||0)+1;
+  var by=String(v.by||v.artist||'').trim().toLowerCase();
+  if(by)store.by[by]=(store.by[by]||0)+1;
+  words(v.title).forEach(function(w){store.word[w]=(store.word[w]||0)+1});
+  if(v.yt)store.seen[v.yt]=Date.now();
+  save();rankDirty=true;
+ }
+ window.pandyInterestRecord=record;
+ function score(v){
+  if(!v)return -1e9;
+  var s=0,now=Date.now();
+  var pub=v.pub||v.published_at||v.time||0;
+  if(pub>1e12)pub=Math.floor(pub/1000);
+  if(pub){var ageDays=Math.max(0,(now/1000-pub)/86400);
+    s+=46*Math.exp(-ageDays/21);           /* newest on top */
+    if(ageDays<2)s+=14;else if(ageDays<7)s+=7;}
+  var views=0;
+  try{views=(typeof vpViews==='function'&&v.yt)?vpViews(v):(v.views||0)}catch(e){}
+  if(views)s+=Math.max(0,(Math.log10(views)-4.4))*16; /* popular on top */
+  if(v.cat)s+=Math.min(30,(store.cat[v.cat]||0)*5);
+  var by=String(v.by||v.artist||'').trim().toLowerCase();
+  if(by)s+=Math.min(34,(store.by[by]||0)*7);
+  var wm=0;words(v.title).forEach(function(w){wm+=Math.min(4,store.word[w]||0)});
+  s+=Math.min(26,wm*2.2);
+  if(v.yt&&store.seen[v.yt])s-=22;          /* watched: make room, keep changing */
+  return s;
+ }
+ window.pandyRankScore=score;
+ window.pandyRankSort=function(list){
+  if(!list||list.length<2)return list;
+  var sc={};list.forEach(function(v){sc[v.yt||v.title]=score(v)});
+  list.sort(function(a,b){return (sc[b.yt||b.title]||0)-(sc[a.yt||a.title]||0)});
+  return list;
+ };
+ /* record every watch (karaoke sing / listen / any category) */
+ if(typeof window.openYtWatch==='function'&&!window.openYtWatch.__rank){
+  var origWatch=window.openYtWatch;
+  window.openYtWatch=function(raw,kind){
+   try{var v=raw||{};record({yt:v.yt,title:v.title,by:v.by||v.artist,
+     cat:v.cat||(kind==='karaoke'?'karaoke':kind==='music'?'music':kind)})}catch(e){}
+   return origWatch.apply(this,arguments);
+  };
+  window.openYtWatch.__rank=1;
+ }
+ /* main Videos list: ranked, except New videos stays newest-first */
+ if(typeof window.videoCatalog==='function'&&!window.videoCatalog.__rank){
+  var origCat=window.videoCatalog;
+  window.videoCatalog=function(){
+   var list=origCat.apply(this,arguments);
+   try{if(typeof videoCat!=='undefined'&&videoCat==='new')return list;
+     return window.pandyRankSort(list.slice())}catch(e){return list}
+  };
+  window.videoCatalog.__rank=1;
+ }
+ /* karaoke + every-category shelves: keep arrays ranked as server
+    auto-adds new posts (channel watch) and interest changes */
+ var rankDirty=true,lastLen={};
+ function rankArrays(){
+  try{
+   [['KH_KARAOKE',typeof KH_KARAOKE!=='undefined'?KH_KARAOKE:null],
+    ['YT_ALL',typeof YT_ALL!=='undefined'?YT_ALL:null]].forEach(function(p){
+     var a=p[1];if(!a||!a.length)return;
+     if(rankDirty||lastLen[p[0]]!==a.length){
+       a.forEach(function(v){if(!v.cat&&p[0]==='KH_KARAOKE')v.cat='karaoke'});
+       window.pandyRankSort(a);lastLen[p[0]]=a.length;}
+   });
+   rankDirty=false;
+  }catch(e){}
+ }
+ rankArrays();
+ setInterval(rankArrays,15000);
+ /* ---------- AUTO UPDATE NEW ---------- */
+ var pendingVer=0,checking=false;
+ function busy(){
+  try{
+   var a=document.activeElement;
+   if(a&&(/INPUT|TEXTAREA/.test(a.tagName)||a.isContentEditable)){
+     if(String(a.value||a.textContent||'').trim())return true;}
+   var media=document.querySelectorAll('audio,video');
+   for(var i=0;i<media.length;i++){
+     if(!media[i].paused&&!media[i].ended&&media[i].currentTime>0)return true;}
+   if(document.querySelector('.callui,.pc-call,.incoming-call'))return true;
+  }catch(e){}
+  return false;
+ }
+ function applyUpdate(ver){
+  try{
+   if(sessionStorage.getItem('pandyAutoUpd'+ver))return; /* no loop */
+   sessionStorage.setItem('pandyAutoUpd'+ver,'1');
+  }catch(e){}
+  try{if(typeof toast==='function')toast('មាន Update ថ្មី កំពុង Update ឲ្យខ្លួនឯង…')}catch(e){}
+  try{if('serviceWorker' in navigator)
+    navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})}catch(e){}
+  var q=new URLSearchParams(location.search),keep=[];
+  ['apk','apkcode'].forEach(function(k){if(q.get(k))keep.push(k+'='+encodeURIComponent(q.get(k)))});
+  setTimeout(function(){
+   location.replace(location.pathname+'?v='+ver+(keep.length?'&'+keep.join('&'):''));
+  },900);
+ }
+ function tryApply(){
+  if(!pendingVer)return;
+  if(busy()){setTimeout(tryApply,45000);return}  /* wait, never interrupt */
+  applyUpdate(pendingVer);
+ }
+ function checkUpdate(){
+  if(checking)return;checking=true;
+  fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'})
+   .then(function(r){return r.json()})
+   .then(function(d){checking=false;
+     if(d&&d.webVersion&&d.webVersion>WEB){pendingVer=d.webVersion;tryApply()}})
+   .catch(function(){checking=false});
+ }
+ window.pandyAutoUpdateCheck=checkUpdate;
+ setTimeout(checkUpdate,2500);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
+ window.addEventListener('focus',checkUpdate);
+ setInterval(checkUpdate,5*60*1000);
 })();
 </script>
 </body>
