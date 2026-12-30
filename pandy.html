@@ -4901,7 +4901,7 @@ renderAuth();if(!auto)toast(wiz.perms[kind]==='granted'?(kind==='camera'?'កា
 function askCamera(auto){return askMedia('camera',auto)}
 function askMic(auto){return askMedia('mic',auto)}
 async function askCamMic(auto){await askCamera(auto);await askMic(auto)}
-async function installPandy(){const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+async function installPandy(){const standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
 if(standalone){if(wiz)wiz.perms.home='granted';renderAuth();toast('PANDY នៅលើ Home Screen ហើយ');return}
 if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice;
 if(wiz)wiz.perms.home=r.outcome==='accepted'?'granted':'seen';deferredInstall=null;renderAuth();
@@ -6119,13 +6119,13 @@ async function friendSync(force){if(_friendSyncBusy||!me()||!pandyToken())return
 function phoneSystemNotify(body,url){
  /* Android APK native bridge (V2.1+): real NotificationManager alert
     on the phone itself while the app process is alive. */
- try{if(window.PandyNative&&PandyNative.showNotification){PandyNative.showNotification('PANDY',String(body||''),String(url||'pandy.html'));return true}}catch(e){}
+ try{if(window.PandyNative&&window.PandyNative.showNotification){PandyNative.showNotification('PANDY',String(body||''),String(url||'pandy.html'));return true}}catch(e){}
  /* Web Push already delivered by server for Chrome/Home Screen;
     this covers the open-app case with the phone's own notification. */
  try{if('Notification' in window&&Notification.permission==='granted'){systemNotif('PANDY',String(body||''));return true}}catch(e){}
  return false}
 async function enablePhoneNotifications(){
- try{if(window.PandyNative&&PandyNative.requestNotifications){PandyNative.requestNotifications();toast('សូមចុច Allow ដំណឹងលើទូរស័ព្ទ');return}}catch(e){}
+ try{if(window.PandyNative&&window.PandyNative.requestNotifications){PandyNative.requestNotifications();toast('សូមចុច Allow ដំណឹងលើទូរស័ព្ទ');return}}catch(e){}
  if(!('Notification' in window)){toast('iPhone៖ បន្ថែម PANDY ទៅ Home Screen រួចបើកពីទីនោះ ដើម្បីទទួលដំណឹងលើ Lock Screen');return}
  let perm=Notification.permission;
  if(perm==='default')perm=await Notification.requestPermission();
@@ -6260,6 +6260,7 @@ menuRow('shield','លក្ខខណ្ឌប្រើប្រាស់',"go('t
 menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+
+menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web291'),"toast(window.pandyVersionText?pandyVersionText():'web291')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
 '<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ</div>')+'</div>'}
@@ -7683,7 +7684,7 @@ async function saveChangePassword(){const a=document.getElementById('cpNew'),c=d
   closeSheet();toast('✅ '+T4('ដូរ Password ហើយ','Password changed','密码已修改','Đã đổi mật khẩu'));
  }catch(e){if(b){b.disabled=false;b.textContent=T4('រក្សាទុក','Save','保存','Lưu')}
   toast(T4('ដូរ Password មិនបាន: ','Could not change password: ','修改失败：','Không đổi được: ')+(e&&e.message?e.message:e))}}
-function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+homebarPickerHTML()+
+function settingsHTML(){return '<div class="page"><h2>ការកំណត់</h2>'+(window.pandyVersionCardHTML?pandyVersionCardHTML():'')+homebarPickerHTML()+
 (isPandyOwner()?'<div class="notif" style="display:block;border:3px solid #16a34a;border-radius:18px;padding:16px"><b style="font-size:17px">📩 Report ទៅ Muse</b><button class="btn" style="width:100%;min-height:52px;font-size:16px;font-weight:900" onclick="openOwnerReport()">📩 សរសេរ Report ទៅ Muse</button></div>':'')+
 '<div class="notif" style="display:block;border:2px solid #22c55e;border-radius:18px;padding:16px"><b style="font-size:16px">👤 '+T4('គណនី និងការភ្ជាប់ Google','Account & Google link','账户与 Google 绑定','Tài khoản & liên kết Google')+'</b><div style="color:var(--mut);font-size:13px;line-height:1.6;margin:6px 0 10px">'+accountLinkText()+'</div><button class="btn" style="width:100%;min-height:50px;font-weight:900" onclick="connectGoogleAccount()">'+googleConnectBtnHTML()+'</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="pullAccountSync(true);chatSyncPull(true)">☁️ '+T4('Sync ទិន្នន័យគណនីឥឡូវ','Sync account data now','立即同步账户数据','Đồng bộ ngay')+'</button><div id="acctPurchases" style="font-size:13px;margin-top:10px;line-height:1.7"></div></div>'+'<button class="menurow" onclick="openChangePassword()"><span class="mic">'+icon('lock')+'</span>'+T4('ដូរ Password','Change Password','修改密码','Đổi mật khẩu')+'<span class="chev">›</span></button>'+'<button class="menurow" onclick="go(\'friends\')"><span class="mic">'+icon('friends')+'</span>'+T4('មិត្តភក្តិ','Friends','朋友','Bạn bè')+'<span class="chev">›</span></button>'+
 '<div class="notif"><b>'+T4('ភាសា','Language','语言','Ngôn ngữ')+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+LANGS.map(l=>'<button class="btn '+(l[0]===LANG?'':'ghost')+'" style="width:auto;padding:8px 14px" onclick="setLang(\''+l[0]+'\')">'+flagLang(l[0])+' '+l[2]+' '+l[1]+'</button>').join('')+'</div></div>'+
@@ -8621,7 +8622,7 @@ nav{width:min(560px,calc(100% - 16px))!important}
 (function(){try{
  var ua=navigator.userAgent||'';
  var ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
  if(ios&&standalone)document.documentElement.classList.add('ios-standalone');
 }catch(e){}})();
 </script>
@@ -8657,6 +8658,40 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
 }catch(e){}})();
 </script>
 <script>
+/* web291 Oun: help Version App when Update. Clear App version +
+   Website version in Profile/Settings and Update New popup
+   (current -> new). Android APK detection: native bridge first,
+   then PANDY-Android/x.y UA, then apkcode, then saved code. */
+(function(){
+ var MAP={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
+ var REV={16:'1.5',17:'1.6',18:'1.7',19:'2.0',20:'2.1'};
+ window.pandyVersionInfo=function(){
+  var ua=navigator.userAgent||'',code=0,name='';
+  try{if(window.PandyNative&&window.PandyNative.appVersionCode)code=+window.PandyNative.appVersionCode()||0;
+   if(window.PandyNative&&window.PandyNative.appVersionName)name=String(window.PandyNative.appVersionName()||'')}catch(e){}
+  var m=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(ua);
+  if(m){if(!name)name=m[1];if(!code&&MAP[m[1]])code=MAP[m[1]]}
+  if(!code){try{code=parseInt(new URLSearchParams(location.search).get('apkcode')||'0',10)||0}catch(e){}}
+  if(!code){try{code=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0}catch(e){}}
+  if(code&&!name&&REV[code])name=REV[code];
+  if(code){try{localStorage.setItem('pandyApkCode',String(code))}catch(e){}}
+  var android=/Android/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua);
+  var standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
+  var platform=android?'Android':(ios?'iOS':'Web');
+  var app=name?('Version '+name+(code?' ('+code+')':'')):(android?'Android App':(ios?(standalone?'iPhone Home Screen App':'iPhone Website'):'Website App'));
+  return {web:291,webLabel:'web291',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
+ };
+ window.pandyVersionText=function(){var v=window.pandyVersionInfo();
+  return '📱 App Version: '+v.app+' · '+v.platform+'\n🌐 Website Version: '+v.webLabel;};
+ window.pandyVersionCardHTML=function(){var v=window.pandyVersionInfo();
+  return '<div class="notif" style="display:block;border:2px solid #22c55e;border-radius:18px;padding:14px 16px">'
+   +'<b style="font-size:16px">📱 App Version</b>'
+   +'<div style="font-size:15px;line-height:1.8;margin-top:6px">'
+   +'App: <b>'+v.app+'</b> · '+v.platform+'<br>'
+   +'🌐 Website: <b>'+v.webLabel+'</b></div></div>';};
+})();
+</script>
+<script>
 /* web167 Android/APK update check. web245 Oun 2026-12-29 21:49 ICT:
    NO Update Auto. Only forced "Update New" popup; tap Update to continue.
    Update adds new features only and must never affect the Account.
@@ -8667,7 +8702,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=290;
+ var WEB=291;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -8684,7 +8719,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  /* web290: correct installed APK detection. Native bridge is
     authoritative; else PANDY-Android/x.y in UA maps to code
     (1.5=16,1.6=17,1.7=18,2.0=19,2.1=20) and beats stale storage. */
- try{var _nc=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0;
+ try{var _nc=(window.PandyNative&&window.PandyNative.appVersionCode)?window.PandyNative.appVersionCode():0;
   if(_nc)code=_nc;
   else{var _m=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
    var _map={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
@@ -8706,7 +8741,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
       Popup when announced web is newer OR announced native APK is newer
       than the installed one. No announce tap = no popup, no Update Auto. */
    var nativeCode=0;
-   try{nativeCode=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
+   try{nativeCode=(window.PandyNative&&window.PandyNative.appVersionCode)?window.PandyNative.appVersionCode():0}catch(e){}
    if(!nativeCode)nativeCode=code||0;
    var needWeb=a&&a.on&&a.webVersion&&a.webVersion>WEB;
    var needNative=a&&a.on&&a.apkVersionCode&&nativeCode&&a.apkVersionCode>nativeCode;
@@ -10854,7 +10889,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=290;
+ var WEB=291;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11041,6 +11076,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    location.replace(location.pathname+'?'+q.toString()+(location.hash||''));
   },350);
  }
+ function updVersionLines(ver,ann){
+  var cur=window.pandyVersionInfo?window.pandyVersionInfo():{app:'',appName:'',appCode:0,web:WEB,platform:''};
+  var newWeb=Math.max(+ver||0,+(ann&&ann.webVersion)||0,WEB);
+  var newAppName=(ann&&ann.apkVersionName)||'',newAppCode=+(ann&&ann.apkVersionCode)||0;
+  var appLine='';
+  if(newAppName||newAppCode){
+   var curApp=cur.appName?('Version '+cur.appName):cur.app;
+   var newApp=newAppName?('Version '+newAppName):('Version code '+newAppCode);
+   appLine='📱 App: <b>'+curApp+'</b> → <b>'+newApp+'</b><br>';
+  }else if(cur.app){appLine='📱 App: <b>'+cur.app+'</b><br>'}
+  return '<div style="background:rgba(255,255,255,.18);border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.8">'
+   +appLine+'🌐 Website: <b>web'+cur.web+'</b> → <b>web'+newWeb+'</b></div>';
+ }
  function showUpdateNew(ver,ann){
   updAnn=ann||updAnn;
   /* web290: same announce already tapped/seen -> never pop again. */
@@ -11051,7 +11099,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   w.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483000;background:rgba(6,20,12,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:inherit';
   w.innerHTML='<div style="background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box">'
    +'<div style="font-weight:900;font-size:26px;letter-spacing:.3px">Update New</div>'
-   +'<div style="margin:10px 0 18px;font-size:15px;line-height:1.6">update ឥឡូវនេះដើម្បីបានកំណែថ្មី</div>'
+   +'<div style="margin:10px 0 12px;font-size:15px;line-height:1.6">update ឥឡូវនេះដើម្បីបានកំណែថ្មី</div>'
+   +updVersionLines(ver,updAnn)
    +'<div id="pandyUpdateBarWrap" style="display:none;height:10px;border-radius:99px;background:rgba(255,255,255,.35);overflow:hidden;margin:0 0 10px"><div id="pandyUpdateBar" style="height:100%;width:0%;background:#fff;border-radius:99px;transition:width .3s"></div></div>'
    +'<div id="pandyUpdateStatus" style="min-height:22px;margin:0 0 12px;font-size:14px;font-weight:800;line-height:1.5"></div>'
    +'<button id="pandyUpdateNewGo" style="width:100%;border:0;border-radius:99px;padding:14px;background:#fff;color:#15803d;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer">Update</button></div>';
@@ -11078,13 +11127,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      var apk=(j&&j.apk)||{};
      var wantCode=+apk.versionCode||+j.versionCode||0;
      var installed=0,canSelf=false;
-     try{installed=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
+     try{installed=(window.PandyNative&&window.PandyNative.appVersionCode)?window.PandyNative.appVersionCode():0}catch(e){}
      if(!installed){try{var _m2=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
        var _map2={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
        if(_m2&&_map2[_m2[1]])installed=_map2[_m2[1]];
        if(!installed)installed=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0;
        if(installed)localStorage.setItem('pandyApkCode',String(installed));}catch(e){}}
-     try{canSelf=!!(window.PandyNative&&PandyNative.installUpdate&&PandyNative.canSelfUpdate&&PandyNative.canSelfUpdate())}catch(e){}
+     try{canSelf=!!(window.PandyNative&&window.PandyNative.installUpdate&&PandyNative.canSelfUpdate&&PandyNative.canSelfUpdate())}catch(e){}
      var announcedNative=updAnn&&+updAnn.apkVersionCode||0;
      if(canSelf&&installed&&wantCode>installed&&announcedNative>=wantCode&&apk.url){
       updBusy=true;
@@ -11186,7 +11235,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    .then(function(a){checking=false;
      if(!a||!a.on)return;
      var installed=0;
-     try{installed=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
+     try{installed=(window.PandyNative&&window.PandyNative.appVersionCode)?window.PandyNative.appVersionCode():0}catch(e){}
      if(!installed){try{var _m3=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
        var _map3={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
        if(_m3&&_map3[_m3[1]])installed=_map3[_m3[1]];
