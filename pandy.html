@@ -8667,11 +8667,29 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=289;
+ var WEB=290;
+ /* web290 Oun Android: Update New popped ~20 times after tap.
+    Root: this early Android check never read the seen marker, so
+    every reload/visibility re-popped the same announce while the
+    native APK was still old. Seen = announce id + apk code; once
+    tapped/seen, same announce never pops again on any check. */
+ function updSeenKey(a){return a&&a.id?String(a.id)+'|'+(+a.apkVersionCode||0):''}
+ function updSeen(a){try{var v=localStorage.getItem('pandyUpdateAnnSeen')||'';
+   return !!a&&!!a.id&&(v===String(a.id)||v===updSeenKey(a))}catch(e){return false}}
+ window.pandyUpdSeenKey=updSeenKey;window.pandyUpdSeen=updSeen;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
  if(!code&&apk==='26')code=11;
+ /* web290: correct installed APK detection. Native bridge is
+    authoritative; else PANDY-Android/x.y in UA maps to code
+    (1.5=16,1.6=17,1.7=18,2.0=19,2.1=20) and beats stale storage. */
+ try{var _nc=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0;
+  if(_nc)code=_nc;
+  else{var _m=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
+   var _map={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
+   if(_m&&_map[_m[1]])code=_map[_m[1]];}
+ }catch(e){}
  try{
   if(code)localStorage.setItem('pandyApkCode',String(code));
   else code=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0;
@@ -8692,7 +8710,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    if(!nativeCode)nativeCode=code||0;
    var needWeb=a&&a.on&&a.webVersion&&a.webVersion>WEB;
    var needNative=a&&a.on&&a.apkVersionCode&&nativeCode&&a.apkVersionCode>nativeCode;
-   if(needWeb||needNative){
+   if((needWeb||needNative)&&!updSeen(a)){
      if(window.pandyShowUpdateNew)window.pandyShowUpdateNew(Math.max(a.webVersion||0,WEB),a);
      else window.__pandyPendingUpdateNew={ver:Math.max(a.webVersion||0,WEB),ann:a};
    }
@@ -10836,7 +10854,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=289;
+ var WEB=290;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11025,6 +11043,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  function showUpdateNew(ver,ann){
   updAnn=ann||updAnn;
+  /* web290: same announce already tapped/seen -> never pop again. */
+  if(updAnn&&window.pandyUpdSeen&&window.pandyUpdSeen(updAnn))return;
   if(document.getElementById('pandyUpdateNew'))return;
   var w=document.createElement('div');w.id='pandyUpdateNew';
   w.setAttribute('role','alertdialog');w.setAttribute('aria-label','Update New');
@@ -11038,6 +11058,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.appendChild(w);
   document.getElementById('pandyUpdateNewGo').onclick=function(){
    if(updBusy)return;
+   /* web290: mark seen FIRST, before any fetch/download/reload,
+      so no path (self-update, old-APK download, reload, failure)
+      can loop this same announce back ~20 times. */
+   try{if(updAnn&&updAnn.id)localStorage.setItem('pandyUpdateAnnSeen',
+     window.pandyUpdSeenKey?window.pandyUpdSeenKey(updAnn):String(updAnn.id))}catch(e){}
    var btn=this;btn.disabled=true;btn.textContent='កំពុង Update…';
    updSetStatus('កំពុងពិនិត្យកំណែថ្មី…',2);
    preserveAccount(ver);
@@ -11054,6 +11079,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      var wantCode=+apk.versionCode||+j.versionCode||0;
      var installed=0,canSelf=false;
      try{installed=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
+     if(!installed){try{var _m2=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
+       var _map2={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
+       if(_m2&&_map2[_m2[1]])installed=_map2[_m2[1]];
+       if(!installed)installed=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0;
+       if(installed)localStorage.setItem('pandyApkCode',String(installed));}catch(e){}}
      try{canSelf=!!(window.PandyNative&&PandyNative.installUpdate&&PandyNative.canSelfUpdate&&PandyNative.canSelfUpdate())}catch(e){}
      var announcedNative=updAnn&&+updAnn.apkVersionCode||0;
      if(canSelf&&installed&&wantCode>installed&&announcedNative>=wantCode&&apk.url){
@@ -11075,7 +11105,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         the Android notification and Install. New app = native
         immersive, green bar gone in landscape/full video. */
      var isOldApk=/PANDY-Android/.test(navigator.userAgent||'')||installed>0;
-     if(!canSelf&&isOldApk&&installed&&wantCode>installed&&announcedNative>=wantCode){
+     if(!canSelf&&isOldApk&&(!installed||wantCode>installed)&&announcedNative>=wantCode){
       updBusy=true;
       if(updAnn&&updAnn.id){try{localStorage.setItem('pandyUpdateAnnSeen',String(updAnn.id))}catch(e){}}
       updSetStatus('កំពុងទាញ Update ក្នុង App… ពេលទាញរួច សូមចុចការជូនដំណឹងខាងលើ រួចចុច Install · គណនីនៅដដែល',35);
@@ -11157,18 +11187,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(!a||!a.on)return;
      var installed=0;
      try{installed=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
-     if(!installed){try{installed=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0}catch(e){}}
+     if(!installed){try{var _m3=/PANDY-Android\/([0-9]+\.[0-9]+)/.exec(navigator.userAgent||'');
+       var _map3={'1.5':16,'1.6':17,'1.7':18,'2.0':19,'2.1':20};
+       if(_m3&&_map3[_m3[1]])installed=_map3[_m3[1]];
+       if(!installed)installed=parseInt(localStorage.getItem('pandyApkCode')||'0',10)||0;
+       if(installed)localStorage.setItem('pandyApkCode',String(installed));}catch(e){}}
      var needWeb=a.webVersion&&a.webVersion>WEB;
      var needNative=a.apkVersionCode&&installed&&a.apkVersionCode>installed;
      if(!needWeb&&!needNative)return;
-     /* Old APK without self-update bridge already took the website
-        update for this announce: do not loop the popup forever. */
-     var canSelf=false;
-     try{canSelf=!!(window.PandyNative&&PandyNative.installUpdate)}catch(e){}
-     if(!needWeb&&!canSelf&&a.id){
-      var seen='';try{seen=localStorage.getItem('pandyUpdateAnnSeen')||''}catch(e){}
-      if(seen===String(a.id))return;
-     }
+     /* web290: once this announce was tapped/seen, never pop it
+        again - web or native, bridge or old APK. This was the
+        ~20x loop on Oun's Android (green status bar = old APK
+        still installed until he taps Install notification). */
+     if(window.pandyUpdSeen&&window.pandyUpdSeen(a))return;
      pendingVer=Math.max(a.webVersion||0,WEB);showUpdateNew(pendingVer,a)})
    .catch(function(){checking=false});
  }
