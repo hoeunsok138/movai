@@ -8597,7 +8597,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=286;
+ var WEB=287;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10766,7 +10766,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=286;
+ var WEB=287;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11065,6 +11065,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   setTimeout(check,4000);
   setInterval(check,180000);
+  /* web287: new service worker took over -> reload into new website
+     once, account preserved, never while typing/playing/call. */
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){
+   if(e.data&&e.data.type==='pandy-sw-updated'&&+e.data.web>WEB&&idle())reloadWebsite(+e.data.web)})}catch(e){}
   document.addEventListener('visibilitychange',function(){
    if(!document.hidden)setTimeout(check,1500)});
  })();
@@ -11179,7 +11183,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  function annPostOne(base,tok,target,apkCode,apkName,annId){
   return annPostBase(base,tok,target,apkCode,apkName,annId).then(function(res){
-   if(res.ok||res.status>=500||res.status===429||res.status===0)return res;
+   /* web287 root cause (Oun IMG_1368, still waiting after web286):
+      DB4 verifies Oun's DB3 token by asking DB3 /me; DB3 limited
+      answers 500, DB4 then said 401 - and a 500 here used to skip
+      the owner-proof claim entirely, so the announce never landed
+      (DB4 /update-announce verified on:false). Claim on ANY failure. */
+   if(res.ok)return res;
    return annClaim(base).then(function(t2){
     if(!t2)return res;
     return annPostBase(base,t2,target,apkCode,apkName,annId)});
@@ -11202,11 +11211,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return;
    }
    if(manual&&typeof toast==='function')toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
-   if(annTries<40){clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},15000)}
+   clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},annTries<8?15000:60000)
   }).catch(function(){
    annBusy=false;
    if(manual&&typeof toast==='function')toast('📣 ប្រកាស Update កំពុងរង់ចាំ Server ថ្មី វានឹងប្រកាសខ្លួនឯងពេល Server បើក មិនបាច់ចុចម្ដងទៀតទេ');
-   if(annTries<40){clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},15000)}
+   clearTimeout(annTimer);annTimer=setTimeout(function(){annAttempt(false)},annTries<8?15000:60000)
   });
  }
  window.pandyAnnounceUpdate=function(){
@@ -11226,6 +11235,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(m&&(m.isOwner||String(m.name||'').trim()==='បងមូវ'))annAttempt(false);
  },2500);
  window.addEventListener('online',function(){if(annPending())annAttempt(false)});
+ /* web287: a kept announce also resumes itself when Oun returns to
+    the app - he never taps announce again. */
+ function annResume(){if(!annPending())return;
+  var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
+  if(m&&(m.isOwner||String(m.name||'').trim()==='បងមូវ'))annAttempt(false)}
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)annResume()});
+ window.addEventListener('focus',annResume);
  window.pandyUpdateNewCheck=checkUpdate;
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
@@ -12601,5 +12617,22 @@ window.pandyToggleAiFeature=async function(tab){
  }catch(e){}
 })();
 </script>
+<style>
+/* web287 Oun IMG_1368/1369: top PANDY bar cut at top, white service
+   gap above, bottom bar floating cut. True root: light mode used
+   apple status-bar "default" so iOS reserved a white strip the page
+   could not paint, header style-3 glass started below it, and the
+   chosen bottom style 9 floats 10px + safe-area above the edge.
+   Fix full-edge exactly: status bar translucent (page paints under
+   it), header background fills the safe-area top with its content
+   padded below the service icons, bottom bar flush to the bottom
+   edge full width with safe-area padding inside. Colours/styles of
+   the chosen bars stay; only the edges become flush. */
+html,body{background:var(--bg)!important}
+header{margin-top:0!important;background-color:var(--bg)!important;padding-top:calc(env(safe-area-inset-top) + 8px)!important}
+body::before{content:''!important;position:fixed!important;top:0!important;left:0!important;right:0!important;height:env(safe-area-inset-top)!important;z-index:189!important;pointer-events:none!important;background:var(--bg)!important}
+body::after{content:''!important;position:fixed!important;bottom:0!important;left:0!important;right:0!important;height:env(safe-area-inset-bottom)!important;z-index:39!important;pointer-events:none!important;background:var(--bg)!important}
+nav{left:0!important;right:0!important;transform:none!important;width:100%!important;max-width:none!important;bottom:0!important;height:calc(60px + env(safe-area-inset-bottom))!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;border-radius:26px 26px 0 0!important}
+</style>
 </body>
 </html>
