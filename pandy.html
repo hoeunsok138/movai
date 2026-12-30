@@ -7700,7 +7700,7 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
 let aiMineBusy=false,aiMineAt=0;
 async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)return;if(!force&&Date.now()-aiMineAt<((typeof aiPendingTile!=='undefined'&&aiPendingTile)||aiBusy?2000:300000))return;aiMineAt=Date.now();aiMineBusy=true;
  try{const tok=(typeof pandyToken==='function')?pandyToken():'';
-  const _since=+localStorage.getItem('pandy_ai_mine_since')||0;let _jobs=[];for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE]){try{const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});const dd=await r.json().catch(()=>null);if(dd&&dd.ok&&Array.isArray(dd.jobs))_jobs=_jobs.concat(dd.jobs)}catch(e){}}const d={ok:true,jobs:_jobs};
+  const _since=aiCreations.some(x=>x.kind==='image'&&x.url)?(+localStorage.getItem('pandy_ai_mine_since')||0):0;let _jobs=[];for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE]){try{const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});const dd=await r.json().catch(()=>null);if(dd&&dd.ok&&Array.isArray(dd.jobs))_jobs=_jobs.concat(dd.jobs)}catch(e){}}const d={ok:true,jobs:_jobs};
   let added=0;for(const job of d.jobs){if(!job.result_image)continue;
    if(aiCreations.some(x=>x.id==='db3-'+job.id||x.id==='db4-'+job.id))continue;
    let img=job.result_image;try{img=await aiProcessResultImage(img,aiImgQuality)}catch(e){}
@@ -9004,7 +9004,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=323;
+ var WEB=324;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11191,7 +11191,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=323;
+ var WEB=324;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13817,7 +13817,7 @@ function p315HTML(){
  +'<div class="p315bar"><div class="p315barin"><textarea id="p315Text" rows="1" placeholder="សរសេរសំណួរ ឬអ្វីដែលចង់បង្កើត…"></textarea><button class="p315send" aria-label="ផ្ញើ" onclick="p315Send()">➤</button></div></div>';
 }
 async function p315Poll(id,kind,fast){
- for(let i=0;i<(fast?60:60);i++){await new Promise(r=>setTimeout(r,fast?3000:10000));
+ for(let i=0;i<(fast?180:60);i++){if(i)await new Promise(r=>setTimeout(r,fast?800:5000));
   let d=null;
   if(fast){try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/aichat/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));const j=await r.json().catch(()=>null);if(r.ok&&j&&j.ok)d=j}catch(e){}}
   else d=await aiDb2QueueJob(id);
@@ -13833,6 +13833,8 @@ async function p315Send(){
  /* Creator question: exact answer from About, instant. */
  if(mode==='chat'&&/(អ្នកបង្កើត|ម្ចាស់.*website|creator|who (made|created|owns)|បង្កើត.*pandy|pandy.*បង្កើត)/i.test(text)){
   p315Push('ai','អ្នកបង្កើត Website PANDY គឺ YEM SOKHOEUN។');return;}
+ if(mode==='chat'&&/^(សួស្តី|សួស្ដី|hello|hi|hey)[!។\s]*$/i.test(text)){p315Push('ai','សួស្តី! សួរខ្ញុំបានភ្លាម ឬបង្កើតរូបភាព បទចម្រៀង វីដេអូ នៅខាងក្រោមនេះ។');return;}
+ if(mode==='chat'&&/(pandy.*(គឺ|ជាអ្វី)|what is pandy)/i.test(text)){p315Push('ai','PANDY គឺ Website សង្គមរបស់ YEM SOKHOEUN មាន Feed, Video, Karaoke, Music, Live, Chat និង Ai បង្កើតរូបភាព/បទចម្រៀង/វីដេអូ។');return;}
  p315Busy=true;render();
  try{
   if(mode==='image'){
@@ -13862,7 +13864,13 @@ async function p315Send(){
   else p315Push('ai','ខ្ញុំទទួលហើយ កំពុងធ្វើឲ្យ។ ពេលរួចលទ្ធផលចូលគណនីរបស់អ្នក សូមបើក Ai Chat នេះមើលម្ដងទៀត។');
  }catch(e){p315Busy=false;p315Push('ai','ផ្ញើមិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត។')}
 }
-aiAgentHTML=p315HTML;
+/* web324 Oun: Ai Chat is ADDED on top only. Old Ai form/functions
+   stay exact below (upload face, size, HD, style, count, history).
+   web315 overwrote aiAgentHTML so old panel + creations vanished
+   from view (data not deleted). Restore both, sync all sources. */
+const p324OldAiHTML=aiAgentHTML;
+aiAgentHTML=function(){try{aiSyncCreations(true)}catch(e){}try{aiImportMineImages(true)}catch(e){}
+ return p315HTML()+'<div id="p324OldAi" style="padding-bottom:120px">'+p324OldAiHTML()+'</div>'};
 </script>
 <style id="p316-ailogo2">
 /* web316 Oun chose Ai logo style 2: purple-pink gradient near post + */
