@@ -1,7 +1,7 @@
 /* PANDY Database 4 (Oun 2026-12-30 web274): DB3+DB4 = all website work
    except video. DB4 = creation queue + chat/call/presence/push/
    notifications/stats/views/feed/posts/channel/dub/CV/voice.
-   DB3 = account/admin/settings/people/purchase/report/creations sync.
+   DB3<->DB4 rotate back/forth (web285): either serves non-video work while other limited; announce dual-written.
    DB1+DB2 = video pulling daily only (410 here, no video cron).
    One website/link behind scenes, fixed assignment, no rotate.
    Merged from primary worker + DB4 creation worker; identity bridge
@@ -177,7 +177,8 @@ async function notifyUser(env,opt){
  let where='user_id=?',binds=[userId];
  if(target&&target.username){where+=' OR username=?';binds.push(target.username)}
  else if(target&&target.name){where+=' OR name=?';binds.push(target.name)}
- const sent=opt.noPush?0:await pushTo(env,where,binds,{title:opt.title||'PANDY',body,kind,actor_name:String(opt.actorName||''),notification_id:nid,tag:'pandy-'+kind+'-'+nid.slice(0,8),url});
+ let actorUsername='';try{if(actorId){const ar=await env.DB.prepare('SELECT username FROM users WHERE id=?').bind(actorId).first();actorUsername=ar?ar.username||'':''}}catch(e){}
+ const sent=opt.noPush?0:await pushTo(env,where,binds,{title:opt.title||'PANDY',body,kind,actor_id:actorId,actor_username:actorUsername,actor_name:String(opt.actorName||''),notification_id:nid,tag:'pandy-'+kind+'-'+nid.slice(0,8),url});
  return {sent,notification_id:nid,deduped:false}}
 async function notifyOwners(env,opt){const rows=await env.DB.prepare('SELECT user_id FROM owners').all();let sent=0,ids=[];for(const row of rows.results||[]){const r=await notifyUser(env,{...opt,title:'PANDY Admin',url:'pandy-admin.html',userId:row.user_id});sent+=r.sent||0;if(r.notification_id)ids.push(r.notification_id)}return {sent,notification_ids:ids}}
 
@@ -255,7 +256,28 @@ async function presenceList(env,uid,now){
    website AND the server rejects new Builder/Game submissions. */
 async function ensureAppSettings(env){await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER,updated_by TEXT)').run()}
 let ffCache=null,ffAt=0;
-async function featureFlags(env){if(ffCache&&Date.now()-ffAt<300000)return ffCache;await ensureAppSettings(env);const rows=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('bate_ai_builder','bate_ai_create_games','music_discount','music_discount_price')").all();const m={};for(const r of rows.results||[])m[r.key]=r.value;const dp=parseFloat(m.music_discount_price);const out={bate_ai_builder:m.bate_ai_builder!=='0',bate_ai_create_games:m.bate_ai_create_games!=='0',music_discount:m.music_discount==='1',music_discount_price:(dp>0&&dp<2.99)?dp:0.99};ffCache=out;ffAt=Date.now();return out}
+async function featureFlags(env){if(ffCache&&Date.now()-ffAt<300000)return ffCache;await ensureAppSettings(env);const rows=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('bate_ai_builder','bate_ai_create_games','music_discount','music_discount_price')").all();const m={};for(const r of rows.results||[])m[r.key]=r.value;const dp=parseFloat(m.music_discount_price);const out={bate_ai_builder:m.bate_ai_builder!=='0',bate_ai_create_games:m.bate_ai_create_games!=='0',music_discount:m.music_discount==='1',music_discount_price:(dp>0&&dp<2.99)?dp:0.99};try{out.discounts=await discounts4(env);out.update_announce=await updateAnnounce4(env);out.add_friend=await addFriendCfg4(env)}catch(e){}ffCache=out;ffAt=Date.now();return out}
+/* Oun 2026-12-30 web285: DB3<->DB4 AUTO-ROTATE back and forth.
+   DB4 now also serves the DB3-owned settings so either database can
+   take over while the other is at its Free limit: update announce
+   (moved to DB4, dual-written), Add Friend bot switch, people
+   search, Discount, appeal/copyright, profile sync. Same account
+   identity both sides; video stays DB1+DB2 only (410 here). */
+async function settingGet(env,key,fb){try{await ensureAppSettings(env);const row=await env.DB.prepare('SELECT value FROM app_settings WHERE key=?').bind(key).first();if(row&&row.value)return JSON.parse(row.value)}catch(e){}return fb}
+async function settingSet(env,key,val,uid){await ensureAppSettings(env);await env.DB.prepare('INSERT INTO app_settings VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at,updated_by=excluded.updated_by').bind(key,JSON.stringify(val),Date.now(),uid||'').run()}
+let annCache=null,annAt=0;
+async function updateAnnounce4(env){if(annCache&&Date.now()-annAt<30000)return annCache;
+ const j=await settingGet(env,'update_announce',null)||{};
+ const out={on:j.on===true,id:+j.id||0,webVersion:+j.webVersion||0,apkVersionCode:+j.apkVersionCode||0,apkVersionName:String(j.apkVersionName||''),at:+j.at||0};
+ annCache=out;annAt=Date.now();return out}
+async function addFriendCfg4(env){const j=await settingGet(env,'add_friend',null)||{};
+ return{closed:j.closed===true,closed_at:+j.closed_at||0,daily_limit:Math.min(3,Math.max(1,Math.round(+j.daily_limit)||3)),scope:'bot_only',real_unaffected:true,updated_at:+j.updated_at||0}}
+const PKG_PRICES4={music:2.99,verify:2.99,'credit-starter':4.99,'credit-pro':9.99,'credit-premium':18.99,'image-pro-7':1.99,'image-unlimited':4.99,'lyrics-pro':1.99};
+async function discounts4(env){const j=await settingGet(env,'discounts',null)||{};const out={};
+ for(const pkg in PKG_PRICES4){const d=j[pkg]||{};const full=PKG_PRICES4[pkg];
+  out[pkg]={on:d.on===true&&(+d.expires_at||0)>Date.now(),price:Math.round(Math.min(full-0.01,Math.max(0.01,+d.price||Math.max(0.01,full-2)))*100)/100,days:Math.min(90,Math.max(1,Math.round(+d.days||7))),expires_at:+d.expires_at||0,full:full}}
+ return out}
+async function ensureRequests4(env){await env.DB.prepare('CREATE TABLE IF NOT EXISTS db4_requests(id TEXT PRIMARY KEY,kind TEXT,user_id TEXT,payload TEXT,status TEXT,created_at INTEGER,decided_at INTEGER)').run()}
 /* Schema ensures run once per isolate, not on every request. Running ~30
    D1 statements (incl. ALTERs that throw) before every request made even
    /health slow (1.5-3.5s) and intermittently fail with Cloudflare error
@@ -329,7 +351,7 @@ async function ensureSchemaOnce(env){
 let healthCache=null,healthAt=0;
 async function healthResponse(env){
  if(healthCache&&Date.now()-healthAt<60000)return json(healthCache);
- const run=async()=>{await env.DB.prepare('SELECT 1').first();const er=await env.DB.prepare('SELECT COALESCE(SUM(count),0) n FROM client_errors WHERE last_at>?').bind(Date.now()-864e5).first();const pr=await env.DB.prepare("SELECT COUNT(*) n,COALESCE(MAX(created_at),0) latest FROM owner_reports WHERE status='pending'").first();const pa=await env.DB.prepare("SELECT SUM(CASE WHEN approval_status='waiting' THEN 1 ELSE 0 END) waiting,COALESCE(MAX(approval_decided_at),0) latest_decision FROM owner_reports").first();return{ok:true,service:'pandy-db4',db:'db4',db4_fixed:true,auto_rotate:false,video:false,creation:true,time:Date.now(),db:true,client_errors_24h:er?er.n||0:0,pending_reports:pr?pr.n||0:0,latest_pending_report_at:pr?pr.latest||0:0,pending_approvals:pa?pa.waiting||0:0,latest_approval_decision_at:pa?pa.latest_decision||0:0}};
+ const run=async()=>{await env.DB.prepare('SELECT 1').first();const er=await env.DB.prepare('SELECT COALESCE(SUM(count),0) n FROM client_errors WHERE last_at>?').bind(Date.now()-864e5).first();const pr=await env.DB.prepare("SELECT COUNT(*) n,COALESCE(MAX(created_at),0) latest FROM owner_reports WHERE status='pending'").first();const pa=await env.DB.prepare("SELECT SUM(CASE WHEN approval_status='waiting' THEN 1 ELSE 0 END) waiting,COALESCE(MAX(approval_decided_at),0) latest_decision FROM owner_reports").first();return{ok:true,service:'pandy-db4',db:'db4',db4_fixed:false,db34_rotate:true,auto_rotate:true,video:false,creation:true,update_announce:true,time:Date.now(),db:true,client_errors_24h:er?er.n||0:0,pending_reports:pr?pr.n||0:0,latest_pending_report_at:pr?pr.latest||0:0,pending_approvals:pa?pa.waiting||0:0,latest_approval_decision_at:pa?pa.latest_decision||0:0}};
  try{const h=await run();healthCache=h;healthAt=Date.now();return json(h)}catch(e){try{await ensureSchemaOnce(env);const h=await run();healthCache=h;healthAt=Date.now();return json(h)}catch(e2){return json({ok:false,service:'pandy-db4',db:'db4',video:false,time:Date.now(),db:false,client_errors_24h:0,pending_reports:0,latest_pending_report_at:0,pending_approvals:0,latest_approval_decision_at:0},503)}}}
 
 /* ---- Ai Dub character voices (Oun approved 1,6,7 on 2026-12-28;
@@ -512,6 +534,7 @@ async function ensureCreation(env){if(creationReady)return;
   env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_queue(id TEXT PRIMARY KEY,account_key TEXT,client_id TEXT,prompt TEXT,count INTEGER,status TEXT,result_text TEXT,created_at INTEGER,done_at INTEGER)'),
   env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_queue(id TEXT PRIMARY KEY,account_key TEXT,kind TEXT,prompt TEXT,payload TEXT,status TEXT,result_text TEXT,created_at INTEGER,done_at INTEGER)'),
   env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_result_chunks(job_id TEXT,idx INTEGER,data TEXT,PRIMARY KEY(job_id,idx))'),
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_image_face_chunks(job_id TEXT,idx INTEGER,data TEXT,PRIMARY KEY(job_id,idx))'),
   env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_db4_img_status ON ai_image_queue(status,created_at ASC)'),
   env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_db4_img_acct ON ai_image_queue(account_key,status,done_at DESC)'),
   env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_db4_q_status ON ai_queue(status,created_at ASC)'),
@@ -521,6 +544,8 @@ const rateC=new Map();
 function memRateC(k,lim,win){const now=Date.now();const a=(rateC.get(k)||[]).filter(t=>now-t<win);a.push(now);rateC.set(k,a);return a.length>lim}
 function watcherOk(r,env){const k=r.headers.get('X-Watcher-Key')||'';return !!env.WATCHER_KEY&&k===env.WATCHER_KEY}
 async function imgChunks(env,id){const ch=await env.DB.prepare('SELECT data FROM ai_image_result_chunks WHERE job_id=? ORDER BY idx ASC').bind(id).all();return (ch.results||[]).map(x=>x.data).join('')}
+async function faceChunks(env,id){try{const ch=await env.DB.prepare('SELECT data FROM ai_image_face_chunks WHERE job_id=? ORDER BY idx ASC').bind(id).all();return (ch.results||[]).map(x=>x.data).join('')}catch(e){return ''}}
+async function storeFaceChunks(env,id,img){await env.DB.prepare('DELETE FROM ai_image_face_chunks WHERE job_id=?').bind(id).run();for(let i=0,idx=0;i<img.length;i+=180000,idx++)await env.DB.prepare('INSERT INTO ai_image_face_chunks VALUES(?,?,?)').bind(id,idx,img.slice(i,i+180000)).run()}
 async function storeImgChunks(env,id,img){await env.DB.prepare('DELETE FROM ai_image_result_chunks WHERE job_id=?').bind(id).run();
  for(let i=0,idx=0;i<img.length;i+=180000,idx++)await env.DB.prepare('INSERT INTO ai_image_result_chunks VALUES(?,?,?)').bind(id,idx,img.slice(i,i+180000)).run()}
 
@@ -535,7 +560,9 @@ async function handleCreation(r,env,p,u){
    const b=await r.json().catch(()=>({}));const acct=String(b.account_key||'').slice(0,120),prompt=String(b.prompt||'').slice(0,4000);
    if(!acct||!prompt)return jsonC({ok:false,error:'account_key and prompt required'},400);
    const id='db4img-'+crypto.randomUUID();const count=Math.min(10,Math.max(1,+b.count||1));
+   const face=String(b.face_image||'');if(face&&(!/^data:image\/(jpeg|png|webp);base64,/.test(face)||face.length>1400000))return jsonC({ok:false,error:'face_image invalid'},400);
    await env.DB.prepare('INSERT INTO ai_image_queue VALUES(?,?,?,?,?,?,?,?,?)').bind(id,acct,String(b.client_id||'').slice(0,120),prompt,count,'pending','',Date.now(),0).run();
+   if(face)await storeFaceChunks(env,id,face);
    return jsonC({ok:true,id,status:'pending',db:'db4'})}
   if(p==='/ai-image/job'&&r.method==='GET'){const id=String(u.searchParams.get('id')||''),acct=String(u.searchParams.get('account_key')||'');
    const row=await env.DB.prepare('SELECT id,status,result_text,created_at,done_at FROM ai_image_queue WHERE id=? AND account_key=?').bind(id,acct).first();
@@ -543,12 +570,12 @@ async function handleCreation(r,env,p,u){
    return jsonC({ok:true,id:row.id,status:row.status,result_text:row.result_text||'',result_image:row.status==='done'?await imgChunks(env,id):'',db:'db4'})}
   if(p==='/ai-image/pending'&&r.method==='GET'){if(!watcherOk(r,env))return jsonC({ok:false,error:'watcher auth required'},401);
    const rows=await env.DB.prepare("SELECT id,account_key,prompt,count,created_at FROM ai_image_queue WHERE status='pending' ORDER BY created_at ASC LIMIT 20").all();
-   return jsonC({ok:true,jobs:rows.results||[],db:'db4'})}
+   const jobs=[];for(const row of(rows.results||[]))jobs.push({...row,face_image:await faceChunks(env,row.id)});return jsonC({ok:true,jobs,db:'db4'})}
   if(p==='/ai-image/complete'&&r.method==='POST'){if(!watcherOk(r,env))return jsonC({ok:false,error:'watcher auth required'},401);
    const b=await r.json().catch(()=>({}));const id=String(b.id||''),img=String(b.result_image||'');
    if(!id||!img)return jsonC({ok:false,error:'id and result_image required'},400);
    await storeImgChunks(env,id,img);
-   const upd=await env.DB.prepare("UPDATE ai_image_queue SET status='done',result_text=?,done_at=? WHERE id=?").bind(String(b.result_text||'').slice(0,500),Date.now(),id).run();
+   const upd=await env.DB.prepare("UPDATE ai_image_queue SET status='done',result_text=?,done_at=? WHERE id=?").bind(String(b.result_text||'').slice(0,500),Date.now(),id).run();try{await env.DB.prepare('DELETE FROM ai_image_face_chunks WHERE job_id=?').bind(id).run()}catch(e){}
    return jsonC({ok:!!(upd.meta&&upd.meta.changes),id,status:'done',db:'db4'})}
   if(p==='/ai-image/mine'&&r.method==='GET'){const acct=String(u.searchParams.get('account_key')||'');
    if(!acct)return jsonC({ok:false,error:'account_key required'},400);
@@ -580,6 +607,39 @@ async function handleCreation(r,env,p,u){
 }
 
 let dvReady=false;
+/* web275 Oun 2026-12-30: Add Friend -> phone system notification
+   immediately; Confirm -> phone system notification immediately.
+   DB4 owns notifications/push (DB3 people/account, DB1+DB2 video).
+   Real people only: starter/bot/channel targets never get outside
+   push. One request row per pair, notify only on real state change,
+   so repeats never duplicate. */
+async function ensureFriendTable(env){
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS friend_requests(id TEXT PRIMARY KEY,from_id TEXT,to_id TEXT,status TEXT,created_at INTEGER,decided_at INTEGER)').run();
+ await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_pair ON friend_requests(from_id,to_id)').run();
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_friend_to ON friend_requests(to_id,status,created_at DESC)').run();
+ await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_friend_from ON friend_requests(from_id,status,created_at DESC)').run();
+}
+function friendPersonOut(u){
+ const av=(u&&typeof u.avatar==='string'&&u.avatar.length>20&&u.avatar.length<300000)?u.avatar:'';
+ return{id:u.id,name:u.name||'PANDY',user:u.username||'',username:u.username||'',photo:av,avatarData:av,avatar:av};
+}
+async function friendResolveTarget(env,b){
+ const toId=String(b.to_user_id||b.target_id||'').slice(0,80);
+ const toUser=String(b.to_username||'').replace(/^@/,'').slice(0,80);
+ const toName=String(b.to_name||'').slice(0,80);
+ let t=null;
+ if(toId)t=await env.DB.prepare('SELECT id,name,username,avatar FROM users WHERE id=?').bind(toId).first();
+ if(!t&&toUser)t=await env.DB.prepare('SELECT id,name,username,avatar FROM users WHERE lower(username)=lower(?)').bind(toUser).first();
+ if(!t&&toName){const rows=await env.DB.prepare('SELECT id,name,username,avatar FROM users WHERE name=? LIMIT 2').bind(toName).all();
+  if((rows.results||[]).length===1)t=rows.results[0];}
+ return t;
+}
+function friendIsBotRow(u){
+ if(!u)return true;
+ const un=String(u.username||'').toLowerCase(),nm=String(u.name||'');
+ return /^auto\d+_\d+$/.test(String(u.id||''))||/^(pandytest|test\d|qa)/.test(un)||nm==='PANDY Channel'||nm==='PANDY Music';
+}
+
 export default{async fetch(r,env,ctx){
  reqOrigin=r.headers.get('Origin')||'';
  if(r.method==='OPTIONS')return json({});
@@ -842,9 +902,9 @@ export default{async fetch(r,env,ctx){
     if(bound&&bound.user_id)return json({error:'login required'},401);
     if(subUser||subName||subPhone){const exU=await env.DB.prepare('SELECT id FROM users WHERE username=? OR name=? OR phone=?').bind(subUser,subName,subPhone).first();if(exU){subUser='';subName='';subPhone=''}}}
    const bound2=await env.DB.prepare('SELECT user_id FROM push_subs WHERE endpoint=?').bind(endpoint).first();
-   if(bound2&&bound2.user_id&&uid2&&bound2.user_id!==uid2)return json({error:'endpoint bound to another account'},403);
+   /* web299: presenting this device endpoint while authenticated is device proof; rebind to current account (account switch / pre-login subscribe) so chat push reaches the right person. */
    await env.DB.prepare('INSERT OR REPLACE INTO push_subs VALUES(?,?,?,?,?,?,?,?,?,?)').bind(endpoint,uid2||'',subUser,subName,subPhone,String(keys.p256dh),String(keys.auth),String(b.lang||'kh').slice(0,8),Date.now(),Date.now()).run();
-   return json({ok:true,subscribed:true})}
+   return json({ok:true,subscribed:true,user_id:uid2||'',username:subUser})}
   if(p==='/push/unsubscribe'&&r.method==='POST'){const uidU=await auth(r,env);const epU=String(b.endpoint||'');const rowU=await env.DB.prepare('SELECT user_id FROM push_subs WHERE endpoint=?').bind(epU).first();if(rowU&&rowU.user_id&&rowU.user_id!==uidU)return json({error:'login required'},401);await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(epU).run();return json({ok:true})}
   if(p==='/push/test'&&r.method==='POST'){const uidT=await auth(r,env);if(!uidT)return json({error:'login required'},401);if(memRate('pushtest:'+uidT,10,36e5))return json({error:'too many requests'},429);const row=await env.DB.prepare('SELECT * FROM push_subs WHERE endpoint=? AND user_id=?').bind(String(b.endpoint||''),uidT).first();
    if(!row)return json({error:'not subscribed yet'},404);
@@ -934,8 +994,12 @@ export default{async fetch(r,env,ctx){
    return json({ok:true,token:sessG.token,refresh_token:sessG.refresh_token,user:outG})}
   if(p==='/session/refresh'&&r.method==='POST'){await ensureDeviceSessions(env);if(memRate('refresh:'+sc.ip,60,36e5))return json({error:'too many requests'},429);const presented=String(b.refresh_token||'');if(!presented.startsWith('pandy_dev_')||presented.length<30)return json({error:'login required'},401);const rh=await hash(presented);await env.DB.prepare('CREATE TABLE IF NOT EXISTS refresh_tombstones(refresh_hash TEXT PRIMARY KEY,user_id TEXT,used_at INTEGER)').run();const tomb=await env.DB.prepare('SELECT user_id FROM refresh_tombstones WHERE refresh_hash=?').bind(rh).first();if(tomb){/* Reused old device token = possible theft: revoke all sessions of that account. */await env.DB.prepare('DELETE FROM device_sessions WHERE user_id=?').bind(tomb.user_id).run();await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(tomb.user_id).run();await secLog(env,sc,'refresh_reuse','old device token reused','/session/refresh',tomb.user_id);return json({error:'login required'},401)}const row=await env.DB.prepare('SELECT user_id,expires_at FROM device_sessions WHERE refresh_hash=?').bind(rh).first();if(!row||row.expires_at<Date.now()){if(row)await env.DB.prepare('DELETE FROM device_sessions WHERE refresh_hash=?').bind(rh).run();return json({error:'login required'},401)}
    await env.DB.prepare('DELETE FROM device_sessions WHERE refresh_hash=?').bind(rh).run();await env.DB.prepare('INSERT OR IGNORE INTO refresh_tombstones VALUES(?,?,?)').bind(rh,row.user_id,Date.now()).run();await env.DB.prepare('DELETE FROM refresh_tombstones WHERE used_at<?').bind(Date.now()-90*864e5).run();const sess=await issueSession(env,row.user_id);const user=await sessionUserOut(env,row.user_id);if(!user)return json({error:'login required'},401);return json({ok:true,token:sess.token,refresh_token:sess.refresh_token,user})}
-  if(p==='/session/recover-push'&&r.method==='POST'){if(memRate('recover:'+sc.ip,10,36e5))return json({error:'too many requests'},429);const endpoint=String(b.endpoint||'');const login=String(b.login||'').trim();if(!endpoint.startsWith('https://')||endpoint.length<40||!login)return json({error:'login required'},401);
-   const row=await env.DB.prepare("SELECT push_subs.user_id AS uid FROM push_subs JOIN users ON users.id=push_subs.user_id WHERE push_subs.endpoint=? AND push_subs.user_id<>'' AND (users.username=? OR users.name=? OR users.id=?)").bind(endpoint,login,login,login).first();if(!row||!row.uid)return json({error:'login required'},401);const sess=await issueSession(env,row.uid);const user=await sessionUserOut(env,row.uid);if(!user)return json({error:'login required'},401);return json({ok:true,token:sess.token,refresh_token:sess.refresh_token,user,recovered:'push'})}
+  if(p==='/session/recover-push'&&r.method==='POST'){if(memRate('recover:'+sc.ip,10,36e5))return json({error:'too many requests'},429);const endpoint=String(b.endpoint||'');const login=String(b.login||'').trim();if(!endpoint.startsWith('https://')||endpoint.length<40)return json({error:'login required'},401);
+   /* web286: the endpoint itself is the secret device proof (the
+      login name is public, it added no strength but broke Oun's
+      announce when his local username differed from the server row
+      while DB3 was limited). Endpoint-only recovery, same account. */
+   const row=await env.DB.prepare("SELECT push_subs.user_id AS uid FROM push_subs JOIN users ON users.id=push_subs.user_id WHERE push_subs.endpoint=? AND push_subs.user_id<>''").bind(endpoint).first();if(!row||!row.uid)return json({error:'login required'},401);const sess=await issueSession(env,row.uid);const user=await sessionUserOut(env,row.uid);if(!user)return json({error:'login required'},401);return json({ok:true,token:sess.token,refresh_token:sess.refresh_token,user,recovered:'push'})}
   if(p==='/session/claim-device'&&r.method==='POST'){if(memRate('claim:'+sc.ip,10,36e5))return json({error:'too many requests'},429);await ensureDeviceSessions(env);
    /* One-time migration for phones signed in before device refresh tokens
       existed and whose old token was cleared: the app must present the
@@ -1001,7 +1065,55 @@ export default{async fetch(r,env,ctx){
   /* PANDY Channel owner API: public list + key-authenticated posting.
      These sit before the session gate because the API key itself is the
      credential; it posts only into PANDY Channel as the key's owner. */
-  if(p==='/feature-flags'&&r.method==='GET'){return json({ok:true,features:await featureFlags(env)})}
+  if(p==='/feature-flags'&&r.method==='GET'){return json({ok:true,features:await featureFlags(env),db:'db4'})}
+  /* web285 announce on DB4 (rotate 3<->4): public check, owner write below */
+  if(p==='/update-announce'&&r.method==='GET'){return json({ok:true,announce:await updateAnnounce4(env),db:'db4'})}
+  /* web289 Oun: video link metadata - original title/description/
+     thumbnail auto-fill Create post. SSRF-guarded public pages only,
+     bounded read, og:/twitter:/title/meta-description parse. */
+  if(p==='/video-meta'&&r.method==='GET'){const target=String(u.searchParams.get('url')||'').trim().slice(0,2000);
+   let tu;try{tu=new URL(target)}catch(e){return json({ok:false,error:'bad url'},400)}
+   const host=tu.hostname.toLowerCase();
+   if(!/^https?:$/.test(tu.protocol)||host==='localhost'||host.endsWith('.local')||host.endsWith('.internal')||/^\d+\.\d+\.\d+\.\d+$/.test(host)||host.includes(':'))return json({ok:false,error:'bad url'},400);
+   const ipM=sc.ip||'x';if(memRate('vmeta:'+ipM,60,6e4))return json({error:'too many requests'},429);
+   const dec=s=>String(s||'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).trim();
+   const meta=(html,keys)=>{for(const k of keys){const re=new RegExp('<meta[^>]+(?:property|name)=["\x27]'+k+'["\x27][^>]*>','i');const m=html.match(re);
+     if(m){const c=m[0].match(/content=["']([^"']*)["']/i)||m[0].match(/content=([^\s>]+)/i);if(c&&dec(c[1]))return dec(c[1])}}return ''};
+   try{const up=await fetch(tu.href,{redirect:'follow',headers:{'User-Agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15','Accept-Language':'km,en;q=0.8'},signal:(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)?AbortSignal.timeout(8000):undefined});
+    const reader=up.body&&up.body.getReader?up.body.getReader():null;let html='';
+    if(reader){const td=new TextDecoder();let total=0;
+     while(total<524288){const{done,value}=await reader.read();if(done)break;total+=value.length;html+=td.decode(value,{stream:true});
+      if(html.includes('</head>'))break}
+     try{await reader.cancel()}catch(e){}}
+    else html=(await up.text()).slice(0,524288);
+    let title=meta(html,['og:title','twitter:title']);
+    if(!title){const tm=html.match(/<title[^>]*>([^<]*)<\/title>/i);if(tm)title=dec(tm[1])}
+    title=title.replace(/\s*-\s*YouTube$/,'').slice(0,300);
+    let description=meta(html,['og:description','twitter:description','description']).slice(0,1000);
+    let thumbnail=meta(html,['og:image','twitter:image']).slice(0,1000);
+    const genericT=/^(youtube|facebook|tiktok|vimeo|dailymotion)$/i.test(title);
+    if(!title||genericT||/^https?:\/\//.test(title)||!description||!thumbnail){
+     const oe=/youtube\.com|youtu\.be/.test(host)?'https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(tu.href)
+      :/tiktok\.com/.test(host)?'https://www.tiktok.com/oembed?url='+encodeURIComponent(tu.href)
+      :/dailymotion\.com|dai\.ly/.test(host)?'https://www.dailymotion.com/services/oembed?format=json&url='+encodeURIComponent(tu.href)
+      :/vimeo\.com/.test(host)?'https://vimeo.com/api/oembed.json?url='+encodeURIComponent(tu.href):'';
+     if(oe){try{const oj=await (await fetch(oe,{signal:(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)?AbortSignal.timeout(6000):undefined})).json();
+      if(oj){if(!title||genericT||/^https?:\/\//.test(title))title=String(oj.title||title).slice(0,300);
+       if(oj.author_name&&(genericT||!description))description=String(oj.description||oj.author_name).slice(0,1000);
+       if(!thumbnail)thumbnail=String(oj.thumbnail_url||'').slice(0,1000)}}catch(e){}}}
+    return json({ok:!!(title||description||thumbnail),title:title,description:description,thumbnail_url:thumbnail,db:'db4'})}
+   catch(e){return json({ok:false,error:'fetch failed'},502)}}
+  if(p==='/add-friend'&&r.method==='GET'){return json({ok:true,add_friend:await addFriendCfg4(env),db:'db4'})}
+  if(p==='/people/search'&&r.method==='GET'){const q=String(u.searchParams.get('q')||'').trim().replace(/^@/,'').slice(0,60);
+   if(!q)return json({ok:true,people:[],db:'db4'});
+   const ipS=sc.ip||'x';if(memRate('psearch4:'+ipS,60,6e4))return json({error:'too many requests'},429);
+   const like=q.replace(/[%_\\]/g,'')+'%';
+   const ownerQ=/^(\u1794\u1784\u1798\u17bc\u179c|bong ?mov|mov|oun)$/i.test(q);
+   let rows=[];try{const rs=await env.DB.prepare("SELECT users.id,users.name,users.username,users.avatar,(SELECT COUNT(*) FROM owners WHERE owners.user_id=users.id) is_owner,(SELECT email FROM account_links WHERE account_links.user_id=users.id AND provider='google' LIMIT 1) google_email FROM users WHERE (users.name LIKE ? OR users.username LIKE ?) AND lower(users.username) NOT LIKE 'test%' AND lower(users.username) NOT LIKE 'pandytest%' ORDER BY is_owner DESC,users.created_at ASC LIMIT 10").bind(like,like).all();rows=rs.results||[]}catch(e){rows=[]}
+   if(ownerQ&&!rows.some(x=>x.is_owner)){try{const ow=await env.DB.prepare("SELECT users.id,users.name,users.username,users.avatar,1 is_owner,'' google_email FROM owners JOIN users ON users.id=owners.user_id LIMIT 1").first();if(ow)rows.unshift(ow)}catch(e){}}
+   const people=rows.slice(0,10).map(x=>{const av=(typeof x.avatar==='string'&&x.avatar.length<300000&&(x.avatar.indexOf('data:image')===0||x.avatar.indexOf('https://')===0))?x.avatar:'';
+    return{id:x.id,name:x.is_owner?'\u1794\u1784\u1798\u17bc\u179c':(x.name||x.username||'PANDY'),user:x.username||'',username:x.username||'',avatar:av,avatarData:av,photo:av,cover:'',followers:0,isOwner:!!x.is_owner,is_owner:!!x.is_owner,verified:!!x.is_owner}});
+   return json({ok:true,people:people,db:'db4'})}
   if(p==='/music/removed'&&r.method==='GET'){
    const rows=await env.DB.prepare('SELECT url,title,removed_at FROM removed_songs ORDER BY removed_at DESC LIMIT 500').all();
    return json({ok:true,removed:rows.results||[]})}
@@ -1060,6 +1172,59 @@ export default{async fetch(r,env,ctx){
   if(p==='/admin/security'&&r.method==='GET'){await ensureSecurity(env);const ev=await env.DB.prepare('SELECT ts,ip,device,user_id,type,detail,path FROM security_events ORDER BY ts DESC LIMIT 100').all();const bn=await env.DB.prepare('SELECT kind,value,reason,until,created_at,strikes FROM security_bans WHERE until>? ORDER BY created_at DESC LIMIT 100').bind(Date.now()).all();const cnt=await env.DB.prepare('SELECT type,COUNT(*) n FROM security_events WHERE ts>? GROUP BY type').bind(Date.now()-864e5).all();return json({ok:true,events:ev.results||[],bans:bn.results||[],counts_24h:cnt.results||[],protections:PROTECTIONS})}
   if(p==='/admin/security/unban'&&r.method==='POST'){await ensureSecurity(env);await audit(env,sc,'security_unban',String(b.kind||'')+':'+String(b.value||''),uid);await env.DB.prepare('DELETE FROM security_bans WHERE kind=? AND value=?').bind(String(b.kind||''),String(b.value||'')).run();secBanCache={at:0,rows:[]};await secLog(env,sc,'admin_unban',String(b.kind||'')+':'+String(b.value||''),p,uid);return json({ok:true})}
   if(p==='/admin/security/ban'&&r.method==='POST'){const kind=['ip','device','user'].includes(b.kind)?b.kind:'ip';const val=String(b.value||'').slice(0,80);if(!val)return json({error:'value required'},400);if(kind==='user'&&await isOwner(env,val))return json({error:'owner protected'},400);await ensureSecurity(env);const mdays=Number(b.days);await env.DB.prepare('INSERT INTO security_bans VALUES(?,?,?,?,?,?) ON CONFLICT(kind,value) DO UPDATE SET reason=excluded.reason,until=excluded.until,strikes=excluded.strikes').bind(kind,val,String(b.reason||'Admin ban').slice(0,120),mdays===0?SEC_PERMANENT:Date.now()+(mdays||7)*864e5,Date.now(),mdays===0?3:mdays>=30?2:1).run();secBanCache={at:0,rows:[]};await audit(env,sc,'security_ban',kind+':'+val,uid);return json({ok:true})}
+  /* web285 rotate: DB3-owned writes DB4 can serve while DB3 limited */
+  if(p==='/admin/update-announce'&&r.method==='POST'){
+   const on=b.announce!==false&&b.on!==false;const nowA=Date.now();
+   const ann=on?{on:true,id:+b.id||nowA,webVersion:Math.max(0,Math.round(+b.webVersion||0)),apkVersionCode:Math.max(0,Math.round(+b.apkVersionCode||0)),apkVersionName:String(b.apkVersionName||'').slice(0,20),at:nowA}
+                :{on:false,id:+b.id||nowA,webVersion:0,apkVersionCode:0,apkVersionName:'',at:nowA};
+   await settingSet(env,'update_announce',ann,uid);annCache=ann;annAt=nowA;ffCache=null;
+   await audit(env,sc,'update_announce','web'+ann.webVersion+' apk'+ann.apkVersionCode,uid);
+   return json({ok:true,db:'db4',announce:ann})}
+  if(p==='/admin/add-friend'&&r.method==='POST'){
+   const prev=await addFriendCfg4(env);const closed=b.closed===true;
+   const cfg={closed:closed,closed_at:closed?(prev.closed&&prev.closed_at?prev.closed_at:Date.now()):0,
+    daily_limit:Math.min(3,Math.max(1,Math.round(+b.daily_limit)||3)),scope:'bot_only',real_unaffected:true,updated_at:Date.now()};
+   await settingSet(env,'add_friend',cfg,uid);ffCache=null;
+   return json({ok:true,db:'db4',add_friend:cfg})}
+  if(p==='/friends/add'&&r.method==='POST'){
+   const cfg=await addFriendCfg4(env);const target=String(b.target_id||'').slice(0,120);
+   if(!target)return json({ok:false,error:'target required',db:'db4'},400);
+   const meRow=await env.DB.prepare('SELECT id,name,username FROM users WHERE id=?').bind(uid).first();
+   const bot=!!(meRow&&!/^auto\d+_\d+$/.test(String(meRow.id||''))===false)&&!(await isOwner(env,uid));
+   const isBot=bot||!!(meRow&&/^(pandytest|test\d|qa)/.test(String(meRow.username||'').toLowerCase()));
+   if(cfg.closed&&isBot)return json({ok:false,error:'add_friend_bot_closed',add_friend:cfg,db:'db4'},403);
+   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Phnom_Penh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   let rec={day:day,ids:[]};
+   try{const row=await env.DB.prepare("SELECT value FROM account_data WHERE user_id=? AND key='add_friend_targets'").bind(uid).first();
+    if(row&&row.value){const j=JSON.parse(row.value)||{};if(j.day===day&&Array.isArray(j.ids))rec=j}}catch(e){}
+   if(!rec.ids.includes(target)){
+    if(isBot&&rec.ids.length>=cfg.daily_limit)return json({ok:false,error:'add_friend_daily_limit',limit:cfg.daily_limit,used:rec.ids.length,add_friend:cfg,db:'db4'},429);
+    rec.ids.push(target);
+    try{await env.DB.prepare("INSERT INTO account_data VALUES(?,?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(uid,'add_friend_targets',JSON.stringify(rec),Date.now()).run()}catch(e){}}
+   return json({ok:true,db:'db4',used:rec.ids.length,limit:cfg.daily_limit,add_friend:cfg})}
+  if(p==='/profile/sync'&&r.method==='POST'){
+   const photo=(typeof b.photo==='string'&&b.photo.length<300000&&(b.photo.indexOf('data:image')===0||b.photo.indexOf('https://')===0))?b.photo
+     :((typeof b.avatarData==='string'&&b.avatarData.length<300000&&(b.avatarData.indexOf('data:image')===0||b.avatarData.indexOf('https://')===0))?b.avatarData:'');
+   if(photo&&b.clearPhoto!==true)await env.DB.prepare('UPDATE users SET avatar=? WHERE id=?').bind(photo,uid).run();
+   if(b.clearPhoto===true)await env.DB.prepare("UPDATE users SET avatar='' WHERE id=?").bind(uid).run();
+   return json({ok:true,db:'db4'})}
+  if((p==='/appeal/request'||p==='/copyright/request')&&r.method==='POST'){
+   await ensureRequests4(env);const kind=p==='/appeal/request'?'appeal':'copyright';
+   const rid='db4'+kind+'-'+id();
+   await env.DB.prepare('INSERT INTO db4_requests VALUES(?,?,?,?,?,?,0)').bind(rid,kind,uid,JSON.stringify(b||{}).slice(0,8000),kind+'-pending',Date.now()).run();
+   return json({ok:true,id:rid,status:'pending',db:'db4'})}
+  if((p==='/admin/appeal'||p==='/admin/copyright')&&r.method==='POST'){
+   await ensureRequests4(env);const kind=p==='/admin/appeal'?'appeal':'copyright';
+   const st=b.approve===true?kind+'-approved':kind+'-rejected';
+   if(b.id)await env.DB.prepare('UPDATE db4_requests SET status=?,decided_at=? WHERE id=?').bind(st,Date.now(),String(b.id)).run();
+   return json({ok:true,db:'db4',status:st})}
+  if(p==='/admin/discount'&&r.method==='POST'){
+   const pkg=String(b.package||'music');if(!PKG_PRICES4[pkg])return json({ok:false,error:'unknown package',db:'db4'},400);
+   const days=Math.min(90,Math.max(1,Math.round(+b.days||7)));const on=b.enabled===true||b.on===true;
+   const discs=await discounts4(env);
+   discs[pkg]={on:on,price:Math.min(PKG_PRICES4[pkg]-0.01,Math.max(0.01,+b.price||0.99)),days:days,expires_at:on?Date.now()+days*864e5:0,full:PKG_PRICES4[pkg]};
+   await settingSet(env,'discounts',discs,uid);ffCache=null;
+   return json({ok:true,db:'db4',features:await featureFlags(env)})}
   if(p==='/me'&&r.method==='GET'){const meRow=await env.DB.prepare('SELECT id,name,username,avatar,created_at FROM users WHERE id=?').bind(uid).first();if(!meRow)return json({error:'login required'},401);const owMe=await env.DB.prepare('SELECT user_id FROM owners WHERE user_id=?').bind(uid).first();let gl=null;try{gl=await env.DB.prepare("SELECT email,name FROM account_links WHERE user_id=? AND provider='google'").bind(uid).first()}catch(e){}return json({ok:true,user:{id:meRow.id,name:meRow.name,username:meRow.username,avatar:meRow.avatar||'',created_at:meRow.created_at,is_owner:!!owMe,google_email:gl?gl.email||'':'',google_name:gl?gl.name||'':''}})}
 
   /* Change/set password (Oun 2026-12-27 22:31): NO old password needed -
@@ -1198,7 +1363,7 @@ export default{async fetch(r,env,ctx){
       and banned accounts are excluded; no phone/password/private data. */
    const rows=await env.DB.prepare("SELECT users.id,users.name,users.username,users.avatar,users.location,users.created_at,presence.last_seen,presence.online,presence.status,presence.status_peer,presence.status_at,(SELECT COUNT(*) FROM owners WHERE owners.user_id=users.id) is_owner,(SELECT MAX(until) FROM verify_reqs WHERE verify_reqs.user_id=users.id AND status='approved') verify_until FROM users LEFT JOIN presence ON presence.user_id=users.id WHERE users.id<>? AND COALESCE(users.banned,0)=0 AND lower(users.username) NOT LIKE 'test%' AND lower(users.username) NOT LIKE 'pandytest%' AND lower(users.username) NOT LIKE 'testqa%' AND lower(users.username) NOT LIKE 'qacall%' AND lower(users.username) NOT LIKE 'qa%' AND users.name NOT LIKE 'QA %' ORDER BY users.created_at DESC LIMIT 200").bind(uid).all();
    const profRows=await env.DB.prepare("SELECT user_id,value FROM account_data WHERE key='profile'").all();const profAv={};for(const pr of profRows.results||[]){try{const pv=JSON.parse(pr.value);if(pv&&pv.avatarData)profAv[pr.user_id]=pv.avatarData}catch(e){}}
-   return json({ok:true,people:(rows.results||[]).map(x=>({id:x.id,name:x.name||x.username||'PANDY',username:x.username||'',avatar:profAv[x.id]||x.avatar||'',location:x.location||'',created_at:x.created_at||0,is_owner:!!x.is_owner,verified:!!x.is_owner||Number(x.verify_until||0)>Date.now(),...presenceOut(x,Date.now())}))})}
+   return json({ok:true,people:(rows.results||[]).map(x=>({id:x.id,name:x.name||x.username||'PANDY',username:x.username||x.id,avatar:profAv[x.id]||x.avatar||'',location:x.location||'',created_at:x.created_at||0,is_owner:!!x.is_owner,verified:!!x.is_owner||Number(x.verify_until||0)>Date.now(),...presenceOut(x,Date.now())}))})}
   if(p==='/chat/send'&&r.method==='POST'){if(memRate('chat:'+uid,180,60000))return json({error:'too many messages, wait a little'},429);
    const toUser=String(b.to_username||'').replace(/^@/,'').slice(0,80),toId=String(b.to_user_id||'').slice(0,80);
    await ensureChatAccountTables(env);
@@ -1218,7 +1383,7 @@ export default{async fetch(r,env,ctx){
    const mid=id();
    await env.DB.prepare('INSERT INTO chat_messages(id,sender_id,recipient_id,recipient_key,sender_key,client_id,type,text,data,dur,reply_text,created_at,read_at,meta_updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,0)').bind(mid,uid,target.id,target.username||toUser,meRow?meRow.username:'',clientId,type,text,data,Number(b.dur)||0,String(b.reply_text||'').slice(0,300),now).run();
    let sent=0;
-   if(target&&target.id!==uid&&type!=='call'){const nr=await notifyUser(env,{userId:target.id,kind:'chat',actorId:uid,actorName:meRow?meRow.name:'',body:(meRow?meRow.name+' ':'')+(type==='voice'?'បានផ្ញើសារសំឡេង 🎤':type==='image'?'បានផ្ញើរូបភាព 🖼️':'បានផ្ញើសារ: '+text.slice(0,80)),url:'pandy.html',dedupeMs:0});sent=nr.sent||0}
+   if(target&&target.id!==uid&&type!=='call'){const nr=await notifyUser(env,{userId:target.id,kind:'chat',actorId:uid,actorName:meRow?meRow.name:'',body:(meRow?meRow.name+' ':'')+(type==='voice'?'បានផ្ញើសារសំឡេង 🎤':type==='image'?'បានផ្ញើរូបភាព 🖼️':'បានផ្ញើសារ: '+text.slice(0,80)),url:'pandy.html?chat='+encodeURIComponent(meRow?meRow.username||uid:uid),dedupeMs:0});sent=nr.sent||0}
    return json({ok:true,id:mid,client_id:clientId,created_at:now,delivered:!!target,push_sent:sent},201)}
   if(p==='/chat/sync'&&r.method==='GET'){
    await ensureChatAccountTables(env);
@@ -1260,7 +1425,7 @@ export default{async fetch(r,env,ctx){
    let sent=0;
    if(kind==='invite'){
      let video=false;try{video=!!JSON.parse(data||'{}').video}catch(e){}
-     const nr=await notifyUser(env,{userId:target.id,kind:'call',actorId:uid,actorName:meRow?meRow.name:'',body:(meRow?meRow.name+' ':'')+(video?'កំពុងខលវីដេអូមកអ្នក 📹':'កំពុងខលសំឡេងមកអ្នក 📞'),url:'pandy.html',dedupeMs:0});sent=nr.sent||0}
+     const nr=await notifyUser(env,{userId:target.id,kind:'call',actorId:uid,actorName:meRow?meRow.name:'',body:(meRow?meRow.name+' ':'')+(video?'កំពុងខលវីដេអូមកអ្នក 📹':'កំពុងខលសំឡេងមកអ្នក 📞'),url:'pandy.html?chat='+encodeURIComponent(meRow?meRow.username||uid:uid),dedupeMs:0});sent=nr.sent||0}
    return json({ok:true,created_at:now,push_sent:sent},201)}
   if(p==='/call/poll'&&r.method==='GET'){
    await ensureChatAccountTables(env);
@@ -1384,6 +1549,72 @@ export default{async fetch(r,env,ctx){
    const rv=await env.DB.prepare('SELECT COUNT(*) n FROM real_views').first();
    const rvt=await env.DB.prepare('SELECT COUNT(*) n FROM real_views WHERE created_at>=?').bind(dayStart).first();
    return json({ok:true,real_views:rv.n||0,real_views_today:rvt.n||0})}
+  /* web275 friend request + confirm: DB4 notifications/push owner.
+     Phone system push (Web Push VAPID: Android Chrome/Home Screen +
+     iPhone Home Screen PWA Allow; APK native bridge while alive). */
+  if(p.indexOf('/friends/')===0){
+   await ensureFriendTable(env);await ensureNotifTable(env);
+   const meRow=await env.DB.prepare('SELECT id,name,username,avatar FROM users WHERE id=?').bind(uid).first();
+   if(!meRow)return json({error:'login required'},401);
+   if(p==='/friends/requests'&&r.method==='GET'){
+    const inc=await env.DB.prepare("SELECT fr.id,fr.created_at,u.id AS pid,u.name,u.username,u.avatar FROM friend_requests fr JOIN users u ON u.id=fr.from_id WHERE fr.to_id=? AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 50").bind(uid).all();
+    const out=await env.DB.prepare("SELECT fr.id,fr.created_at,u.id AS pid,u.name,u.username,u.avatar FROM friend_requests fr JOIN users u ON u.id=fr.to_id WHERE fr.from_id=? AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 50").bind(uid).all();
+    const acc=await env.DB.prepare("SELECT fr.id,fr.decided_at,u.id AS pid,u.name,u.username,u.avatar FROM friend_requests fr JOIN users u ON u.id=CASE WHEN fr.from_id=? THEN fr.to_id ELSE fr.from_id END WHERE (fr.from_id=? OR fr.to_id=?) AND fr.status='accepted' ORDER BY fr.decided_at DESC LIMIT 200").bind(uid,uid,uid).all();
+    const map=rows=>(rows.results||[]).map(x=>({request_id:x.id,created_at:x.created_at||x.decided_at||0,...friendPersonOut({id:x.pid,name:x.name,username:x.username,avatar:x.avatar})}));
+    return json({ok:true,incoming:map(inc),outgoing:map(out),friends:map(acc),db:'db4'});
+   }
+   if(p==='/friends/request'&&r.method==='POST'){
+    if(memRate('friendreq:'+uid,60,36e5))return json({error:'too many requests'},429);
+    const target=await friendResolveTarget(env,b);
+    if(!target)return json({ok:true,status:'local',recipient_found:false,db:'db4'});
+    if(target.id===uid)return json({ok:true,status:'self',db:'db4'});
+    if(friendIsBotRow(target))return json({ok:true,status:'local',recipient_found:false,bot:true,db:'db4'});
+    const rev=await env.DB.prepare('SELECT * FROM friend_requests WHERE from_id=? AND to_id=?').bind(target.id,uid).first();
+    if(rev&&rev.status==='accepted')return json({ok:true,status:'accepted',request_id:rev.id,person:friendPersonOut(target),db:'db4'});
+    if(rev&&rev.status==='pending')return json({ok:true,status:'incoming_pending',request_id:rev.id,person:friendPersonOut(target),db:'db4'});
+    const ex=await env.DB.prepare('SELECT * FROM friend_requests WHERE from_id=? AND to_id=?').bind(uid,target.id).first();
+    if(ex&&ex.status==='pending')return json({ok:true,status:'pending',request_id:ex.id,deduped:true,person:friendPersonOut(target),db:'db4'});
+    if(ex&&ex.status==='accepted')return json({ok:true,status:'accepted',request_id:ex.id,person:friendPersonOut(target),db:'db4'});
+    const rid=ex?ex.id:id(),now=Date.now();
+    if(ex)await env.DB.prepare("UPDATE friend_requests SET status='pending',created_at=?,decided_at=0 WHERE id=?").bind(now,rid).run();
+    else await env.DB.prepare("INSERT INTO friend_requests VALUES(?,?,?,'pending',?,0)").bind(rid,uid,target.id,now).run();
+    const nr=await notifyUser(env,{userId:target.id,kind:'friend_request',actorId:uid,actorName:meRow.name||'',body:(meRow.name||'PANDY')+' បាន Add Friend មកអ្នក សូមចុច Confirm',url:'pandy.html?friend='+encodeURIComponent(meRow.username||uid),dedupeMs:0});
+    return json({ok:true,status:'pending',request_id:rid,person:friendPersonOut(target),sent:nr.sent||0,notification_id:nr.notification_id,db:'db4'});
+   }
+   if(p==='/friends/respond'&&r.method==='POST'){
+    if(memRate('friendresp:'+uid,120,36e5))return json({error:'too many requests'},429);
+    const rid=String(b.request_id||'').slice(0,80),fromId=String(b.from_id||'').slice(0,80);
+    let row=null;
+    if(rid)row=await env.DB.prepare('SELECT * FROM friend_requests WHERE id=? AND to_id=?').bind(rid,uid).first();
+    if(!row&&fromId)row=await env.DB.prepare("SELECT * FROM friend_requests WHERE from_id=? AND to_id=? AND status='pending'").bind(fromId,uid).first();
+    if(!row)return json({error:'request not found'},404);
+    const other=await env.DB.prepare('SELECT id,name,username,avatar FROM users WHERE id=?').bind(row.from_id).first();
+    if(row.status!=='pending')return json({ok:true,status:row.status,request_id:row.id,deduped:true,person:other?friendPersonOut(other):null,db:'db4'});
+    const accept=b.accept!==false,now=Date.now();
+    await env.DB.prepare('UPDATE friend_requests SET status=?,decided_at=? WHERE id=? AND status=\'pending\'').bind(accept?'accepted':'declined',now,row.id).run();
+    let nr={sent:0,notification_id:null};
+    if(accept){
+     try{await env.DB.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').bind(uid,row.from_id).run();
+         await env.DB.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').bind(row.from_id,uid).run();}catch(e){}
+     nr=await notifyUser(env,{userId:row.from_id,kind:'friend_accept',actorId:uid,actorName:meRow.name||'',body:(meRow.name||'PANDY')+' បាន Confirm Add Friend របស់អ្នកហើយ ឥឡូវអ្នកជាមិត្តភក្តិគ្នា',url:'pandy.html?friend='+encodeURIComponent(meRow.username||uid),dedupeMs:0});
+    }
+    return json({ok:true,status:accept?'accepted':'declined',request_id:row.id,person:other?friendPersonOut(other):null,sent:nr.sent||0,notification_id:nr.notification_id,db:'db4'});
+   }
+   if(p==='/friends/cancel'&&r.method==='POST'){
+    const target=await friendResolveTarget(env,b);
+    if(target)await env.DB.prepare("DELETE FROM friend_requests WHERE from_id=? AND to_id=? AND status='pending'").bind(uid,target.id).run();
+    return json({ok:true,status:'cancelled',db:'db4'});
+   }
+   if(p==='/friends/remove'&&r.method==='POST'){
+    const target=await friendResolveTarget(env,b);
+    if(target){
+     await env.DB.prepare("DELETE FROM friend_requests WHERE status='accepted' AND ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))").bind(uid,target.id,target.id,uid).run();
+     try{await env.DB.prepare('DELETE FROM follows WHERE follower_id=? AND followee_id=?').bind(uid,target.id).run();}catch(e){}
+    }
+    return json({ok:true,status:'removed',db:'db4'});
+   }
+   return json({error:'not found'},404);
+  }
   if(p==='/notifications'&&r.method==='GET'){await ensureNotifTable(env);const since=Math.max(0,Number(u.searchParams.get('since')||0)||0);
    const rows=await env.DB.prepare('SELECT id,kind,actor_id,actor_name,body,url,created_at,read_at FROM notifications WHERE user_id=? AND created_at>? ORDER BY created_at DESC LIMIT 50').bind(uid,since).all();
    const un=await env.DB.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at=0').bind(uid).first();
@@ -1463,7 +1694,7 @@ export default{async fetch(r,env,ctx){
   if(p==='/admin/monetize'&&r.method==='POST'){const ow=await env.DB.prepare('SELECT user_id FROM owners WHERE user_id=?').bind(uid).first();if(!ow)return json({error:'owner only'},403);
    const st=b.action==='approve'?'approved':'rejected';await env.DB.prepare('UPDATE monetize_apps SET status=? WHERE id=?').bind(st,b.id).run();return json({ok:true,status:st})}
 
-  if(p==='/admin/purchase'&&r.method==='POST'){await audit(env,sc,'purchase_decision',String(b.action||b.feature||b.id||b.user_id||'').slice(0,80),uid);const ow=await env.DB.prepare('SELECT user_id FROM owners WHERE user_id=?').bind(uid).first();if(!ow)return json({error:'owner only'},403);
+  if((p==='/admin/purchase'||p==='/admin/purchase-decision')&&r.method==='POST'){await audit(env,sc,'purchase_decision',String(b.action||b.feature||b.id||b.user_id||'').slice(0,80),uid);const ow=await env.DB.prepare('SELECT user_id FROM owners WHERE user_id=?').bind(uid).first();if(!ow)return json({error:'owner only'},403);
    const row=await env.DB.prepare('SELECT * FROM purchase_reqs WHERE id=?').bind(String(b.id||'')).first();if(!row)return json({error:'not found'},404);
    if(row.status==='pending'&&row.created_at<=Date.now()-864e5){await env.DB.prepare("UPDATE purchase_reqs SET status='expired',decided_at=? WHERE id=?").bind(Date.now(),row.id).run();return json({ok:true,status:'expired',already:true})}
    if(row.status!=='pending')return json({ok:true,status:row.status,already:true});
