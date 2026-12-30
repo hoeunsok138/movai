@@ -7181,7 +7181,7 @@ try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}
    serving DB, rotates back after reset. DB2 endpoint placeholder
    disables this until real base patched (never fake endpoint). */
 function aiDb2JobKey(){return 'pandy_ai_db2_image_job_'+(aiAcctKey()||'guest')}
-async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB3_BASE||''].filter(Boolean);/* web257: DB3 fixed, NO auto-rotate to old DB */if(!bases.length)return null;
+async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB4_BASE||''].filter(Boolean);/* web273: creation DB4 fixed */if(!bases.length)return null;
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
  const jobs=[];
@@ -7189,7 +7189,7 @@ async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB3_BASE
   const idx=i+1;
   const message='[HENDA_AI_IMAGE batch='+batchId+' idx='+idx+' total='+count+'] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបទី '+idx+' ក្នុងចំណោម '+count+' សន្លឹកក្នុងពេលតែមួយ — បង្កើតមួយសន្លឹកនេះឲ្យខុសប្លែកពីសន្លឹកផ្សេងបន្តិច (មុំ/ពន្លឺ/ការរៀបចំ) តែប្រធានបទ និងអត្ថបទនៅដដែល។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+sizeLabel+' (សមាមាត្រ '+sizeLabel.split(' ')[0]+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\nគុណភាព: '+qInfo[0]+' ('+qDims[0]+'x'+qDims[1]+')\nរចនាប័ទ្ម: '+styleLabel+'\nច្បាប់ដាច់ខាត: អានអត្ថបទខ្មែរមួយពាក្យៗ បង្កើតតាមអត្ថបទនោះតែប៉ុណ្ណោះ ហាមបន្ថែមអ្វីដែលមិនបានសរសេរ ហាម logo/watermark/អក្សរ។ មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើមិនត្រូវបង្កើតម្ដងទៀត។';
   let d=null,usedBase='';
-  for(const base of bases){try{const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web257-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
+  for(const base of bases){try{const r=await fetch(base+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',client_id:'web273-'+batchId+'-'+idx,prompt:message,count:1,ratio:sizeLabel.split(' ')[0],size:aiImgSizeVal,style:styleLabel,batch_id:batchId,idx:idx,total:count})});
    const dd=await r.json().catch(()=>null);if(r.ok&&dd&&dd.ok&&dd.id){d=dd;usedBase=base;break}}catch(e){}}
   if(!d)throw new Error('queue failed all databases');
   return {id:d.id,base:usedBase,account_key:aiAcctKey()||'guest',prompt:prompt,count:1,idx:idx,total:count,batchId:batchId,size:aiImgSizeVal,at:Date.now()};
@@ -7197,39 +7197,38 @@ async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB3_BASE
  results.forEach(r=>{if(r.status==='fulfilled')jobs.push(r.value)});
  if(!jobs.length)return null;
  try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(jobs))}catch(e){}
- aiImgExpected=count;aiImgArrived=0;aiPendingTile=count;aiBusy=true;aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiStartProgress('image');render();aiDb2ImagePoll(jobs);return jobs}catch(e){return null}}
+ aiImgExpected=count;aiImgArrived=0;aiPendingTile=count;aiBusy=true;aiImgStage(5,'ដាក់ចូល Database ទី 4 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiStartProgress('image');render();aiDb2ImagePoll(jobs);return jobs}catch(e){return null}}
 let aiDb2PollToken=0;
 async function aiCropToSize(url,sizeVal){try{const b=(sizeVal||'1024x1024').split('x').map(Number);const tr=b[0]/b[1];const img=await aiLoadImageForResize(url);const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;if(!sw||!sh||Math.abs(sw/sh-tr)<0.03)return url;let cw=sw,ch=Math.round(sw/tr);if(ch>sh){ch=sh;cw=Math.round(sh*tr)}const c=document.createElement('canvas');const scale=Math.min(1,1080/Math.max(cw,ch));c.width=Math.max(1,Math.round(cw*scale));c.height=Math.max(1,Math.round(ch*scale));const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9)}catch(e){return url}}
 async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(jobsIn&&jobsIn.id?[jobsIn]:[]);if(!jobs.length)return;const myToken=++aiDb2PollToken;const doneIds=new Set();
- try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db3-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
+ try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB4_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db[34]-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
   for(const job of jobs){if(doneIds.has(job.id))continue;
    try{const r=await fetch((job.base||base)+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
     const d=await r.json().catch(()=>null);
     if(d&&d.ok&&d.status==='done'&&d.result_image){doneIds.add(job.id);aiImgStage(90,'រូបភាពមកដល់ហើយ កំពុងដាក់ចូលគណនី…');
      let img=d.result_image;try{img=await aiCropToSize(d.result_image,job.size||aiImgSizeVal);img=await aiProcessResultImage(img,aiImgQuality)}catch(e){img=d.result_image}if(!img)img=d.result_image;
-     aiAddCreation('image',img,job.prompt,job.prompt,{id:'db3-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});
+     aiAddCreation('image',img,job.prompt,job.prompt,{id:(String(job.id).indexOf('db4')===0?'db4-':'db3-')+job.id,engine:'henda',quality:'fullhd',enhanced:false});
      if(aiCreations.some(x=>x.kind==='image'&&x.url===img)){aiImgArrived++;aiImageUrl=img;aiPendingTile=Math.max(0,(job.total||jobs.length)-aiImgArrived);
       try{localStorage.setItem(aiDb2JobKey(),JSON.stringify(jobs.filter(j=>!doneIds.has(j.id))))}catch(e){}
       if(view==='aiagent')render()}}
    }catch(e){}}
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
-   aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db3-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
+   aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db4-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
   await new Promise(r=>setTimeout(r,2000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
 let aiMineBusy=false,aiMineAt=0;
-async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB3_BASE)return;if(!force&&Date.now()-aiMineAt<300000)return;aiMineAt=Date.now();aiMineBusy=true;
- try{const base=window.PANDY_DB3_BASE;const tok=(typeof pandyToken==='function')?pandyToken():'';
-  const _since=+localStorage.getItem('pandy_ai_mine_since')||0;const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});
-  const d=await r.json().catch(()=>null);if(!d||!d.ok||!Array.isArray(d.jobs))return;
+async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)return;if(!force&&Date.now()-aiMineAt<300000)return;aiMineAt=Date.now();aiMineBusy=true;
+ try{const tok=(typeof pandyToken==='function')?pandyToken():'';
+  const _since=+localStorage.getItem('pandy_ai_mine_since')||0;let _jobs=[];for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE]){try{const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});const dd=await r.json().catch(()=>null);if(dd&&dd.ok&&Array.isArray(dd.jobs))_jobs=_jobs.concat(dd.jobs)}catch(e){}}const d={ok:true,jobs:_jobs};
   let added=0;for(const job of d.jobs){if(!job.result_image)continue;
-   if(aiCreations.some(x=>x.id==='db3-'+job.id))continue;
+   if(aiCreations.some(x=>x.id==='db3-'+job.id||x.id==='db4-'+job.id))continue;
    let img=job.result_image;try{img=await aiProcessResultImage(img,aiImgQuality)}catch(e){}
    const prompt=String(job.prompt||'').split('<<<OUN_TEXT>>>')[1];const clean=prompt?prompt.split('<<<END_OUN_TEXT>>>')[0].trim():String(job.prompt||'Create Image');
-   aiAddCreation('image',img,clean,clean,{id:'db3-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});added++}
+   aiAddCreation('image',img,clean,clean,{id:(String(job.id).indexOf('db4')===0?'db4-':'db3-')+job.id,engine:'henda',quality:'fullhd',enhanced:false});added++}
   try{const _mx=Math.max(0,...(d.jobs||[]).map(j=>+j.done_at||0));if(_mx)localStorage.setItem('pandy_ai_mine_since',String(_mx))}catch(e){}
    if(added&&view==='aiagent')render();
  }catch(e){}finally{aiMineBusy=false}}
-function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB3_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
+function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB4_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 4 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
 
 /* Oun 2026-12-29 13:52 AUTO ALL rotation: ALL heavy/Ai/video/
@@ -7239,10 +7238,10 @@ function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSO
    kinds via generic DB2 ai-queue below. Core account/chat/report
    data never splits: same account_key, queue/sync only, account
    itself stays primary and is never lost or duplicated. */
-async function aiDb2QueueSubmit(kind,prompt,payload){const base=window.PANDY_DB3_BASE||'';if(!base)return null;
+async function aiDb2QueueSubmit(kind,prompt,payload){const base=window.PANDY_DB4_BASE||'';if(!base)return null;
  try{const r=await fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',kind:kind,prompt:prompt,payload:payload||{}})});
   const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok&&d.id)?d.id:null}catch(e){return null}}
-async function aiDb2QueueJob(id){const base=window.PANDY_DB3_BASE||'';if(!base||!id)return null;
+async function aiDb2QueueJob(id){const base=window.PANDY_DB4_BASE||'';if(!base||!id)return null;
  try{const r=await fetch(base+'/ai-queue/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
   const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok)?d:null}catch(e){return null}}
 window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
@@ -8464,7 +8463,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=272;
+ var WEB=273;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10552,7 +10551,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=272;
+ var WEB=273;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10972,6 +10971,8 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
  window.PANDY_DB2_BASE=DB2;
  var DB3='https://pandy-ai.skhoeun75.workers.dev';
  window.PANDY_DB3_BASE=DB3; window.PANDY_DB3_FIXED=true;
+ /* Oun 2026-12-30 web273: Database 4 creation/AI queue only, fixed. Video DB1+DB2, account/admin DB3 fixed no rotate. */
+ window.PANDY_DB4_BASE='https://pandy-db4.hoeunsok138.workers.dev'; window.PANDY_DB4_FIXED=true;
  /* Oun 2026-12-29 23:07 ICT web257: third database NO auto-rotate.
     DB3 is fixed: its work always goes to DB3 only, never old DB
     first, never falls back to old DB, never rotates back. Clear the
