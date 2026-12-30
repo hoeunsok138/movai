@@ -7646,7 +7646,7 @@ function presenceBeat(force){if(document.hidden||!me()||!pandyToken())return;con
 function presenceOffline(){try{const tok=pandyToken();if(!tok||!me())return;presenceStatus='';presenceStatusPeer='';clearInterval(presenceRefreshTimer);
  const payload=JSON.stringify({state:'offline',token:tok});
  if(navigator.sendBeacon&&navigator.sendBeacon(PANDY_API_BASE+'/presence',new Blob([payload],{type:'text/plain'})))return;
- fetch(PANDY_API_BASE+'/presence',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:payload}).catch(()=>{})}catch(e){}}
+ fetch((window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev')+'/presence',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:payload}).catch(()=>{})}catch(e){}}
 function presenceSetStatus(st,peer){if(presenceStatus===st&&presenceStatusPeer===peer)return;presenceStatus=st;presenceStatusPeer=peer||'';
  presenceSend({state:'online',status:st,peer:peer||''});clearInterval(presenceRefreshTimer);
  if(st)presenceRefreshTimer=setInterval(()=>{if(presenceStatus===st&&!document.hidden)presenceSend({state:'online',status:st,peer:presenceStatusPeer})},8000)}
@@ -8463,7 +8463,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=273;
+ var WEB=274;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8947,7 +8947,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 try{
  var cvId=new URLSearchParams(location.search).get('cv');
  if(cvId&&/^[A-Za-z0-9-]{8,64}$/.test(cvId)){
-  fetch(PANDY_API_BASE+'/cv-file/'+encodeURIComponent(cvId)).then(function(r){return r.ok?r.json():null}).then(function(d){
+  fetch((window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev')+'/cv-file/'+encodeURIComponent(cvId)).then(function(r){return r.ok?r.json():null}).then(function(d){
    if(d&&d.html){document.open();document.write(d.html);document.close()}
   }).catch(function(){});
  }
@@ -9563,7 +9563,7 @@ async function uploadVideoToServer(f){
     var blob=f.slice(idx*cs,Math.min(f.size,(idx+1)*cs));
     var lastErr=null;
     for(var att=0;att<3;att++){
-     try{var tok=pandyToken();var rr=await fetch(PANDY_API_BASE+'/dub-video/chunkbin?id='+encodeURIComponent(serverVideoId)+'&idx='+idx,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:blob});if(!rr.ok)throw new Error('chunk '+rr.status);lastErr=null;break}
+     try{var tok=pandyToken();var rr=await fetch((window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev')+'/dub-video/chunkbin?id='+encodeURIComponent(serverVideoId)+'&idx='+idx,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok},body:blob});if(!rr.ok)throw new Error('chunk '+rr.status);lastErr=null;break}
      catch(e){lastErr=e;await new Promise(function(r){setTimeout(r,500*(att+1))})}
     }
     if(lastErr){uploadErr=lastErr;throw lastErr}
@@ -10075,7 +10075,7 @@ function stopPlay(){
 async function fetchDubAudio(ref){
  if(ref&&ref.indexOf('dub:')===0){
   await ensureServerSession();var tok='';try{tok=pandyToken()}catch(e){}
-  var r=await fetch(PANDY_API_BASE+'/dub-audio?id='+encodeURIComponent(ref.slice(4)),{headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
+  var r=await fetch((window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev')+'/dub-audio?id='+encodeURIComponent(ref.slice(4)),{headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
   if(!r.ok)throw new Error('ទទួលសំឡេងមិនបាន សូមសាកម្ដងទៀត');
   return await r.blob();
  }
@@ -10179,7 +10179,7 @@ window.aiDubVoicePreview=function(i){
    if(!blob){
     /* cache-bust + no-store: an old cached sample must never play -
        preview is exactly the approved voice (1-6-7) Oun chose. */
-    var r=await fetch(PANDY_API_BASE+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=191',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
+    var r=await fetch((window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev')+'/voice-sample?character='+(CHAR_KEYS[i]||'woman')+'&v=191',{cache:'no-store',headers:{'X-Device-Id':pandyDeviceId(),Authorization:'Bearer '+tok}});
     if(!r.ok)throw new Error('sample '+r.status);
     var vh=r.headers.get('X-Pandy-Voice')||'';
     if(vh&&vh!=='approved-'+(CHAR_KEYS[i]||'woman'))throw new Error('voice mismatch');
@@ -10551,7 +10551,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=273;
+ var WEB=274;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10971,7 +10971,7 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
  window.PANDY_DB2_BASE=DB2;
  var DB3='https://pandy-ai.skhoeun75.workers.dev';
  window.PANDY_DB3_BASE=DB3; window.PANDY_DB3_FIXED=true;
- /* Oun 2026-12-30 web273: Database 4 creation/AI queue only, fixed. Video DB1+DB2, account/admin DB3 fixed no rotate. */
+ /* Oun 2026-12-30 web274: DB3+DB4 = all website work except video. DB4 = creation queue + chat/call/presence/push/notifications/stats/views/feed/posts/channel/dub/CV/voice. DB3 = account/admin/settings/people/purchase/report/creations sync, fixed. DB1+DB2 = video pulling daily only. No rotate. */
  window.PANDY_DB4_BASE='https://pandy-db4.hoeunsok138.workers.dev'; window.PANDY_DB4_FIXED=true;
  /* Oun 2026-12-29 23:07 ICT web257: third database NO auto-rotate.
     DB3 is fixed: its work always goes to DB3 only, never old DB
@@ -11036,7 +11036,16 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
      return fetch(DB3+path,Object.assign({},opts||{},{headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{},(opts&&opts.headers)||{})}))
       .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db3:true,db3Fixed:true}})});
     }
-   if(!heavy||!DB2)return origRaw(path,opts);
+   /* web274: everything else non-video is DB4 fixed (chat/call/
+      presence/push/notifications/stats/views/feed/posts/channel/
+      dub/CV/voice/account-links). Never DB1, never rotate. DB4
+      identity bridge accepts the DB3 token. */
+   if(!heavy){
+     var tok4='';try{tok4=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
+     var dev4='';try{dev4=(typeof pandyDeviceId==='function')?pandyDeviceId():''}catch(e){}
+     return fetch(window.PANDY_DB4_BASE+path,Object.assign({},opts||{},{headers:Object.assign({'Content-Type':'application/json','X-Device-Id':dev4},tok4?{Authorization:'Bearer '+tok4}:{},(opts&&opts.headers)||{})}))
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db4:true,db4Fixed:true}})});}
+   if(!DB2)return origRaw(path,opts);
    var order=rotOrder(),i=0,lastX=null;
    function attempt(){
     if(i>=order.length)return Promise.resolve(lastX);
