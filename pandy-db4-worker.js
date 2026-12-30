@@ -1576,6 +1576,10 @@ export default{async fetch(r,env,ctx){
     if(ex&&ex.status==='pending')return json({ok:true,status:'pending',request_id:ex.id,deduped:true,person:friendPersonOut(target),db:'db4'});
     if(ex&&ex.status==='accepted')return json({ok:true,status:'accepted',request_id:ex.id,person:friendPersonOut(target),db:'db4'});
     const rid=ex?ex.id:id(),now=Date.now();
+    /* web308 Oun: Add Friend only 2/day; accept only recipient (respond checks to_id=uid), never auto-accept */
+    const _dayStart=(()=>{const d=new Date(now+7*36e5);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-7*36e5})();
+    const _sent=await env.DB.prepare("SELECT COUNT(*) AS c FROM friend_requests WHERE from_id=? AND created_at>=? AND status IN ('pending','accepted')").bind(uid,_dayStart).first();
+    if(_sent&&+_sent.c>=2)return json({ok:false,error:'add_friend_daily_limit',status:'daily_limit',limit:2,db:'db4'},429);
     if(ex)await env.DB.prepare("UPDATE friend_requests SET status='pending',created_at=?,decided_at=0 WHERE id=?").bind(now,rid).run();
     else await env.DB.prepare("INSERT INTO friend_requests VALUES(?,?,?,'pending',?,0)").bind(rid,uid,target.id,now).run();
     const nr=await notifyUser(env,{userId:target.id,kind:'friend_request',actorId:uid,actorName:meRow.name||'',body:(meRow.name||'PANDY')+' បាន Add Friend មកអ្នក សូមចុច Confirm',url:'pandy.html?friend='+encodeURIComponent(meRow.username||uid),dedupeMs:0});

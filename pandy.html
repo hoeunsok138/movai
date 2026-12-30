@@ -19,9 +19,16 @@
  function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
  function nextReset(){var d=new Date();return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1,0,0,0)}
  function base(db){return db==='db4'?DB4:DB3}
+ var _lb={db3:{fly:0,ms:0,n:0},db4:{fly:0,ms:0,n:0}},_rr=0;
  function order(owner){var s=load(),now=Date.now(),other=owner==='db4'?'db3':'db4';
   if(s.limitedUntil[owner]>now&&!(s.limitedUntil[other]>now))return[other,owner];
-  return[owner,other]}
+  if(s.limitedUntil[other]>now&&!(s.limitedUntil[owner]>now))return[owner,other];
+  /* web308 load-balance: choose freer/faster server, alternate ties.
+     45 people creating images spread DB3/DB4 instead of one queue. */
+  var a=_lb[owner],b=_lb[other],sa=a.fly*1000+(a.n?a.ms:0),sb=b.fly*1000+(b.n?b.ms:0);
+  if(sb+80<sa)return[other,owner];
+  if(sa+80<sb)return[owner,other];
+  _rr++;return(_rr%2)?[owner,other]:[other,owner]}
  function markLimited(db,hard){var s=load();s.limitedUntil[db]=hard?nextReset():(Date.now()+120000);save(s)}
  function markOk(db){var s=load();if(s.limitedUntil[db]||s.lastOk!==db){s.limitedUntil[db]=0;s.lastOk=db;save(s)}}
  function isBad(r,d){if(!r)return true;if(r.status===429||r.status>=500)return true;
@@ -30,8 +37,10 @@
   if(!o.signal&&typeof AbortController!=='undefined'){try{var ac=new AbortController();o.signal=ac.signal;
    var ms=(String(o.method||'GET').toUpperCase()==='GET')?9000:16000;
    setTimeout(function(){try{ac.abort()}catch(e){}},ms)}catch(e){}}
+  var _t0=Date.now();_lb[db].fly++;
   return fetch(base(db)+path,o).then(function(r){
-   return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db:db}})})}
+   return r.json().catch(function(){return{}}).then(function(d){_lb[db].fly=Math.max(0,_lb[db].fly-1);var _ms=Date.now()-_t0;_lb[db].ms=_lb[db].n?Math.round(_lb[db].ms*.7+_ms*.3):_ms;_lb[db].n++;return{r:r,d:d,db:db}})})
+   .catch(function(e){_lb[db].fly=Math.max(0,_lb[db].fly-1);_lb[db].ms=9000;_lb[db].n++;throw e})}
  /* optsFor(db) may customise headers per database. Returns {r,d,db}
     from the first database that truly serves; a limited/broken one is
     marked and the other takes over in the same tap. */
@@ -5890,7 +5899,7 @@ function canAddFriend(m){m=m||me();if(!m)return false;if(addFriendIsOwner(m))ret
  return !(addFriendCfg&&addFriendCfg.closed)}
 function addFriendToday(){const m=me();let j=null;try{j=JSON.parse(localStorage.getItem('pandyAddFriendDay')||'null')}catch(e){}
  if(!j||j.day!==addFriendDay()||j.uid!==(m&&m.id))j={uid:m&&m.id,day:addFriendDay(),ids:[]};return j}
-function addFriendLeft(){if(addFriendIsOwner()||!addFriendIsBot())return 99; /* real people: no cap from this switch */const lim=Math.min(3,Math.max(1,+((addFriendCfg||{}).daily_limit)||3));return Math.max(0,lim-addFriendToday().ids.length)}
+function addFriendLeft(){/* web308 Oun: Add Friend only 1-2/day, not many. Accepting incoming never counts. */return Math.max(0,2-addFriendToday().ids.length)}
 function addFriendRecord(id){const j=addFriendToday();if(!j.ids.includes(id))j.ids.push(id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
 function addFriendUnrecord(id){const j=addFriendToday();j.ids=j.ids.filter(x=>x!==id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
 function addFriendApply(cfg){if(!cfg)return;addFriendCfg={closed:cfg.closed===true,closed_at:+cfg.closed_at||0,daily_limit:Math.min(3,Math.max(1,+cfg.daily_limit||3)),scope:'bot_only',real_unaffected:true};
@@ -5909,7 +5918,7 @@ function addFriendServer(id){let tok='';try{tok=(typeof pandyToken==='function'&
   addFriendServerDone(id,res)}).catch(()=>{})}
 function addFriendServerDone(id,res){if(!res||!res.j)return;if(res.j.add_friend)addFriendApply(res.j.add_friend);
  if(res.status===403||res.status===429){const i=follows.indexOf(id);if(i>=0)follows.splice(i,1);save('follows',follows);addFriendUnrecord(id);
-  toast(res.status===429?T4('Bot ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Bot added 3 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai')
+  toast(res.status===429?T4('ថ្ងៃនេះ Add Friend បាន 2 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Added 2 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai')
    :T4('Admin បានបិទ Add Friend តែ Bot ប៉ុណ្ណោះ មនុស្សពិតមិនប៉ះពាល់ទេ','Admin closed Add Friend for Bot accounts only, real people are unaffected','管理员仅关闭 Bot 账号的添加好友，真人不受影响','Admin chỉ đóng Thêm bạn cho tài khoản Bot, người thật không bị ảnh hưởng'));
   render()}}
 /* Owner switch in Admin profile: same one server setting as the
@@ -6181,7 +6190,7 @@ if(friendIsRealTarget(p)&&p.id!==session){
   toast(T4('បានលុបសំណើ Add Friend ហើយ','Friend request cancelled','已取消好友请求','Đã hủy yêu cầu kết bạn'));render();return}
  if(st==='incoming'){const inc=friendFind(friendState.incoming,p);if(inc)friendRespond(inc.request_id,true);return}
  if(!canAddFriend()){toast(T4('Admin បានបិទ Add Friend តែ Bot ប៉ុណ្ណោះ មនុស្សពិតមិនប៉ះពាល់ទេ','Admin closed Add Friend for Bot accounts only, real people are unaffected','管理员仅关闭 Bot 账号的添加好友，真人不受影响','Admin chỉ đóng Thêm bạn cho tài khoản Bot, người thật không bị ảnh hưởng'));return}
- if(addFriendLeft()<=0){toast(T4('Bot ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Bot added 3 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
+ if(addFriendLeft()<=0){toast(T4('ថ្ងៃនេះ Add Friend បាន 2 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Added 2 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
  addFriendRecord(id);addFriendServer(id);
  friendState.outgoing.push({id:p.id,name:p.name,user:p.user||'',photo:pandyRealPhoto(p),avatarData:pandyRealPhoto(p)});friendSave();render();
  friendRequestSend(p).then(async d=>{
@@ -6194,7 +6203,7 @@ if(friendIsRealTarget(p)&&p.id!==session){
 const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{
  if(!canAddFriend()){toast(T4('Admin បានបិទ Add Friend តែ Bot ប៉ុណ្ណោះ មនុស្សពិតមិនប៉ះពាល់ទេ','Admin closed Add Friend for Bot accounts only, real people are unaffected','管理员仅关闭 Bot 账号的添加好友，真人不受影响','Admin chỉ đóng Thêm bạn cho tài khoản Bot, người thật không bị ảnh hưởng'));return}
- if(addFriendLeft()<=0){toast(T4('Bot ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Bot added 3 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
+ if(addFriendLeft()<=0){toast(T4('ថ្ងៃនេះ Add Friend បាន 2 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Added 2 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
  follows.push(id);addFriendRecord(id);addFriendServer(id);
  notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name)}
 save('follows',follows);render()}
@@ -6208,7 +6217,7 @@ function menuRow(ic,label,fn,danger){return '<button class="menurow'+(danger?' d
 function menuLogoRow(logo,label,fn){return '<button class="menurow" onclick="'+fn+'"><span class="mic" style="background:#fff;overflow:hidden">'+logo+'</span>'+label+'<span class="chev">›</span></button>'}
 
 function setTopColor(c){try{applyMusicChrome()}catch(e){}const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#14532d')}
-function coverStyle(p){if(p&&p.cover)return 'background-image:linear-gradient(180deg,'+(p.coverColor||'#22C55E')+' 0%,rgba(0,0,0,0) 46%),url("'+String(p.cover).replace(/"/g,'')+'");background-size:cover;background-position:center';
+function coverStyle(p){if(p&&p.cover)return 'background-image:url("'+String(p.cover).replace(/"/g,'')+'");background-size:cover;background-position:center;background-repeat:no-repeat';
 if(p&&p.color)return 'background:linear-gradient(180deg,'+p.color+' 0%,#22C55E 78%,#86efac 100%)';return ''}
 let coverEdit=null;
 function pickCover(input){const f=input.files&&input.files[0];input.value='';if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
@@ -8752,7 +8761,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=307;
+ var WEB=308;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10939,7 +10948,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=307;
+ var WEB=308;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13284,6 +13293,33 @@ nav button.on{color:var(--fb)!important;background:none!important}
 nav button.on::before{content:"";position:absolute;top:-5px;left:18%;right:18%;height:3px;background:var(--fb);border-radius:0 0 4px 4px}
 nav button svg{width:26px!important;height:26px!important}
 nav .create{background:var(--fb)!important;color:#fff!important;box-shadow:none!important}
+</style>
+
+<style id="p308-small-fb">
+/* web308 Oun: options small beautiful like Facebook, chat FB size, smaller text */
+body{font-size:14px!important}
+h2{font-size:20px!important}h3{font-size:16px!important}
+.menurow,.optrow,.sheet button,.sheet .btn,.chip,.tab,.follow,.pactions button{font-size:13px!important}
+.menurow{padding:10px 12px!important;min-height:44px!important;border-radius:10px!important}
+.menurow svg{width:22px!important;height:22px!important}
+.sheet{border-radius:16px 16px 0 0!important}
+.sheet button,.sheet .btn{min-height:40px!important;padding:9px 14px!important;border-radius:10px!important}
+.chip{padding:7px 11px!important;border-radius:999px!important}
+.pname{font-size:14px!important}.psub{font-size:12px!important}.ptitle{font-size:15px!important}.ptext{font-size:14px!important;line-height:1.4!important}
+.actions .act{font-size:12px!important;padding:7px 2px!important}
+nav button{font-size:10px!important}nav button svg{width:24px!important;height:24px!important}
+.fbcomp-pill{font-size:14px!important;height:38px!important}.fbcomp-acts button{font-size:12px!important;padding:8px 2px!important}
+.story{flex-basis:96px!important;width:96px!important;height:164px!important;font-size:12px!important}
+/* Chat same size as Facebook Messenger */
+#chatwrap .chathero h2{font-size:20px!important}
+.chatrow{padding:8px!important;gap:10px!important}
+.chatrow .cname{font-size:15px!important}.chatrow .cprev{font-size:13px!important}.chatrow .ctime{font-size:11px!important}
+.activerow{gap:12px!important;padding:6px 12px 10px!important}.activeperson{font-size:11px!important;min-width:54px!important}
+.bub{font-size:14px!important;padding:7px 11px!important;border-radius:16px!important;max-width:74%!important}
+.chatcomp input[type=text]{height:38px!important;font-size:14px!important}
+.chatsearch2{height:38px!important}.chatsearch2 input{font-size:14px!important}
+/* Profile background exactly as set, FB cover size */
+.cover.profilecover{height:200px!important;aspect-ratio:auto!important;min-height:200px!important;max-height:200px!important;background-size:cover!important;background-position:center!important;border-radius:0!important}
 </style>
 </body>
 
