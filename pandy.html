@@ -6920,6 +6920,34 @@ function aiBuilderPreviewHTML(tpl,title,prompt){
  }catch(e){}
 })();
 </script>
+
+<script>
+/* Oun 2026-12-30 web278: newly pulled on top first, trending/popular
+   next, no repeats. Applies karaoke/movies/remix/everything: opening
+   finds new easily. Server orders added_at DESC; client rank adds
+   recency and dedupes by yt id keeping first (newest) copy. */
+(function(){
+ try{
+  if(typeof window.pandyRankSort==='function'&&!window.pandyRankSort.__newTop){
+   var origSort=window.pandyRankSort;
+   window.pandyRankSort=function(list){
+    if(!list||!list.length)return list;
+    var seen={},ded=[];
+    list.forEach(function(v){var k=v&&(v.yt||v.title);if(k&&!seen[k]){seen[k]=1;ded.push(v)}});
+    var now=Date.now();
+    ded.forEach(function(v){var t=v.pub||v.published_at||v.added_at||0;
+     v.__newBoost=t?Math.max(0,60-((now-t)/864e5)*3):0});
+    var sorted=origSort(ded);
+    sorted.sort(function(a,b){
+     var sa=(window.pandyRankScore?window.pandyRankScore(a):0)+(a.__newBoost||0);
+     var sb=(window.pandyRankScore?window.pandyRankScore(b):0)+(b.__newBoost||0);
+     return sb-sa});
+    return sorted};
+   window.pandyRankSort.__newTop=1;
+  }
+ }catch(e){}
+})();
+</script>
 </body></html>'}
 function aiBuilderOpenHTML(html,title){
  let url='';try{url=URL.createObjectURL(new Blob([html],{type:'text/html'}))}catch(e){}
@@ -8567,7 +8595,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=277;
+ var WEB=278;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10688,7 +10716,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=277;
+ var WEB=278;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
