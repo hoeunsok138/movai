@@ -8463,7 +8463,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=269;
+ var WEB=270;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10549,7 +10549,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=269;
+ var WEB=270;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10775,6 +10775,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       var partList=(apk.parts&&apk.parts.length)?apk.parts:[apk.url];
       var url=partList.map(function(x){return new URL(x,location.href).toString()}).join(',');
       PandyNative.installUpdate(url,String(apk.sha256||''),wantCode);
+      return;
+     }
+     /* web270 Oun: green status bar still shows in landscape video on
+        the old APK. True root: APK 1.5 has NO native bridge and NO
+        onShowCustomView, its status bar colour is fixed green in the
+        app theme, and Android WebView ignores theme-color - so no
+        website code, rotate, or expand tap can hide that native bar.
+        The ONLY real route without a manual APK download: this one
+        Update tap makes the old app itself fetch the hosted update
+        package through its built-in download listener; Oun then taps
+        the Android notification and Install. New app = native
+        immersive, green bar gone in landscape/full video. */
+     var isOldApk=/PANDY-Android/.test(navigator.userAgent||'')||installed>0;
+     if(!canSelf&&isOldApk&&installed&&wantCode>installed&&announcedNative>=wantCode){
+      updBusy=true;
+      if(updAnn&&updAnn.id){try{localStorage.setItem('pandyUpdateAnnSeen',String(updAnn.id))}catch(e){}}
+      updSetStatus('កំពុងទាញ Update ក្នុង App… ពេលទាញរួច សូមចុចការជូនដំណឹងខាងលើ រួចចុច Install · គណនីនៅដដែល',35);
+      var dl=document.createElement('a');
+      dl.href='https://pandy-ai.skhoeun75.workers.dev/app-update.apk';
+      dl.style.display='none';document.body.appendChild(dl);dl.click();
+      setTimeout(function(){try{dl.remove()}catch(e){}},4000);
+      btn.disabled=false;btn.textContent='យល់ហើយ';
+      btn.onclick=function(){var w=document.getElementById('pandyUpdateNew');if(w)w.remove();
+       reloadWebsite(Math.max(ver,+j.webVersion||0))};
       return;
      }
      if(updAnn&&updAnn.id){try{localStorage.setItem('pandyUpdateAnnSeen',String(updAnn.id))}catch(e){}}
@@ -11683,7 +11707,12 @@ body.p207-land .watch4-overlay{z-index:146}
    if(!done){var v=st.querySelector('video');
     if(v&&v.webkitEnterFullscreen&&/iPhone|iPod/i.test(navigator.userAgent||'')){
      try{v.webkitEnterFullscreen();done=true}catch(e){}}}
-   if(!done)st.classList.add('p261-full');
+   if(!done){st.classList.add('p261-full');
+    /* web270: old APK without native bridge - fullscreen API cannot
+       hide Android's fixed green status bar. Tell Oun the exact tap
+       that fixes it: Update inside the app (announce first). */
+    if(/PANDY-Android/.test(navigator.userAgent||'')&&!bridge()&&typeof toast==='function')
+     toast('របារបៃតងខាងលើជារបស់ App ចាស់ លាក់មិនបានទេ · សូមចុច Update ក្នុង App សិន ទើបវីដេអូពេញអេក្រង់បាត់របារបៃតង');}
    try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
   }catch(e){try{st.classList.add('p261-full')}catch(_){}}};
  /* add expand button into landscape seek row when controls are built */
