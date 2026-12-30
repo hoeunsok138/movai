@@ -80,6 +80,80 @@
 })();
 </script>
 
+
+<script>
+/* Oun 2026-12-31 web322 STANDING RULE: NOT only Live. EVERY PANDY
+   function/call rotates inside the website across old DB1-DB4 +
+   Supabase 1-3 = 7. One free serves in the same tap. This central
+   head-machine wraps fetch itself, so account/feed/chat/call/Ai/
+   Music/Video/purchase/admin/report/QR/etc all inherit it without
+   touching each feature or the Live camera path. Heavy data stays
+   partitioned on the server; Supabase keys never enter website. */
+(function(){
+ if(window.__pandyRotate7)return;window.__pandyRotate7=true;
+ var BASES=[
+  {id:'db1',url:'https://pandy-api.hoeunsok138.workers.dev'},
+  {id:'db2',url:'https://pandy-videos.ounlyna055.workers.dev'},
+  {id:'db3',url:'https://pandy-ai.skhoeun75.workers.dev'},
+  {id:'db4',url:'https://pandy-db4.hoeunsok138.workers.dev'}];
+ var GATE='https://movai-proxy-wasr.onrender.com/api/pandy/rotate7';
+ var orig=window.fetch.bind(window);
+ function limited(){try{return JSON.parse(localStorage.getItem('pandy_rotate7_limited')||'{}')}catch(e){return{}}}
+ function mark(id){try{var m=limited();m[id]=Date.now()+300000;localStorage.setItem('pandy_rotate7_limited',JSON.stringify(m))}catch(e){}}
+ function order(first,path){
+  var pref=/video|karaoke|channel|trending|catalog/.test(path)?['db1','db2','db4','db3']:
+   /ai-image|ai-queue|dub|cv|tts/.test(path)?['db4','db3','db1','db2']:
+   [first,'db4','db3','db1','db2'];
+  var seen={},out=[];pref.forEach(function(id){if(!seen[id]){seen[id]=1;out.push(BASES.filter(function(b){return b.id===id})[0])}});
+  var m=limited(),now=Date.now();
+  return out.filter(function(b){return !(m[b.id]>now)}).concat(out.filter(function(b){return m[b.id]>now}));
+ }
+ function bad(status,text,path){
+  if(status===429||status>=500)return true;
+  if(/limit|quota|exhaust|too many requests/i.test(text||'')&&status>=400)return true;
+  if(status===404)return true;
+  if(status===401&&!/login|signup|otp|password/.test(path))return true;
+  return false;
+ }
+ window.fetch=function(input,init){
+  var url=typeof input==='string'?input:(input&&input.url)||'';
+  var hit=null;for(var i=0;i<BASES.length;i++){if(url.indexOf(BASES[i].url)===0){hit=BASES[i];break}}
+  if(!hit)return orig(input,init);
+  var path=url.slice(hit.url.length)||'/';
+  var method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+  var body=init&&init.body;
+  /* FormData/stream bodies cannot be replayed safely: GET/string only.
+     Uploads still get server-side Supabase job fallback in features. */
+  if(body&&typeof body!=='string'&&method!=='GET')return orig(input,init);
+  var ord=order(hit.id,path),lastRes=null,lastErr=null;
+  function attempt(idx){
+   if(idx>=ord.length){
+    /* All 4 old stuck -> Supabase 1-3 via Render head-machine.
+       Writes are saved partitioned + queued, never lost/stuck. */
+    var payload={path:path,method:method,body:typeof body==='string'?body:'',
+      token:(function(){try{return localStorage.getItem('pandy_token')||''}catch(e){return ''}})(),
+      user:(function(){try{var u=JSON.parse(localStorage.getItem('pandy_me')||'null');return u?{id:String(u.serverId||u.id||''),name:String(u.name||''),username:String(u.user||u.username||'')}:null}catch(e){return null}})()};
+    return orig(GATE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+     .then(function(r){return r.ok?r:(lastRes||r)},function(){if(lastRes)return lastRes;throw lastErr||new Error('rotate7 failed')});
+   }
+   var b=ord[idx];
+   return orig(b.url+path,init).then(function(r){
+    return r.clone().text().then(function(t){
+     if(bad(r.status,t,path)){mark(b.id);lastRes=r;return attempt(idx+1)}
+     return r;
+    },function(){return r});
+   },function(e){mark(b.id);lastErr=e;
+    /* POST network error is ambiguous (may have saved): only explicit
+       quota/5xx responses rotate writes; GET rotates on network too. */
+    if(method==='GET'||method==='HEAD')return attempt(idx+1);
+    return attempt(ord.length);
+   });
+  }
+  return attempt(0);
+ };
+ window.pandyRotate7={bases:BASES.map(function(b){return b.id}),supabase:[1,2,3],total:7};
+})();
+</script>
 <style id="p235-smooth-css">/* web235 Smooth 89 (Oun 2026-12-29): whole-site performance, design unchanged */
 html{-webkit-text-size-adjust:100%;text-rendering:optimizeSpeed}
 body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -8902,7 +8976,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=320;
+ var WEB=322;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11089,7 +11163,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=320;
+ var WEB=322;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
