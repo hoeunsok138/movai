@@ -15,7 +15,7 @@
 .tag{font-size:18px;font-weight:700;margin:12px 0 4px}.sub{color:#4b5563;line-height:1.65;margin:0 auto;max-width:560px}
 .meta{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0}
 .pill{background:#eff6ff;color:#0369a1;border:1px solid #bae6fd;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
-.dl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:18px;padding:18px 16px;background:linear-gradient(90deg,#1877f2,#0284c7);color:#fff;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(24,119,242,.32)}
+.dl{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:18px;padding:18px 16px;background:linear-gradient(90deg,#1877f2,#0284c7);color:#fff;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(24,119,242,.32)}
 .dl:active{transform:scale(.99)}.dl:disabled{opacity:.65}
 .open{display:flex;align-items:center;justify-content:center;width:100%;margin-top:11px;border-radius:18px;padding:15px;background:#111827;color:#fff;text-decoration:none;font-size:17px;font-weight:800}
 .status{min-height:26px;margin:13px 2px 0;color:#0369a1;font-weight:700;line-height:1.5}
@@ -37,10 +37,10 @@ ol{margin:0;padding-left:23px;line-height:1.85;color:#374151}.note{background:#f
 <div class="tag">ទាញយកកម្មវិធី PANDY</div>
 <p class="sub">ចុចប៊ូតុងខាងក្រោម ដើម្បីទាញយក PANDY សម្រាប់ Android រួចដំឡើងនៅលើទូរស័ព្ទរបស់អ្នកតែម្ដង។</p>
 <div class="meta"><span class="pill">Android APK</span><span class="pill">កំណែ 2.1</span><span class="pill">ទំហំ 3.0 MB</span><span class="pill">Update ស្វ័យប្រវត្តិ</span></div>
-<button class="dl" id="downloadBtn" type="button">⬇ ទាញយក PANDY ឥឡូវនេះ</button>
+<a class="dl" id="downloadBtn" href="https://movai-proxy-wasr.onrender.com/api/pandy/download.apk" download="PANDY-2.1.apk">⬇ ទាញយក PANDY ឥឡូវនេះ</a>
 <div class="bar" id="bar"><i id="barFill"></i></div>
 <div class="status" id="status" aria-live="polite"></div>
-<a class="open" href="pandy.html">បើក PANDY លើ Website</a>
+<a class="open" href="pandy.html" style="font-size:14px;padding:11px;opacity:.85">iPhone៖ បើក PANDY លើ Website</a>
 </section>
 
 <section class="card">
@@ -78,50 +78,6 @@ ol{margin:0;padding-left:23px;line-height:1.85;color:#374151}.note{background:#f
 </section>
 <div class="foot">PANDY Website Creator · YEM SOKHOEUN<br>Call Me · <a href="tel:+85581914728">081914728</a></div>
 </main>
-<script>
-(function(){
- var btn=document.getElementById('downloadBtn'),st=document.getElementById('status'),bar=document.getElementById('bar'),fill=document.getElementById('barFill');
- function setStatus(t,p){st.textContent=t;if(typeof p==='number'){bar.style.display='block';fill.style.width=Math.max(0,Math.min(100,p))+'%';}}
- function b64ToBytes(s){var bin=atob(s),out=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
- async function sha256(buf){var h=await crypto.subtle.digest('SHA-256',buf);return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');}
- btn.addEventListener('click',async function(){
-  btn.disabled=true;
-  try{
-   setStatus('កំពុងរៀបចំឯកសារ PANDY…',5);
-   var vr=await fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'});
-   if(!vr.ok)throw new Error('version');
-   var v=await vr.json(),apk=v.apk||{},parts=apk.parts&&apk.parts.length?apk.parts:[apk.url];
-   var texts=[];
-   for(var i=0;i<parts.length;i++){
-    setStatus('កំពុងទាញយក PANDY… '+(i+1)+'/'+parts.length,10+Math.round(i/parts.length*70));
-    var r=await fetch(parts[i],{cache:'no-store'});
-    if(!r.ok)throw new Error('part '+(i+1));
-    texts.push((await r.text()).replace(/\s+/g,''));
-   }
-   function joinChunks(chunks){var total=0;chunks.forEach(function(c){total+=c.length});var out=new Uint8Array(total),off=0;chunks.forEach(function(c){out.set(c,off);off+=c.length});return out;}
-   var all=null;
-   try{all=b64ToBytes(texts.join(''));}catch(e1){all=null;}
-   if(!all||(apk.size&&all.length!==apk.size)){
-    try{all=joinChunks(texts.map(b64ToBytes));}catch(e2){if(!all)throw e2;}
-   }
-   var total=all.length;
-   if(apk.size&&total!==apk.size)throw new Error('size');
-   setStatus('កំពុងពិនិត្យឯកសារ…',88);
-   if(apk.sha256&&window.crypto&&crypto.subtle){
-    var digest=await sha256(all.buffer);
-    if(digest!==apk.sha256)throw new Error('sha');
-   }
-   var blob=new Blob([all],{type:'application/vnd.android.package-archive'});
-   var url=URL.createObjectURL(blob),a=document.createElement('a');
-   a.href=url;a.download='PANDY-'+(apk.versionName||v.versionName||'2.1')+'.apk';
-   document.body.appendChild(a);a.click();a.remove();
-   setTimeout(function(){URL.revokeObjectURL(url)},60000);
-   setStatus('ទាញយករួចហើយ សូមចុចឯកសារ PANDY រួចចុច Install។',100);
-  }catch(e){
-   setStatus('ទាញយកមិនបានសម្រេច សូមពិនិត្យអ៊ីនធឺណិត រួចចុចសាកម្ដងទៀត។',0);
-  }finally{btn.disabled=false;}
- });
-})();
-</script>
+<script>document.getElementById("downloadBtn").addEventListener("click",function(){document.getElementById("status").textContent="កំពុងទាញយក PANDY-2.1.apk… ទាញយកចប់ សូមចុចឯកសារ រួចចុច Install។";});</script>
 </body>
 </html>

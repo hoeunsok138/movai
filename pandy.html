@@ -8884,7 +8884,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=316;
+ var WEB=317;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11071,7 +11071,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=316;
+ var WEB=317;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13696,9 +13696,12 @@ function p315HTML(){
  +'<div class="p315opts">'+p315Opts()+'</div></div>'
  +'<div class="p315bar"><div class="p315barin"><textarea id="p315Text" rows="1" placeholder="សរសេរសំណួរ ឬអ្វីដែលចង់បង្កើត…"></textarea><button class="p315send" aria-label="ផ្ញើ" onclick="p315Send()">➤</button></div></div>';
 }
-async function p315Poll(id,kind){
- for(let i=0;i<90;i++){await new Promise(r=>setTimeout(r,4000));
-  const d=await aiDb2QueueJob(id);if(!d)continue;
+async function p315Poll(id,kind,fast){
+ for(let i=0;i<(fast?150:90);i++){await new Promise(r=>setTimeout(r,fast?1000:4000));
+  let d=null;
+  if(fast){try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/aichat/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));const j=await r.json().catch(()=>null);if(r.ok&&j&&j.ok)d=j}catch(e){}}
+  else d=await aiDb2QueueJob(id);
+  if(!d)continue;
   if(d.status==='done')return d;}
  return null;
 }
@@ -13729,9 +13732,11 @@ async function p315Send(){
   const prompt=mode==='chat'
    ?'[PANDY AI CHAT] អ្នកគឺ Muse ផ្ទាល់ ឆ្លើយសំណួរអ្នកប្រើ PANDY នេះជាភាសាដែលគេសួរ ឲ្យខ្លីច្បាស់ ត្រឹមត្រូវ។ បើសួរអ្នកបង្កើត Website PANDY ឆ្លើយថា YEM SOKHOEUN។ កុំនិយាយពីប្រព័ន្ធខាងក្នុង។\nសំណួរ: '+text
    :'[PANDY AI CHAT '+mode+'] '+text+(size?'\nទំហំ: '+size:'')+(dur?'\nរយៈពេល: '+dur:'')+(lang?'\nភាសា: '+lang:'');
-  const id=await aiDb2QueueSubmit(kind,prompt,{mode:mode,size:size,duration:dur,language:lang,source:'aichat'});
+  let id=null,fast=false;
+  if(mode==='chat'){try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/aichat/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',prompt:prompt,payload:{mode:mode,source:'aichat'}})});const j=await r.json().catch(()=>null);if(r.ok&&j&&j.ok&&j.id){id=j.id;fast=true}}catch(e){}}
+  if(!id)id=await aiDb2QueueSubmit(kind,prompt,{mode:mode,size:size,duration:dur,language:lang,source:'aichat'});
   if(!id)throw new Error('queue');
-  const d=await p315Poll(id,kind);
+  const d=await p315Poll(id,kind,fast);
   p315Busy=false;
   if(d&&(d.result_text||d.result_image))p315Push('ai',d.result_text||'រួចរាល់ហើយ ✓',d.result_image||'');
   else p315Push('ai','ខ្ញុំទទួលហើយ កំពុងធ្វើឲ្យ។ ពេលរួចលទ្ធផលចូលគណនីរបស់អ្នក សូមបើក Ai Chat នេះមើលម្ដងទៀត។');
@@ -13746,6 +13751,12 @@ aiAgentHTML=p315HTML;
 .p315logo{background:linear-gradient(135deg,#7c3aed,#ec4899)!important}
 .p315modes button.on{background:#a855f7!important;border-color:#a855f7!important}
 .p315send{background:linear-gradient(135deg,#7c3aed,#ec4899)!important}
+</style>
+<style id="p317-aichat-banner">
+/* web317: Music/buy banner must never cover Ai Chat composer */
+body:has(.p315bar) #buyBanners{bottom:calc(148px + env(safe-area-inset-bottom))!important}
+.p315bar{z-index:170!important}
+.p315wrap{padding-bottom:170px!important}
 </style>
 </body>
 
