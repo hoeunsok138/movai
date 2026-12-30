@@ -5718,7 +5718,7 @@ function videoHTML(){
   ?'<div id="vpSentinel" class="pandy-infinite" style="height:60px"></div>'
   :'<div class="vp-end"></div>';
  return body+'</div>'}
-let createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:''},pendingDim=null,pendingLink=null;
+let createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:'',autoTitle:'',autoText:''},pendingDim=null,pendingLink=null;
 /* web288 Oun: posting video two options - post as video FILE, or post
    as video LINK from anywhere; a link displays the video together
    with its own thumbnail. Parse YouTube/Vimeo/Dailymotion/TikTok/
@@ -5728,13 +5728,13 @@ function parseVideoLink(raw){
  const u=String(raw||'').trim();if(!/^https?:\/\//i.test(u))return null;
  let m;
  if(m=u.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/))
-  return{type:'youtube',yt:m[1],link:u,poster:'https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg',sourceName:'YouTube'};
+  return{type:'youtube',yt:m[1],link:u,poster:'https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg',sourceName:'YouTube',oembed:'https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(u)};
  if(m=u.match(/vimeo\.com\/(?:video\/)?(\d+)/))
   return{type:'link',link:u,embed:'https://player.vimeo.com/video/'+m[1],poster:'',sourceName:'Vimeo',oembed:'https://vimeo.com/api/oembed.json?url='+encodeURIComponent(u)};
  if(m=u.match(/dailymotion\.com\/video\/([A-Za-z0-9]+)/)||u.match(/dai\.ly\/([A-Za-z0-9]+)/))
-  return{type:'link',link:u,embed:'https://www.dailymotion.com/embed/video/'+m[1],poster:'https://www.dailymotion.com/thumbnail/video/'+m[1],sourceName:'Dailymotion'};
+  return{type:'link',link:u,embed:'https://www.dailymotion.com/embed/video/'+m[1],poster:'https://www.dailymotion.com/thumbnail/video/'+m[1],sourceName:'Dailymotion',oembed:'https://www.dailymotion.com/services/oembed?format=json&url='+encodeURIComponent(u)};
  if(m=u.match(/tiktok\.com\/(?:@[^/]+\/video\/|v\/)(\d+)/))
-  return{type:'link',link:u,embed:'https://www.tiktok.com/embed/v2/'+m[1],poster:'',sourceName:'TikTok',vert:true};
+  return{type:'link',link:u,embed:'https://www.tiktok.com/embed/v2/'+m[1],poster:'',sourceName:'TikTok',vert:true,oembed:'https://www.tiktok.com/oembed?url='+encodeURIComponent(u)};
  if(/facebook\.com\/|fb\.watch\//.test(u))
   return{type:'link',link:u,embed:'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(u)+'&show_text=false',poster:'',sourceName:'Facebook'};
  if(/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u))
@@ -5750,14 +5750,34 @@ function linkInput(inp){createDraft.link=inp.value;pendingLink=parseVideoLink(in
   :(p.type==='video'?'<video src="'+esc(p.src)+'" preload="metadata" muted playsinline></video>'
   :'<div class="linkprev-cover">'+esc(p.sourceName||'Video')+'</div>');
  box.innerHTML='<div class="linkprev">'+thumb+'<span class="linkprev-play">▶</span><span class="linkprev-src">'+esc(p.sourceName||'Video')+'</span></div>';
- if(p.oembed&&!p.poster){fetch(p.oembed).then(r=>r.json()).then(j=>{
-   if(j&&j.thumbnail_url&&pendingLink===p){p.poster=j.thumbnail_url;
-    const b2=document.getElementById('link-preview');
-    if(b2)b2.innerHTML='<div class="linkprev"><img src="'+esc(p.poster)+'" alt="" referrerpolicy="no-referrer"><span class="linkprev-play">▶</span><span class="linkprev-src">'+esc(p.sourceName||'Video')+'</span></div>';
-    const t=document.getElementById('p-title');
-    if(t&&!t.value&&j.title)t.value=j.title;}
-  }).catch(()=>{})}
+ autoFillVideoMeta(p);
 }
+/* web289 Oun: Title + What are you thinking auto-fill Automatic
+   from the posted video (original title/description/thumbnail),
+   still editable - a field Oun typed himself is never overwritten,
+   only empty or previously auto-filled fields update. */
+let autoMetaToken=0;
+function autoSetField(id,val,key){val=String(val||'').trim();if(!val)return;
+ const el=document.getElementById(id);if(!el)return;
+ if(!el.value.trim()||el.value===createDraft[key]){el.value=val;createDraft[key]=val;
+  if(id==='p-title')createDraft.title=val;else createDraft.text=val}}
+function slugTitle(u){try{const seg=decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop()||'')
+ .replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[-_]+/g,' ').trim();
+ return seg.length>2&&!/^[0-9a-f ]+$/i.test(seg)?seg:''}catch(e){return''}}
+function applyVideoMeta(p,j){if(!j||pendingLink!==p)return;
+ if(j.thumbnail_url||j.thumbnail||j.poster){p.poster=j.thumbnail_url||j.thumbnail||j.poster;
+  const b2=document.getElementById('link-preview');
+  if(b2)b2.innerHTML='<div class="linkprev"><img src="'+esc(p.poster)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><span class="linkprev-play">▶</span><span class="linkprev-src">'+esc(p.sourceName||'Video')+'</span></div>'}
+ autoSetField('p-title',j.title,'autoTitle');
+ autoSetField('p-text',j.description||j.author_name||j.author,'autoText')}
+function autoFillVideoMeta(p){const tok=++autoMetaToken;
+ const done=j=>{if(tok===autoMetaToken)applyVideoMeta(p,j)};
+ /* DB4 server reads the page og:title/og:description/og:image so
+    description fills too; oEmbed + filename are fallbacks. */
+ fetch((window.PANDY_DB4_BASE||'')+'/video-meta?url='+encodeURIComponent(p.link))
+  .then(r=>r.json()).then(j=>{if(j&&j.ok&&(j.title||j.description)){done(j);return}throw 0})
+  .catch(()=>{if(p.oembed)fetch(p.oembed).then(r=>r.json()).then(done).catch(()=>done({title:slugTitle(p.link)}));
+   else done({title:slugTitle(p.link)})})}
 function monetizeApproved(){try{const a=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}');
 return (a.tier1&&a.tier1.status==='approved')||(a.tier2&&a.tier2.status==='approved')}catch(e){return false}}
 function saveCreateDraft(){const t=document.getElementById('p-title'),x=document.getElementById('p-text'),c=document.getElementById('p-cat'),l=document.getElementById('p-link');
@@ -5784,6 +5804,7 @@ return '<div class="page createpage"><h2>'+T4('បង្កើតការផុ
 function pickFile(inp){pendingFile=inp.files[0]||null;if(!pendingFile)return;saveCreateDraft();
 if(pendingURL)URL.revokeObjectURL(pendingURL);pendingURL=URL.createObjectURL(pendingFile);pendingDim=null;
 document.getElementById('file-label').textContent=pendingFile.name;
+{const ft=pendingFile.name.replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[-_]+/g,' ').trim();if(ft&&!/^(vid|img|mov|video|screen ?recording)[ 0-9]*$/i.test(ft))autoSetField('p-title',ft,'autoTitle')}
 const img=document.getElementById('preview'),vid=document.getElementById('preview-v');
 if(pendingFile.type.startsWith('video')){vid.src=pendingURL;vid.style.display='block';img.style.display='none';
 vid.onloadedmetadata=()=>{pendingDim={w:vid.videoWidth,h:vid.videoHeight,vert:vid.videoHeight>vid.videoWidth,dur:vid.duration};
@@ -5810,7 +5831,7 @@ if(pendingFile.type.startsWith('video')){post.type='video';
 const dur=pendingDim&&pendingDim.dur?pendingDim.dur:await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.onerror=()=>r(0);v.src=pendingURL});
 post.short=dur>0&&dur<=60;if(post.vert)post.short=true}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;pendingDim=null;
-createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:''};pendingLink=null;
+createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:'',autoTitle:'',autoText:''};pendingLink=null;
 notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
 function personFollowers(p){if(p.id==='pandy'||p.channel)return channelFollowersTotal();if(p.isOwner||p.is_owner||String(p.name||'').trim()==='បងមូវ')return Math.max(p.followers||0,ownerFollowersTotal(null));if(p.followers!=null)return p.followers;const h=[...(p.id||'')].reduce((a,c)=>a*31+c.charCodeAt(0),7);return 120+(h%9600)}
 function openStory(id){if(id==='pandy'){go('channel');return}if(id===session){go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id);
@@ -8646,7 +8667,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=288;
+ var WEB=289;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10815,7 +10836,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=288;
+ var WEB=289;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
