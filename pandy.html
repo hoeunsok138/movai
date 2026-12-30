@@ -6028,6 +6028,7 @@ menuRow('search','ស្វែងរក',"go('search')")+
 menuRow('shield','សញ្ញា Verify · $2.99/ខែ','openVerify()')+menuRow('bell','ការជូនដំណឹង','showNotifs()')+menuRow('info','ការរកប្រាក់ចំណូល',"go('monetize')")+menuRow('globe','អ្នកមើលតាមប្រទេស',"go('analytics')")+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('shield','PANDY Admin','showPandyAdmin()')+menuRow('bell','📣 ប្រកាស Update','pandyAnnounceUpdate()')+menuRow('friends',(addFriendCfg&&addFriendCfg.closed?'👥 Add Friend Bot: បានបិទ · ចុចបើកវិញ':'👥 បិទ Add Friend តែ Bot'),'pandyToggleAddFriend()'):'')+
 '</div><div class="menugroup">'+
 menuRow('home',T4('របារខាងក្រោមថ្មី · 10 ស្ទាយ','New bottom bar · 10 styles','新底部栏 · 10 种样式','Thanh dưới mới · 10 kiểu')+(homebarStyle()?' · '+homebarStyle():' · '+T4('ជ្រើសរើស','Choose','选择','Chọn')),'openHomebarStyles()')+
+((m.isOwner||String(m.name||'').trim()==='បងមូវ')?menuRow('globe','Bate Ai Builder · '+(aiFeatureOn('builder')?T4('បើក','On','开','Bật'):T4('បិទ','Off','关','Tắt')),'pandyToggleAiFeature(\'builder\')')+menuRow('globe','Bate Ai Create Games · '+(aiFeatureOn('game')?T4('បើក','On','开','Bật'):T4('បិទ','Off','关','Tắt')),'pandyToggleAiFeature(\'game\')'):'')+
 menuRow('spark',T4('របារខាងលើ + Logo · 6 ស្ទាយថ្មី','Top bar + Logo · 6 new styles','顶部栏 + Logo · 6 种新样式','Thanh trên + Logo · 6 kiểu mới')+(window.topbarStyle&&topbarStyle()?' · '+topbarStyle():' · '+T4('ជ្រើសរើស','Choose','选择','Chọn')),'openTopbarStyles()')+
 menuRow('gear','ការកំណត់',"go('settings')")+
 menuRow('globe','ភាសា',"go('settings')")+
@@ -6690,7 +6691,7 @@ function aiRowsKeyed(){const seen={},out=[];document.querySelectorAll(aiRowSel()
 function aiKeepScroll(fn){const y=(document.getElementById('app')||{}).scrollTop||0;const rows=aiRowsKeyed().map(r=>[r[0],r[1].scrollLeft]);fn();const now={};aiRowsKeyed().forEach(r=>{now[r[0]]=r[1]});rows.forEach(r=>{const e=now[r[0]];if(e&&r[1])e.scrollLeft=r[1]});const _a=document.getElementById('app');if(_a&&_a.scrollTop!==y)_a.scrollTo(0,y)}
 function aiSelBtn(k){const q=s=>document.querySelector('.aipg '+s),all=s=>document.querySelectorAll('.aipg '+s);if(k==='series')return q('.aimodels button.on');if(k==='model'){const r=all('.aimodels');return r[1]?r[1].querySelector('button.on'):q('.aimodels button.on')}if(k==='chip'){const r=all('.aichips'),row=r[r.length-1];return row?row.querySelector('button.on'):null}if(k==='mdur')return q('.aichips button.on');const map={size:'.aisizes',iquality:'.aiqualities',istyle:'.aistyles',voice:'.aivoice',dur:'.aidurs',vsize:'.aividsizes'};return map[k]?q(map[k]+' button.on'):null}
 function aiShowSelected(k){const btn=aiSelBtn(k);if(!btn)return;const row=btn.parentElement;if(!row||row.scrollWidth<=row.clientWidth)return;const br=btn.getBoundingClientRect(),rr=row.getBoundingClientRect();if(br.left<rr.left)row.scrollLeft-=(rr.left-br.left)+8;else if(br.right>rr.right)row.scrollLeft+=(br.right-rr.right)+8}
-function aiSetTab(t){aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
+function aiSetTab(t){if(!aiFeatureOn(t)){toast(T4('មុខងារនេះ Admin បានបិទហើយ','Admin has turned this feature off','管理员已关闭此功能','Admin đã tắt tính năng này'));aiLoadFeatureFlags(true);return}window.__aiPlusOpen=false;aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
 function aiImgTogglePanel(v){aiSaveDraft();aiImgPanel=aiImgPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiSongTogglePanel(v){aiSaveDraft();aiSongPanel=aiSongPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine='henda'}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality='fullhd';try{localStorage.setItem('pandy_ai_img_quality','fullhd')}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return ['HD',1920,'HD quality, ultra detailed, sharp focus']}
@@ -6854,7 +6855,7 @@ async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureF
 let aiFeatureFlags=(()=>{try{const f=JSON.parse(localStorage.getItem('pandy_ai_features')||'null');if(f&&typeof f==='object')return{bate_ai_builder:f.bate_ai_builder!==false,bate_ai_create_games:f.bate_ai_create_games!==false}}catch(e){}return{bate_ai_builder:true,bate_ai_create_games:true}})();
 let aiFeatureFlagsAt=0,aiFeatureFlagsLoading=false;
 function aiFeatureOn(tab){return tab==='builder'?aiFeatureFlags.bate_ai_builder!==false:tab==='game'?aiFeatureFlags.bate_ai_create_games!==false:true}
-async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<300000)return;aiFeatureFlagsLoading=true;try{const r=await fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
+async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<15000)return;aiFeatureFlagsLoading=true;try{const r=await fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
 
 /* Oun 2026-12-27: + face upload in creation text boxes. Hand-written SVG
    image+plus logo only. Uploaded own photo (male/female) is sent with the
@@ -6977,7 +6978,7 @@ function aiGameHTML(){
  +aiPctSuccessHTML('game')+((jobs.length||aiGameBusy)?'<div class="airecent"><div class="airgrid">'+(jobs.length?jobs.map((j,i)=>aiPctTileHTML('game',j.started,T4('កំពុងបង្កើតហ្គេម…','Creating game…','创建游戏中…','Đang tạo game…')+' '+esc(j.title||''),i)).join(''):aiPctTileHTML('game',Date.now(),T4('កំពុងបង្កើតហ្គេម…','Creating game…','创建游戏中…','Đang tạo game…'),0))+'</div></div>':'')
  +'</div>'}
 
-function aiAgentHTML(){aiPctTickInit();aiLoadFeatureFlags();if(!aiFeatureOn(aiTab))aiTab='image';aiLoadPlan();aiWarmServer();try{aiQueueCreationsSync()}catch(e){}try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeImageQueue()}catch(e){}try{aiResumeDb2Image()}catch(e){}try{aiResumeLyrics()}catch(e){}try{if(aiFeatureOn('builder'))aiResumeBuilder()}catch(e){}try{if(aiFeatureOn('game'))aiResumeGame()}catch(e){}const em=aiEmail();
+function aiAgentHTML(){aiPctTickInit();aiLoadFeatureFlags(true);if(!aiFeatureOn(aiTab))aiTab='image';aiLoadPlan();aiWarmServer();try{aiQueueCreationsSync()}catch(e){}try{aiResumeSongJob()}catch(e){}try{aiResumeHendaImage()}catch(e){}try{aiResumeImageQueue()}catch(e){}try{aiResumeDb2Image()}catch(e){}try{aiResumeLyrics()}catch(e){}try{if(aiFeatureOn('builder'))aiResumeBuilder()}catch(e){}try{if(aiFeatureOn('game'))aiResumeGame()}catch(e){}const em=aiEmail();
  const tabs=[['image','image',T4('បង្កើតរូបភាព','Create image','生成图片','Tạo ảnh')],['song','music',T4('បង្កើតបទចម្រៀង','Create song','生成歌曲','Tạo bài hát')],['video','videocam',T4('បង្កើតវីដេអូ','Create video','生成视频','Tạo video')],['builder','globe','Bate Ai Builder'],['game','globe','Bate Ai Create Games']].filter(t=>aiFeatureOn(t[0]));
  let body='';
  const cnt=(id,max)=>'<span class="aicount">'+((aiDraft[id]||'').length)+'/'+max+'</span>';
@@ -7058,7 +7059,7 @@ function aiAgentHTML(){aiPctTickInit();aiLoadFeatureFlags();if(!aiFeatureOn(aiTa
   +'</div></div>';
  return '<div class="aipg" data-aitab="'+aiTab+'"><div class="aiwave"></div>'
   + '<div class="aitop"><button class="aiback" onclick="goBack()" aria-label="'+T4('ថយក្រោយ','Back','返回','Quay lại')+'">'+icon('back')+'</button><div class="ailogo">🐼</div><div><b>PAND<i>Y</i></b><small>AI Agent</small></div><button class="aibell" onclick="showNotifs()" aria-label="Notifications">'+icon('bell')+'</button><button class="aisellcredit" id="aiSellCreditBtn" onclick="aiSellCredits()" aria-label="Credit · Ai Image"><span class="aifliplabel">'+(window.__aiCreditFlipAi?'Ai Image':'Credit')+'</span></button></div>'
-  +'<div class="aitabs">'+tabs.map(t=>'<button class="'+(t[0]==='builder'?'aibuildertab ':t[0]==='game'?'aigametab ':'')+(aiTab===t[0]?'on':'')+'" onclick="aiSetTab(\''+t[0]+'\')">'+icon(t[1])+'<span>'+t[2]+'</span></button>').join('')+'</div>'+body+recent+'</div>'}
+  +aiPlusMenuHTML(tabs)+body+recent+'</div>'}
 async function aiEnsureIdentity(){const m=me();if(!m)throw new Error(T4('សូមចូលគណនី PANDY ជាមុនសិន','Please sign in to PANDY first','请先登录 PANDY','Hãy đăng nhập PANDY trước'));
  /* Automatic session recovery - never a password prompt in AI Agent. */
  if(pandyToken()&&m.serverId&&Date.now()-aiIdentityAt<300000)return true;
@@ -8442,7 +8443,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=266;
+ var WEB=267;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10520,7 +10521,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=266;
+ var WEB=267;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11812,6 +11813,54 @@ html[data-topbar="6"] nav{font-family:ui-monospace,"SF Mono",Menlo,monospace!imp
     cover:String(m.cover||'').slice(0,180000),followers:ownerFollowersTotal(m)})}).catch(function(){});
  }catch(e){}},2500);
 })();
+</script>
+
+<style>
+/* web267 Oun: Ai Agent ONE + button; options unfold vertically */
+.aipluswrap{margin:14px 0}
+.aiplusbtn{width:100%;display:flex;align-items:center;gap:12px;border:2px solid #22c55e;background:linear-gradient(100deg,#dcfce7,#f0fdf4);color:#14532d;border-radius:20px;padding:13px 16px;font:inherit;font-weight:950;font-size:16px;cursor:pointer;box-shadow:0 8px 22px rgba(22,163,74,.18)}
+html[data-theme="dark"] .aiplusbtn{background:#12241a;color:#bbf7d0}
+.aiplusbtn .plus{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#22c55e,#15803d);color:#fff;display:grid;place-items:center;font-size:28px;line-height:1;transition:transform .25s}
+.aiplusbtn.open .plus{transform:rotate(45deg)}
+.aiplusbtn small{display:block;font-size:12px;font-weight:800;opacity:.75;text-align:left}
+.aipluslist{display:flex;flex-direction:column;gap:8px;margin-top:10px;animation:aiplusin .22s ease}
+@keyframes aiplusin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.aipluslist button{width:100%;display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:16px;padding:13px 16px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;text-align:left}
+.aipluslist button svg{width:26px;height:26px;color:#16a34a;flex:0 0 auto}
+.aipluslist button.on{border-color:#22c55e;background:#dcfce7;color:#14532d}
+html[data-theme="dark"] .aipluslist button.on{background:#14532d;color:#dcfce7}
+.aipluslist button.aibuildertab{background:linear-gradient(100deg,#ec4899,#2563eb 55%,#dc2626);color:#fff;border-color:transparent}
+.aipluslist button.aigametab{background:linear-gradient(100deg,#7c3aed,#06b6d4 55%,#f97316);color:#fff;border-color:transparent}
+.aipluslist button.aibuildertab svg,.aipluslist button.aigametab svg{color:#fff}
+</style>
+<script>
+/* web267: + menu + Admin feature switches (same DB3 flags everywhere) */
+window.__aiPlusOpen=false;
+window.aiPlusToggle=function(){window.__aiPlusOpen=!window.__aiPlusOpen;render()};
+window.aiPlusPick=function(fn){window.__aiPlusOpen=false;render();setTimeout(function(){try{window[fn]&&window[fn]()}catch(e){}},60)};
+window.aiPlusMenuHTML=function(tabs){
+ var cur=tabs.find(function(t){return t[0]===aiTab})||tabs[0];
+ var opts=tabs.map(function(t){
+  return '<button type="button" class="'+(t[0]==='builder'?'aibuildertab ':t[0]==='game'?'aigametab ':'')+(aiTab===t[0]?'on':'')+'" onclick="aiSetTab(\''+t[0]+'\')">'+icon(t[1])+'<span>'+t[2]+(aiTab===t[0]?' ✓':'')+'</span></button>'}).join('')
+  +'<button type="button" onclick="aiPlusPick(\'aiTranslateOpen\')">'+icon('globe')+'<span>Ai Translate</span></button>'
+  +'<button type="button" onclick="aiPlusPick(\'aiCvOpen\')">'+icon('user')+'<span>Ai CV</span></button>'
+  +'<button type="button" onclick="aiPlusPick(\'aiDubOpen\')">'+icon('video')+'<span>Ai បកប្រែរឿង</span></button>';
+ return '<div class="aipluswrap"><button type="button" class="aiplusbtn'+(window.__aiPlusOpen?' open':'')+'" aria-expanded="'+(!!window.__aiPlusOpen)+'" onclick="aiPlusToggle()">'
+  +'<span class="plus">+</span><span>'+(cur?cur[2]:'AI Agent')
+  +'<small>'+T4('ចុច + ដើម្បីជ្រើសរើសមុខងារ','Tap + to choose a function','点按 + 选择功能','Chạm + để chọn tính năng')+'</small></span></button>'
+  +(window.__aiPlusOpen?'<div class="aipluslist">'+opts+'</div>':'')+'</div>'};
+window.pandyToggleAiFeature=async function(tab){
+ var key=tab==='builder'?'bate_ai_builder':'bate_ai_create_games';
+ var next=!aiFeatureOn(tab);
+ try{
+  var d=await pandyApi('/admin/feature-toggle',{method:'POST',body:JSON.stringify({feature:tab,enabled:next})});
+  if(d&&d.features){aiFeatureFlags={bate_ai_builder:d.features.bate_ai_builder!==false,bate_ai_create_games:d.features.bate_ai_create_games!==false};
+   try{localStorage.setItem('pandy_ai_features',JSON.stringify(aiFeatureFlags))}catch(e){}}
+  else aiFeatureFlags[key]=next;
+  if(!aiFeatureOn(aiTab))aiTab='image';
+  toast((tab==='builder'?'Bate Ai Builder':'Bate Ai Create Games')+' · '+(next?T4('បើកហើយ','On','已开','Đã bật'):T4('បិទហើយ','Off','已关','Đã tắt')));
+ }catch(e){toast(T4('ប្ដូរមិនបាន សាកម្ដងទៀត','Could not change, try again','无法更改，请重试','Không đổi được, thử lại'))}
+ render()};
 </script>
 </body>
 </html>
