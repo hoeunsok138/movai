@@ -8463,7 +8463,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=270;
+ var WEB=271;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10549,7 +10549,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=270;
+ var WEB=271;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -12076,6 +12076,109 @@ window.pandyToggleAiFeature=async function(tab){
   toast((tab==='builder'?'Bate Ai Builder':'Bate Ai Create Games')+' · '+(next?T4('បើកហើយ','On','已开','Đã bật'):T4('បិទហើយ','Off','已关','Đã tắt')));
  }catch(e){toast(T4('ប្ដូរមិនបាន សាកម្ដងទៀត','Could not change, try again','无法更改，请重试','Không đổi được, thử lại'))}
  render()};
+</script>
+
+<style id="p271-mini-css">
+/* web271 Oun Android V2.0 YouTube functions: Miniplayer swipe-down.
+   The SAME watch element shrinks to a floating mini window, so the
+   iframe/video node is never moved or reloaded and playback continues.
+   Tap mini = expand back. X = close and stop. */
+#vpWatch.p271-mini,#ytReels.p271-mini{position:fixed!important;left:auto!important;right:10px!important;top:auto!important;
+ bottom:calc(86px + env(safe-area-inset-bottom))!important;width:min(62vw,300px)!important;height:auto!important;
+ aspect-ratio:16/9;z-index:9990!important;border-radius:14px;overflow:hidden;background:#000;
+ box-shadow:0 14px 44px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85)}
+#vpWatch.p271-mini .yt-watch-scroll,#ytReels.p271-mini .yt-watch-scroll,
+#vpWatch.p271-mini .watch4-bottom,#ytReels.p271-mini .watch4-bottom,
+#vpWatch.p271-mini .watch4-overlay,#ytReels.p271-mini .watch4-overlay,
+#vpWatch.p271-mini .p207-strip,#ytReels.p271-mini .p207-strip,
+#vpWatch.p271-mini .p207-ctl,#ytReels.p271-mini .p207-ctl{display:none!important}
+#vpWatch.p271-mini .yt-watch-top,#ytReels.p271-mini .yt-watch-top,
+#vpWatch.p271-mini .yt-stage,#ytReels.p271-mini .yt-stage{width:100%!important;height:100%!important;aspect-ratio:auto!important}
+#vpWatch.p271-mini .yt-stage iframe,#ytReels.p271-mini .yt-stage iframe{transform:none!important;width:100%!important;height:100%!important}
+#vpWatch.p271-mini .yt-stage video,#ytReels.p271-mini .yt-stage video{width:100%!important;height:100%!important;object-fit:cover}
+.p271-mini-btns{display:none}
+#vpWatch.p271-mini .p271-mini-btns,#ytReels.p271-mini .p271-mini-btns{display:flex;position:absolute;top:4px;right:4px;z-index:20;gap:6px}
+.p271-mini-btns button{width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;
+ font-size:17px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.p271-drag{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:52px;height:5px;border-radius:99px;
+ background:rgba(255,255,255,.85);z-index:15;pointer-events:none}
+#vpWatch.p271-mini .p271-drag,#ytReels.p271-mini .p271-drag{display:none}
+</style>
+<script>
+/* web271 Oun 2026-12-30 Android V2.0, YouTube functions:
+   1) Hide system bars fullscreen: Fullscreen API + viewport-fit=cover
+      (meta verified in head); native Android fallback is
+      WindowInsetsController immersive in APK V2.0 (bridge setImmersive),
+      so green status + phone nav bars disappear completely.
+   2) Miniplayer / Picture-in-Picture: swipe the video DOWN -> small
+      floating player inside PANDY, video keeps playing; tap expand
+      back to full watch; X closes and stops. Leaving the Android app
+      while playing -> native PiP small window (bridge setVideoPlaying
+      + onUserLeaveHint in APK V2.0). iOS: native <video> uses
+      webkitSetPresentationMode('picture-in-picture') where the
+      platform allows; YouTube embeds cannot enter iOS system PiP from
+      a website (Apple limit), so iOS keeps the in-app Miniplayer. */
+(function(){
+ function bridge(){try{return window.PandyNative||null}catch(e){return null}}
+ function watchEl(){return document.querySelector('#vpWatch.open,#ytReels.open')}
+ function tellNative(on){var b=bridge();if(b&&b.setVideoPlaying){try{b.setVideoPlaying(!!on)}catch(e){}}}
+ window.pandyMiniEnter=function(){
+  var w=watchEl();if(!w||w.classList.contains('p271-mini'))return false;
+  w.classList.add('p271-mini');
+  document.body.style.overflow='';
+  if(window.pandyNativeImmersive)window.pandyNativeImmersive(false);
+  ensureBtns(w);tellNative(true);return true};
+ window.pandyMiniExit=function(){
+  var w=watchEl();if(!w)return false;
+  w.classList.remove('p271-mini');return true};
+ window.pandyMiniClose=function(){
+  var w=watchEl();if(!w)return;
+  w.classList.remove('p271-mini');tellNative(false);
+  if(w.id==='vpWatch'&&typeof vpCloseWatch==='function')vpCloseWatch();
+  else{w.classList.remove('open');w.innerHTML='';document.body.style.overflow=''}};
+ function ensureBtns(w){
+  if(w.querySelector('.p271-mini-btns'))return;
+  var d=document.createElement('div');d.className='p271-mini-btns';
+  d.innerHTML='<button aria-label="Expand" onclick="event.stopPropagation();pandyMiniExit()">⛶</button>'
+   +'<button aria-label="Close" onclick="event.stopPropagation();pandyMiniClose()">✕</button>';
+  w.appendChild(d)}
+ /* iOS native-video PiP where platform allows; embed = miniplayer */
+ window.pandyIosPip=function(){
+  var v=document.querySelector('#vpWatch.open video,#ytReels.open video');
+  if(v&&v.webkitSupportsPresentationMode&&v.webkitSetPresentationMode){
+   try{if(v.webkitSupportsPresentationMode('picture-in-picture')){
+    v.webkitSetPresentationMode('picture-in-picture');return true}}catch(e){}}
+  if(v&&document.pictureInPictureEnabled&&v.requestPictureInPicture){
+   v.requestPictureInPicture().catch(function(){});return true}
+  return window.pandyMiniEnter()};
+ window.pandyPipChanged=function(on){/* native PiP state, video keeps playing */};
+ /* swipe DOWN on the video stage -> miniplayer; swipe UP on mini -> back */
+ var startY=0,startX=0,tracking=false;
+ document.addEventListener('touchstart',function(e){
+  var w=watchEl();if(!w)return;
+  var t=e.touches&&e.touches[0];if(!t)return;
+  var st=w.querySelector('.yt-stage');
+  if(st&&st.contains(e.target)){startY=t.clientY;startX=t.clientX;tracking=true}
+ },{passive:true});
+ document.addEventListener('touchend',function(e){
+  if(!tracking)return;tracking=false;
+  var w=watchEl();if(!w)return;
+  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+  var dy=t.clientY-startY,dx=Math.abs(t.clientX-startX);
+  if(w.classList.contains('p271-mini')){
+   if(dy<-60&&dx<90)window.pandyMiniExit();return}
+  if(dy>80&&dx<90&&window.innerWidth<=window.innerHeight)window.pandyMiniEnter();
+ },{passive:true});
+ /* keep native informed while a watch video is open (for PiP on leave) */
+ setInterval(function(){tellNative(!!watchEl())},1500);
+ /* drag handle hint on the stage */
+ setInterval(function(){
+  var w=watchEl();if(!w||w.classList.contains('p271-mini'))return;
+  var st=w.querySelector('.yt-stage');
+  if(st&&!st.querySelector('.p271-drag')){
+   var h=document.createElement('div');h.className='p271-drag';st.appendChild(h)}
+ },1500);
+})();
 </script>
 </body>
 </html>
