@@ -5367,6 +5367,33 @@ async function sharePost(id){const p=findPost(id),url=location.href.split('#')[0
 const data={title:'PANDY',text:p.text||'PANDY',url};
 try{if(navigator.share){await navigator.share(data);announceEvent('share');notifyOwnerPush('share',person(p.by))}else throw 0}
 catch(e){try{await navigator.clipboard.writeText(url);announceEvent('share');toast('ចម្លង Link ហើយ')}catch(_){toast(url)}}}
+
+/* Oun 2026-12-31 web323: visible Rotate7 selector. Click in Profile
+   to see the one head-machine, old 4 + Supabase 3, real status from
+   server, last rotation, every function group covered. No keys. */
+function rotate7Row(x){
+ var ic=x.status==='free'?'🟢 ទំនេរ':x.status==='busy'?'🟡 រវល់':x.status==='quota'?'🔴 ជាប់កំណត់':x.status==='not_configured'?'⚪ មិនទាន់ភ្ជាប់':'⚫ ឆ្លើយមិនបាន';
+ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;margin:6px 0"><span><b>'+esc(x.name)+'</b>'+(x.ms!=null?'<div style="font-size:12px;opacity:.65">'+x.ms+' ms</div>':'')+(x.avg_ms?'<div style="font-size:12px;opacity:.65">មធ្យម '+x.avg_ms+' ms</div>':'')+'</span><b>'+ic+'</b></div>'}
+function openRotate7(){
+ openSheet('<div style="padding:4px 2px 18px"><h2 style="margin:6px 0">🔄 ប្រព័ន្ធវិល 7</h2>'+
+ '<div>ក្បាលម៉ាស៊ីនមានតែ <b>1</b></div><div>Website PANDY ជាអ្នកចង្អុលជ្រើស</div>'+
+ '<div>ខាងក្នុង៖ ចាស់ <b>4</b> + Supabase <b>3</b> = <b>7</b></div>'+
+ '<div>ចេញផ្លូវតែ <b>1</b> · អ្នកប្រើស្គាល់គ្នាទាំងអស់</div>'+
+ '<div id="rotate7Body" style="margin-top:12px">⏳ កំពុងពិនិត្យពិត…</div>'+
+ '<button class="btn" style="width:100%;margin-top:10px" onclick="openRotate7()">↻ ពិនិត្យម្ដងទៀត</button></div>');
+ fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status').then(function(r){return r.json()}).then(function(d){
+  var el=document.getElementById('rotate7Body');if(!el)return;
+  if(!d||!d.ok){el.innerHTML='⚠️ ពិនិត្យមិនបាន សូមចុចម្ដងទៀត';return}
+  var old=d.servers.filter(function(x){return x.kind==='old'}),supa=d.servers.filter(function(x){return x.kind==='supabase'});
+  var lr=d.last_rotation;
+  el.innerHTML='<div style="font-weight:800;margin:8px 0">ប្រព័ន្ធចាស់ 4</div>'+old.map(rotate7Row).join('')+
+  '<div style="font-weight:800;margin:12px 0 8px">Supabase ថ្មី 3</div>'+supa.map(rotate7Row).join('')+
+  '<div style="margin-top:10px">ទំនេរឥឡូវ៖ <b>'+d.free+' / 7</b></div>'+
+  '<div style="margin-top:8px"><b>វិលចុងក្រោយ</b><br>'+(lr?new Date(lr.at).toLocaleString()+'<br>'+esc(lr.path||'')+' → Supabase'+(lr.saved_on?' '+lr.saved_on:''):'មិនទាន់មានការវិលទៅ Supabase ទេ')+'</div>'+
+  '<div style="margin-top:12px"><b>ដំណើរការយ៉ាងម៉េច</b><br>1. សាកមួយទី 1<br>2. ជាប់កំណត់ → ទៅមួយទំនេរភ្លាម<br>3. ជាប់ទៀត → វិលបន្ត<br>4. មួយទំនេរ → បម្រើភ្លាម<br>ជាប់ 6 ក៏នៅ 1</div>'+
+  '<div style="margin-top:12px"><b>មុខងារទាំងអស់ដែលវិល</b><br>'+d.groups.map(function(g){return '✅ '+esc(g)}).join('<br>')+'</div>'+
+  '<div style="margin-top:12px">អ្នកចាស់ អ្នកថ្មី<br>រកគ្នាឃើញទាំងអស់<br>មិនបែកពិភពទេ</div>';
+ }).catch(function(){var el=document.getElementById('rotate7Body');if(el)el.innerHTML='⚠️ ពិនិត្យមិនបាន សូមចុចម្ដងទៀត'})}
 function openSheet(html){document.getElementById('sheet').innerHTML='<button class="backbtn sheetback" onclick="closeSheet()" aria-label="ថយក្រោយ">'+icon('back')+'ថយក្រោយ</button>'+html;document.getElementById('sheetwrap').classList.add('open')}
 function closeSheet(){try{if(typeof pandyQrStopCam==='function')pandyQrStopCam()}catch(e){}document.getElementById('sheetwrap').classList.remove('open')}
 function showComments(id){const it=interOf(id),post=findPost(id),ac=post?autoComments(post):[],allC=ac.concat(it.comments).sort((a,b)=>a.time-b.time),ae=post?autoEngage(post):{comments:0};
@@ -6489,6 +6516,7 @@ return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><label class="profava"><input type="file" accept="image/*" onchange="pickProfilePhoto(this)"><span>'+avatar(m,92,1)+'</span><span class="epcam">'+icon('image')+'</span></label><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
+'<button class="secbtn" onclick="openRotate7()"><span class="secic">🔄</span><span><span class="secname">ប្រព័ន្ធវិល 7</span><div class="secsub">ក្បាលម៉ាស៊ីន 1 · ចាស់ 4 + Supabase 3 · ចុចមើល</div></span><span class="chev">›</span></button>'+
 '<button class="secbtn" onclick="go(\'security\')"><span class="secic">'+secIcon('shield',30)+'</span><span><span class="secname">PANDY Security</span><div class="secsub">ប្រព័ន្ធការពារ · កំពុងការពារ 24 ម៉ោង</div></span><span class="chev">›</span></button>'+
 pandyFbGrid()+'<div class="menu"><div class="menugroup">'+
 ((m.googleEmail||m.provider==='google')?menuRow('shield','✅ Google Connect · '+esc(m.googleEmail||m.email||''),'connectGoogleAccount()'):menuLogoRow(googleGLogo(26),'Google Connect','connectGoogleAccount()'))+
@@ -8976,7 +9004,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=322;
+ var WEB=323;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11163,7 +11191,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=322;
+ var WEB=323;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
