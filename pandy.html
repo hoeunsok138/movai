@@ -8533,7 +8533,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=279;
+ var WEB=281;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10433,7 +10433,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    loading[cat]=false;
    if(x.d&&x.d.ok){
     var seen={};c.items.forEach(function(v){seen[v.yt]=1});
-    (x.d.videos||[]).forEach(function(v){if(!seen[v.yt])c.items.push({cat:v.cat||cat,yt:v.yt,title:v.title,by:v.by,pub:v.published_at||0,score:v.score||0})});
+    (x.d.videos||[]).forEach(function(v){if(!seen[v.yt])c.items.push({cat:v.cat||cat,yt:v.yt,title:v.title,by:v.by,pub:v.published_at||0,added:v.added_at||0,score:v.score||0})});
     c.total=x.d.total||c.items.length;c.target=x.d.target||10000;if(window.pandyRankSort)window.pandyRankSort(c.items);
    }
    if(typeof render==='function')render();
@@ -10623,11 +10623,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   try{
    pandyRaw('/catalog/stats').then(function(x){
     if(x&&x.d&&x.d.ok){var by={};(x.d.categories||[]).forEach(function(c){by[c.cat]=c.total||0});
-     var _nb={};Object.keys(by).forEach(function(k){_nb[k]=Math.max(by[k]||0,(stats&&stats.by&&stats.by[k])||0)});stats={by:_nb,total:Math.max(x.d.total||0,(stats&&stats.total)||0)};statsDb2=!!x.db2;saveCounts();}
+     var _nb={};Object.keys(by).forEach(function(k){_nb[k]=Math.max(by[k]||0,(stats&&stats.by&&stats.by[k])||0)});stats={by:x.combined?by:_nb,total:x.combined?(x.d.total||0):Math.max(x.d.total||0,(stats&&stats.total)||0)};statsDb2=!!x.db2;saveCounts();}
     fin();
    }).catch(fin);
    pandyRaw('/karaoke?limit=1').then(function(x){
-    if(x&&x.d&&x.d.ok){karTotal=Math.max(karTotal||0,x.d.total||0);karDb2=!!x.db2;saveCounts()}
+    if(x&&x.d&&x.d.ok){karTotal=x.combined?(x.d.total||0):Math.max(karTotal||0,x.d.total||0);karDb2=!!x.db2;saveCounts()}
     fin();
    }).catch(fin);
   }catch(e){loading=false}
@@ -10654,7 +10654,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=279;
+ var WEB=281;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11069,7 +11069,7 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
       unmuted autoplay -> red facade), then auto-unmute; if the phone
       still keeps it muted, one small sound button shows. */
 (function(){
- var DB2='__PANDY_DB2_BASE__';try{var _o=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'');if(_o)DB2=_o}catch(e){}
+ var DB2='https://pandy-videos.ounlyna055.workers.dev';try{var _o=(localStorage.getItem('pandy_db2_base')||'').replace(/\/$/,'');if(_o)DB2=_o}catch(e){}
  if(DB2.indexOf('__PANDY')===0)DB2='';
  window.PANDY_DB2_BASE=DB2;
  var DB3='https://pandy-ai.skhoeun75.workers.dev';
@@ -11149,16 +11149,34 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
      return fetch(window.PANDY_DB4_BASE+path,Object.assign({},opts||{},{headers:Object.assign({'Content-Type':'application/json','X-Device-Id':dev4},tok4?{Authorization:'Bearer '+tok4}:{},(opts&&opts.headers)||{})}))
       .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db4:true,db4Fixed:true}})});}
    if(!DB2)return origRaw(path,opts);
-   var order=rotOrder(),i=0,lastX=null;
-   function attempt(){
-    if(i>=order.length)return Promise.resolve(lastX);
-    var name=order[i++];
-    return callDb(name,path,opts).then(function(x){
-     if(bad(x)){lastX=x;rotMarkLimited(name);return attempt()}
-     rotMarkOk(name);return x;
-    }).catch(function(e){rotMarkLimited(name);if(i<order.length)return attempt();throw e});
-   }
-   return attempt();
+   /* Oun 2026-12-30 web281: DB2 live, Oun ordered it to pull.
+      Video/trending/karaoke/catalog/search read DB1+DB2 TOGETHER:
+      merged, deduped by yt, newly pulled first, counts combined
+      into one total. One side at limit -> other side still serves. */
+   function settle(pr){return pr.then(function(x){return{x:x}},function(e){return{e:e}})}
+   return Promise.all([settle(callDb('primary',path,opts)),settle(callDb('db2',path,opts))]).then(function(rs){
+    var a=rs[0].x,b=rs[1].x;
+    if(a&&!bad(a))rotMarkOk('primary');else rotMarkLimited('primary');
+    if(b&&!bad(b))rotMarkOk('db2');else rotMarkLimited('db2');
+    var good=[a,b].filter(function(x){return x&&!bad(x)&&x.d&&x.d.ok});
+    if(!good.length)return a||b||Promise.reject(rs[0].e||rs[1].e);
+    if(good.length===1)return good[0];
+    var d=Object.assign({},good[0].d),seen={},vids=[];
+    good.forEach(function(x){(x.d.videos||x.d.results||x.d.items||[]).forEach(function(v){
+     if(!v||!v.yt)return;
+     if(seen[v.yt]){var o=seen[v.yt];if((v.added_at||0)>(o.added_at||0))o.added_at=v.added_at;if((v.score||0)>(o.score||0))o.score=v.score;return}
+     seen[v.yt]=v;vids.push(v)})});
+    vids.sort(function(x,y){return ((y.added_at||0)-(x.added_at||0))||((y.score||0)-(x.score||0))||((y.published_at||0)-(x.published_at||0))});
+    if(vids.length||good[0].d.videos||good[1].d.videos)d.videos=vids;
+    d.total=(good[0].d.total||0)+(good[1].d.total||0);
+    if(good[0].d.karaoke!=null||good[1].d.karaoke!=null)d.karaoke=(good[0].d.karaoke||0)+(good[1].d.karaoke||0);
+    if(good[0].d.channels!=null||good[1].d.channels!=null)d.channels=(good[0].d.channels||0)+(good[1].d.channels||0);
+    var cats={};
+    good.forEach(function(x){(x.d.categories||[]).forEach(function(c){if(!cats[c.cat])cats[c.cat]={cat:c.cat,total:0,target:c.target||10000};cats[c.cat].total+=c.total||0})});
+    if(Object.keys(cats).length)d.categories=Object.keys(cats).map(function(k){return cats[k]});
+    d.db1Total=good[0].d.total||0;d.db2Total=good[1].d.total||0;
+    return{r:good[0].r,d:d,db2:true,combined:true};
+   });
   };
   window.pandyRaw.__db2=1;
  }
