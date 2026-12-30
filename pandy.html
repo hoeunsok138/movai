@@ -4246,7 +4246,7 @@ function themeIcon(){return isDark()
 try{if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeMode()==='auto'){applyTheme();render()}})}catch(e){}
 function header(){const unread=notifs.filter(n=>!n.read).length;
 return '<header><div class="logo">'+panda(46)+'<span class="brandname">PAN<span class="dy">DY</span></span></div><div class="hbtn">'+
-'<button class="iconbtn" onclick="go(\'search\')" aria-label="ស្វែងរក">'+icon('search')+'</button><button class="iconbtn" onclick="openChat()" aria-label="សារ">'+icon('comment')+'</button></div></header>'}
+'<button class="iconbtn" onclick="go(\'menu\')" aria-label="ម៉ឺនុយ">'+pandyFbIcon('menu')+'</button><button class="iconbtn" onclick="go(\'search\')" aria-label="ស្វែងរក">'+icon('search')+'</button><button class="iconbtn" onclick="openChat()" aria-label="សារ">'+icon('comment')+'</button></div></header>'}
 function homebarChosen(){try{return localStorage.getItem('pandy_homebar_chosen265')==='1'}catch(e){return false}}
 function homebarStyle(){try{const n=parseInt(localStorage.getItem('pandy_homebar_style')||'0',10);return (n>=1&&n<=10)?n:9}catch(e){return 9}}/* web268 Oun set bottom style 9 for everyone; own later choice respected */
 function setHomebarStyle(n){n=Math.max(1,Math.min(10,parseInt(n,10)||1));try{localStorage.setItem('pandy_homebar_style',String(n));localStorage.setItem('pandy_homebar_chosen265','1');localStorage.setItem('pandy_homebar_seen266','1')}catch(e){}document.documentElement.dataset.homebar=String(n);render();toast(T4('របារខាងក្រោមថ្មីស្ទាយ ','New bottom bar style ','新底部栏样式 ','Thanh dưới mới kiểu ')+n)}
@@ -4336,7 +4336,9 @@ else if(view==='saved')body=savedHTML();
 else if(view==='privacy')body=infoHTML('privacy');
 else if(view==='terms')body=infoHTML('terms');
 else if(view==='help')body=infoHTML('help');
-const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+((view==='home'||view==='video'||view==='settings'||view==='aiagent')?nav():'');const _defer=()=>{hydrateMedia();checkAutoGrowth()};if(window.requestIdleCallback)requestIdleCallback(_defer,{timeout:1200});else setTimeout(_defer,60)}
+else if(view==='menu')body=pandyMenuHTML();
+else if(view==='fbx')body=pandyFbHTML();
+const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent');app.innerHTML=(_bt?'':header()+backBar())+body+((view==='home'||view==='video'||view==='settings'||view==='aiagent'||view==='menu'||view==='fbx')?nav():'');const _defer=()=>{hydrateMedia();checkAutoGrowth()};if(window.requestIdleCallback)requestIdleCallback(_defer,{timeout:1200});else setTimeout(_defer,60)}
 let renderRecovered=false;
 function render(){const _ae=document.activeElement,_fid=_ae&&['aiImgPrompt','aiThumbTitle','aiThumbChannel','aiSongTitle','aiSongLyrics','aiSongStyle','aiVidPrompt','aiVoiceCustom','aiBuilderPrompt','aiGamePrompt','aiBuilderPrompt'].includes(_ae.id)?_ae.id:'',_fval=_fid?_ae.value:'',_fs=_fid?_ae.selectionStart:null,_fe=_fid?_ae.selectionEnd:null;try{if(_fid&&typeof aiSaveDraft==='function')aiSaveDraft()}catch(e){}try{renderInner();renderRecovered=false;if(_fid){const _ne=document.getElementById(_fid);if(_ne){if(_ne.value!==_fval)_ne.value=_fval;_ne.focus({preventScroll:true});try{_ne.setSelectionRange(_fs,_fe)}catch(e){}}}}catch(e){
  if(!renderRecovered){renderRecovered=true;try{localStorage.removeItem('pandy_feed_seen_ct');for(const k in interest)if(!CATS[k])delete interest[k];save('interest',interest);feedOrderIds=null;view='home';renderInner();renderRecovered=false;return}catch(e2){}}
@@ -5029,6 +5031,89 @@ function feedMore(){const list=document.getElementById('feedList'),sen=document.
   requestAnimationFrame(()=>{const s2=document.getElementById('feedSentinel');if(s2&&s2.getBoundingClientRect().top<window.innerHeight+300)feedMore()})}}
 function setupFeedSentinel(){const sen=document.getElementById('feedSentinel');if(!sen||!('IntersectionObserver' in window))return;
  if(feedIO)feedIO.disconnect();feedIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))feedMore()},{rootMargin:'300px 0px'});feedIO.observe(sen)}
+
+/* web309 Oun: Facebook has many options, PANDY only 4 - expand Home/Menu/Profile options many, small beautiful, every option real PANDY function, background3 + pandy blue keep */
+let pandyFbKind='groups';
+function pandyFbIcon(n){const P={
+friends:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5.2a3.5 3.5 0 0 1 0 6M18.5 15.4c1.6.7 2.6 2.2 3 4.6"/>',
+memories:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+saved:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+groups:'<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 20c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M13.5 15.7c2.4-.4 4.8 1 5.5 4.3"/>',
+video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',
+shop:'<path d="M4 7h16l-1.5 12h-13z"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
+events:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+birthday:'<path d="M4 21h16M5 21v-7h14v7M12 14V9M12 6.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6"/>',
+pages:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
+gaming:'<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="16" cy="11" r=".7" fill="currentColor"/><circle cx="18.5" cy="14" r=".7" fill="currentColor"/>',
+news:'<rect x="3" y="5" width="15" height="15" rx="2"/><path d="M18 9h2v9a2 2 0 0 1-2 2M6.5 9h8M6.5 13h8M6.5 17h5"/>',
+weather:'<circle cx="8" cy="8" r="3.5"/><path d="M8 2v2M2 8h2M4 4l1.4 1.4M12 4l-1.4 1.4M7 21h9a4 4 0 0 0 .5-8A6 6 0 0 0 5 15a3.5 3.5 0 0 0 2 6"/>',
+music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+karaoke:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+movie:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M7 5v15M17 5v15M3 15h4M17 15h4"/>',
+dharma:'<path d="M12 20c-4 0-7-2.5-8-6 3 0 5.5 1 7 3-1-4 0-8 1-11 1 3 2 7 1 11 1.5-2 4-3 7-3-1 3.5-4 6-8 6"/>',
+chat:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5"/>',
+bell:'<path d="M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6M10 20a2.2 2.2 0 0 0 4 0"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+create:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+image:'<rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.8"/><path d="m5 19 5-5 3 3 3-3 3 3"/>',
+song:'<path d="M12 3v10M8 7l4-4 4 4M5 15a7 7 0 0 0 14 0"/>',
+builder:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+translate:'<path d="M4 5h9M8.5 3v2c0 4-2 7.5-4.5 10M6 8.5c1.2 3 3.6 5.6 6.5 7M13 21l4.5-10L22 21M14.8 17h5.4"/>',
+cv:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 17c.7-1.8 6.3-1.8 7 0"/>',
+dub:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3M7 10v4M10.5 10v4"/>',
+settings:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.5 2.5 0 1 1 12 12v1.5"/><circle cx="12" cy="17" r=".7" fill="currentColor"/>',
+privacy:'<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+dark:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5"/>',
+language:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3"/>',
+security:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+verify:'<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+money:'<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5h.01M18 14.5h.01"/>',
+chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+qr:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/>',
+profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.9-4 4-6 8-6s7.1 2 8 6"/>',
+channel:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 6 3.5-6 3.5z"/>',
+logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'
+};return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||P.menu)+'</svg>'}
+function pandyFbVideo(c){videoCat=c;videoShown=12;videoSearch='';go('video')}
+function pandyFbAi(t){if(t==='translate'||t==='cv'||t==='dub'){go('aiagent');setTimeout(function(){var fn=t==='translate'?'aiTranslateOpen':t==='cv'?'aiCvOpen':'aiDubOpen';if(window[fn])window[fn]()},450);return}aiTab=t;go('aiagent')}
+function pandyFbOpen(k){pandyFbKind=k;go('fbx');if(k==='weather')setTimeout(function(){pandyWeatherLoad(false)},80)}
+function pandyFbOptions(){return [
+['friends','#1877f2','មិត្តភក្តិ',"go('friends')"],['memories','#1877f2','អនុស្សាវរីយ៍',"pandyFbOpen('memories')"],['saved','#a033ff','បានរក្សាទុក',"go('saved')"],['groups','#1a9e54','ក្រុម',"pandyFbOpen('groups')"],
+['video','#e41e3f','វីដេអូ',"go('video')"],['shop','#1877f2','ហាង / Marketplace',"pandyFbOpen('shop')"],['events','#e41e3f','ព្រឹត្តិការណ៍',"pandyFbOpen('events')"],['birthday','#1877f2','ថ្ងៃកំណើត',"pandyFbOpen('birthdays')"],
+['pages','#f02849','ទំព័រ',"pandyFbOpen('pages')"],['gaming','#7b3fe4','ហ្គេម',"pandyFbVideo('gaming')"],['news','#1877f2','ព័ត៌មាន',"pandyFbVideo('news')"],['weather','#f5a623','អាកាសធាតុ',"pandyFbOpen('weather')"],
+['music','#ec4899','PANDY Music',"go('music')"],['karaoke','#9333ea','ខារ៉ាអូខេ',"pandyFbVideo('karaoke')"],['movie','#111827','ភាពយន្ត',"pandyFbVideo('movies')"],['dharma','#b45309','ធម៌អប់រំចិត្ត',"pandyFbVideo('dharma')"],
+['chat','#1877f2','សារ / Chat','openChat()'],['bell','#e41e3f','ការជូនដំណឹង','showNotifs()'],['search','#65676b','ស្វែងរក',"go('search')"],['create','#1a9e54','បង្កើតការផុស',"go('create')"],
+['image','#9333ea','បង្កើតរូបភាព Ai',"pandyFbAi('image')"],['song','#db2777','បង្កើតបទចម្រៀង Ai',"pandyFbAi('song')"],['video','#e41e3f','បង្កើតវីដេអូ Ai',"pandyFbAi('video')"],['builder','#0284c7','Bate Ai Builder',"pandyFbAi('builder')"],
+['gaming','#7b3fe4','បង្កើតហ្គេម Ai',"pandyFbAi('game')"],['translate','#0891b2','Ai បកប្រែ',"pandyFbAi('translate')"],['cv','#2563eb','Ai CV',"pandyFbAi('cv')"],['dub','#dc2626','Ai បកប្រែរឿង',"pandyFbAi('dub')"],
+['channel','#16a34a','PANDY Channel',"go('channel')"],['verify','#1877f2','សញ្ញា Verify','openVerify()'],['money','#16a34a','រកប្រាក់ចំណូល',"go('monetize')"],['chart','#0284c7','អ្នកមើលតាមប្រទេស',"go('analytics')"],
+['qr','#111827','QR Add Friend','openPandyQr()'],['profile','#1877f2','កែប្រូហ្វាល','editProfile()'],['security','#16a34a','PANDY Security',"go('security')"],['settings','#65676b','ការកំណត់',"go('settings')"],
+['dark','#111827','ថ្ងៃ / យប់','toggleTheme()'],['language','#1877f2','ភាសា',"go('settings')"],['privacy','#65676b','ឯកជនភាព',"go('privacy')"],['help','#1877f2','ជំនួយ',"go('help')"]
+]}
+function pandyFbCard(o){return '<button class="p309-opt" onclick="'+o[3]+'"><span class="p309-ic" style="color:'+o[1]+'">'+pandyFbIcon(o[0])+'</span><span>'+o[2]+'</span></button>'}
+function pandyFbGrid(){return '<div class="p309-wrap"><div class="p309-title">ជម្រើសទាំងអស់</div><div class="p309-grid">'+pandyFbOptions().map(pandyFbCard).join('')+'</div></div>'}
+function pandyFbShortcuts(){return '<div class="p309-short">'+pandyFbOptions().slice(0,20).map(function(o){return '<button class="p309-chip" onclick="'+o[3]+'"><span style="color:'+o[1]+'">'+pandyFbIcon(o[0])+'</span>'+o[2]+'</button>'}).join('')+'<button class="p309-chip p309-more" onclick="go(\'menu\')"><span>'+pandyFbIcon('menu')+'</span>មើលទាំងអស់</button></div>'}
+function pandyMenuHTML(){const m=me()||{};return '<div class="p309-menu"><div class="p309-menuhead"><h2>ម៉ឺនុយ</h2><button class="p309-round" onclick="go(\'search\')" aria-label="ស្វែងរក">'+pandyFbIcon('search')+'</button></div><button class="p309-profile" onclick="go(\'profile\')">'+avatar(m,44)+'<span><b>'+esc(m.name||'PANDY')+'</b><small>មើលប្រូហ្វាលរបស់អ្នក</small></span><span class="chev">›</span></button>'+pandyFbGrid()+'<div class="p309-wrap"><button class="p309-logout" onclick="logout()">'+pandyFbIcon('logout')+'ចាកចេញពីគណនី</button></div></div>'}
+function pandyFbStore(k){try{return JSON.parse(localStorage.getItem('pandy_fb_'+k+'_'+(session||'me'))||'[]')}catch(e){return[]}}
+function pandyFbSave(k,v){try{localStorage.setItem('pandy_fb_'+k+'_'+(session||'me'),JSON.stringify(v))}catch(e){}}
+function pandyFbAdd(k){const t=(document.getElementById('p309-title')||{}).value||'',d=(document.getElementById('p309-date')||{}).value||'',pr=(document.getElementById('p309-price')||{}).value||'';if(!t.trim()){toast('សូមសរសេរឈ្មោះសិន');return}const a=pandyFbStore(k);a.unshift({id:Date.now(),title:t.trim(),date:d,price:pr});pandyFbSave(k,a);render();toast('បានរក្សាទុកហើយ')}
+function pandyFbDel(k,id){pandyFbSave(k,pandyFbStore(k).filter(function(x){return x.id!==id}));render()}
+function pandyFbForm(k,label,dateLabel){return '<div class="p309-form"><input id="p309-title" placeholder="'+label+'">'+(dateLabel?'<input id="p309-date" type="date" aria-label="'+dateLabel+'">':'<input id="p309-price" inputmode="decimal" placeholder="តម្លៃ $ (បើមាន)">')+'<button onclick="pandyFbAdd(\''+k+'\')">បន្ថែម</button></div>'}
+function pandyFbList(k){const a=pandyFbStore(k);return a.length?a.map(function(x){return '<div class="p309-row"><span><b>'+esc(x.title)+'</b>'+(x.date?'<small>'+esc(x.date)+'</small>':'')+(x.price?'<small>$'+esc(x.price)+'</small>':'')+'</span><button onclick="pandyFbDel(\''+k+'\','+x.id+')">លុប</button></div>'}).join(''):'<div class="empty">មិនទាន់មាននៅឡើយទេ</div>'}
+function pandyFbGroups(){const G=[['music','ក្រុមតន្ត្រី','#9333ea'],['karaoke','ក្រុមខារ៉ាអូខេ','#db2777'],['movies','ក្រុមភាពយន្ត','#111827'],['dharma','ក្រុមធម៌អប់រំចិត្ត','#b45309'],['news','ក្រុមព័ត៌មាន','#1877f2'],['gaming','ក្រុមហ្គេម','#7b3fe4'],['cooking','ក្រុមចម្អិនម្ហូប','#ea580c'],['sports','ក្រុមកីឡា','#16a34a']];const joined=pandyFbStore('joinedGroups');return G.map(function(g){const on=joined.includes(g[0]);return '<div class="p309-row"><button class="p309-grow" onclick="pandyFbVideo(\''+g[0]+'\')"><span class="p309-ic" style="color:'+g[2]+'">'+pandyFbIcon('groups')+'</span><b>'+g[1]+'</b></button><button class="'+(on?'p309-on':'')+'" onclick="pandyFbJoin(\''+g[0]+'\')">'+(on?'បានចូលរួម ✓':'ចូលរួម')+'</button></div>'}).join('')}
+function pandyFbJoin(id){let a=pandyFbStore('joinedGroups');a=a.includes(id)?a.filter(function(x){return x!==id}):a.concat(id);pandyFbSave('joinedGroups',a);render()}
+function pandyWeatherLoad(geo){const box=document.getElementById('p309-weather');if(box)box.innerHTML='កំពុងទាញអាកាសធាតុពិត…';const load=function(lat,lon,name){fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto').then(function(r){return r.json()}).then(function(j){const c=j.current||{};const b=document.getElementById('p309-weather');if(b)b.innerHTML='<div class="p309-temp">'+Math.round(c.temperature_2m)+'°C</div><b>'+name+'</b><small>សំណើម '+c.relative_humidity_2m+'% · ខ្យល់ '+c.wind_speed_10m+' km/h</small>'}).catch(function(){const b=document.getElementById('p309-weather');if(b)b.innerHTML='ទាញអាកាសធាតុមិនបាន សូមសាកម្ដងទៀត <button onclick="pandyWeatherLoad(false)">សាកម្ដងទៀត</button>'})};if(geo&&navigator.geolocation){navigator.geolocation.getCurrentPosition(function(pos){load(pos.coords.latitude,pos.coords.longitude,'ទីតាំងរបស់អ្នក')},function(){load(11.5449,104.8922,'ភ្នំពេញ')},{timeout:6000})}else load(11.5449,104.8922,'ភ្នំពេញ')}
+function pandyFbHTML(){const k=pandyFbKind;let title='',body='';
+if(k==='memories'){title='អនុស្សាវរីយ៍';const mine=allPosts().filter(function(p){return p.author===session}).sort(function(a,b){return a.time-b.time});body=mine.length?'<div class="feed">'+mine.slice(0,50).map(postHTML).join('')+'</div>':'<div class="empty">មិនទាន់មានការផុសចាស់របស់អ្នកទេ</div><button class="btn" onclick="go(\'create\')">បង្កើតការផុស</button>'}
+else if(k==='groups'){title='ក្រុម';body=pandyFbGroups()}
+else if(k==='shop'){title='ហាង / Marketplace';body='<div class="p309-grid"><button class="p309-opt" onclick="go(\'music\')"><span class="p309-ic" style="color:#ec4899">'+pandyFbIcon('music')+'</span><span>PANDY Music · $2.99/ខែ</span></button><button class="p309-opt" onclick="openVerify()"><span class="p309-ic" style="color:#1877f2">'+pandyFbIcon('verify')+'</span><span>Verify · $2.99/ខែ</span></button><button class="p309-opt" onclick="pandyFbAi(\'image\')"><span class="p309-ic" style="color:#9333ea">'+pandyFbIcon('image')+'</span><span>Ai Image Pro</span></button><button class="p309-opt" onclick="pandyFbAi(\'builder\')"><span class="p309-ic" style="color:#0284c7">'+pandyFbIcon('shop')+'</span><span>បង្កើតហាង Ai</span></button></div><h3>ទំនិញរបស់អ្នក</h3>'+pandyFbForm('shop','ឈ្មោះទំនិញ',false)+pandyFbList('shop')}
+else if(k==='events'){title='ព្រឹត្តិការណ៍';body=pandyFbForm('events','ឈ្មោះព្រឹត្តិការណ៍','ថ្ងៃព្រឹត្តិការណ៍')+pandyFbList('events')}
+else if(k==='birthdays'){title='ថ្ងៃកំណើត';const m=me()||{};body=((m.dob||m.birthday)?'<div class="p309-row"><span><b>'+esc(m.name||'')+'</b><small>'+esc(m.dob||m.birthday)+'</small></span></div>':'')+pandyFbForm('birthdays','ឈ្មោះមិត្តភក្តិ','ថ្ងៃកំណើត')+pandyFbList('birthdays')}
+else if(k==='pages'){title='ទំព័រ';body='<div class="p309-grid"><button class="p309-opt" onclick="go(\'channel\')"><span class="p309-ic" style="color:#16a34a">'+pandyFbIcon('channel')+'</span><span>PANDY Channel</span></button><button class="p309-opt" onclick="go(\'music\')"><span class="p309-ic" style="color:#ec4899">'+pandyFbIcon('music')+'</span><span>PANDY Music</span></button></div>'}
+else if(k==='weather'){title='អាកាសធាតុ';body='<div id="p309-weather" class="p309-weather">កំពុងទាញអាកាសធាតុពិត…</div><button class="btn" onclick="pandyWeatherLoad(true)">ប្រើទីតាំងរបស់ខ្ញុំ</button>'}
+return '<div class="page p309-page"><h2>'+title+'</h2>'+body+'</div>'}
+
 function homeHTML(){const m=me(),top=topInterest();
 const stories='<div class="stories"><button class="story" onclick="openStory(\''+m.id+'\')"><div class="ring">'+avatar(m,54)+'</div>រឿងរបស់អ្នក</button>'+
 PEOPLE_ALL.slice(0,14).map(p=>'<button class="story" onclick="openStory(\''+p.id+'\')"><div class="ring">'+avatar(p,54)+'</div>'+esc(p.name.split(' ')[0])+'</button>').join('')+'</div>';
@@ -5041,7 +5126,7 @@ if(!posts.length)feedItems=(feedSongsCache.length?feedSongsCache.map(x=>musicPos
 else if(posts.length<2)feedItems+=feedSongsCache.length?musicPostHTML(feedSongsCache[0]):feedMusicPlaceholderHTML();
 const feedMoreBtn=posts.length>feedShown?'<div id="feedSentinel" class="pandy-infinite" style="height:60px"></div>':'';
 const composer='<div class="fbcomposer"><div class="fbcomp-top"><button class="fbcomp-av" onclick="go(\'profile\')">'+avatar(m,40)+'</button><button class="fbcomp-pill" onclick="go(\'create\')">អ្នកកំពុងគិតអ្វី?</button></div><div class="fbcomp-acts"><button onclick="go(\'create\')"><span class="fbdot fbred"></span>ផ្សាយផ្ទាល់</button><button onclick="go(\'create\')"><span class="fbdot fbgreen"></span>រូបភាព</button><button onclick="go(\'create\')"><span class="fbdot fbyellow"></span>អារម្មណ៍</button></div></div>';
-return composer+stories+tabs+why+dharmaSectionHTML()+'<div class="feed" id="feedList">'+feedItems+'</div>'+feedMoreBtn}
+return composer+pandyFbShortcuts()+stories+tabs+why+dharmaSectionHTML()+'<div class="feed" id="feedList">'+feedItems+'</div>'+feedMoreBtn}
 function viewsBadge(p){return '<span class="viewbadge">'+icon('eye')+fmtCount(autoEngage(p).views)+'</span>'}
 function mediaHTML(p){const cat=CATS[p.cat]||CATS.cute;
 if(p.type==='youtube')return '<div class="media land" style="background:#000">'+ytFacade(p.yt,p.title,p.cat,p.sourceName)+'</div>';
@@ -6275,7 +6360,7 @@ return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
 '<button class="secbtn" onclick="go(\'security\')"><span class="secic">'+secIcon('shield',30)+'</span><span><span class="secname">PANDY Security</span><div class="secsub">ប្រព័ន្ធការពារ · កំពុងការពារ 24 ម៉ោង</div></span><span class="chev">›</span></button>'+
-'<div class="menu"><div class="menugroup">'+
+pandyFbGrid()+'<div class="menu"><div class="menugroup">'+
 ((m.googleEmail||m.provider==='google')?menuRow('shield','✅ Google Connect · '+esc(m.googleEmail||m.email||''),'connectGoogleAccount()'):menuLogoRow(googleGLogo(26),'Google Connect','connectGoogleAccount()'))+
 menuRow('user','កែប្រូហ្វាល','editProfile()')+
 menuRow('friends','មិត្តភក្តិ',"go('friends')")+menuLogoRow(panda(32),'PANDY Channel',"go('channel')")+menuLogoRow('<img src="'+MUSIC_STYLE4+'" alt="PANDY Music logo">','PANDY Music ✓',"go('music')")+
@@ -8761,7 +8846,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=308;
+ var WEB=309;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10948,7 +11033,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=308;
+ var WEB=309;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13320,6 +13405,20 @@ nav button{font-size:10px!important}nav button svg{width:24px!important;height:2
 .chatsearch2{height:38px!important}.chatsearch2 input{font-size:14px!important}
 /* Profile background exactly as set, FB cover size */
 .cover.profilecover{height:200px!important;aspect-ratio:auto!important;min-height:200px!important;max-height:200px!important;background-size:cover!important;background-position:center!important;border-radius:0!important}
+</style>
+
+<style id="p309-fb-options">/* web309 many Facebook-like options, small beautiful, background3 sky + pandy blue keep */
+.p309-short{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:var(--fb-card,#fff);border-bottom:1px solid var(--fb-line,#ced0d4);scrollbar-width:none}.p309-short::-webkit-scrollbar{display:none}
+.p309-chip{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--fb-soft,#f0f2f5);color:var(--fb-ink,#050505);padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer}.p309-chip svg{width:20px;height:20px;display:block}.p309-more{color:#1877f2}
+.p309-wrap{max-width:640px;margin:0 auto;padding:10px 12px}.p309-title{font-size:17px;font-weight:800;margin:4px 2px 10px;color:var(--fb-ink,#050505)}
+.p309-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p309-opt{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-height:86px;padding:13px;border:0;border-radius:12px;background:var(--fb-card,#fff);color:var(--fb-ink,#050505);box-shadow:0 1px 2px rgba(0,0,0,.10);font-size:14px;font-weight:700;text-align:left;cursor:pointer}.p309-ic{display:grid;place-items:center;width:34px;height:34px}.p309-ic svg{width:30px;height:30px;display:block}
+.p309-menu{max-width:640px;margin:0 auto;padding-bottom:24px}.p309-menuhead{display:flex;align-items:center;justify-content:space-between;padding:12px}.p309-menuhead h2{margin:0}.p309-round{width:40px;height:40px;border:0;border-radius:50%;background:var(--fb-soft,#f0f2f5);color:var(--fb-ink,#050505);display:grid;place-items:center;cursor:pointer}.p309-round svg{width:22px;height:22px}
+.p309-profile{display:flex;align-items:center;gap:11px;width:calc(100% - 24px);margin:0 12px;padding:11px 12px;border:0;border-radius:12px;background:var(--fb-card,#fff);color:var(--fb-ink,#050505);box-shadow:0 1px 2px rgba(0,0,0,.10);text-align:left;cursor:pointer}.p309-profile span:nth-child(2){flex:1;display:flex;flex-direction:column}.p309-profile small{color:var(--fb-mut,#65676b)}
+.p309-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--fb-soft,#f0f2f5);color:var(--fb-ink,#050505);font-size:14px;font-weight:800;cursor:pointer}.p309-logout svg{width:21px;height:21px}
+.p309-page{max-width:640px;margin:0 auto;padding:12px 12px 90px}.p309-form{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.p309-form input{min-width:0;padding:11px 12px;border:1px solid var(--fb-line,#ced0d4);border-radius:10px;background:var(--fb-card,#fff);color:var(--fb-ink,#050505);font-size:14px}.p309-form button,.p309-row button{border:0;border-radius:9px;background:#1877f2;color:#fff;padding:10px 14px;font-weight:800;cursor:pointer}
+.p309-row{display:flex;align-items:center;gap:10px;padding:11px 12px;margin:8px 0;border-radius:12px;background:var(--fb-card,#fff);color:var(--fb-ink,#050505);box-shadow:0 1px 2px rgba(0,0,0,.08)}.p309-row>span{flex:1;display:flex;flex-direction:column}.p309-row small{color:var(--fb-mut,#65676b)}.p309-row .p309-grow{flex:1;display:flex;align-items:center;gap:10px;background:none;color:inherit;padding:0;text-align:left}.p309-row button.p309-on{background:#e7f3ff;color:#1877f2}
+.p309-weather{display:flex;flex-direction:column;align-items:center;gap:5px;padding:26px 14px;margin:10px 0;border-radius:16px;background:var(--fb-card,#fff);color:var(--fb-ink,#050505);box-shadow:0 1px 2px rgba(0,0,0,.10)}.p309-temp{font-size:52px;font-weight:900;color:#1877f2;line-height:1}
+html[data-theme="dark"] .p309-opt,html[data-theme="dark"] .p309-profile,html[data-theme="dark"] .p309-row,html[data-theme="dark"] .p309-weather{background:#242526;color:#e4e6eb}
 </style>
 </body>
 
