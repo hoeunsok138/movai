@@ -8597,7 +8597,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=285;
+ var WEB=286;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10766,7 +10766,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=285;
+ var WEB=286;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11029,6 +11029,45 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  window.pandyShowUpdateNew=function(ver,ann){showUpdateNew(ver,ann)};
  restoreAccount();
+ /* web286 Oun phone was still running the old page after a deploy,
+    so his announce tap used old code. AUTO UPDATE NEW: check the
+    live web version on open / return / every 3 minutes; when a newer
+    website exists and Oun is not typing, playing or on a call, reload
+    into it by itself with the account preserved - never a logout,
+    never while busy. Loop guard: one try per version per 10 min. */
+ (function(){
+  var busy=false;
+  function idle(){
+   try{
+    var a=document.activeElement;
+    if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName||''))return false;
+    var els=document.querySelectorAll('video,audio');
+    for(var i=0;i<els.length;i++){if(!els[i].paused&&!els[i].ended)return false}
+    if(window.__pandyInCall)return false;
+   }catch(e){}
+   return true;
+  }
+  function check(){
+   if(busy||document.hidden)return;busy=true;
+   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'})
+    .then(function(r){return r.json()})
+    .then(function(j){
+     busy=false;
+     var nv=+j.webVersion||0;
+     if(!nv||nv<=WEB)return;
+     var key='pandyAutoUpd'+nv,last=0;
+     try{last=+sessionStorage.getItem(key)||0}catch(e){}
+     if(Date.now()-last<600000)return;
+     if(!idle())return;
+     try{sessionStorage.setItem(key,String(Date.now()))}catch(e){}
+     reloadWebsite(nv);
+    }).catch(function(){busy=false});
+  }
+  setTimeout(check,4000);
+  setInterval(check,180000);
+  document.addEventListener('visibilitychange',function(){
+   if(!document.hidden)setTimeout(check,1500)});
+ })();
  if(window.__pandyPendingUpdateNew){
   var pend=window.__pandyPendingUpdateNew;
   if(typeof pend==='object')showUpdateNew(pend.ver,pend.ann);else showUpdateNew(pend);
@@ -11091,26 +11130,52 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    .catch(function(){if(window.pandyDb34)pandyDb34.markLimited(base===DB4U?'db4':'db3');return{ok:false,j:{},status:0}});
  }
  function annClaim(base){
-  /* Owner proof that does NOT depend on the limited database:
-     this phone's refresh token, its push subscription, then its
-     local account claim - whichever that database recognises. */
+  /* web286 root-cause fix (Oun phone still waiting after web285):
+     Oun's session token is a DB3 token; DB4 verifies it by asking
+     DB3 /me, but DB3 is at its Free limit, so DB4 said login
+     required and the announce never landed. Owner proof that does
+     NOT depend on DB3, in safe order:
+     1) this phone's push subscription endpoint (secret capability
+        already registered to the owner account on DB4) - read it
+        from the service worker too, localStorage alone was empty
+        on Oun's iPhone;
+     2) this phone's refresh token, CAPTURING the rotated refresh
+        token DB4 returns (discarding it tombstoned the stored one).
+     claim-local is REMOVED here: with the owner name it only earned
+     an owner-impersonation strike, never a session. */
   var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
   if(!m)return Promise.resolve('');
-  var ds='';try{ds=(typeof pandyStored==='function'&&pandyStored('pandy_device_secret'))||''}catch(e){}
   var rt='';try{rt=(typeof pandyRefreshToken==='function'&&pandyRefreshToken())||''}catch(e){}
-  var ep='';try{ep=localStorage.getItem('pandy_push_endpoint')||''}catch(e){}
   function post(path,body){return fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}})})
-   .then(function(j){return(j&&j.token)||''}).catch(function(){return''})}
-  var steps=[];
-  if(rt)steps.push(function(){return post('/session/refresh',{refresh_token:rt})});
-  if(ep)steps.push(function(){return post('/session/recover-push',{endpoint:ep,login:m.user||m.name||''})});
-  steps.push(function(){return post('/session/claim-local',{name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',
-    dob:m.dob||'',phone:m.phone||'',location:m.location||'',interests:m.interests||[],
-    local_id:m.id||'',local_created:m.created||0,device_secret:ds})});
-  function go(i){if(i>=steps.length)return Promise.resolve('');
-   return steps[i]().then(function(t){return t||go(i+1)})}
-  return go(0);
+   .then(function(j){
+     if(j&&j.refresh_token&&typeof pandyStore==='function')pandyStore('pandy_refresh',j.refresh_token);
+     if(j&&j.token&&typeof pandyStore==='function')pandyStore('pandy_token',j.token);
+     return(j&&j.token)||''}).catch(function(){return''})}
+  function pushEndpoint(){
+   var ep='';try{ep=localStorage.getItem('pandy_push_endpoint')||''}catch(e){}
+   if(ep)return Promise.resolve(ep);
+   if(!('serviceWorker' in navigator))return Promise.resolve('');
+   return Promise.race([navigator.serviceWorker.ready,
+     new Promise(function(res){setTimeout(function(){res(null)},3000)})])
+    .then(function(reg){return reg&&reg.pushManager?reg.pushManager.getSubscription():null})
+    .then(function(sub){var e=(sub&&sub.endpoint)||'';
+      if(e){try{localStorage.setItem('pandy_push_endpoint',e)}catch(x){}}return e})
+    .catch(function(){return''});
+  }
+  var logins=[];[m.user,m.name,m.serverId].forEach(function(x){
+   if(x&&logins.indexOf(String(x))<0)logins.push(String(x))});
+  return pushEndpoint().then(function(ep){
+   var steps=[];
+   if(ep){steps.push(function(){return post('/session/recover-push',{endpoint:ep,login:logins[0]||''})});
+     logins.slice(1).forEach(function(lg){
+       steps.push(function(){return post('/session/recover-push',{endpoint:ep,login:lg})})});
+     steps.push(function(){return post('/session/recover-push',{endpoint:ep})});}
+   if(rt)steps.push(function(){return post('/session/refresh',{refresh_token:rt})});
+   function go(i){if(i>=steps.length)return Promise.resolve('');
+    return steps[i]().then(function(t){return t||go(i+1)})}
+   return go(0);
+  });
  }
  function annPostOne(base,tok,target,apkCode,apkName,annId){
   return annPostBase(base,tok,target,apkCode,apkName,annId).then(function(res){
