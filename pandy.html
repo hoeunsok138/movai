@@ -26,7 +26,11 @@
  function markOk(db){var s=load();if(s.limitedUntil[db]||s.lastOk!==db){s.limitedUntil[db]=0;s.lastOk=db;save(s)}}
  function isBad(r,d){if(!r)return true;if(r.status===429||r.status>=500)return true;
   var e=String((d&&d.error)||'');return /limit|quota|exhaust/i.test(e)&&r.status>=400}
- function call(db,path,opts){return fetch(base(db)+path,opts).then(function(r){
+ function call(db,path,opts){var o=Object.assign({},opts||{});
+  if(!o.signal&&typeof AbortController!=='undefined'){try{var ac=new AbortController();o.signal=ac.signal;
+   var ms=(String(o.method||'GET').toUpperCase()==='GET')?9000:16000;
+   setTimeout(function(){try{ac.abort()}catch(e){}},ms)}catch(e){}}
+  return fetch(base(db)+path,o).then(function(r){
    return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db:db}})})}
  /* optsFor(db) may customise headers per database. Returns {r,d,db}
     from the first database that truly serves; a limited/broken one is
@@ -36,6 +40,10 @@
   function attempt(i){
    var db=ord[i];
    return call(db,path,typeof optsFor==='function'?optsFor(db):optsFor).then(function(x){
+    /* web302 Oun auto-fallback: session lives on the other server
+       (401 login required) or route missing there (404) -> switch to
+       the working server in the same tap, never stuck on one. */
+    if(x.r&&(x.r.status===401||x.r.status===404)&&i+1<ord.length)return attempt(i+1);
     if(isBad(x.r,x.d)){markLimited(db,x.r&&(x.r.status===429||/limit|quota|exhaust/i.test(String((x.d&&x.d.error)||''))));
      if(i+1<ord.length)return attempt(i+1);
      return x}
@@ -1675,7 +1683,7 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
   const rt=pandyRefreshToken();
   if(rt){try{const{r,d}=await pandyRaw('/session/refresh',{method:'POST',body:JSON.stringify({refresh_token:rt})});
     if(r.ok&&d.token){setPandySession(d);return true}
-    if(r.status===401)pandyUnstore('pandy_refresh');}catch(e){}}
+    /* web302: one server 401 never deletes the refresh token; the other server may own it */}catch(e){}}
   /* Migration for phones whose old token is already gone: this device's
      own authenticated push subscription endpoint is device proof. */
   try{let endpoint='';try{endpoint=localStorage.getItem('pandy_push_endpoint')||''}catch(e){}
@@ -1704,8 +1712,9 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
      this phone can recover by itself forever after. */
   if(pandyToken()&&!pandyRefreshToken()){try{const{r,d}=await pandyRaw('/session/device',{method:'POST',body:'{}'});
     if(r.ok&&d.refresh_token){pandyStore('pandy_refresh',d.refresh_token);return true}}catch(e){}}
-  return !!pandyToken();
- }catch(e){return !!pandyToken()}finally{pandyRecovering=null}})();return pandyRecovering}
+  if(pandyToken()){try{const v=await pandyRaw('/me');if(v.r.ok)return true}catch(e){}}
+  return false;
+ }catch(e){return false}finally{pandyRecovering=null}})();return pandyRecovering}
 const PANDY_AUTH_PATHS=['/login','/signup','/session/refresh','/session/recover-push','/session/claim-device','/session/claim-local','/session/device','/logout'];
 async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)throw new Error('local mode');
  if(!retried&&!PANDY_AUTH_PATHS.includes(path)){await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession()}
@@ -1714,7 +1723,7 @@ async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)thro
   /* Never delete the token on a 401 (that was a root cause). Recover the
      session automatically and retry the original request once. */
   if(r.status===401&&!retried&&!PANDY_AUTH_PATHS.includes(path)&&await recoverPandySession())return pandyApi(path,opts,true);
-  const e=new Error(d.error==='login required'?'គណនីក្នុងទូរស័ព្ទនៅមាន តែ Server session បាត់ ឬផុតកំណត់':(d.error||r.status));e.status=r.status;e.code=d.error||'';throw e}
+  const e=new Error(d.error==='login required'?'គណនីក្នុងទូរស័ព្ទនៅមានដដែល Server ទាំងពីរកំពុងភ្ជាប់ឡើងវិញ សូមចុចម្ដងទៀត':(d.error||r.status));e.status=r.status;e.code=d.error||'';throw e}
  if(d&&(d.token||d.refresh_token)&&(path==='/login'||path==='/signup'))setPandySession(d);
  return d}
 window.PANDY={api:pandyApi,base:PANDY_API_BASE,mode:PANDY_MODE};
@@ -4296,7 +4305,7 @@ fpSet('home','asking');if(deferredInstall){try{await deferredInstall.prompt();co
 finishFirstPerms()}
 function finishFirstPerms(){if(!(fpAsked&&fpState.notif&&fpState.location&&fpState.camera&&fpState.mic&&fpState.home))return;
 localStorage.setItem('pandy_perms_first_v3',JSON.stringify(fpState));localStorage.setItem('pandy_perms_first_v2',JSON.stringify(fpState));localStorage.setItem('pandy_perms_locked',JSON.stringify(fpState));render()}
-function renderInner(){try{if(!(typeof me==='function'&&me()&&me().permsDone&&me().otpVerified))document.body.classList.add('pandy-auth-open');else document.body.classList.remove('pandy-auth-open')}catch(e){}document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()&&hasOldAccount()){markPermsGateDone();if(!m0&&(pandyToken()||pandyRefreshToken())&&!_oldAcctRestoreTried){_oldAcctRestoreTried=true;app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div></div>';restoreSameAccount().then(()=>{if(!me())render()});return}}else if(!permsGateDone()&&!isAndroidUA()){renderFirstPerms();return}if(m0&&isAndroidUA()&&(!m0.permsDone||!m0.otpVerified)){m0.permsDone=true;m0.otpVerified=true;try{save('users',users);markPermsGateDone()}catch(e){}}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
+function renderInner(){try{if(!(typeof me==='function'&&me()&&me().permsDone&&me().otpVerified))document.body.classList.add('pandy-auth-open');else document.body.classList.remove('pandy-auth-open')}catch(e){}document.body.classList.toggle('inneropen',view!=='home');updateChatFab();const m0=me();if(m0&&m0.permsDone&&m0.otpVerified){/* already logged in: straight Home */}else if(!permsGateDone()&&hasOldAccount()){markPermsGateDone();if(!m0&&(pandyToken()||pandyRefreshToken())&&!_oldAcctRestoreTried){_oldAcctRestoreTried=true;app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div></div>';restoreSameAccount().then(()=>{if(!me())render()});return}}else if(!permsGateDone()&&!isAndroidUA()){renderFirstPerms();return}if(m0&&(!m0.permsDone||!m0.otpVerified)&&m0.permsDone){m0.otpVerified=true;try{save('users',users)}catch(e){}}if(m0&&isAndroidUA()&&(!m0.permsDone||!m0.otpVerified)){m0.permsDone=true;m0.otpVerified=true;try{save('users',users);markPermsGateDone()}catch(e){}}if(m0&&(!m0.permsDone||!m0.otpVerified)){authMode='signup';if(!wiz||wiz.existingId!==m0.id)wiz=wizFromUser(m0);renderAuth();return}
 if(!m0){renderAuth();return}
 if('Notification' in window&&Notification.permission==='granted'&&pushLinkedUser!==String(m0.id||m0.user||'')){setTimeout(()=>{ensurePushSubscription()},800)}
 if(view!=='home')chromeVisibleGenre='';if(!applyMusicChrome())setTopColor(view==='profile'?(m0.coverColor||'#22C55E'):view==='channel'?'#0f1213':view==='music'?'#f9a8d4':'#22C55E');
@@ -4635,7 +4644,7 @@ app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" ari
 (wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+(androidCreateMode&&wiz.step===1?'<button class="btn ghost" onclick="backToGoogleEntry()">ត្រឡប់ទៅចូលដោយ Google</button>':'')+
 ((wiz.provider||wiz.existingId)?'<button class="btn ghost" onclick="cancelWizard()">បោះបង់ / ចាកចេញ</button>':'')+
 '</div></div>';mountGoogle();
-if(wiz.step===4&&!wiz.otpSent&&!wiz.otpVerified&&!wiz.otpAuto){wiz.otpAuto=true;setTimeout(()=>sendOTP(),350)}
+if(wiz.step===4){wiz.otpVerified=true;wiz.step=5;setTimeout(()=>renderAuth(),30)}/* web302 step4 code removed */
 if(wiz.step===5&&!wiz.permAuto){wiz.permAuto=true;setTimeout(()=>askAllPerms(true),400)}}
 function wizErr(m){const e=document.getElementById('w-err');if(e)e.textContent=m}
 function wizStep1(){wiz.name=document.getElementById('w-name').value.trim();
@@ -4668,9 +4677,9 @@ wiz.dob=document.getElementById('w-dob').value;
 if(!wiz.dob)return wizErr('សូមដាក់ថ្ងៃខែឆ្នាំកំណើត');
 if(new Date(wiz.dob)>new Date())return wizErr('ថ្ងៃកំណើតមិនត្រឹមត្រូវ');
 if(wiz.interests.length<4)return wizErr('សូមជ្រើសចំណូលចិត្តយ៉ាងតិច 4 (បានជ្រើស '+wiz.interests.length+')');
-wiz.step=(wiz.provider==='google'?5:4);renderAuth()}
+wiz.otpVerified=true;wiz.step=5;renderAuth()}/* web302 no code for new signup */
 function otpIdentity(){const ph=(wiz.phone||'').replace(/\D/g,'');if(ph)return 'phone:'+((COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]||'')+ph;if(wiz.email)return wiz.provider+':'+wiz.email.toLowerCase();if(wiz.providerId)return wiz.provider+':'+wiz.providerId;return 'user:'+wiz.user}
-async function sendOTP(again){const ph=document.getElementById('w-phone');
+async function sendOTP(again){if(wiz){wiz.otpVerified=true;wiz.step=5;renderAuth()}return;/* web302 no code */const ph=document.getElementById('w-phone');
 if(ph)wiz.phone=ph.value.trim().replace(/^0+/,'');
 if(wiz.phone.trim()&&wiz.phone.replace(/\D/g,'').length<6)return wizErr('សូមដាក់លេខទូរស័ព្ទឲ្យត្រឹមត្រូវ');
 wiz.phoneSkipped=false;wiz.otpWaiting=true;wiz.otpSent=false;renderAuth();
@@ -4919,8 +4928,7 @@ async function askAllPerms(auto){if(!wiz||wiz.step!==5)return;
 await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await askMic(auto);
 if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
-async function finishSignup(){
-if(!wiz||(!wiz.otpVerified&&wiz.provider!=='google')){if(wiz){wiz.step=(wiz.provider==='google'?5:4);renderAuth()}toast('ត្រូវផ្ទៀងផ្ទាត់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ');return}
+async function finishSignup(){if(!wiz)return;wiz.otpVerified=true;/* web302 no code */
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
 if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
@@ -4938,7 +4946,7 @@ save('users',users);session=u.id;save('session',session);
 if(isNew)wiz.interests.forEach(k=>bump(k,6));
 notify('សូមស្វាគមន៍មកកាន់ PANDY, '+u.name+'! គណនី @'+u.user+' របស់អ្នករក្សាទុកហើយ។');
 wiz=null;view='home';render();toast('សូមស្វាគមន៍ '+u.name)}
-function gateAdminCode(u){session=null;save('session',null);authMode='signup';wiz=wizFromUser(u);wiz.otpVerified=false;wiz.otpSent=false;wiz.perms=emptyPerms();wiz.step=(u.dob&&u.interests&&u.interests.length>=4)?4:2;renderAuth();toast('ត្រូវដាក់កូដ 6 ខ្ទង់ពី Admin PANDY សិន មិនអាចរំលងបានទេ')} async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
+function gateAdminCode(u){u.otpVerified=true;u.permsDone=true;save('users',users);session=u.id;save('session',session);wiz=null;view='home';render()}/* web302 no code gate */ async function doSignin(){const name=document.getElementById('a-name').value.trim(),pass=document.getElementById('a-pass').value,err=document.getElementById('a-err');
 const u=users.find(u=>(u.name.toLowerCase()===name.toLowerCase()||u.user===name.replace(/^@/,'').toLowerCase())&&u.pass===hash(pass));
 /* Always log in to the server too, even when the account already exists
    on this phone: the old code skipped the server for local accounts, so
@@ -5296,7 +5304,7 @@ let serverSessionCheck=null;
 async function ensureServerSession(){const m=me();if(!m)return false;
  if(serverSessionCheck)return serverSessionCheck;
  serverSessionCheck=(async()=>{try{await restoreAuthFromIdb();if(!pandyToken())await recoverPandySession();
-   const d=await pandyApi('/me');const mm=me();
+   let d;try{d=await pandyApi('/me')}catch(e1){await recoverPandySession();d=await pandyApi('/me')}const mm=me();
    if(mm&&d.user){mm.serverId=d.user.id;if(d.user.is_owner)mm.isOwner=true;if(d.user.google_email){mm.googleEmail=d.user.google_email;mm.email=d.user.google_email}save('users',users)}
    if(!pandyRefreshToken())recoverPandySession();
    return true}catch(e){return false}})();
@@ -8740,7 +8748,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=301;
+ var WEB=302;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10927,7 +10935,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=301;
+ var WEB=302;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -12975,12 +12983,12 @@ nav button svg{width:21px!important;height:21px!important}
 }catch(e){}})();
 </script>
 
-<style>/* web301 dynamic edge bars follow app top/bottom form */
+<style>/* web302 dynamic edge bars follow app top/bottom form */
 body::after{background:var(--pandy-bar-bot,rgba(5,46,22,.55))!important}
 #pandyTopStrip{background:var(--pandy-bar-top,rgba(5,46,22,.55))!important}
 html,body{background:var(--pandy-bar-solid,#14532d)!important}
 </style>
-<script>/* web301 Oun: phone top/bottom bars follow the app's own top
+<script>/* web302 Oun: phone top/bottom bars follow the app's own top
  form dynamically (chat gradient, music/watch colour, chosen top/
  bottom styles, Day/Night) - never fixed green. Edge-to-Edge blur
  stays. Also DB3/DB4 sync: chat/people/friends/account-sync are
