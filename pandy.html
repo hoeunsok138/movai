@@ -4613,7 +4613,7 @@ else if(wiz.step===3){inner=wizHead(3,'ទីតាំង និងចំណូ�
 '<button class="btn ghost" style="margin:0 0 6px" onclick="useGPS()">ប្រើទីតាំង GPS របស់ខ្ញុំ</button>'+
 '<button class="btn ghost" style="margin:0 0 14px" onclick="skipGPS()">រំលងទីតាំង GPS</button>'+
 '<label>ថ្ងៃកំណើត</label><input id="w-dob" type="date" value="'+esc(wiz.dob)+'">'+
-'<label>ចំណូលចិត្ត (ជ្រើស 4–5) · បានជ្រើស '+wiz.interests.length+'</label><div class="chips">'+
+'<label>ចំណូលចិត្ត (ជ្រើសប៉ុន្មានក៏បាន ឬរំលង) · បានជ្រើស '+wiz.interests.length+'</label><div class="chips">'+
 Object.keys(CATS).map(k=>'<button class="chip '+(wiz.interests.includes(k)?'on':'')+'" onclick="toggleInterest(\''+k+'\')">'+CATS[k][0]+'</button>').join('')+'</div>'+
 '<div class="err" id="w-err"></div><button class="btn" onclick="wizStep3()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=2;renderAuth()">ត្រឡប់</button>'}
 else if(wiz.step===4){const c=COUNTRIES.find(x=>x[0]===wiz.country)||COUNTRIES[0];
@@ -4669,14 +4669,14 @@ const el=document.getElementById('w-loc');if(el)el.value=wiz.location;toast('ប
 ()=>{if(wiz.perms)wiz.perms.location='denied';toast('មិនបានទីតាំងទេ សូមចុច Allow ឬដាក់ទីតាំងដោយដៃ')},{timeout:12000})}
 function toggleInterest(k){const i=wiz.interests.indexOf(k);
 if(i>=0)wiz.interests.splice(i,1);
-else{if(wiz.interests.length>=5)return toast('ជ្រើសបានច្រើនបំផុត 5');wiz.interests.push(k)}
+else wiz.interests.push(k)
 wiz.location=document.getElementById('w-loc').value;wiz.dob=document.getElementById('w-dob').value;renderAuth()}
 function skipGPS(){wiz.location='';const el=document.getElementById('w-loc');if(el)el.value='';toast('រំលងទីតាំង GPS ហើយ')}
 function wizStep3(){wiz.location=document.getElementById('w-loc').value.trim();
 wiz.dob=document.getElementById('w-dob').value;
 if(!wiz.dob)return wizErr('សូមដាក់ថ្ងៃខែឆ្នាំកំណើត');
 if(new Date(wiz.dob)>new Date())return wizErr('ថ្ងៃកំណើតមិនត្រឹមត្រូវ');
-if(wiz.interests.length<4)return wizErr('សូមជ្រើសចំណូលចិត្តយ៉ាងតិច 4 (បានជ្រើស '+wiz.interests.length+')');
+
 wiz.otpVerified=true;wiz.step=5;renderAuth()}/* web302 no code for new signup */
 function otpIdentity(){const ph=(wiz.phone||'').replace(/\D/g,'');if(ph)return 'phone:'+((COUNTRIES.find(x=>x[0]===wiz.country)||[])[2]||'')+ph;if(wiz.email)return wiz.provider+':'+wiz.email.toLowerCase();if(wiz.providerId)return wiz.provider+':'+wiz.providerId;return 'user:'+wiz.user}
 async function sendOTP(again){if(wiz){wiz.otpVerified=true;wiz.step=5;renderAuth()}return;/* web302 no code */const ph=document.getElementById('w-phone');
@@ -4930,7 +4930,7 @@ if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){if(!wiz)return;wiz.otpVerified=true;/* web302 no code */
 if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
-if(!wiz.dob||wiz.interests.length<4){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត និងចំណូលចិត្ត 4–5');return}
+if(!wiz.dob){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
 const phoneFull=wiz.phone?(((c||[])[2]||'')+wiz.phone):'';
 if(!wiz.existingId||wiz.pass){try{const _pw=wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId);let r;try{r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:phoneFull,password:_pw,avatar:wiz.avatarData||'',location:wiz.location,dob:wiz.dob,interests:wiz.interests})})}catch(e1){r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:wiz.user||wiz.name,password:_pw})})}setPandySession(r);wiz.isOwner=!!(r.user&&r.user.is_owner);wiz.serverId=r.user&&r.user.id;wiz.createdAt=Number(r.user&&(r.user.created_at||r.user.createdAt)||0)||Date.now()}catch(e){}}
@@ -5993,7 +5993,9 @@ function openPandyQr(){const m=me()||{};const link=pandyQrLink();
  +'<div class="p259-qr-ava">'+avatar(m,58)+'</div></div>'
  +'<div class="p259-qr-hint">'+T4('ឲ្យគេ Scan QR នេះ ដើម្បី Add Friend អ្នក','Let them scan this QR to add you as a friend','让对方扫描此二维码添加你为好友','Để họ quét mã QR này để kết bạn với bạn')+'</div>'
  +'<div class="p259-qr-btns"><button class="p259-qr-scan" onclick="pandyQrScan()">'+pandyQrScanIcon()+'<span>'+T4('Scan QR គេ','Scan their QR','扫描对方二维码','Quét QR của họ')+'</span></button>'
- +'<button class="p259-qr-share" onclick="pandyQrShare()">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div></div>')}
+ +'<button class="p259-qr-share" onclick="pandyQrShare()">'+T4('ចែករំលែក','Share','分享','Chia sẻ')+'</button></div>'
+ +'<div class="p259-qr-btns" style="margin-top:8px"><button class="p259-qr-scan" onclick="pandyQrDownload()">⬇ Download QR</button>'
+ +'<label class="p259-qr-share" style="display:flex;align-items:center;justify-content:center;cursor:pointer">⬆ Upload QR<input type="file" accept="image/*" style="display:none" onchange="pandyQrPhoto(this)"></label></div></div>')}
 function pandyQrShare(){const link=pandyQrLink();const m=me()||{};
  if(navigator.share)navigator.share({title:'PANDY QR Add Friend',text:'PANDY @'+(m.user||''),url:link}).catch(()=>{});
  else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast(T4('បានចម្លង Link ហើយ','Link copied','链接已复制','Đã sao chép liên kết')))}
@@ -6034,7 +6036,7 @@ async function pandyQrScan(){
   +'<div class="p261-scanhint" id="p261ScanHint">'+hint+'</div></div>'
   +'<div class="p261-scanbtns"><button type="button" id="p261Torch" style="display:none">🔦 '+T4('ភ្លើង','Torch','手电筒','Đèn pin')+'</button>'
   +'<label class="p261-scanphoto">📷 '+T4('ថតរូប QR','Photo of QR','拍二维码','Chụp QR')
-  +'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pandyQrPhoto(this)"></label>'
+  +'<input type="file" accept="image/*" style="display:none" onchange="pandyQrPhoto(this)"></label>'
   +'<button type="button" onclick="pandyQrStopCam();closeSheet()">'+T4('បិទ','Close','关闭','Đóng')+'</button></div>');
  pandyQrLoadJsQR(); /* parallel, never blocks camera */
  const v=document.getElementById('pandyQrVideo');
@@ -6281,6 +6283,7 @@ menuRow('shield','លក្ខខណ្ឌប្រើប្រាស់',"go('t
 menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+(window.pandyCreatorHTML?pandyCreatorHTML():'')+
+menuRow('info','🎨 ពណ៌ផ្ទៃ + អក្សរ PANDY 6+6 ស្ទាយ ជ្រើសលេខ',"openPandyStyleProof()")+
 menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web292'),"toast(window.pandyVersionText?pandyVersionText():'web292')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
@@ -8748,7 +8751,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=303;
+ var WEB=304;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10935,7 +10938,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=303;
+ var WEB=304;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13101,6 +13104,49 @@ html[data-homebar] nav .create,nav .create{background:var(--pandy-flat-fg)!impor
  try{new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
  setInterval(function(){if(!document.hidden)paint()},4000);
 })();
+</script>
+
+<style id="p304">
+/* web304 Oun: small centre Music banner, QR, dry/light, signup, style picker proof only */
+#pmBannerWrap{align-items:center;justify-content:center;background:rgba(0,0,0,.45)!important;backdrop-filter:none!important}
+#pmBannerWrap .pmb-card{position:relative!important;inset:auto!important;width:min(340px,88vw)!important;height:auto!important;max-height:82dvh;border-radius:24px;overflow:hidden}
+#pmBannerWrap .pmb-panels{display:none!important}
+#pmBannerWrap .pmb-covers{width:100%!important;margin-top:8px}
+#pmBannerWrap .pmb-cover,#pmBannerWrap .pmb-cover img{width:52px!important;height:52px!important}
+#pmBannerWrap .pmb-body{padding:10px 16px 16px!important}
+.p261-scanwrap video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+#auth .card{border-radius:22px;padding:18px 16px;box-shadow:0 8px 28px rgba(0,0,0,.08)}
+#auth label{font-weight:800;margin-top:10px;display:block}
+#auth input,#auth select{border-radius:14px;padding:12px}
+#auth .chip{border-radius:999px;padding:9px 13px;margin:3px}
+#auth .chip.on{background:#16a34a;color:#fff}
+/* Dry/light: stop decorative animation; keep ordered: Ai letters, creating %, Pulse Bars (JS), splash, banner countdown bar, spinners, call/chat ordered */
+*:not(.navai):not(.ail):not(.aispin):not(.buyspin):not(.tap-loading)::before,*:not(.navai):not(.ail)::after{animation:none!important}
+.pandylogo *,.brandrow .peye,.chatfab-svg,.cfdot,.cfspark,.callbg:before,.callbg:after,.pmb-track,.ailyrics,.ailyricsmini,.aipro-badge,.aipanda,.aispark{animation:none!important}
+.p304styles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p304card{border:2px solid #e5e7eb;border-radius:16px;padding:12px;text-align:center;background:#fff;color:#111}
+.p304bg{height:64px;border-radius:12px;margin-bottom:8px}
+.p304name{font-size:30px;font-weight:950;letter-spacing:1px}
+</style>
+<script>
+function pandyQrDownload(){try{var box=document.querySelector('.p259-qr-box svg');if(!box)return toast('QR មិនទាន់រួច');
+ var xml=new XMLSerializer().serializeToString(box);var img=new Image();
+ img.onload=function(){var c=document.createElement('canvas');c.width=720;c.height=720;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,720,720);x.drawImage(img,20,20,680,680);
+  var a=document.createElement('a');a.download='PANDY-QR.png';a.href=c.toDataURL('image/png');a.click();toast('Download QR ហើយ')};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)}catch(e){toast('Download QR មិនបាន សូមសាកម្ដងទៀត')}}
+/* Style proof picker: preview only, NOT applied until Oun chooses number */
+window.PANDY_BG_STYLES=[['1 ស-បៃតងស្រាល','#f0fdf4'],['2 ស-ផ្កាឈូកស្រាល','#fff1f7'],['3 ស-មេឃស្រាល','#eff6ff'],['4 ស-លឿងស្រាល','#fffbeb'],['5 ស-ស្វាយស្រាល','#f5f3ff'],['6 ខ្មៅ-បៃតងយប់','#052e16']];
+window.PANDY_NAME_STYLES=[1,2,3,4,5,6].map(function(n){return n});
+function pandyStyleProofHTML(){
+ var bgs=PANDY_BG_STYLES.map(function(x){return '<div class="p304card"><div class="p304bg" style="background:'+x[1]+'"></div><b>'+x[0]+'</b></div>'}).join('');
+ var cols=['#16a34a','#db2777','#0284c7','#d97706','#7c3aed','#111827'];
+ var names=cols.map(function(c,i){return '<div class="p304card"><div class="p304name" style="color:'+c+';text-shadow:2px 2px 0 rgba(0,0,0,.25),4px 4px 0 rgba(0,0,0,.12)">PANDY</div><b>ស្ទាយ '+(i+1)+'</b></div>'}).join('');
+ return '<h3>ពណ៌ផ្ទៃ 6 ស្ទាយ — ជ្រើសលេខ</h3><div class="p304styles">'+bgs+'</div><h3>អក្សរ PANDY 3D 6 ស្ទាយ គ្មាន Logo — ជ្រើសលេខ</h3><div class="p304styles">'+names+'</div><p>មិនទាន់អនុវត្តទេ ចាំ Oun ជ្រើសលេខសិន</p>'}
+function openPandyStyleProof(){openSheet(pandyStyleProofHTML())}
+/* closed sections stop: pause videos/iframes outside watch/mini when view changes (hook render) */
+(function(){var _r=window.render;if(typeof _r==='function'&&!_r._p304){var nr=function(){var out=_r.apply(this,arguments);
+ try{document.querySelectorAll('video').forEach(function(v){if(v.id!=='pandyQrVideo'&&!v.closest('#musicMini')&&view!=='video'&&!v.paused&&!v.closest('.pmstage')){/* keep music audio element only */if(v.tagName==='VIDEO')v.pause()}})}catch(e){}
+ return out};nr._p304=1;window.render=nr}})();
 </script>
 </body>
 
