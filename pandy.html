@@ -6928,7 +6928,7 @@ function aiProgTick(){const el=document.getElementById('aiElapsed'),st=document.
 function aiStartProgress(kind,startedAt){aiProgKind=kind;aiProgStart=startedAt||Date.now();clearInterval(aiProgTimer);aiProgTimer=setInterval(aiProgTick,1000)}
 function aiStopProgress(){clearInterval(aiProgTimer);aiProgTimer=null}
 let aiPctDoneAt={},aiImgRealPct=0,aiImgStageLabel='',aiImgExpected=0,aiImgArrived=0,aiImgStartedAt=0,aiImgDisplayPct=0,aiImgPctLastAt=0;function aiImgStage(pct,label){if(pct===0&&label&&/ពិនិត្យ Server/.test(label)){aiImgStartedAt=Date.now();aiImgDisplayPct=0;aiImgPctLastAt=0;aiPctDoneAt.image=0;aiImgArrived=0}aiImgRealPct=Math.max(0,Math.min(99,+pct||0));if(label)aiImgStageLabel=label;aiStatus=label||aiStatus;try{aiPctTick()}catch(e){}const st=document.getElementById('aiStage');if(st&&label)st.textContent=label}
-function aiPct(kind,started){if(kind==='image'){if(aiImgExpected>0&&aiImgArrived>=aiImgExpected){aiImgDisplayPct=100;return 100}const now=Date.now(),t=Math.max(0,now-(aiImgStartedAt||started||now));let target=Math.floor(90*(1-Math.exp(-t/45000)));if(aiImgExpected>0&&aiImgArrived>0)target=Math.max(target,Math.floor(95*aiImgArrived/aiImgExpected));if(aiImgRealPct>=90)target=Math.max(target,92);target=Math.min(95,target);if(target>aiImgDisplayPct&&now-aiImgPctLastAt>=240){aiImgPctLastAt=now;aiImgDisplayPct=Math.min(target,aiImgDisplayPct+Math.max(1,Math.ceil((target-aiImgDisplayPct)/3)))}return aiImgDisplayPct}const exp={image:75000,song:150000,video:120000,builder:180000,game:180000}[kind]||120000;const t=Math.max(0,Date.now()-(started||Date.now()));return Math.min(99,Math.floor(100*(1-Math.exp(-t/(exp/2.4)))))}
+function aiPct(kind,started){if(kind==='image'){if(aiImgExpected>0&&aiImgArrived>=aiImgExpected){aiImgDisplayPct=100;return 100}const now=Date.now(),t=Math.max(0,now-(aiImgStartedAt||started||now));let target=Math.floor(90*(1-Math.exp(-t/45000)));if(aiImgExpected>0&&aiImgArrived>0)target=Math.max(target,Math.floor(95*aiImgArrived/aiImgExpected));if(aiImgRealPct>=90)target=Math.max(target,92);target=Math.min(95,target);if(target>aiImgDisplayPct&&now-aiImgPctLastAt>=240){aiImgPctLastAt=now;aiImgDisplayPct=Math.min(target,aiImgDisplayPct+Math.max(1,Math.ceil((target-aiImgDisplayPct)/3)))}return aiImgDisplayPct}const exp={image:60000,song:150000,video:120000,builder:180000,game:180000}[kind]||120000;const t=Math.max(0,Date.now()-(started||Date.now()));return Math.min(kind==='image'?95:99,Math.floor(100*(1-Math.exp(-t/(exp/2.4)))))}
 function aiShadowsHTML(){return '<i class="airshadow s1"></i><i class="airshadow s2"></i><i class="airshadow s3"></i>'}
 function aiPctTileHTML(kind,started,label,i){const pct=aiPct(kind,started);return '<div class="airtile airpending" style="--d:'+((i||0)*-0.9)+'s">'+aiShadowsHTML()+'<span class="airpct" data-aipct="'+kind+'" data-started="'+(started||Date.now())+'">'+pct+'<small>%</small></span><span class="airbar"><i data-aipctbar style="width:'+pct+'%"></i></span><span class="airlab">'+label+'</span></div>'}
 function aiPctSuccess(kind){aiPctDoneAt[kind]=Date.now();aiPctTickInit();setTimeout(()=>{if(view==='aiagent')render()},4200)}
@@ -7376,7 +7376,7 @@ function aiImageQueueSave(prompt,count,charged){try{localStorage.setItem(aiImage
 function aiImageQueueLoad(){try{return JSON.parse(localStorage.getItem(aiImageQueueKey())||'null')}catch(e){return null}}
 let aiImageQueueBusy=false;
 async function aiResumeImageQueue(){if(aiImageQueueBusy||aiBusy)return;const q=aiImageQueueLoad();if(!q||!q.prompt)return;aiImageQueueBusy=true;try{if(!(await ensureServerSession()))return;aiDraft.aiImgPrompt=q.prompt;aiImgCount=Math.min(q.count||1,aiBatchMax());aiThumbMode=false;const r=await aiGenImage({charged:!!q.charged,queuedPrompt:q.prompt});const ok=Array.isArray(r)&&r.length>0;if(ok){try{localStorage.removeItem(aiImageQueueKey())}catch(e){}}}catch(e){}finally{aiImageQueueBusy=false}}
-setInterval(()=>{try{aiResumeImageQueue()}catch(e){}try{aiResumeDb2Image()}catch(e){}},60000);
+setInterval(()=>{try{aiResumeImageQueue()}catch(e){}try{aiResumeDb2Image()}catch(e){}},10000);
 try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}catch(e){}
 
 /* Oun 2026-12-29 13:52: Create Image queue rotates to NEW database
@@ -7405,7 +7405,7 @@ async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB4_BASE
 let aiDb2PollToken=0;
 async function aiCropToSize(url,sizeVal){try{const b=(sizeVal||'1024x1024').split('x').map(Number);const tr=b[0]/b[1];const img=await aiLoadImageForResize(url);const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;if(!sw||!sh||Math.abs(sw/sh-tr)<0.03)return url;let cw=sw,ch=Math.round(sw/tr);if(ch>sh){ch=sh;cw=Math.round(sh*tr)}const c=document.createElement('canvas');const scale=Math.min(1,1080/Math.max(cw,ch));c.width=Math.max(1,Math.round(cw*scale));c.height=Math.max(1,Math.round(ch*scale));const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9)}catch(e){return url}}
 async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(jobsIn&&jobsIn.id?[jobsIn]:[]);if(!jobs.length)return;const myToken=++aiDb2PollToken;const doneIds=new Set();
- try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB4_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db[34]-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
+ try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB4_BASE||'';if(i>0&&i%15===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db[34]-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
   for(const job of jobs){if(doneIds.has(job.id))continue;
    try{const r=await fetch((job.base||base)+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
     const d=await r.json().catch(()=>null);
@@ -7419,9 +7419,9 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db4-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
-  await new Promise(r=>setTimeout(r,2000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
+  await new Promise(r=>setTimeout(r,1000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
 let aiMineBusy=false,aiMineAt=0;
-async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)return;if(!force&&Date.now()-aiMineAt<300000)return;aiMineAt=Date.now();aiMineBusy=true;
+async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)return;if(!force&&Date.now()-aiMineAt<((typeof aiPendingTile!=='undefined'&&aiPendingTile)||aiBusy?2000:300000))return;aiMineAt=Date.now();aiMineBusy=true;
  try{const tok=(typeof pandyToken==='function')?pandyToken():'';
   const _since=+localStorage.getItem('pandy_ai_mine_since')||0;let _jobs=[];for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE]){try{const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});const dd=await r.json().catch(()=>null);if(dd&&dd.ok&&Array.isArray(dd.jobs))_jobs=_jobs.concat(dd.jobs)}catch(e){}}const d={ok:true,jobs:_jobs};
   let added=0;for(const job of d.jobs){if(!job.result_image)continue;
@@ -8727,7 +8727,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=292;
+ var WEB=293;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10914,7 +10914,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=292;
+ var WEB=293;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
