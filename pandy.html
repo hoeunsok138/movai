@@ -1727,10 +1727,10 @@ function recoverPandySession(){if(pandyRecovering)return pandyRecovering;pandyRe
 const PANDY_AUTH_PATHS=['/login','/signup','/session/refresh','/session/recover-push','/session/claim-device','/session/claim-local','/session/device','/logout'];
 const _pandyGetCache={},_pandyGetBusy={};
 async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)throw new Error('local mode');
- /* web318 drastic lite: cache+dedupe read-only polls. Push/focus still wake app;
+ /* web319 max30 lite: cache+dedupe read-only polls. Push/focus still wake app;
     writes and chat sync are never cached. */
  const _method=String(opts.method||'GET').toUpperCase();
- const _ttl=path.startsWith('/notifications')?120000:path.startsWith('/friends/requests')?300000:path.startsWith('/purchase/status')?300000:path.startsWith('/feature-flags')?900000:0;
+ const _ttl=path.startsWith('/notifications')?870000:path.startsWith('/friends/requests')?1500000:path.startsWith('/purchase/status')?1500000:path.startsWith('/feature-flags')?3600000:0;
  if(_method==='GET'&&_ttl&&!retried){
   const _hit=_pandyGetCache[path];
   if(_hit&&Date.now()-_hit.at<_ttl)return _hit.data;
@@ -3829,12 +3829,12 @@ function buyApplyStatus(row){if(!row)return;
   next.spinning=1;next.spun=1;buyBannerAdd(next,true);
   setTimeout(()=>{const x=buyBanners.find(y=>y.id===row.id);if(x){x.spinning=0;buyBannerSave();buyBannerRender()}},1400);return}
  buyBannerAdd(next,!prev||prev.status!==row.status)}
-async function buyPoll(){try{if(!me()||!pandyToken())return;
+let _buyPollAt=0;async function buyPoll(){try{if(!me()||!pandyToken())return;if(Date.now()-_buyPollAt<1500000&&!(typeof buyBanners!=='undefined'&&buyBanners.some(b=>b.status==='pending')))return;_buyPollAt=Date.now();
  const d=await pandyApi('/purchase/status');const rows=(d&&d.purchases)||[];const now=Date.now();
  rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<300000)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
  buyBannerRender();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},600000)}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},1800000)}
 setTimeout(()=>{try{if(buyBanners.length)buyBannersShow();buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);/* Oun: every first app open the banner pops out and marquee runs right-to-left regularly */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
@@ -4840,7 +4840,7 @@ async function notifyOwnerPush(kind,personObj){
 }
 let serverNotifBusy=false,serverNotifStarted=false;
 let _notifLastAt=0;async function fetchServerNotifications(pop){
- if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<10000)return;_notifLastAt=Date.now();
+ if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<870000)return;_notifLastAt=Date.now();
  serverNotifBusy=true;
  try{
   const since=notifs.reduce((a,n)=>n.sid?Math.max(a,+n.time||0):a,0);
@@ -4862,7 +4862,7 @@ function startServerNotifications(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchServerNotifications(true)});
  window.addEventListener('focus',()=>fetchServerNotifications(true));
  window.addEventListener('online',()=>fetchServerNotifications(true));
- setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},180000);
+ setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},900000);
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   const d=e.data||{};if(d.type==='pandy-push-resubscribe'){pushLinkedUser='';if('Notification' in window&&Notification.permission==='granted')ensurePushSubscription();return}if(d.type!=='pandy-push')return;
   if(d.kind==='owner_report'&&String(d.body||'').includes('[HENDA_AI_IMAGE]'))return;if(d.body&&notify(d.body,false,{sid:d.notification_id||'',kind:d.kind||'',actorId:d.actor_id||'',actorName:d.actor_name||'',url:d.url||''})){notifPop(d.body,d.kind);if(typeof render==='function')render()}
@@ -6039,8 +6039,8 @@ function addFriendRecord(id){const j=addFriendToday();if(!j.ids.includes(id))j.i
 function addFriendUnrecord(id){const j=addFriendToday();j.ids=j.ids.filter(x=>x!==id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
 function addFriendApply(cfg){if(!cfg)return;addFriendCfg={closed:cfg.closed===true,closed_at:+cfg.closed_at||0,daily_limit:Math.min(3,Math.max(1,+cfg.daily_limit||3)),scope:'bot_only',real_unaffected:true};
  try{localStorage.setItem('pandyAddFriendCfg',JSON.stringify(addFriendCfg))}catch(e){}}
-var _afFetchAt=0;function addFriendFetch(){if(Date.now()-_afFetchAt<120000)return;_afFetchAt=Date.now();window.pandyDb34.fetchRotate('/add-friend?t='+Date.now(),'db3',{cache:'no-store'}).then(x=>x.d).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
-setTimeout(addFriendFetch,600);setInterval(addFriendFetch,600000);
+var _afFetchAt=0;function addFriendFetch(){if(Date.now()-_afFetchAt<1500000)return;_afFetchAt=Date.now();window.pandyDb34.fetchRotate('/add-friend?t='+Date.now(),'db3',{cache:'no-store'}).then(x=>x.d).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
+setTimeout(addFriendFetch,600);setInterval(addFriendFetch,1800000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)addFriendFetch()});
 function addFriendServer(id){let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
  const post=t=>window.pandyDb34.fetchRotate('/friends/add','db3',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify({target_id:String(id)})})
@@ -6273,7 +6273,7 @@ function friendStatusOf(p){if(!p)return'';if(friendFind(friendState.friends,p))r
 function friendPersonByActor(n){const all=[].concat(friendState.incoming||[],friendState.outgoing||[],friendState.friends||[]);let f=all.find(x=>String(x.id)===String(n.actorId||''));if(f)return person(f.id).name!=='PANDY'||f.photo?Object.assign({},f,person(f.id),{photo:(person(f.id).photo||f.photo||''),avatarData:(person(f.id).avatarData||f.avatarData||f.photo||'')}):f;if(n.actorId){const pp=person(n.actorId);if(pp&&pp.name&&pp.name!=='PANDY')return pp}return n.actorName?{id:n.actorId||'',name:n.actorName,user:'',photo:'',avatarData:''}:null}
 function friendIsRealTarget(p){return !!(p&&p.id&&p.id!=='pandy'&&p.id!=='pandymusic'&&!p.auto&&!p.channel&&!/^auto\d+_\d+$/.test(String(p.id))&&!(typeof PEOPLE_ALL!=='undefined'&&PEOPLE_ALL.some(x=>x.id===p.id)&&!(typeof users!=='undefined'&&users.some(u=>u.id===p.id||u.serverId===p.id)))&&!(window._pandyPeopleResults&&false))}
 var _friendSyncAt=0,_friendSyncBusy=false;
-async function friendSync(force){if(_friendSyncBusy||!me()||!pandyToken())return;if(!force&&Date.now()-_friendSyncAt<300000)return;_friendSyncAt=Date.now();_friendSyncBusy=true;
+async function friendSync(force){if(_friendSyncBusy||!me()||!pandyToken())return;if(!force&&Date.now()-_friendSyncAt<1500000)return;_friendSyncAt=Date.now();_friendSyncBusy=true;
  try{const d=await pandyApi('/friends/requests');if(d&&d.ok){friendState={incoming:d.incoming||[],outgoing:d.outgoing||[],friends:d.friends||[]};friendSave();
   friendState.friends.forEach(f=>{if(f.id&&!follows.includes(f.id))follows.push(f.id)});save('follows',follows);
   if(typeof render==='function'&&!document.hidden&&(view==='friends'||view==='profile'||view==='home'))render();}}catch(e){}
@@ -6311,8 +6311,8 @@ async function friendRequestSend(p){
  const d=await pandyApi('/friends/request',{method:'POST',body:JSON.stringify({to_user_id:p.serverId||p.id,to_username:p.user||'',to_name:p.name||''})});
  return d}
 setTimeout(()=>{friendSync(true);try{const q=new URLSearchParams(location.search).get('friend');if(q){const all=[].concat(friendState.incoming||[],friendState.friends||[]);const f=all.find(x=>String(x.user||x.username||'').toLowerCase()===String(q).toLowerCase()||String(x.id)===String(q));if(f)viewPersonProfile(f.id);else if(typeof showNotifs==='function')showNotifs()}}catch(e){}},2200);
-setInterval(()=>{if(!document.hidden)friendSync(false)},600000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)friendSync(true)});
+setInterval(()=>{if(!document.hidden)friendSync(false)},1800000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)friendSync(false)});
 
 function toggleFollow(id){const p=person(id);
 if(friendIsRealTarget(p)&&p.id!==session){
@@ -7958,7 +7958,7 @@ async function chatSyncPull(force){chatRetryQueued();if(chatSyncBusy||!me()||doc
 let chatPollN=0;
 setInterval(()=>{if(document.hidden||!me())return;chatPollN++;
  const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
- const _playing=typeof musicAudioEl!=='undefined'&&musicAudioEl&&!musicAudioEl.paused;if(open&&chatWith)chatSyncPull();else if(open&&chatPollN%3===0)chatSyncPull();else if(!open&&chatPollN%(_playing?120:60)===0)chatSyncPull()},5000);
+ const _playing=typeof musicAudioEl!=='undefined'&&musicAudioEl&&!musicAudioEl.paused;if(open&&chatWith)chatSyncPull();else if(open&&chatPollN%3===0)chatSyncPull();else if(!open&&chatPollN%(_playing?360:180)===0)chatSyncPull()},5000);
 window.addEventListener('focus',()=>{chatSyncPull();pullAccountSync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){chatSyncPull();pullAccountSync()}});
 setTimeout(()=>{pullAccountSync();chatSyncPull()},1800);
@@ -8016,7 +8016,7 @@ function presPaint(){try{document.querySelectorAll('[data-pdot]').forEach(el=>{c
   else if(el.classList.contains('activetxt')){el.classList.remove('activetxt');el.textContent=el.getAttribute('data-pprevtxt')||''}})}catch(e){}}
 function presencePeerUser(){const p=chatWith?(chatRealPerson(chatWith)||person(chatWith)):null;return p?(p.user||p.serverId||p.id||''):''}
 async function presenceSend(body){try{if(!me()||!pandyToken())return;await pandyApi('/presence',{method:'POST',body:JSON.stringify(body)})}catch(e){}}
-function presenceBeat(force){if(document.hidden||!me()||!pandyToken())return;const now=Date.now();if(!force&&now-presenceBeatAt<55000)return;presenceBeatAt=now;presenceSend({state:'online'})}
+function presenceBeat(force){if(document.hidden||!me()||!pandyToken())return;const now=Date.now();if(!force&&now-presenceBeatAt<870000)return;presenceBeatAt=now;presenceSend({state:'online'})}
 function presenceOffline(){try{const tok=pandyToken();if(!tok||!me())return;presenceStatus='';presenceStatusPeer='';clearInterval(presenceRefreshTimer);
  const payload=JSON.stringify({state:'offline',token:tok});
  if(navigator.sendBeacon&&navigator.sendBeacon(PANDY_API_BASE+'/presence',new Blob([payload],{type:'text/plain'})))return;
@@ -8029,7 +8029,7 @@ function presenceTyping(){if(!chatWith)return;presenceSetStatus('typing',presenc
 document.addEventListener('visibilitychange',()=>{if(document.hidden)presenceOffline();else presenceBeat(true)});
 window.addEventListener('pagehide',presenceOffline);
 window.addEventListener('focus',()=>presenceBeat());
-setInterval(()=>presenceBeat(),60000);
+setInterval(()=>presenceBeat(),900000);
 setTimeout(()=>presenceBeat(true),2500);
 function chatList(skipFetch){presenceClearStatus('typing');chatWith=null;if(!skipFetch&&Date.now()-chatListFetchAt>20000){chatListFetchAt=Date.now();if(typeof friendSync==='function')friendSync(true).then(()=>{const w=document.getElementById('chatwrap');if(w&&w.classList.contains('open')&&!chatWith)chatList(true)});fetchChatRealPeople(true)}chatSyncPull();const q=chatQ.trim().toLowerCase();
  const people=chatPeople();
@@ -8385,7 +8385,7 @@ async function handleCallSignal(s){
  else if(s.kind==='end'){endCall(false)}}
 let _callPollN=0;setInterval(()=>{if(document.hidden||!me())return;_callPollN++;
  const open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
- if(pcCall)callPoll();else if(open&&_callPollN%12===0)callPoll();else if(!open&&_callPollN%24===0)callPoll()},2500);
+ if(pcCall)callPoll();else if(open&&_callPollN%12===0)callPoll();else if(!open&&_callPollN%360===0)callPoll()},2500);
 
 updateChatFab();
 
@@ -8446,11 +8446,11 @@ if(!handleApkAuthHash()&&!handleGoogleHash()){render();if(googleExtMode()&&me()&
  window.addEventListener('unhandledrejection',function(e){
    var r=e&&e.reason;report('promise',String((r&&r.message)||r||'unhandled rejection').slice(0,200));
  });
- var healthFails=0,healthConfirmPending=false;
+ var healthFails=0,healthConfirmPending=false,healthLastAt=0;
  function health(isConfirm){
   try{
    var base='';try{base=PANDY_API_BASE}catch(e){}
-   if(!base||document.hidden||navigator.onLine===false)return;
+   if(!base||document.hidden||navigator.onLine===false)return;if(!isConfirm&&Date.now()-healthLastAt<3300000)return;healthLastAt=Date.now();
    var t0=Date.now(),ctl=('AbortController' in window)?new AbortController():null;
    var timer=ctl?setTimeout(function(){ctl.abort()},20000):0;
    fetch(base+'/health',ctl?{signal:ctl.signal}:{}).then(function(r){return r.json()}).then(function(d){
@@ -8465,7 +8465,7 @@ if(!handleApkAuthHash()&&!handleGoogleHash()){render();if(googleExtMode()&&me()&
    });
   }catch(e){}
  }
- setTimeout(health,6000);setInterval(health,900000);
+ setTimeout(health,6000);setInterval(health,3600000);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)health()});
  window.PANDY_REPORT_ERROR=report;
 })();
@@ -8896,7 +8896,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=318;
+ var WEB=319;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -8947,7 +8947,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
  }
  setTimeout(check,600);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
- setInterval(check,1800000);
+ setInterval(check,3600000);
 }catch(e){}})();
 </script>
 <style>
@@ -10738,7 +10738,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  try{var cached=JSON.parse(localStorage.getItem('pandy_discounts_v1')||'null');if(cached&&cached.discs)discs=cached.discs}catch(e){}
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<500)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
- load();setInterval(load,1800000);setInterval(apply,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});window.addEventListener('focus',load);
+ load();setInterval(load,3600000);setInterval(apply,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});window.addEventListener('focus',load);
 })();
 </script>
 <script>
@@ -11083,7 +11083,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=318;
+ var WEB=319;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11407,7 +11407,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }).catch(function(){busy=false});
   }
   setTimeout(check,1200);
-  setInterval(check,1800000);
+  setInterval(check,3600000);
   /* web287: new service worker took over -> reload into new website
      once, account preserved, never while typing/playing/call. */
   try{if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){
@@ -11422,7 +11422,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  var DB3U='https://pandy-ai.skhoeun75.workers.dev';
  var DB4U='https://pandy-db4.hoeunsok138.workers.dev';
  var _updCheckAt=0;function checkUpdate(){
-  if(checking||Date.now()-_updCheckAt<15000)return;_updCheckAt=Date.now();checking=true;
+  if(checking||Date.now()-_updCheckAt<3300000)return;_updCheckAt=Date.now();checking=true;
   /* web246: announce-only. No Admin announce tap = no Update notice,
      even when a newer version is already deployed. */
   window.pandyDb34.announceCheck()
@@ -11608,7 +11608,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
  window.addEventListener('focus',checkUpdate);
- setInterval(checkUpdate,1800*1000);
+ setInterval(checkUpdate,3600*1000);
  window.addEventListener('pageshow',checkUpdate);
 })();
 </script>
