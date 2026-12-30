@@ -4072,7 +4072,7 @@ function savedNorm(v){return String(v||'').trim().replace(/^@/,'').toLowerCase()
 function savedAccountKey(){const m=me();return savedNorm((m&&(m.user||m.name))||session||'guest')||'guest'}
 function savedStore(){const v=load('saved_posts_v2',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
 function writeSavedStore(store){try{localStorage.setItem('pandy_saved_posts_v2',JSON.stringify(store));const back=JSON.parse(localStorage.getItem('pandy_saved_posts_v2')||'{}');return !!back&&typeof back==='object'}catch(e){return false}}
-function savedSnapshot(post){if(!post||!post.id)return null;const keep=['id','author','cat','type','title','text','time','seed','auto','scheduled','channelDaily','dharma','yt','src','poster','dur','short','vert','w','h','mediaId','monetize'];const out={};keep.forEach(k=>{if(post[k]!=null&&post[k]!=='')out[k]=post[k]});
+function savedSnapshot(post){if(!post||!post.id)return null;const keep=['id','author','cat','type','title','text','time','seed','auto','scheduled','channelDaily','dharma','yt','src','poster','dur','short','vert','w','h','mediaId','monetize','link','embed','sourceUrl','sourceName'];const out={};keep.forEach(k=>{if(post[k]!=null&&post[k]!=='')out[k]=post[k]});
  if(typeof out.src==='string'&&out.src.startsWith('data:')&&out.src.length>20000)delete out.src;
  if(typeof out.poster==='string'&&out.poster.startsWith('data:')&&out.poster.length>20000)delete out.poster;
  const a=person(post.author);out._author={id:a.id,name:a.name,user:a.user,color:a.color||'#22C55E',avatarIdx:a.avatarIdx==null?null:a.avatarIdx,avatarData:((typeof pandyRealPhoto==='function'?pandyRealPhoto(a):a.avatarData)||null),country:a.country||'',countryName:a.countryName||'',gender:a.gender||'',isOwner:!!a.isOwner,verifyUntil:a.verifyUntil||0};return out}
@@ -5718,17 +5718,59 @@ function videoHTML(){
   ?'<div id="vpSentinel" class="pandy-infinite" style="height:60px"></div>'
   :'<div class="vp-end"></div>';
  return body+'</div>'}
-let createDraft={title:'',text:'',cat:'',monetize:false},pendingDim=null;
+let createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:''},pendingDim=null,pendingLink=null;
+/* web288 Oun: posting video two options - post as video FILE, or post
+   as video LINK from anywhere; a link displays the video together
+   with its own thumbnail. Parse YouTube/Vimeo/Dailymotion/TikTok/
+   Facebook/direct video file/generic link. Official embeds only,
+   original thumbnail, never download/repost. */
+function parseVideoLink(raw){
+ const u=String(raw||'').trim();if(!/^https?:\/\//i.test(u))return null;
+ let m;
+ if(m=u.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/))
+  return{type:'youtube',yt:m[1],link:u,poster:'https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg',sourceName:'YouTube'};
+ if(m=u.match(/vimeo\.com\/(?:video\/)?(\d+)/))
+  return{type:'link',link:u,embed:'https://player.vimeo.com/video/'+m[1],poster:'',sourceName:'Vimeo',oembed:'https://vimeo.com/api/oembed.json?url='+encodeURIComponent(u)};
+ if(m=u.match(/dailymotion\.com\/video\/([A-Za-z0-9]+)/)||u.match(/dai\.ly\/([A-Za-z0-9]+)/))
+  return{type:'link',link:u,embed:'https://www.dailymotion.com/embed/video/'+m[1],poster:'https://www.dailymotion.com/thumbnail/video/'+m[1],sourceName:'Dailymotion'};
+ if(m=u.match(/tiktok\.com\/(?:@[^/]+\/video\/|v\/)(\d+)/))
+  return{type:'link',link:u,embed:'https://www.tiktok.com/embed/v2/'+m[1],poster:'',sourceName:'TikTok',vert:true};
+ if(/facebook\.com\/|fb\.watch\//.test(u))
+  return{type:'link',link:u,embed:'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(u)+'&show_text=false',poster:'',sourceName:'Facebook'};
+ if(/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u))
+  return{type:'video',src:u,link:u,poster:'',sourceName:'Video link'};
+ return{type:'link',link:u,poster:'',sourceName:'Link'};
+}
+function createModeTap(mode){saveCreateDraft();createDraft.mode=mode;render()}
+function linkInput(inp){createDraft.link=inp.value;pendingLink=parseVideoLink(inp.value);
+ const box=document.getElementById('link-preview');if(!box)return;
+ if(!pendingLink){box.innerHTML=inp.value.trim()?'<div class="linkprev-empty">'+T4('សូមដាក់ Link វីដេអូឲ្យត្រូវ','Paste a valid video link','请粘贴有效的视频链接','Dán liên kết video hợp lệ')+'</div>':'';return}
+ const p=pendingLink;
+ const thumb=p.poster?'<img src="'+esc(p.poster)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">'
+  :(p.type==='video'?'<video src="'+esc(p.src)+'" preload="metadata" muted playsinline></video>'
+  :'<div class="linkprev-cover">'+esc(p.sourceName||'Video')+'</div>');
+ box.innerHTML='<div class="linkprev">'+thumb+'<span class="linkprev-play">▶</span><span class="linkprev-src">'+esc(p.sourceName||'Video')+'</span></div>';
+ if(p.oembed&&!p.poster){fetch(p.oembed).then(r=>r.json()).then(j=>{
+   if(j&&j.thumbnail_url&&pendingLink===p){p.poster=j.thumbnail_url;
+    const b2=document.getElementById('link-preview');
+    if(b2)b2.innerHTML='<div class="linkprev"><img src="'+esc(p.poster)+'" alt="" referrerpolicy="no-referrer"><span class="linkprev-play">▶</span><span class="linkprev-src">'+esc(p.sourceName||'Video')+'</span></div>';
+    const t=document.getElementById('p-title');
+    if(t&&!t.value&&j.title)t.value=j.title;}
+  }).catch(()=>{})}
+}
 function monetizeApproved(){try{const a=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}');
 return (a.tier1&&a.tier1.status==='approved')||(a.tier2&&a.tier2.status==='approved')}catch(e){return false}}
-function saveCreateDraft(){const t=document.getElementById('p-title'),x=document.getElementById('p-text'),c=document.getElementById('p-cat');
-if(t)createDraft.title=t.value;if(x)createDraft.text=x.value;if(c)createDraft.cat=c.value}
+function saveCreateDraft(){const t=document.getElementById('p-title'),x=document.getElementById('p-text'),c=document.getElementById('p-cat'),l=document.getElementById('p-link');
+if(t)createDraft.title=t.value;if(x)createDraft.text=x.value;if(c)createDraft.cat=c.value;if(l)createDraft.link=l.value}
 function monetizeToggleTap(){if(!monetizeApproved()){saveCreateDraft();go('monetize');return}
 createDraft.monetize=!createDraft.monetize;saveCreateDraft();const b=document.querySelector('.mtoggle');if(b)b.classList.toggle('on',createDraft.monetize)}
 
-function createHTML(){const ok=monetizeApproved(),on=ok&&createDraft.monetize;
-return '<div class="page"><h2>'+T4('បង្កើតការផុស','Create post','创建帖子','Tạo bài viết')+'</h2>'+
-'<label class="filepick">'+icon('video')+'<span id="file-label">'+(pendingFile?esc(pendingFile.name):T4('ចុចជ្រើសរូបភាព ឬវីដេអូពីទូរស័ព្ទ','Tap to choose a photo or video','点击选择照片或视频','Chạm để chọn ảnh hoặc video'))+'</span><input type="file" accept="image/*,video/*" onchange="pickFile(this)"></label>'+
+function createHTML(){const ok=monetizeApproved(),on=ok&&createDraft.monetize;const mode=createDraft.mode==='link'?'link':'file';
+return '<div class="page createpage"><h2>'+T4('បង្កើតការផុស','Create post','创建帖子','Tạo bài viết')+'</h2>'+
+'<div class="postmodes"><button type="button" class="'+(mode==='file'?'on':'')+'" onclick="createModeTap(\'file\')">📁 '+T4('វីដេអូ File','Video file','视频文件','Tệp video')+'</button><button type="button" class="'+(mode==='link'?'on':'')+'" onclick="createModeTap(\'link\')">🔗 '+T4('វីដេអូ Link','Video link','视频链接','Liên kết video')+'</button></div>'+
+(mode==='link'
+ ?'<input id="p-link" type="url" inputmode="url" value="'+esc(createDraft.link||'')+'" placeholder="'+T4('ដាក់ Link វីដេអូពីកន្លែងណាក៏បាន…','Paste a video link from anywhere…','粘贴任意视频链接…','Dán liên kết video từ bất cứ đâu…')+'" oninput="linkInput(this)" style="width:100%;padding:11px;border:1.5px solid var(--line);border-radius:13px;font-size:15px;outline:none;margin:2px 0 8px;box-sizing:border-box"><div id="link-preview"></div>'
+ :'<label class="filepick">'+icon('video')+'<span id="file-label">'+(pendingFile?esc(pendingFile.name):T4('ចុចជ្រើសរូបភាព ឬវីដេអូពីទូរស័ព្ទ','Tap to choose a photo or video','点击选择照片或视频','Chạm để chọn ảnh hoặc video'))+'</span><input type="file" accept="image/*,video/*" onchange="pickFile(this)"></label>')+
 '<img id="preview"><video id="preview-v" playsinline onclick="chMovTap(this)" style="display:none;width:100%;border-radius:16px;margin:10px 0;max-height:420px;background:#000;cursor:pointer"></video>'+
 '<label style="font-weight:700;font-size:13px">'+T4('ចំណងជើង','Title','标题','Tiêu đề')+'</label>'+
 '<input id="p-title" value="'+esc(createDraft.title)+'" placeholder="'+T4('ដាក់ចំណងជើងការផុសរបស់អ្នក','Add a title for your post','为你的帖子添加标题','Thêm tiêu đề cho bài viết')+'" style="width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px;font-size:16px;outline:none;margin:8px 0 12px;box-sizing:border-box">'+
@@ -5751,17 +5793,24 @@ img.onload=()=>{pendingDim={w:img.naturalWidth,h:img.naturalHeight,vert:img.natu
 const t=document.getElementById('p-title');if(t)setTimeout(()=>t.focus(),350)}
 async function publish(){const text=document.getElementById('p-text').value.trim(),cat=document.getElementById('p-cat').value,
 title=(document.getElementById('p-title').value||'').trim();
-if(!text&&!title&&!pendingFile){toast(T4('សូមដាក់ចំណងជើង សរសេរអក្សរ ឬជ្រើសរូបភាព/វីដេអូសិន','Add a title, write something, or choose a photo/video first','请先添加标题、写点什么或选择照片/视频','Hãy thêm tiêu đề, viết nội dung hoặc chọn ảnh/video trước'));return}
+const linkEl=document.getElementById('p-link');
+const linkPost=(createDraft.mode==='link'&&linkEl)?(pendingLink||parseVideoLink(linkEl.value)):null;
+if(createDraft.mode==='link'&&linkEl&&linkEl.value.trim()&&!linkPost){toast(T4('សូមដាក់ Link វីដេអូឲ្យត្រូវ','Paste a valid video link','请粘贴有效的视频链接','Dán liên kết video hợp lệ'));return}
+if(!text&&!title&&!pendingFile&&!linkPost){toast(T4('សូមដាក់ចំណងជើង សរសេរអក្សរ ឬជ្រើសរូបភាព/វីដេអូសិន','Add a title, write something, or choose a photo/video first','请先添加标题、写点什么或选择照片/视频','Hãy thêm tiêu đề, viết nội dung hoặc chọn ảnh/video trước'));return}
 const post={id:'p'+Date.now(),author:session,cat,text,title:title||CATS[cat][0],time:Date.now(),type:'scene',
 monetize:!!(monetizeApproved()&&createDraft.monetize)};
-if(pendingFile){post.mediaId='m'+Date.now();
+if(linkPost){post.type=linkPost.type;post.link=linkPost.link;post.sourceUrl=linkPost.link;
+post.sourceName=linkPost.sourceName||'';if(linkPost.yt)post.yt=linkPost.yt;
+if(linkPost.src)post.src=linkPost.src;if(linkPost.embed)post.embed=linkPost.embed;
+if(linkPost.poster)post.poster=linkPost.poster;if(linkPost.vert){post.vert=true;post.short=true}}
+else if(pendingFile){post.mediaId='m'+Date.now();
 try{await putBlob(post.mediaId,pendingFile)}catch(e){toast('រក្សាទុកឯកសារមិនបាន');return}
 if(pendingDim){post.w=pendingDim.w;post.h=pendingDim.h;post.vert=!!pendingDim.vert}
 if(pendingFile.type.startsWith('video')){post.type='video';
 const dur=pendingDim&&pendingDim.dur?pendingDim.dur:await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.onerror=()=>r(0);v.src=pendingURL});
 post.short=dur>0&&dur<=60;if(post.vert)post.short=true}else post.type='photo'}
 myPosts.unshift(post);save('posts',myPosts);pendingFile=null;pendingURL=null;pendingDim=null;
-createDraft={title:'',text:'',cat:'',monetize:false};
+createDraft={title:'',text:'',cat:'',monetize:false,mode:'file',link:''};pendingLink=null;
 notify('ការផុសរបស់អ្នកបានចេញហើយ');announceEvent('post');toast('ផុសហើយ!');go('home')}
 function personFollowers(p){if(p.id==='pandy'||p.channel)return channelFollowersTotal();if(p.isOwner||p.is_owner||String(p.name||'').trim()==='បងមូវ')return Math.max(p.followers||0,ownerFollowersTotal(null));if(p.followers!=null)return p.followers;const h=[...(p.id||'')].reduce((a,c)=>a*31+c.charCodeAt(0),7);return 120+(h%9600)}
 function openStory(id){if(id==='pandy'){go('channel');return}if(id===session){go('profile');return}const p=person(id),posts=allPosts().filter(x=>x.author===id);
@@ -8597,7 +8646,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=287;
+ var WEB=288;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10766,7 +10815,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=287;
+ var WEB=288;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11063,7 +11112,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      reloadWebsite(nv);
     }).catch(function(){busy=false});
   }
-  setTimeout(check,4000);
+  setTimeout(check,1200);
   setInterval(check,180000);
   /* web287: new service worker took over -> reload into new website
      once, account preserved, never while typing/playing/call. */
@@ -11079,7 +11128,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  var DB3U='https://pandy-ai.skhoeun75.workers.dev';
  var DB4U='https://pandy-db4.hoeunsok138.workers.dev';
  var _updCheckAt=0;function checkUpdate(){
-  if(checking||Date.now()-_updCheckAt<120000)return;_updCheckAt=Date.now();checking=true;
+  if(checking||Date.now()-_updCheckAt<15000)return;_updCheckAt=Date.now();checking=true;
   /* web246: announce-only. No Admin announce tap = no Update notice,
      even when a newer version is already deployed. */
   window.pandyDb34.announceCheck()
@@ -11195,6 +11244,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   });
  }
  function annAttempt(manual){
+  var pend=annPending();if(!pend||annBusy)return;
+  /* web288: if Database 4 already accepted this announce (Oun's tap
+     was delivered for him), clear the kept copy silently - the
+     'waiting Server' toast must never stick again. */
+  if(window.pandyDb34&&pandyDb34.announceCheck){
+   annBusy=true;
+   pandyDb34.announceCheck().then(function(a){
+    annBusy=false;
+    if(a&&a.on&&(+a.webVersion||0)>=(+pend.webVersion||0)){
+     annClear();annTries=0;
+     if(manual&&typeof toast==='function')toast('📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New');
+     return;}
+    annAttemptReal(manual);
+   }).catch(function(){annBusy=false;annAttemptReal(manual)});
+   return;}
+  annAttemptReal(manual);
+ }
+ function annAttemptReal(manual){
   var pend=annPending();if(!pend||annBusy)return;annBusy=true;annTries++;
   var target=pend.webVersion,apkCode=pend.apkVersionCode||0,apkName=pend.apkVersionName||'';
   var annId=pend.at||Date.now();
@@ -11246,7 +11313,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
  window.addEventListener('focus',checkUpdate);
- setInterval(checkUpdate,600*1000);
+ setInterval(checkUpdate,180*1000);
+ window.addEventListener('pageshow',checkUpdate);
 })();
 </script>
 <style>
@@ -12633,6 +12701,45 @@ header{margin-top:0!important;background-color:var(--bg)!important;padding-top:c
 body::before{content:''!important;position:fixed!important;top:0!important;left:0!important;right:0!important;height:env(safe-area-inset-top)!important;z-index:189!important;pointer-events:none!important;background:var(--bg)!important}
 body::after{content:''!important;position:fixed!important;bottom:0!important;left:0!important;right:0!important;height:env(safe-area-inset-bottom)!important;z-index:39!important;pointer-events:none!important;background:var(--bg)!important}
 nav{left:0!important;right:0!important;transform:none!important;width:100%!important;max-width:none!important;bottom:0!important;height:calc(60px + env(safe-area-inset-bottom))!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;border-radius:26px 26px 0 0!important}
+</style>
+<style>
+/* web288 Oun iOS+Android screenshots: Edge-to-Edge translucent blurred
+   Status Bar + Navigation Bar (backdrop blur), main content sharp.
+   Bars paint to the true edges incl. safe areas; only the bar layer
+   blurs what scrolls under it, content itself stays sharp. */
+header{background:color-mix(in srgb,var(--bg) 58%,transparent)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(1.5)!important;
+ backdrop-filter:blur(20px) saturate(1.5)!important;
+ border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)!important}
+body::before{background:color-mix(in srgb,var(--bg) 45%,transparent)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(1.5)!important;
+ backdrop-filter:blur(20px) saturate(1.5)!important}
+body::after{background:color-mix(in srgb,var(--bg) 45%,transparent)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(1.5)!important;
+ backdrop-filter:blur(20px) saturate(1.5)!important}
+nav{-webkit-backdrop-filter:blur(22px) saturate(1.6)!important;
+ backdrop-filter:blur(22px) saturate(1.6)!important}
+/* web288 composer smaller, moderate not too big */
+.createpage{max-width:520px;margin:0 auto;padding:10px 12px 110px}
+.createpage h2{font-size:19px;margin:4px 0 8px}
+.createpage .filepick{padding:15px 12px;margin:6px 0;border-radius:15px}
+.createpage textarea{min-height:64px!important;height:64px;padding:10px 12px!important;border-radius:13px!important;font-size:15px!important}
+.createpage #preview,.createpage #preview-v{max-height:230px!important;border-radius:14px!important;margin:6px 0!important}
+.createpage select{padding:10px!important;border-radius:13px!important}
+.postmodes{display:flex;gap:8px;margin:2px 0 8px}
+.postmodes button{flex:1;border:1.5px solid var(--line);background:var(--card,#fff);color:inherit;
+ border-radius:99px;padding:9px 6px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer}
+.postmodes button.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.linkprev{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:0 0 8px}
+.linkprev img,.linkprev video{width:100%;height:100%;object-fit:cover;display:block}
+.linkprev-cover{width:100%;height:100%;display:grid;place-items:center;color:#fff;font-weight:900;
+ background:linear-gradient(135deg,#14532d,#16a34a)}
+.linkprev-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;
+ display:grid;place-items:center;font-size:20px;padding-left:3px;box-sizing:border-box}
+.linkprev-src{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;
+ border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800}
+.linkprev-empty{font-size:13px;font-weight:700;color:#b91c1c;margin:0 0 8px}
 </style>
 </body>
 </html>
