@@ -1,4 +1,4 @@
-/* PANDY service worker v6: real Web Push from PANDY server.
+/* PANDY service worker v5 web275 friend request/confirm phone notification: real Web Push from PANDY server.
    Follow/purchase/etc. show on lock screen / outside app even when
    PANDY is closed (iPhone: Home Screen icon + Allow, iOS 16.4+).
    If PANDY is open, the same event also pops inside the app. */
@@ -12,8 +12,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     await self.registration.showNotification(title, {
       body,
-      icon: (d.url||'').includes('pandy-admin.html') ? 'pandy-admin-icon.svg' : 'pandy-icon.svg',
-      badge: (d.url||'').includes('pandy-admin.html') ? 'pandy-admin-icon.svg' : 'pandy-icon.svg',
+      icon: 'pandy-icon.svg',
+      badge: 'pandy-icon.svg',
       tag: d.tag || ('pandy-' + Date.now()),
       renotify: true,
       requireInteraction: false,
@@ -35,7 +35,7 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {
-      if (w.url.includes(url)) {
+      if (w.url.includes('pandy.html')) {
         await w.focus();
         try { w.postMessage({ type: 'pandy-push', body: e.notification.body || '', kind: (e.notification.data && e.notification.data.kind) || '', notification_id: (e.notification.data && e.notification.data.notification_id) || '' }); } catch (err) {}
         return;
@@ -49,17 +49,4 @@ self.addEventListener('pushsubscriptionchange', (e) => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) { try { w.postMessage({ type: 'pandy-push-resubscribe' }); } catch (err) {} }
   })());
-});
-
-/* Android Chrome Add to Home Screen / Install app: fetch handler so
-   Chrome offers the install prompt (downloads/installs like an app).
-   Network passthrough only - never cache PANDY pages, so updates and
-   music/chat always load fresh. */
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return;
-  if (e.request.mode === 'navigate' || url.pathname.endsWith('manifest-pandy.json') || url.pathname.endsWith('pandy-version.json') || url.pathname.endsWith('pandy-icon.svg')) {
-    e.respondWith(fetch(e.request));
-  }
 });

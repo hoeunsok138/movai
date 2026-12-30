@@ -4047,7 +4047,7 @@ function ago(t){const s=(Date.now()-t)/1e3;if(s<60)return'ឥឡូវនេះ'
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='-webkit-box';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'h'+h}
 function bump(cat,n){if(!CATS[cat])return;interest[cat]=(+interest[cat]||0)+n;save('interest',interest)}
-function notify(text,sys,meta){meta=meta||{};if(meta.sid&&notifs.some(n=>n.sid===meta.sid))return false;notifs.unshift({text,time:meta.time||Date.now(),read:!!meta.read,sid:meta.sid||'',kind:meta.kind||''});notifs=notifs.slice(0,50);save('notifs',notifs);if(sys&&typeof systemNotif==='function')systemNotif('PANDY',text);return true}
+function notify(text,sys,meta){meta=meta||{};if(meta.sid&&notifs.some(n=>n.sid===meta.sid))return false;notifs.unshift({text,time:meta.time||Date.now(),read:!!meta.read,sid:meta.sid||'',kind:meta.kind||'',actorId:meta.actorId||'',actorName:meta.actorName||'',url:meta.url||''});notifs=notifs.slice(0,50);save('notifs',notifs);if(sys&&typeof systemNotif==='function')systemNotif('PANDY',text);return true}
 function notifPop(text,kind){document.querySelectorAll('.bellslide').forEach(e=>e.remove());let d=document.createElement('div');d.id='notifpop';d.className='bellslide';d.innerHTML='<div class="np-icon">'+(kind==='purchase'?'🛒':kind==='follow'?'👤':'🔔')+'</div><div class="np-text">'+esc(text)+'</div>';d.onclick=()=>{d.classList.remove('on');showNotifs()};document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'));setTimeout(()=>{d.classList.remove('on');setTimeout(()=>d.remove(),500)},6500);if(navigator.vibrate)try{navigator.vibrate([70,40,70])}catch(e){}}
 let autoGrowthChecked=false;
 /* Every auto member immediately Add Friend/Follow owner «បងមូវ» on joining:
@@ -4743,17 +4743,17 @@ async function notifyOwnerPush(kind,personObj){
 }
 let serverNotifBusy=false,serverNotifStarted=false;
 let _notifLastAt=0;async function fetchServerNotifications(pop){
- if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<45000)return;_notifLastAt=Date.now();
+ if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<10000)return;_notifLastAt=Date.now();
  serverNotifBusy=true;
  try{
   const since=notifs.reduce((a,n)=>n.sid?Math.max(a,+n.time||0):a,0);
   const d=await pandyApi('/notifications?since='+Math.max(0,since-1000));
   const rows=(d.notifications||[]).slice().reverse();let fresh=[];
-  rows.forEach(r=>{if(r.kind==='owner_report'&&String(r.body||'').includes('[HENDA_AI_IMAGE]'))return;if(notify(r.body,false,{sid:r.id,kind:r.kind,time:r.created_at,read:!!r.read_at})&&!r.read_at&&r.kind!=='security_ban')fresh.push(r)});
+  rows.forEach(r=>{if(r.kind==='owner_report'&&String(r.body||'').includes('[HENDA_AI_IMAGE]'))return;if(notify(r.body,false,{sid:r.id,kind:r.kind,time:r.created_at,read:!!r.read_at,actorId:r.actor_id||'',actorName:r.actor_name||'',url:r.url||''})&&!r.read_at&&r.kind!=='security_ban')fresh.push(r)});
   if(fresh.length){
    const last=fresh[fresh.length-1];
    if(pop!==false){notifPop(fresh.length>1?('មានដំណឹងថ្មី '+fresh.length+' · '+last.body):last.body,last.kind);
-    if(typeof playEventSound==='function')playEventSound(last.kind==='purchase'?'friend':(last.kind||'follow'))}
+    if(typeof playEventSound==='function')playEventSound(last.kind==='purchase'?'friend':(last.kind||'follow'));fresh.forEach(r=>{if(r.kind==='friend_request'||r.kind==='friend_accept')phoneSystemNotify(r.body,r.url||'pandy.html')});if(fresh.some(r=>String(r.kind||'').indexOf('friend')===0)&&typeof friendSync==='function')friendSync(true)}
    if(typeof render==='function'&&!document.hidden)render();
   }
  }catch(e){}
@@ -4765,7 +4765,7 @@ function startServerNotifications(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchServerNotifications(true)});
  window.addEventListener('focus',()=>fetchServerNotifications(true));
  window.addEventListener('online',()=>fetchServerNotifications(true));
- setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},(typeof isPandyOwner==='function'&&isPandyOwner())?120000:300000);
+ setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},30000);
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   const d=e.data||{};if(d.type==='pandy-push-resubscribe'){pushLinkedUser='';if('Notification' in window&&Notification.permission==='granted')ensurePushSubscription();return}if(d.type!=='pandy-push')return;
   if(d.kind==='owner_report'&&String(d.body||'').includes('[HENDA_AI_IMAGE]'))return;if(d.body&&notify(d.body,false,{sid:d.notification_id||'',kind:d.kind||''})){notifPop(d.body,d.kind);if(typeof render==='function')render()}
@@ -5074,9 +5074,10 @@ return '<div class="comment"><button style="background:none;border:0;padding:0;c
 '<div class="cbox"><input id="c-input" placeholder="សរសេរមតិ..." onkeydown="if(event.key===\'Enter\')addComment(\''+id+'\')"><button onclick="addComment(\''+id+'\')">ផ្ញើ</button></div>')}
 function addComment(id){const inp=document.getElementById('c-input'),text=inp.value.trim();if(!text)return;
 interOf(id).comments.push({by:session,text,time:Date.now()});save('inter',inter);announceEvent('comment');notifyOwnerPush('comment',person(findPost(id).by));bump(findPost(id).cat,2);showComments(id)}
-async function showNotifs(){await fetchServerNotifications(false);notifs.forEach(n=>n.read=true);save('notifs',notifs);
+async function showNotifs(){await fetchServerNotifications(false);if(typeof friendSync==='function')await friendSync(true);notifs.forEach(n=>n.read=true);save('notifs',notifs);
 pandyApi('/notifications/read',{method:'POST',body:'{}'}).catch(()=>{});
-openSheet('<h3>ការជូនដំណឹង</h3>'+(notifs.length?notifs.map(n=>'<div class="notif" '+(n.kind==='purchase'&&typeof isPandyOwner==='function'&&isPandyOwner()?'onclick="showPandyAdmin()" style="cursor:pointer"':'')+'>'+panda(34)+'<div>'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div></div></div>').join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove());if(typeof render==='function'&&view==='profile')setTimeout(render,50)}
+const _pushBtn=(('Notification' in window)&&Notification.permission!=='granted')?'<button class="btn" onclick="enablePhoneNotifications()">🔔 បើកដំណឹងលើទូរស័ព្ទ (Lock Screen)</button><div style="font-size:12px;color:#6b7280;margin:6px 0">iPhone៖ បើក PANDY ពី Home Screen រួចចុច Allow។ Android៖ ចុច Allow។</div>':'';
+openSheet('<h3>ការជូនដំណឹង</h3>'+_pushBtn+(notifs.length?notifs.map(n=>{const _fp=(n.kind==='friend_request'||n.kind==='friend_accept')?friendPersonByActor(n):null;const _inc=_fp?friendState.incoming.find(x=>friendSamePerson(x,_fp)):null;return '<div class="notif" '+(_fp?'onclick="viewPersonProfile(\''+_fp.id+'\')" style="cursor:pointer"':(n.kind==='purchase'&&typeof isPandyOwner==='function'&&isPandyOwner()?'onclick="showPandyAdmin()" style="cursor:pointer"':''))+'>'+(_fp?avatar(_fp,40):panda(34))+'<div style="flex:1;min-width:0">'+esc(n.text)+'<div style="color:#6b7280;font-size:12px">'+ago(n.time)+'</div>'+(_inc?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;margin:0" onclick="event.stopPropagation();friendRespond(\''+_inc.request_id+'\',true)">Confirm</button><button class="btn ghost" style="flex:1;margin:0" onclick="event.stopPropagation();friendRespond(\''+_inc.request_id+'\',false)">លុប</button></div>':'')+'</div></div>'}).join(''):'<div class="empty">មិនទាន់មានការជូនដំណឹងទេ</div>'));document.querySelectorAll('.belltop .badge').forEach(b=>b.remove());if(typeof render==='function'&&view==='profile')setTimeout(render,50)}
 async function adminDecide(kind,id,action){try{await pandyApi('/admin/'+kind,{method:'POST',body:JSON.stringify({id:id,action:action})});
  toast(action==='approve'?'បានអនុម័តហើយ':'បានបដិសេធហើយ');showPandyAdmin()}catch(e){toast('ធ្វើមិនបាន សូមសាកម្ដងទៀត')}}
 function pickKhqr(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
@@ -5963,16 +5964,85 @@ async function pandyOpenAddTarget(add){add=String(add||'').trim();if(!add)return
 function personRow(p){if(pandyIsTestAcct(p))return'';const on=follows.includes(p.id);
 const _click=p.id==='pandymusic'?"go('music')":p.id==='pandy'?"go('channel')":("viewPersonProfile('"+p.id+"')");
 return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="'+_click+'">'+avatar(p)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="'+_click+'">'+esc(p.name)+vbadge(p)+'</div><div class="psub">@'+esc(p.user)+(p.country?' · <span style="display:inline-block;width:22px;vertical-align:middle">'+flagSVG(p.country)+'</span> '+esc(p.countryName||countryName(p.country)):'')+' · '+esc(p.bio||'')+'</div></div>'+
-(isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+((on||canAddFriend())?'<button class="follow '+(on?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត')+'</button>':'')+'</div>'}
-function toggleFollow(id){const i=follows.indexOf(id);
+(isRealChatPerson(p)?'<button class="iconbtn" style="flex:0 0 auto" onclick="openChat(\''+p.id+'\')" aria-label="ឆាត">'+icon('comment')+'</button>':'')+((on||canAddFriend())?'<button class="follow '+(on||friendStatusOf(p)?'on':'')+'" onclick="toggleFollow(\''+p.id+'\')">'+(friendStatusOf(p)==='friends'?'មិត្តភក្តិ ✓':friendStatusOf(p)==='incoming'?'Confirm':friendStatusOf(p)==='outgoing'?'បានផ្ញើសំណើ':(on?'កំពុងតាមដាន':'បន្ថែមមិត្ត'))+'</button>':'')+'</div>'}
+
+/* web275 Oun 2026-12-30: Add Friend -> phone system notification
+   immediately; Confirm -> phone system notification immediately.
+   DB4 owns friend_requests + notifications/push. Real people only
+   get outside push; starter/bot/channel stay local follow. */
+var friendState=(()=>{try{return JSON.parse(localStorage.getItem('pandy_friend_state')||'null')||{incoming:[],outgoing:[],friends:[]}}catch(e){return{incoming:[],outgoing:[],friends:[]}}})();
+function friendSave(){try{localStorage.setItem('pandy_friend_state',JSON.stringify(friendState))}catch(e){}}
+function friendSamePerson(a,b){if(!a||!b)return false;return (a.id&&b.id&&String(a.id)===String(b.id))||(a.user&&b.user&&String(a.user).toLowerCase()===String(b.user).toLowerCase())||(a.username&&b.user&&String(a.username).toLowerCase()===String(b.user).toLowerCase())}
+function friendFind(list,p){return (list||[]).find(x=>friendSamePerson(x,p))||null}
+function friendStatusOf(p){if(!p)return'';if(friendFind(friendState.friends,p))return'friends';if(friendFind(friendState.incoming,p))return'incoming';if(friendFind(friendState.outgoing,p))return'outgoing';return''}
+function friendPersonByActor(n){const all=[].concat(friendState.incoming||[],friendState.outgoing||[],friendState.friends||[]);let f=all.find(x=>String(x.id)===String(n.actorId||''));if(f)return person(f.id).name!=='PANDY'||f.photo?Object.assign({},f,person(f.id),{photo:(person(f.id).photo||f.photo||''),avatarData:(person(f.id).avatarData||f.avatarData||f.photo||'')}):f;if(n.actorId){const pp=person(n.actorId);if(pp&&pp.name&&pp.name!=='PANDY')return pp}return n.actorName?{id:n.actorId||'',name:n.actorName,user:'',photo:'',avatarData:''}:null}
+function friendIsRealTarget(p){return !!(p&&p.id&&p.id!=='pandy'&&p.id!=='pandymusic'&&!p.auto&&!p.channel&&!/^auto\d+_\d+$/.test(String(p.id))&&!(typeof PEOPLE_ALL!=='undefined'&&PEOPLE_ALL.some(x=>x.id===p.id)&&!(typeof users!=='undefined'&&users.some(u=>u.id===p.id||u.serverId===p.id)))&&!(window._pandyPeopleResults&&false))}
+var _friendSyncAt=0,_friendSyncBusy=false;
+async function friendSync(force){if(_friendSyncBusy||!me()||!pandyToken())return;if(!force&&Date.now()-_friendSyncAt<30000)return;_friendSyncAt=Date.now();_friendSyncBusy=true;
+ try{const d=await pandyApi('/friends/requests');if(d&&d.ok){friendState={incoming:d.incoming||[],outgoing:d.outgoing||[],friends:d.friends||[]};friendSave();
+  friendState.friends.forEach(f=>{if(f.id&&!follows.includes(f.id))follows.push(f.id)});save('follows',follows);
+  if(typeof render==='function'&&!document.hidden&&(view==='friends'||view==='profile'||view==='home'))render();}}catch(e){}
+ _friendSyncBusy=false}
+function phoneSystemNotify(body,url){
+ /* Android APK native bridge (V2.1+): real NotificationManager alert
+    on the phone itself while the app process is alive. */
+ try{if(window.PandyNative&&PandyNative.showNotification){PandyNative.showNotification('PANDY',String(body||''),String(url||'pandy.html'));return true}}catch(e){}
+ /* Web Push already delivered by server for Chrome/Home Screen;
+    this covers the open-app case with the phone's own notification. */
+ try{if('Notification' in window&&Notification.permission==='granted'){systemNotif('PANDY',String(body||''));return true}}catch(e){}
+ return false}
+async function enablePhoneNotifications(){
+ try{if(window.PandyNative&&PandyNative.requestNotifications){PandyNative.requestNotifications();toast('សូមចុច Allow ដំណឹងលើទូរស័ព្ទ');return}}catch(e){}
+ if(!('Notification' in window)){toast('iPhone៖ បន្ថែម PANDY ទៅ Home Screen រួចបើកពីទីនោះ ដើម្បីទទួលដំណឹងលើ Lock Screen');return}
+ let perm=Notification.permission;
+ if(perm==='default')perm=await Notification.requestPermission();
+ if(perm!=='granted'){toast('សូមចុច Allow ការជូនដំណឹងក្នុង Settings ទូរស័ព្ទ');return}
+ const sub=await ensurePushSubscription();
+ toast(sub&&sub.ok?'បើកដំណឹងលើទូរស័ព្ទហើយ Add Friend/Confirm នឹងលោតលើ Lock Screen ភ្លាម':'ភ្ជាប់ដំណឹងមិនបាន សាកម្ដងទៀត');
+ if(typeof showNotifs==='function')showNotifs()}
+async function friendRespond(requestId,accept){
+ try{const d=await pandyApi('/friends/respond',{method:'POST',body:JSON.stringify({request_id:requestId,accept:!!accept})});
+  await friendSync(true);
+  toast(accept?T4('បាន Confirm ហើយ ឥឡូវអ្នកជាមិត្តភក្តិគ្នា','Confirmed, you are now friends','已确认，你们现在是好友','Đã xác nhận, giờ các bạn là bạn bè'):T4('បានលុបសំណើហើយ','Request deleted','已删除请求','Đã xóa yêu cầu'));
+  if(typeof showNotifs==='function')showNotifs();if(typeof render==='function')render();
+ }catch(e){toast(T4('ធ្វើមិនបាន សូមសាកម្ដងទៀត','Could not do it, please try again','操作失败，请重试','Không làm được, hãy thử lại'))}}
+async function friendRequestSend(p){
+ const d=await pandyApi('/friends/request',{method:'POST',body:JSON.stringify({to_user_id:p.serverId||p.id,to_username:p.user||'',to_name:p.name||''})});
+ return d}
+setTimeout(()=>{friendSync(true);try{const q=new URLSearchParams(location.search).get('friend');if(q){const all=[].concat(friendState.incoming||[],friendState.friends||[]);const f=all.find(x=>String(x.user||x.username||'').toLowerCase()===String(q).toLowerCase()||String(x.id)===String(q));if(f)viewPersonProfile(f.id);else if(typeof showNotifs==='function')showNotifs()}}catch(e){}},2200);
+setInterval(()=>{if(!document.hidden)friendSync(false)},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)friendSync(true)});
+
+function toggleFollow(id){const p=person(id);
+if(friendIsRealTarget(p)&&p.id!==session){
+ const st=friendStatusOf(p);
+ if(st==='friends'){const i=follows.indexOf(id);if(i>=0)follows.splice(i,1);save('follows',follows);
+  pandyApi('/friends/remove',{method:'POST',body:JSON.stringify({to_user_id:p.serverId||p.id,to_username:p.user||'',to_name:p.name||''})}).then(()=>friendSync(true)).catch(()=>{});
+  toast(T4('បានដកមិត្តភក្តិហើយ','Friend removed','已移除好友','Đã hủy bạn bè'));render();return}
+ if(st==='outgoing'){pandyApi('/friends/cancel',{method:'POST',body:JSON.stringify({to_user_id:p.serverId||p.id,to_username:p.user||'',to_name:p.name||''})}).then(()=>friendSync(true)).catch(()=>{});
+  friendState.outgoing=friendState.outgoing.filter(x=>!friendSamePerson(x,p));friendSave();
+  toast(T4('បានលុបសំណើ Add Friend ហើយ','Friend request cancelled','已取消好友请求','Đã hủy yêu cầu kết bạn'));render();return}
+ if(st==='incoming'){const inc=friendFind(friendState.incoming,p);if(inc)friendRespond(inc.request_id,true);return}
+ if(!canAddFriend()){toast(T4('Admin បានបិទ Add Friend តែ Bot ប៉ុណ្ណោះ មនុស្សពិតមិនប៉ះពាល់ទេ','Admin closed Add Friend for Bot accounts only, real people are unaffected','管理员仅关闭 Bot 账号的添加好友，真人不受影响','Admin chỉ đóng Thêm bạn cho tài khoản Bot, người thật không bị ảnh hưởng'));return}
+ if(addFriendLeft()<=0){toast(T4('Bot ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Bot added 3 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
+ addFriendRecord(id);addFriendServer(id);
+ friendState.outgoing.push({id:p.id,name:p.name,user:p.user||'',photo:pandyRealPhoto(p),avatarData:pandyRealPhoto(p)});friendSave();render();
+ friendRequestSend(p).then(async d=>{
+   if(d&&d.status==='accepted'){await friendSync(true);toast(T4('អ្នកជាមិត្តភក្តិគ្នាហើយ','You are already friends','你们已经是好友','Các bạn đã là bạn bè'))}
+   else if(d&&d.status==='incoming_pending'){await friendSync(true);toast(p.name+' '+T4('បាន Add Friend មកអ្នកមុនហើយ សូមចុច Confirm','already sent you a friend request, please Confirm','已向你发送好友请求，请确认','đã gửi yêu cầu kết bạn, hãy xác nhận'))}
+   else{notify('អ្នកបានផ្ញើសំណើ Add Friend ទៅ '+p.name);toast(T4('បានផ្ញើសំណើ Add Friend ទៅ ','Friend request sent to ','已发送好友请求给 ','Đã gửi yêu cầu kết bạn tới ')+p.name);await friendSync(true)}
+   render();
+ }).catch(()=>{toast(T4('ផ្ញើសំណើមិនបាន សូមសាកម្ដងទៀត','Could not send request, please try again','发送失败，请重试','Không gửi được, hãy thử lại'))});
+ return}
+const i=follows.indexOf(id);
 if(i>=0)follows.splice(i,1);else{
  if(!canAddFriend()){toast(T4('Admin បានបិទ Add Friend តែ Bot ប៉ុណ្ណោះ មនុស្សពិតមិនប៉ះពាល់ទេ','Admin closed Add Friend for Bot accounts only, real people are unaffected','管理员仅关闭 Bot 账号的添加好友，真人不受影响','Admin chỉ đóng Thêm bạn cho tài khoản Bot, người thật không bị ảnh hưởng'));return}
  if(addFriendLeft()<=0){toast(T4('Bot ថ្ងៃនេះ Add Friend បាន 3 នាក់ហើយ សូមរង់ចាំថ្ងៃស្អែក','Bot added 3 friends today, please wait until tomorrow','Bot 今天已添加3位好友，请明天再来','Bot hôm nay đã thêm 3 bạn, hãy đợi ngày mai'));return}
  follows.push(id);addFriendRecord(id);addFriendServer(id);
- notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name);notifyOwnerPush('follow',person(id))}
+ notify('អ្នកបានបន្ថែម '+person(id).name+' ជាមិត្ត');toast(T4('បាន Follow ','Following ','已关注 ','Đã theo dõi ')+person(id).name)}
 save('follows',follows);render()}
 function friendsHTML(){const fresh=autoNewToday(),rest=PEOPLE_ALL.filter(p=>!fresh.includes(p)&&p.id!=='pandy'&&!pandyIsTestAcct(p));
-return '<div class="page"><h2>មិត្តភក្តិ</h2>'+
+return '<div class="page"><h2>មិត្តភក្តិ</h2>'+(friendState.incoming.length?'<div class="sec">សំណើ Add Friend ('+friendState.incoming.length+')</div>'+friendState.incoming.map(x=>{const pp=Object.assign({},x,person(x.id));if(!pp.photo&&x.photo){pp.photo=x.photo;pp.avatarData=x.photo}return '<div class="person"><button style="background:none;border:0;padding:0;cursor:pointer;flex:0 0 auto" onclick="viewPersonProfile(\''+pp.id+'\')">'+avatar(pp)+'</button><div class="grow"><div class="pname" style="cursor:pointer" onclick="viewPersonProfile(\''+pp.id+'\')">'+esc(pp.name)+'</div><div class="psub">@'+esc(pp.user||pp.username||'')+' · បាន Add Friend មកអ្នក</div></div><button class="follow on" onclick="friendRespond(\''+x.request_id+'\',true)">Confirm</button><button class="follow" onclick="friendRespond(\''+x.request_id+'\',false)">លុប</button></div>'}).join(''):'')+
 '<div class="sec">'+T4('មិត្តសំខាន់បំផុត','Most important friends','最重要的朋友','Bạn quan trọng nhất')+'</div>'+pandyPinnedPeople().map(personRow).join('')+
 '<div class="sec">មិត្តភក្តិរបស់អ្នក ('+fmtCount((follows.length+membersTotal()))+' នាក់)</div>'+
 (fresh.length?'<div class="sec">'+T4('សមាជិកថ្មីថ្ងៃនេះ','New members today','今日新成员','Thành viên mới hôm nay')+' ('+fmtCount(membersTodayTotal())+' '+T4('នាក់','people','人','người')+')</div>'+fresh.slice(0,20).map(personRow).join('')+(membersTodayTotal()>20?'<div class="empty">និងសមាជិកថ្មីទៀត '+fmtCount((membersTodayTotal()-20))+' នាក់ថ្ងៃនេះ</div>':''):'')+
@@ -8463,7 +8533,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=274;
+ var WEB=275;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10551,7 +10621,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=274;
+ var WEB=275;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
