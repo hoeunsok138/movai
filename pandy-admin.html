@@ -280,7 +280,7 @@ loadAll();
    No tap = no Update notice at all, even after a new deploy. */
 (function(){
  var DB3='https://pandy-ai.skhoeun75.workers.dev';
- var ann=null,curVer=0;
+ var ann=null,curVer=0,curApkCode=0,curApkName='';
  function host(){return document.getElementById('features')||document.querySelector('main')||document.body}
  function card(){
   var sec=host();if(!sec||!window.meUser&&typeof meUser!=='undefined'&&!meUser)return;
@@ -298,7 +298,7 @@ loadAll();
  function post(tok,on){
   return fetch(DB3+'/admin/update-announce',{method:'POST',
    headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
-   body:JSON.stringify({announce:on,webVersion:curVer})})
+   body:JSON.stringify({announce:on,webVersion:curVer,apkVersionCode:on?curApkCode:0,apkVersionName:on?curApkName:''})})
    .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})});
  }
  /* web248: same root as pandy.html - old DB3 server had no
@@ -335,16 +335,16 @@ loadAll();
    });
   };
   var go=function(){
-   if(on){try{localStorage.setItem('pandyAnnouncePending',JSON.stringify({webVersion:curVer,at:Date.now()}))}catch(e){}}
+   if(on){try{localStorage.setItem('pandyAnnouncePending',JSON.stringify({webVersion:curVer,apkVersionCode:curApkCode,apkVersionName:curApkName,at:Date.now()}))}catch(e){}}
    attempt(true);
   };
   if(curVer)go();
   else fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
-   .then(function(j){curVer=+j.webVersion||0;go()}).catch(go);
+   .then(function(j){curVer=+j.webVersion||0;curApkCode=+((j.apk||{}).versionCode)||+j.versionCode||0;curApkName=String((j.apk||{}).versionName||j.versionName||'');go()}).catch(go);
  }
  function load(){
   fetch('pandy-version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
-   .then(function(j){curVer=+j.webVersion||0}).catch(function(){});
+   .then(function(j){curVer=+j.webVersion||0;curApkCode=+((j.apk||{}).versionCode)||+j.versionCode||0;curApkName=String((j.apk||{}).versionName||j.versionName||'')}).catch(function(){});
   fetch(DB3+'/update-announce?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
    .then(function(j){ann=j&&j.announce;card()}).catch(function(){card()});
  }
