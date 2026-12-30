@@ -8751,7 +8751,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=305;
+ var WEB=306;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10938,7 +10938,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=305;
+ var WEB=306;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13203,6 +13203,44 @@ html[data-theme="dark"] .chatcomp input[type=text]{background:#1f2937!important}
 #chatfab{background:var(--p305-sky)!important;background-image:none!important;box-shadow:0 4px 14px rgba(2,132,199,.35)!important}
 .p304card:nth-child(3){outline:3px solid var(--p305-sky)}
 </style>
+
+<style id="p306-fb-bars">
+/* web306 Facebook-like bars: hide on scroll down, show on scroll up/top. Flat day white/night black kept. */
+header{transition:transform .28s ease,margin-top .28s ease!important;will-change:transform}
+body>nav,#app>nav,nav{transition:transform .28s ease!important;will-change:transform}
+html.p306-bars-hidden header{transform:translateY(-110%)!important;margin-top:calc(-1 * var(--p306-h,56px))!important;pointer-events:none!important}
+html.p306-bars-hidden nav{transform:translateY(110%)!important;pointer-events:none!important}
+@media (prefers-reduced-motion:reduce){header,nav{transition:none!important}}
+</style>
+<script id="p306-fb-bars-js">
+(function(){
+ var lastY=0,acc=0,ticking=false,hidden=false;
+ function measure(){var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--p306-h',h.offsetHeight+'px');}
+ function setHidden(h){measure();if(h===hidden)return;hidden=h;document.documentElement.classList.toggle('p306-bars-hidden',h);}
+ function yOf(t){if(!t||t===document||t===window)return window.scrollY||document.documentElement.scrollTop||0;return t.scrollTop||0;}
+ function onScroll(e){
+   var t=e.target;
+   if(t&&t.nodeType===1){
+     if(t.closest&&t.closest('.sheet,.sheetwrap,.modal,.chatmsgs,#musicFull,.yt-watch-scroll'))return;
+     var app=document.getElementById('app');
+     if(app&&t!==app&&!t.classList.contains('page')&&!t.classList.contains('feed')&&t.id!=='chatlist')return;
+   }
+   if(ticking)return;ticking=true;
+   requestAnimationFrame(function(){
+     ticking=false;
+     var y=Math.max(0,yOf(t)),d=y-lastY;lastY=y;
+     if(y<70){acc=0;setHidden(false);return;}
+     acc+=d;
+     if(d>0&&acc>24&&y>90){setHidden(true);acc=0;}
+     else if(d<0&&acc<-12){setHidden(false);acc=0;}
+     else if(Math.abs(acc)>80)acc=0;
+   });
+ }
+ document.addEventListener('scroll',onScroll,{passive:true,capture:true});
+ document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('nav button,header button'))setHidden(false);},true);
+ window.addEventListener('resize',function(){measure();setHidden(false);},{passive:true});measure();setTimeout(measure,600);
+})();
+</script>
 </body>
 
 </html>
