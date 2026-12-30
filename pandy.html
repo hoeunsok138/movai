@@ -2194,11 +2194,24 @@ function me(){return users.find(u=>u.id===session)||null}
 function _cleanPerson(p){if(!p)return p;const bad=v=>/^(db3u-|tok:|db3img-|db3ai-)/.test(String(v||''));
  if(bad(p.name))p.name=(!bad(p.user)&&p.user)||(!bad(p.username)&&p.username)||'PANDY';
  if(bad(p.user)||!p.user)p.user=(!bad(p.username)&&p.username)||p.name||'pandy';
- if(!p.name)p.name=p.user||'PANDY';return p}
+ if(!p.name)p.name=p.user||'PANDY';
+ const _ph=(typeof pandyRealPhoto==='function')?pandyRealPhoto(p):'';
+ if(_ph){p.photo=_ph;p.avatarData=_ph}
+ return p}
 function person(id){const m=me();if(m&&(m.id===id||m.serverId===id))return _cleanPerson(m);
- let f=PEOPLE_ALL.find(p=>p.id===id)||users.find(u=>u.id===id||u.serverId===id);
- if(!f){try{const R=window._pandyPeopleResults||{};for(const q in R){f=(R[q]||[]).find(p=>p.id===id);if(f)break}}catch(e){}}
- if(f)return _cleanPerson(f);
+ const cands=[];
+ try{PEOPLE_ALL.forEach(p=>{if(p.id===id)cands.push(p)})}catch(e){}
+ try{users.forEach(u=>{if(u.id===id||u.serverId===id)cands.push(u)})}catch(e){}
+ try{const R=window._pandyPeopleResults||{};for(const q in R){(R[q]||[]).forEach(p=>{if(p.id===id||p.serverId===id)cands.push(p)})}}catch(e){}
+ if(cands.length){const f=cands[0];
+  if(!(typeof pandyRealPhoto==='function'&&pandyRealPhoto(f))){
+   const withPhoto=cands.find(c=>typeof pandyRealPhoto==='function'&&pandyRealPhoto(c));
+   if(withPhoto){f.photo=pandyRealPhoto(withPhoto);f.avatarData=f.photo}
+   else if(f.isOwner||f.is_owner||String(f.name||'').trim()==='បងមូវ'){
+    const own=users.find(u=>u&&(u.isOwner||String(u.name||'').trim()==='បងមូវ')&&typeof pandyRealPhoto==='function'&&pandyRealPhoto(u));
+    if(own){f.photo=pandyRealPhoto(own);f.avatarData=f.photo}}}
+  if(!f.cover){const wc=cands.find(c=>c.cover);if(wc)f.cover=wc.cover}
+  return _cleanPerson(f)}
  return{id,name:'PANDY',user:'pandy',color:'#22C55E',bio:''}}
 /* Dharma / mind education: official YouTube embeds only (youtube-nocookie
    player). Videos stay on the owners' YouTube channels - never downloaded
@@ -4001,7 +4014,7 @@ function writeSavedStore(store){try{localStorage.setItem('pandy_saved_posts_v2',
 function savedSnapshot(post){if(!post||!post.id)return null;const keep=['id','author','cat','type','title','text','time','seed','auto','scheduled','channelDaily','dharma','yt','src','poster','dur','short','vert','w','h','mediaId','monetize'];const out={};keep.forEach(k=>{if(post[k]!=null&&post[k]!=='')out[k]=post[k]});
  if(typeof out.src==='string'&&out.src.startsWith('data:')&&out.src.length>20000)delete out.src;
  if(typeof out.poster==='string'&&out.poster.startsWith('data:')&&out.poster.length>20000)delete out.poster;
- const a=person(post.author);out._author={id:a.id,name:a.name,user:a.user,color:a.color||'#22C55E',avatarIdx:a.avatarIdx==null?null:a.avatarIdx,avatarData:(a.avatarData&&String(a.avatarData).length<20000)?a.avatarData:null,country:a.country||'',countryName:a.countryName||'',gender:a.gender||'',isOwner:!!a.isOwner,verifyUntil:a.verifyUntil||0};return out}
+ const a=person(post.author);out._author={id:a.id,name:a.name,user:a.user,color:a.color||'#22C55E',avatarIdx:a.avatarIdx==null?null:a.avatarIdx,avatarData:((typeof pandyRealPhoto==='function'?pandyRealPhoto(a):a.avatarData)||null),country:a.country||'',countryName:a.countryName||'',gender:a.gender||'',isOwner:!!a.isOwner,verifyUntil:a.verifyUntil||0};return out}
 function legacySaverIds(){const m=me(),key=savedAccountKey(),name=savedNorm(m&&m.name),ids=new Set([String(session||'')]);
  users.forEach(u=>{if(savedNorm(u.user)===key||(name&&savedNorm(u.name)===name))ids.add(String(u.id))});return ids}
 function savedEntries(){const key=savedAccountKey(),store=savedStore();let mine=store[key];
@@ -4127,8 +4140,15 @@ async function putBlob(id,blob){const db=await idb();return new Promise((res,rej
 async function getBlobURL(id){const db=await idb();return new Promise(res=>{const rq=db.transaction('blobs').objectStore('blobs').get(id);rq.onsuccess=()=>res(rq.result?URL.createObjectURL(rq.result):null);rq.onerror=()=>res(null)})}
 /* ---------- render ---------- */
 const app=document.getElementById('app');
+function pandyRealPhoto(p){if(!p)return '';const cands=[p.photo,p.avatarData,p.picture,(typeof p.avatar==='string'?p.avatar:''),p.sender_avatar];
+ for(const v of cands){if(typeof v==='string'&&v.length>20&&/^(data:image\/|https:\/\/)/.test(v))return v}return ''}
+/* web269 Oun absolute: a picture the user set is shown exactly, never
+   substituted; generated avatar only when they set no picture. This is
+   the ONE avatar renderer (small profile, large profile, search, scan,
+   friends, chat, comments, notifications, pinned, bottom bar). */
 function avatar(p,size){const st=size?';width:'+size+'px;height:'+size+'px':'';
-if(p.avatarData)return '<div class="avatar realphoto" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+p.avatarData+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
+const _ph=pandyRealPhoto(p);
+if(_ph)return '<div class="avatar realphoto" style="overflow:hidden;padding:0'+st+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+_ph+'" style="width:100%;height:100%;object-fit:cover" alt=""></div>';
 if(p.id==='pandy')return '<div class="avatar" style="overflow:hidden;padding:2px;background:#fff'+st+'">'+panda(size||42)+'</div>';
 let ai=p.avatarIdx!=null?p.avatarIdx:[...(p.id||p.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%18;
 if(p.gender==='f'&&!((ai>=9&&ai<=17)||(ai>=21&&ai<=23)))ai=9+(((ai%9)+9)%9);
@@ -4438,10 +4458,10 @@ async function googleServerLogin(cred,prof){
   await new Promise(res=>setTimeout(res,4000))}
  toast('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google ម្ដងទៀត គណនីរបស់អ្នកនៅដដែល')}
 function socialAccount(provider,prof){
-if(provider==='google'&&isAndroidUA()){let ex=users.find(x=>x.provider==='google'&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));if(!ex){const base=(prof.email?prof.email.split('@')[0]:'pandy').toLowerCase().replace(/[^a-z0-9.]+/g,'.');ex={id:'u'+Date.now(),name:prof.name||'PANDY',user:base,pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:prof.picture||null,interests:[],created:Date.now()};users.push(ex)}ex.provider='google';ex.providerId=prof.id;ex.email=prof.email||ex.email;ex.googleEmail=prof.email||'';if(prof.picture)ex.avatarData=prof.picture;ex.otpVerified=true;ex.permsDone=true;save('users',users);session=ex.id;save('session',session);wiz=null;view='home';markPermsGateDone();render();toast('សូមស្វាគមន៍ '+ex.name);return}
+if(provider==='google'&&isAndroidUA()){let ex=users.find(x=>x.provider==='google'&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));if(!ex){const base=(prof.email?prof.email.split('@')[0]:'pandy').toLowerCase().replace(/[^a-z0-9.]+/g,'.');ex={id:'u'+Date.now(),name:prof.name||'PANDY',user:base,pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:prof.picture||null,interests:[],created:Date.now()};users.push(ex)}ex.provider='google';ex.providerId=prof.id;ex.email=prof.email||ex.email;ex.googleEmail=prof.email||'';if(prof.picture&&!ex.avatarData)ex.avatarData=prof.picture;ex.otpVerified=true;ex.permsDone=true;save('users',users);session=ex.id;save('session',session);wiz=null;view='home';markPermsGateDone();render();toast('សូមស្វាគមន៍ '+ex.name);return}
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
-if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture)wiz.avatarData=prof.picture;
+if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture&&!wiz.avatarData)wiz.avatarData=prof.picture;
 wiz.provider=provider;wiz.providerId=prof.id;if(prof.email)wiz.email=prof.email;if(provider==='google'){wiz.otpVerified=true;wiz.googleEmail=prof.email||''}}
 else{const base=(prof.email?prof.email.split('@')[0]:(prof.name||'pandy')).toLowerCase().replace(/[^a-z0-9.]+/g,'.').replace(/^\.|\.$/g,'')||'pandy';
 let user=base,n=1;while(users.some(x=>x.user===user))user=base+(++n);
@@ -4880,7 +4900,7 @@ async function pandyRestoreSameAccount(){try{
  if(u&&(u.username||u.user||u.name)){
    let local=users.find(x=>x.user===(u.username||u.user)||x.name===u.name);
    if(!local){local={id:'srv-'+(u.id||u.username||u.user),name:u.name||u.username,user:u.username||u.user,color:'#16A34A',avatarIdx:0,interests:u.interests||[],serverId:u.id||''};users.push(local)}
-   if(u.id)local.serverId=u.id;if(u.avatar)local.avatarData=u.avatar;local.permsDone=true;local.otpVerified=true;markPermsGateDone();view='home';
+   if(u.id)local.serverId=u.id;if(!local.avatarData&&(u.photo||u.avatar))local.avatarData=u.photo||u.avatar;local.permsDone=true;local.otpVerified=true;markPermsGateDone();view='home';
    session=local.id;save('session',session);save('users',users);render();return true}
 }catch(e){}return false}
 try{setTimeout(()=>{pandyRestoreSameAccount()},600)}catch(e){}
@@ -5223,7 +5243,7 @@ async function restoreSameAccount(){try{await restoreAuthFromIdb();
  const d=await pandyApi('/me');const su=d&&d.user;if(!su)return;
  let nu=users.find(u=>u.serverId===su.id||u.user===su.username);
  if(!nu){nu={id:su.id,serverId:su.id,name:su.name||su.username,user:su.username,pass:'',color:'#16A34A',bio:'',avatarIdx:0,avatarData:su.avatar||null,interests:[],created:Number(su.created_at||0)||Date.now()};users.push(nu)}
- nu.serverId=su.id;if(su.avatar)nu.avatarData=su.avatar;if(su.is_owner)nu.isOwner=true;nu.permsDone=true;nu.otpVerified=true;markPermsGateDone();view='home';
+ nu.serverId=su.id;if(!nu.avatarData&&(su.photo||su.avatar))nu.avatarData=su.photo||su.avatar;if(su.is_owner)nu.isOwner=true;nu.permsDone=true;nu.otpVerified=true;markPermsGateDone();view='home';
  if(su.google_email){nu.googleEmail=su.google_email;nu.email=su.google_email}
  if(session!==nu.id){session=nu.id;save('session',session)}
  save('users',users);if(typeof render==='function')render();queueAccountSync(true);
@@ -6516,7 +6536,7 @@ function editProfile(){const m=me();openSheet('<h3>កែប្រូហ្វ�
 '<label class="epfield"><span>'+T4('អំពីខ្ញុំ','About me','关于我','Giới thiệu')+'</span><textarea id="ep-bio" rows="3" placeholder="'+T4('សរសេរអំពីខ្លួនអ្នក','Write about yourself','写一点关于自己','Viết về bản thân bạn')+'">'+esc(m.bio||'')+'</textarea></label>'+
 '<label class="epfield"><span>'+T4('ទីតាំង','Location','位置','Địa điểm')+'</span><input id="ep-loc" autocomplete="address-level2" value="'+esc(m.location||'')+'" placeholder="'+T4('ទីក្រុង / ខេត្ត','City / province','城市 / 省份','Thành phố / tỉnh')+'"></label>'+
 '<button class="btn epsave" onclick="saveProfile()">'+T4('រក្សាទុកការកែ','Save changes','保存更改','Lưu thay đổi')+'</button></div>');translateDOM()}
-function pickProfilePhoto(inp,inEdit){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const keep=inEdit?{n:(document.getElementById('ep-name')||{}).value,b:(document.getElementById('ep-bio')||{}).value,l:(document.getElementById('ep-loc')||{}).value}:null;const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{try{const c=document.createElement('canvas'),S=512;c.width=S;c.height=S;const x=c.getContext('2d');const mm=Math.min(img.width,img.height);x.drawImage(img,(img.width-mm)/2,(img.height-mm)/2,mm,mm,0,0,S,S);const m=me();if(m){m.avatarData=c.toDataURL('image/jpeg',.85);save('users',users);try{queueAccountSync(true)}catch(e){}}}catch(e){toast(T4('ដាក់រូបមិនបាន សូមសាករូបផ្សេង','Could not set photo, try another image','无法设置图片，请换一张','Không đặt được ảnh, hãy thử ảnh khác'));URL.revokeObjectURL(url);return}URL.revokeObjectURL(url);if(inEdit){editProfile();if(keep){const en=document.getElementById('ep-name'),eb=document.getElementById('ep-bio'),el=document.getElementById('ep-loc');if(en&&keep.n!=null)en.value=keep.n;if(eb&&keep.b!=null)eb.value=keep.b;if(el&&keep.l!=null)el.value=keep.l}}else render()};img.onerror=()=>{URL.revokeObjectURL(url);toast(T4('បើករូបមិនបាន','Could not open the image','无法打开图片','Không mở được ảnh'))};img.src=url}
+function pickProfilePhoto(inp,inEdit){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const keep=inEdit?{n:(document.getElementById('ep-name')||{}).value,b:(document.getElementById('ep-bio')||{}).value,l:(document.getElementById('ep-loc')||{}).value}:null;const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{try{const c=document.createElement('canvas'),S=512;c.width=S;c.height=S;const x=c.getContext('2d');const mm=Math.min(img.width,img.height);x.drawImage(img,(img.width-mm)/2,(img.height-mm)/2,mm,mm,0,0,S,S);const m=me();if(m){m.avatarData=c.toDataURL('image/jpeg',.85);m.photo=m.avatarData;save('users',users);try{queueAccountSync(true)}catch(e){}try{if(window.pandySyncProfilePhoto)window.pandySyncProfilePhoto(true)}catch(e){}}}catch(e){toast(T4('ដាក់រូបមិនបាន សូមសាករូបផ្សេង','Could not set photo, try another image','无法设置图片，请换一张','Không đặt được ảnh, hãy thử ảnh khác'));URL.revokeObjectURL(url);return}URL.revokeObjectURL(url);if(inEdit){editProfile();if(keep){const en=document.getElementById('ep-name'),eb=document.getElementById('ep-bio'),el=document.getElementById('ep-loc');if(en&&keep.n!=null)en.value=keep.n;if(eb&&keep.b!=null)eb.value=keep.b;if(el&&keep.l!=null)el.value=keep.l}}else render()};img.onerror=()=>{URL.revokeObjectURL(url);toast(T4('បើករូបមិនបាន','Could not open the image','无法打开图片','Không mở được ảnh'))};img.src=url}
 function saveProfile(){const m=me();m.name=document.getElementById('ep-name').value.trim()||m.name;m.bio=document.getElementById('ep-bio').value.trim();m.location=document.getElementById('ep-loc').value.trim();save('users',users);try{queueAccountSync(true)}catch(e){}closeSheet();render()}
 
 /* ---------- AI Agent ----------
@@ -7585,7 +7605,7 @@ function chatKeyIsReal(id){if(chatRealPerson(id))return true;const a=chats[id]||
 function isRealChatPerson(p){return !!(p&&(chatRealPerson(p.id)||chatRealPerson(p.user)))}
 function chatNormalizeKeys(){let changed=false;chatAllRealPeople().forEach(p=>{[p.user,p.localId,p.serverId].filter(Boolean).forEach(k=>{if(k!==p.id&&Array.isArray(chats[k])&&chats[k].length){chats[p.id]=(chats[p.id]||[]).concat(chats[k]);const seen={};chats[p.id]=chats[p.id].filter(m=>{const key=m.cid||m.sid||((m.time||0)+'|'+(m.text||''));if(seen[key])return false;seen[key]=1;return true}).sort((a,b)=>(a.time||0)-(b.time||0)).slice(-100);delete chats[k];changed=true}})});if(changed)save('chats',chats)}
 async function fetchChatRealPeople(force){if(chatRealBusy||!me()||!pandyToken())return chatRealPeople;if(!force&&Date.now()-chatRealAt<30000)return chatRealPeople;chatRealBusy=true;
- try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username,x.name)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.avatar||(users.find(u=>u.user===x.username)||{}).avatarData||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true,online:!!x.online,status:x.status||'',status_peer:x.status_peer||''}));presApply(d.people||[]);chatRealAt=Date.now();chatNormalizeKeys();
+ try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username,x.name)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.photo||x.avatarData||x.avatar||(users.find(u=>u.user===x.username)||{}).avatarData||null,photo:x.photo||x.avatarData||x.avatar||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true,online:!!x.online,status:x.status||'',status_peer:x.status_peer||''}));presApply(d.people||[]);chatRealAt=Date.now();chatNormalizeKeys();
   const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab()}catch(e){}chatRealBusy=false;return chatRealPeople}
 function chatUnread(){let n=0;Object.keys(chats).forEach(id=>{if(!chatKeyIsReal(id))return;(chats[id]||[]).forEach(m=>{if(m.from==='them'&&!m.read)n++})});return n}
 function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=(me()&&view==='home')?'grid':'none';
@@ -8443,7 +8463,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=268;
+ var WEB=269;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10529,7 +10549,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=268;
+ var WEB=269;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11919,18 +11939,64 @@ html[data-topbar="6"] nav{font-family:ui-monospace,"SF Mono",Menlo,monospace!imp
       +'<span class="tbprev tb'+n+'">🐼 PANDY<small>'+T4('របារខាងក្រោម + អក្សរ ដូរជាមួយគ្នា','Bottom bar + font change together','底部栏 + 字体一起变','Thanh dưới + chữ đổi cùng')+'</small></span>'
       +'<span class="tbname">'+n+(n===cur?' ✓':'')+'. '+T4(nm[0],nm[1],nm[2],nm[3])+'</span></button>'}).join('')+'</div>';
   openSheet(html)};
- /* true Admin real-photo sync (once per open, light) */
- setTimeout(function(){try{
-  var m=(typeof me==='function')?me():null;
-  if(!m||!(m.isOwner||String(m.name||'').trim()==='បងមូវ')||!m.avatarData)return;
-  if(!/^(data:image|https:\/\/)/.test(String(m.avatarData)))return;
-  var tok=(typeof pandyToken==='function')?pandyToken():'';
-  if(!tok)return;
-  var base=window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev';
-  fetch(base+'/profile/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
-   body:JSON.stringify({name:'បងមូវ',avatarData:String(m.avatarData).slice(0,180000),
-    cover:String(m.cover||'').slice(0,180000),followers:ownerFollowersTotal(m)})}).catch(function(){});
- }catch(e){}},2500);
+ /* web269 Oun: real profile photo sync for every user. The photo the
+    user set must reach the server so every phone shows that exact
+    picture. Server copy is shrunk properly (canvas), NEVER slice()-
+    truncated (that corrupted the data URL). Local original untouched. */
+ function shrinkPhotoForSync(dataUrl,maxChars,square){
+  return new Promise(function(res){
+   if(!dataUrl||String(dataUrl).length<=maxChars)return res(dataUrl||'');
+   if(String(dataUrl).indexOf('data:image')!==0)return res(dataUrl);
+   var img=new Image();
+   img.onload=function(){try{
+     var steps=square?[[512,.85],[384,.8],[320,.75],[256,.7]]:[[1200,.72],[960,.68],[800,.62],[640,.55]];
+     var out=dataUrl;
+     for(var k=0;k<steps.length;k++){
+       var c=document.createElement('canvas');
+       if(square){c.width=steps[k][0];c.height=steps[k][0];
+         var mm=Math.min(img.width,img.height);
+         c.getContext('2d').drawImage(img,(img.width-mm)/2,(img.height-mm)/2,mm,mm,0,0,c.width,c.height);
+       }else{var sc=Math.min(1,steps[k][0]/Math.max(img.width,img.height));
+         c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
+         c.getContext('2d').drawImage(img,0,0,c.width,c.height);}
+       out=c.toDataURL('image/jpeg',steps[k][1]);
+       if(out.length<=maxChars)break;
+     }
+     res(out.length<=maxChars*1.6?out:'');
+   }catch(e){res('')}};
+   img.onerror=function(){res('')};
+   img.src=dataUrl;
+  });
+ }
+ var _photoSyncDone=false;
+ window.pandySyncProfilePhoto=function(force){
+  try{
+   if(_photoSyncDone&&!force)return;
+   var m=(typeof me==='function')?me():null;
+   if(!m)return;
+   var ph=(typeof pandyRealPhoto==='function')?pandyRealPhoto(m):(m.avatarData||'');
+   if(!ph&&!m.cover)return;
+   var tok=(typeof pandyToken==='function')?pandyToken():'';
+   if(!tok)return;
+   _photoSyncDone=true;
+   var base=window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev';
+   Promise.all([shrinkPhotoForSync(ph,110000,true),shrinkPhotoForSync(String(m.cover||''),180000,false)])
+   .then(function(parts){
+     var body={};
+     if(parts[0]){body.photo=parts[0];body.avatarData=parts[0]}
+     if(parts[1])body.cover=parts[1];
+     if(m.isOwner||String(m.name||'').trim()==='បងមូវ'){
+       body.name='បងមូវ';
+       try{body.followers=ownerFollowersTotal(m)}catch(e){}
+     }
+     if(!body.photo&&!body.cover)return;
+     return fetch(base+'/profile/sync',{method:'POST',
+       headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
+       body:JSON.stringify(body)});
+   }).catch(function(){_photoSyncDone=false});
+  }catch(e){}
+ };
+ setTimeout(function(){window.pandySyncProfilePhoto(false)},2500);
 })();
 </script>
 
