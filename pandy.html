@@ -3743,7 +3743,7 @@ async function buyPoll(){try{if(!me()||!pandyToken())return;
  rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<300000)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
  buyBannerRender();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},60000)}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},180000)}
 setTimeout(()=>{try{if(buyBanners.length)buyBannersShow();buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);/* Oun: every first app open the banner pops out and marquee runs right-to-left regularly */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
@@ -5747,8 +5747,8 @@ function addFriendRecord(id){const j=addFriendToday();if(!j.ids.includes(id))j.i
 function addFriendUnrecord(id){const j=addFriendToday();j.ids=j.ids.filter(x=>x!==id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
 function addFriendApply(cfg){if(!cfg)return;addFriendCfg={closed:cfg.closed===true,closed_at:+cfg.closed_at||0,daily_limit:Math.min(3,Math.max(1,+cfg.daily_limit||3)),scope:'bot_only',real_unaffected:true};
  try{localStorage.setItem('pandyAddFriendCfg',JSON.stringify(addFriendCfg))}catch(e){}}
-function addFriendFetch(){fetch(PANDY_DB3+'/add-friend?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
-setTimeout(addFriendFetch,600);setInterval(addFriendFetch,120000);
+var _afFetchAt=0;function addFriendFetch(){if(Date.now()-_afFetchAt<120000)return;_afFetchAt=Date.now();fetch(PANDY_DB3+'/add-friend?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
+setTimeout(addFriendFetch,600);setInterval(addFriendFetch,600000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)addFriendFetch()});
 function addFriendServer(id){let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
  const post=t=>fetch(PANDY_DB3+'/friends/add',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify({target_id:String(id)})})
@@ -7201,7 +7201,7 @@ async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB3_BASE
 let aiDb2PollToken=0;
 async function aiCropToSize(url,sizeVal){try{const b=(sizeVal||'1024x1024').split('x').map(Number);const tr=b[0]/b[1];const img=await aiLoadImageForResize(url);const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;if(!sw||!sh||Math.abs(sw/sh-tr)<0.03)return url;let cw=sw,ch=Math.round(sw/tr);if(ch>sh){ch=sh;cw=Math.round(sh*tr)}const c=document.createElement('canvas');const scale=Math.min(1,1080/Math.max(cw,ch));c.width=Math.max(1,Math.round(cw*scale));c.height=Math.max(1,Math.round(ch*scale));const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9)}catch(e){return url}}
 async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(jobsIn&&jobsIn.id?[jobsIn]:[]);if(!jobs.length)return;const myToken=++aiDb2PollToken;const doneIds=new Set();
- try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages()}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db3-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
+ try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB3_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db3-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
   for(const job of jobs){if(doneIds.has(job.id))continue;
    try{const r=await fetch((job.base||base)+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
     const d=await r.json().catch(()=>null);
@@ -7216,17 +7216,18 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db3-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
   await new Promise(r=>setTimeout(r,2000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
-let aiMineBusy=false;
-async function aiImportMineImages(){if(aiMineBusy||!window.PANDY_DB3_BASE)return;aiMineBusy=true;
+let aiMineBusy=false,aiMineAt=0;
+async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB3_BASE)return;if(!force&&Date.now()-aiMineAt<300000)return;aiMineAt=Date.now();aiMineBusy=true;
  try{const base=window.PANDY_DB3_BASE;const tok=(typeof pandyToken==='function')?pandyToken():'';
-  const r=await fetch(base+'/ai-image/mine?account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});
+  const _since=+localStorage.getItem('pandy_ai_mine_since')||0;const r=await fetch(base+'/ai-image/mine?since='+_since+'&account_key='+encodeURIComponent(aiAcctKey()||''),{headers:tok?{Authorization:'Bearer '+tok}:{}});
   const d=await r.json().catch(()=>null);if(!d||!d.ok||!Array.isArray(d.jobs))return;
   let added=0;for(const job of d.jobs){if(!job.result_image)continue;
    if(aiCreations.some(x=>x.id==='db3-'+job.id))continue;
    let img=job.result_image;try{img=await aiProcessResultImage(img,aiImgQuality)}catch(e){}
    const prompt=String(job.prompt||'').split('<<<OUN_TEXT>>>')[1];const clean=prompt?prompt.split('<<<END_OUN_TEXT>>>')[0].trim():String(job.prompt||'Create Image');
    aiAddCreation('image',img,clean,clean,{id:'db3-'+job.id,engine:'henda',quality:'fullhd',enhanced:false});added++}
-  if(added&&view==='aiagent')render();
+  try{const _mx=Math.max(0,...(d.jobs||[]).map(j=>+j.done_at||0));if(_mx)localStorage.setItem('pandy_ai_mine_since',String(_mx))}catch(e){}
+   if(added&&view==='aiagent')render();
  }catch(e){}finally{aiMineBusy=false}}
 function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB3_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 3 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
@@ -8463,7 +8464,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=271;
+ var WEB=272;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -10272,7 +10273,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    throw 0;
   });
  }
+ var _flagsLoadAt=0;
  function load(){
+  if(Date.now()-_flagsLoadAt<60000)return;_flagsLoadAt=Date.now();
   /* DB3 is where Admin saves Discount: it is the ONLY source of truth.
      Old DB flags must never overwrite it (race made Discount vanish). */
    /* web257: third database fixed, no auto-rotate/fallback to old DB. */
@@ -10283,7 +10286,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  try{var cached=JSON.parse(localStorage.getItem('pandy_discounts_v1')||'null');if(cached&&cached.discs)discs=cached.discs}catch(e){}
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
  var moT=0;new MutationObserver(function(){var n=Date.now();if(n-moT<500)return;moT=n;apply()}).observe(document.documentElement,{childList:true,subtree:true});
- load();setInterval(load,15000);setInterval(apply,2000);document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});window.addEventListener('focus',load);
+ load();setInterval(load,300000);setInterval(apply,2000);document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});window.addEventListener('focus',load);
 })();
 </script>
 <script>
@@ -10549,7 +10552,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=271;
+ var WEB=272;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10817,8 +10820,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(typeof pend==='object')showUpdateNew(pend.ver,pend.ann);else showUpdateNew(pend);
  }
  var DB3U='https://pandy-ai.skhoeun75.workers.dev';
- function checkUpdate(){
-  if(checking)return;checking=true;
+ var _updCheckAt=0;function checkUpdate(){
+  if(checking||Date.now()-_updCheckAt<120000)return;_updCheckAt=Date.now();checking=true;
   /* web246: announce-only. No Admin announce tap = no Update notice,
      even when a newer version is already deployed. */
   fetch(DB3U+'/update-announce?t='+Date.now(),{cache:'no-store'})
@@ -10910,7 +10913,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  setTimeout(checkUpdate,300);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
  window.addEventListener('focus',checkUpdate);
- setInterval(checkUpdate,60*1000);
+ setInterval(checkUpdate,600*1000);
 })();
 </script>
 <style>
