@@ -7810,7 +7810,7 @@ setTimeout(()=>{pullAccountSync();chatSyncPull()},1800);
 /* ---------- Chat: fixed top-right button, fast compact list + thread,
    text / voice record-play / clear image. Messages saved on this phone. ---------- */
 pandyStorageClean();let chats=load('chats',{}),chatWith=null,chatQ='',chatRec=null,chatChunks=[],chatRecStart=0,chatAudio=null,chatPlaying=null;
-let chatRealPeople=[],chatRealAt=0,chatRealBusy=false;
+let chatRealPeople=[],chatRealAt=0,chatRealBusy=false,chatListFetchAt=0;
 /* Chat shows real people only (Oun 2026-12-26): accounts a real person
    registered themselves on the server (plus real accounts saved on this
    phone). Starter/auto people are never listed, searched or opened here,
@@ -7824,7 +7824,7 @@ function isRealChatPerson(p){return !!(p&&(chatRealPerson(p.id)||chatRealPerson(
 function chatNormalizeKeys(){let changed=false;chatAllRealPeople().forEach(p=>{[p.user,p.localId,p.serverId].filter(Boolean).forEach(k=>{if(k!==p.id&&Array.isArray(chats[k])&&chats[k].length){chats[p.id]=(chats[p.id]||[]).concat(chats[k]);const seen={};chats[p.id]=chats[p.id].filter(m=>{const key=m.cid||m.sid||((m.time||0)+'|'+(m.text||''));if(seen[key])return false;seen[key]=1;return true}).sort((a,b)=>(a.time||0)-(b.time||0)).slice(-100);delete chats[k];changed=true}})});if(changed)save('chats',chats)}
 async function fetchChatRealPeople(force){if(chatRealBusy||!me()||!pandyToken())return chatRealPeople;if(!force&&Date.now()-chatRealAt<30000)return chatRealPeople;chatRealBusy=true;
  try{const d=await pandyApi('/chat/people');chatRealPeople=(d.people||[]).filter(x=>x&&x.id&&x.username&&!chatTestName(x.username,x.name)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username,avatarData:x.photo||x.avatarData||x.avatar||(users.find(u=>u.user===x.username)||{}).avatarData||null,photo:x.photo||x.avatarData||x.avatar||null,color:'#22C55E',bio:'',location:x.location||'',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true,online:!!x.online,status:x.status||'',status_peer:x.status_peer||''}));presApply(d.people||[]);chatRealAt=Date.now();chatNormalizeKeys();
-  const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList();updateChatFab()}catch(e){try{if(typeof recoverPandySession==='function'&&await recoverPandySession()){const d2=await pandyApi('/chat/people');chatRealPeople=(d2.people||[]).filter(x=>x&&x.id&&(x.username||x.name)&&!chatTestName(x.username,x.name)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username||x.id,avatarData:x.avatar||null,photo:x.avatar||null,color:'#22C55E',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true,online:!!x.online}));chatRealAt=Date.now();const w2=document.getElementById('chatwrap');if(w2&&w2.classList.contains('open')&&!chatWith)chatList()}}catch(e2){}}chatRealBusy=false;return chatRealPeople}
+  const wrap=document.getElementById('chatwrap');if(wrap&&wrap.classList.contains('open')&&!chatWith)chatList(true);updateChatFab()}catch(e){try{if(typeof recoverPandySession==='function'&&await recoverPandySession()){const d2=await pandyApi('/chat/people');chatRealPeople=(d2.people||[]).filter(x=>x&&x.id&&(x.username||x.name)&&!chatTestName(x.username,x.name)).map(x=>({id:x.id,serverId:x.id,name:x.name||x.username,user:x.username||x.id,avatarData:x.avatar||null,photo:x.avatar||null,color:'#22C55E',verified:!!x.verified||!!x.is_owner,created:x.created_at||0,real:true,online:!!x.online}));chatRealAt=Date.now();const w2=document.getElementById('chatwrap');if(w2&&w2.classList.contains('open')&&!chatWith)chatList(true)}}catch(e2){}}chatRealBusy=false;return chatRealPeople}
 function chatUnread(){let n=0;Object.keys(chats).forEach(id=>{if(!chatKeyIsReal(id))return;(chats[id]||[]).forEach(m=>{if(m.from==='them'&&!m.read)n++})});return n}
 function updateChatFab(){const f=document.getElementById('chatfab');if(!f)return;f.style.display=(me()&&view==='home')?'grid':'none';
  const b=document.getElementById('chatbadge'),n=chatUnread();if(b){b.style.display=n?'grid':'none';b.textContent=n>99?'99+':n}}
@@ -7837,7 +7837,7 @@ function chatPeople(){chatNormalizeKeys();const real=chatAllRealPeople(),seen={}
 function chatPreview(m){if(!m)return T4('ចុចដើម្បីឆាត','Tap to chat','点击聊天','Chạm để chat');
  return m.type==='call'?callHistLabel(m):m.type==='voice'?T4('សារសំឡេង','Voice message','语音消息','Tin nhắn thoại'):m.type==='image'?T4('រូបភាព','Photo','图片','Hình ảnh'):m.text}
 function openChat(id){if(!me()){toast(T4('សូមចូលគណនីសិន','Please log in first','请先登录','Vui lòng đăng nhập'));return}
- document.body.classList.add('chatopen');document.getElementById('chatwrap').classList.add('open');fetchChatRealPeople();
+ document.body.classList.add('chatopen');document.getElementById('chatwrap').classList.add('open');chatListFetchAt=0;
  if(id){const p=chatRealPerson(id);if(p)chatThread(p.id);else if(chatKeyIsReal(id))chatThread(id);else{chatList();fetchChatRealPeople(true).then(()=>{const q=chatRealPerson(id);if(q&&document.getElementById('chatwrap').classList.contains('open'))chatThread(q.id)})}}
  else chatList()}
 function closeChat(){presenceClearStatus();stopChatRec(true);if(chatAudio){chatAudio.pause();chatAudio=null;chatPlaying=null}
@@ -7875,11 +7875,11 @@ window.addEventListener('pagehide',presenceOffline);
 window.addEventListener('focus',()=>presenceBeat());
 setInterval(()=>presenceBeat(),10000);
 setTimeout(()=>presenceBeat(true),2500);
-function chatList(){presenceClearStatus('typing');chatWith=null;if(typeof friendSync==='function')friendSync(true).then(()=>{const w=document.getElementById('chatwrap');if(w&&w.classList.contains('open')&&!chatWith)chatList()});fetchChatRealPeople(true);chatSyncPull();const q=chatQ.trim().toLowerCase();
+function chatList(skipFetch){presenceClearStatus('typing');chatWith=null;if(!skipFetch&&Date.now()-chatListFetchAt>20000){chatListFetchAt=Date.now();if(typeof friendSync==='function')friendSync(true).then(()=>{const w=document.getElementById('chatwrap');if(w&&w.classList.contains('open')&&!chatWith)chatList(true)});fetchChatRealPeople(true)}chatSyncPull();const q=chatQ.trim().toLowerCase();
  const people=chatPeople();
  const rows=people.filter(p=>!q||(p.name+' @'+p.user).toLowerCase().includes(q)).map(p=>{
   const a=chats[p.id]||[],last=a[a.length-1],un=a.filter(m=>m.from==='them'&&!m.read).length;
-  return '<div class="chatrow'+(un?' unread':'')+'"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="awrap">'+avatar(p,52)+'<span class="adot'+(presOnline(p)?'':' off')+'" data-pdot="'+p.id+'"></span></span></button>'+
+  return '<div class="chatrow'+(un?' unread':'')+'" onclick="chatThread(\''+p.id+'\')" style="cursor:pointer"><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="awrap">'+avatar(p,52)+'<span class="adot'+(presOnline(p)?'':' off')+'" data-pdot="'+p.id+'"></span></span></button>'+
   '<button class="grow" style="background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-align:left" onclick="chatThread(\''+p.id+'\')"><span class="cname" style="display:block">'+esc(p.name)+vbadge(p)+'</span>'+
   '<span class="cprev'+(presStatusFor(p)?' activetxt':'')+'" data-pprev="'+p.id+'" data-pprevtxt="'+esc((last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+chatPreview(last))+'" style="display:block">'+(presStatusFor(p)?presLabel(presStatusFor(p)):esc((last&&last.from==='me'?T4('អ្នក: ','You: ','你: ','Bạn: '):'')+chatPreview(last)))+'</span></button>'+
   '<span class="ctime">'+(last?'<span>'+ago(last.time)+'</span>':'')+(un?'<span class="cdot">'+un+'</span>':'')+'</span></div>'}).join('');
@@ -7894,7 +7894,7 @@ function chatList(){presenceClearStatus('typing');chatWith=null;if(typeof friend
  '<div class="chatcomp"><button class="cplus" onclick="closeChat();go(\'friends\')" aria-label="បន្ថែម">'+icon('plus')+'</button><input type="text" placeholder="'+T4('សរសេរសារ...','Message...','输入消息...','Nhắn tin...')+'" onfocus="this.blur();toast(T4(\'ជ្រើសមិត្តម្នាក់ដើម្បីឆាត\',\'Choose a friend to chat\',\'选择一位朋友聊天\',\'Chọn bạn để nhắn\'))"><button class="cbtn" aria-label="មីក្រូ">'+icon('mic')+'</button><button class="cbtn" aria-label="រូបភាព">'+icon('image')+'</button><button class="csend" aria-label="ផ្ញើ">'+icon('send')+'</button></div>';
  updateChatFab()}
 function setChatReply(id,i){const m=(chats[id]||[])[i];if(!m)return;chatReplyTo=m.type==='text'?m.text:(m.type==='voice'?'🎤 '+T4('សារសំឡេង','Voice','语音','Thoại'):'🖼️ '+T4('រូបភាព','Photo','图片','Ảnh'));let rb=document.getElementById('chatreplybar');if(rb)rb.remove();const comp=document.querySelector('.chatcomp');if(comp){rb=document.createElement('div');rb.id='chatreplybar';rb.style.cssText='display:flex;gap:8px;align-items:center;padding:8px 14px;background:rgba(34,197,94,.14);font-size:13px';rb.innerHTML='<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">↩️ '+esc(chatReplyTo)+'</span><button style="background:none;border:0;font-size:16px;cursor:pointer" onclick="chatReplyTo=null;this.parentElement.remove()">✕</button>';comp.parentElement.insertBefore(rb,comp)}const inp=document.getElementById('chatinput');if(inp)inp.focus()}
-function chatThread(id){presenceBeat();const rp=chatRealPerson(id);if(rp)id=rp.id;if(!rp&&!chatKeyIsReal(id)){chatList();return}chatWith=id;chatSyncPull();try{const pp=rp||person(id);pandyApi('/chat/read',{method:'POST',body:JSON.stringify({peer_username:pp.user||''})}).catch(()=>{})}catch(e){}const p=rp||person(id),a=chats[id]||[];
+function chatThread(id){presenceBeat();let rp=chatRealPerson(id);if(rp)id=rp.id;if(!rp){const pp=person(id);const known=pp&&pp.user&&pp.user!=='pandy'&&!chatTestName(pp.user,pp.name)&&(users.some(u=>u.id===id||u.serverId===id||u.user===pp.user)||[].concat(friendState.friends||[],friendState.incoming||[],friendState.outgoing||[]).some(x=>String(x.id)===String(id)||String(x.user||x.username||'').toLowerCase()===String(pp.user).toLowerCase())||chatKeyIsReal(id));if(known){rp={id:id,serverId:pp.serverId||'',name:pp.name,user:pp.user,avatarData:pp.avatarData||pp.photo||null,photo:pp.photo||pp.avatarData||null,color:pp.color||'#22C55E',verified:!!pp.verified||!!pp.isOwner,real:true};chatRealPeople.push(rp)}else{chatList(true);fetchChatRealPeople(true).then(()=>{const q=chatRealPerson(id);if(q&&document.getElementById('chatwrap').classList.contains('open'))chatThread(q.id);else toast(T4('រកមនុស្សពិតនេះមិនឃើញ សូមសាកម្ដងទៀត','Real person not found, please try again','未找到真实用户，请重试','Không tìm thấy người thật, hãy thử lại'))});return}}chatWith=id;chatSyncPull();try{const pp=rp||person(id);pandyApi('/chat/read',{method:'POST',body:JSON.stringify({peer_username:pp.user||''})}).catch(()=>{})}catch(e){}const p=rp||person(id),a=chats[id]||[];
  a.forEach(m=>m.read=true);save('chats',chats);
  document.getElementById('chatwrap').innerHTML=
  '<div class="chathero" style="padding-bottom:26px"><div class="hrow"><button class="iconbtn" onclick="chatList()" aria-label="ថយក្រោយ">'+icon('back')+'</button><button style="background:none;border:0;padding:0;cursor:pointer" onclick="viewPersonProfile(\''+p.id+'\')"><span class="pwrap" style="width:44px;height:44px">'+avatar(p,40)+'<span class="adot'+(presOnline(p)?'':' off')+'" data-pdot="'+p.id+'"></span></span></button>'+
@@ -8740,7 +8740,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=299;
+ var WEB=300;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10927,7 +10927,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=299;
+ var WEB=300;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
