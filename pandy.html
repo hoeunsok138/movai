@@ -2,6 +2,67 @@
 <html lang="km">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Oun 2026-12-30 web285: Database 3 <-> Database 4 AUTO-ROTATE back and
+   forth for non-video website work. Owner database first; if it is at
+   its Free limit / broken (429/5xx/network), the other serves at once
+   and is remembered until the daily reset (07:00 ICT), then the owner
+   is probed first again - rotate back. Same account identity
+   (username/email/Google) on both, creations read from both, so
+   accounts/creations never split or get lost. Video stays DB1+DB2. */
+(function(){
+ var DB3='https://pandy-ai.skhoeun75.workers.dev',DB4='https://pandy-db4.hoeunsok138.workers.dev';
+ window.PANDY_DB3_BASE=DB3;window.PANDY_DB4_BASE=DB4;
+ window.PANDY_DB34_ROTATE=true;
+ var KEY='pandy_db34_rotate';
+ function load(){try{var j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.limitedUntil)return{limitedUntil:{db3:+j.limitedUntil.db3||0,db4:+j.limitedUntil.db4||0},lastOk:j.lastOk||''}}catch(e){}return{limitedUntil:{db3:0,db4:0},lastOk:''}}
+ function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+ function nextReset(){var d=new Date();return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1,0,0,0)}
+ function base(db){return db==='db4'?DB4:DB3}
+ function order(owner){var s=load(),now=Date.now(),other=owner==='db4'?'db3':'db4';
+  if(s.limitedUntil[owner]>now&&!(s.limitedUntil[other]>now))return[other,owner];
+  return[owner,other]}
+ function markLimited(db){var s=load();s.limitedUntil[db]=nextReset();save(s)}
+ function markOk(db){var s=load();if(s.limitedUntil[db]||s.lastOk!==db){s.limitedUntil[db]=0;s.lastOk=db;save(s)}}
+ function isBad(r,d){if(!r)return true;if(r.status===429||r.status>=500)return true;
+  var e=String((d&&d.error)||'');return /limit|quota|exhaust/i.test(e)&&r.status>=400}
+ function call(db,path,opts){return fetch(base(db)+path,opts).then(function(r){
+   return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db:db}})})}
+ /* optsFor(db) may customise headers per database. Returns {r,d,db}
+    from the first database that truly serves; a limited/broken one is
+    marked and the other takes over in the same tap. */
+ function fetchRotate(path,owner,optsFor,allowOther){
+  var ord=order(owner||'db3');if(allowOther===false)ord=[ord[0]];
+  function attempt(i){
+   var db=ord[i];
+   return call(db,path,typeof optsFor==='function'?optsFor(db):optsFor).then(function(x){
+    if(isBad(x.r,x.d)){markLimited(db);
+     if(i+1<ord.length)return attempt(i+1);
+     return x}
+    markOk(db);x.db34=db;return x;
+   },function(err){markLimited(db);
+    if(i+1<ord.length)return attempt(i+1);
+    throw err});
+  }
+  return attempt(0);
+ }
+ /* Announce: check BOTH, newest announcement wins (either database
+    alone can serve it while the other is limited). */
+ function announceCheck(){
+  function one(db){return call(db,'/update-announce?t='+Date.now(),{cache:'no-store'})
+   .then(function(x){if(isBad(x.r,x.d)){markLimited(db);return null}markOk(db);
+     return(x.d&&x.d.announce)||null},function(){markLimited(db);return null})}
+  return Promise.all([one('db4'),one('db3')]).then(function(list){
+   var best=null;list.forEach(function(a){if(a&&a.on&&(!best||(+a.at||0)>(+best.at||0)||((+a.at||0)=== +best.at&&(+a.webVersion||0)>(+best.webVersion||0))))best=a});
+   if(best)return best;
+   var off=list.filter(Boolean)[0];return off||null});
+ }
+ window.pandyDb34={order:order,markLimited:markLimited,markOk:markOk,isBad:isBad,
+  fetchRotate:fetchRotate,announceCheck:announceCheck,base:base,nextReset:nextReset,
+  state:load};
+})();
+</script>
+
 <style id="p235-smooth-css">/* web235 Smooth 89 (Oun 2026-12-29): whole-site performance, design unchanged */
 html{-webkit-text-size-adjust:100%;text-rendering:optimizeSpeed}
 body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -2538,7 +2599,7 @@ function musicRemovedSave(){try{localStorage.setItem('pandy_music_removed',JSON.
 function musicFilterRemoved(list){return (list||[]).filter(x=>x&&x.url&&!musicRemovedSet.has(x.url))}
 let musicRemovedFetchAt=0;
 function loadRemovedSongs(force){if(!force&&Date.now()-musicRemovedFetchAt<60000)return Promise.resolve(false);musicRemovedFetchAt=Date.now();
- return fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/music/removed?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ return window.pandyDb34.fetchRotate('/music/removed?t='+Date.now(),'db3',{cache:'no-store'}).then(x=>x.r.ok?x.d:null).then(d=>{
   if(!d||!Array.isArray(d.removed))return false;
   const next=new Set(d.removed.map(x=>typeof x==='string'?x:x.url).filter(Boolean));
   const changed=next.size!==musicRemovedSet.size||[...next].some(u=>!musicRemovedSet.has(u));
@@ -5748,16 +5809,16 @@ function addFriendRecord(id){const j=addFriendToday();if(!j.ids.includes(id))j.i
 function addFriendUnrecord(id){const j=addFriendToday();j.ids=j.ids.filter(x=>x!==id);try{localStorage.setItem('pandyAddFriendDay',JSON.stringify(j))}catch(e){}}
 function addFriendApply(cfg){if(!cfg)return;addFriendCfg={closed:cfg.closed===true,closed_at:+cfg.closed_at||0,daily_limit:Math.min(3,Math.max(1,+cfg.daily_limit||3)),scope:'bot_only',real_unaffected:true};
  try{localStorage.setItem('pandyAddFriendCfg',JSON.stringify(addFriendCfg))}catch(e){}}
-var _afFetchAt=0;function addFriendFetch(){if(Date.now()-_afFetchAt<120000)return;_afFetchAt=Date.now();fetch(PANDY_DB3+'/add-friend?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
+var _afFetchAt=0;function addFriendFetch(){if(Date.now()-_afFetchAt<120000)return;_afFetchAt=Date.now();window.pandyDb34.fetchRotate('/add-friend?t='+Date.now(),'db3',{cache:'no-store'}).then(x=>x.d).then(d=>{if(d&&d.add_friend){const was=JSON.stringify(addFriendCfg);addFriendApply(d.add_friend);if(JSON.stringify(addFriendCfg)!==was&&typeof render==='function')render()}}).catch(()=>{})}
 setTimeout(addFriendFetch,600);setInterval(addFriendFetch,600000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)addFriendFetch()});
 function addFriendServer(id){let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
- const post=t=>fetch(PANDY_DB3+'/friends/add',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify({target_id:String(id)})})
-  .then(r=>r.json().catch(()=>({})).then(j=>({status:r.status,j})));
+ const post=t=>window.pandyDb34.fetchRotate('/friends/add','db3',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify({target_id:String(id)})})
+  .then(x=>({status:x.r.status,j:x.d}));
  post(tok).then(res=>{
   if(res.status===401){const m=me();if(!m)return;
-   fetch(PANDY_DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
-    .then(r=>r.json().catch(()=>({}))).then(j=>post((j&&j.token)||'')).then(res2=>addFriendServerDone(id,res2)).catch(()=>{});
+   window.pandyDb34.fetchRotate('/session/claim-local','db3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',dob:m.dob||'',local_id:m.id||'',device_secret:(typeof pandyStored==='function'?pandyStored('pandy_device_secret'):'')})})
+    .then(x=>post((x.d&&x.d.token)||'')).then(res2=>addFriendServerDone(id,res2)).catch(()=>{});
    return}
   addFriendServerDone(id,res)}).catch(()=>{})}
 function addFriendServerDone(id,res){if(!res||!res.j)return;if(res.j.add_friend)addFriendApply(res.j.add_friend);
@@ -5770,13 +5831,15 @@ function addFriendServerDone(id,res){if(!res||!res.j)return;if(res.j.add_friend)
    the server is still the old build - never lost. */
 var afBusy=false,afTries=0,afTimer=0;
 function afPending(){try{const j=JSON.parse(localStorage.getItem('pandyAddFriendPending')||'null');return j&&typeof j.closed==='boolean'?j:null}catch(e){return null}}
-function afPost(tok,closed){return fetch(PANDY_DB3+'/admin/add-friend',{method:'POST',headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:JSON.stringify({closed:closed,daily_limit:3})})
- .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok&&!!(j&&j.add_friend),j})))}
+function afPost(tok,closed){/* web285 rotate 3<->4: write both, one limited other still saves */
+ const one=base=>fetch(base+'/admin/add-friend',{method:'POST',headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:JSON.stringify({closed:closed,daily_limit:3})})
+  .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok&&!!(j&&j.add_friend),j}))).catch(()=>({ok:false,j:{}}));
+ return Promise.all([one(window.PANDY_DB4_BASE),one(PANDY_DB3)]).then(rs=>rs.filter(x=>x.ok)[0]||rs[0])}
 function afAttempt(manual){const pend=afPending();if(!pend||afBusy)return;afBusy=true;afTries++;
  let tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
  afPost(tok,pend.closed).then(res=>{if(res.ok)return res;const m=me();if(!m)return res;
-  return fetch(PANDY_DB3+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
-   .then(r=>r.json().catch(()=>({}))).then(j=>afPost((j&&j.token)||'',pend.closed))})
+  return window.pandyDb34.fetchRotate('/session/claim-local','db3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',dob:m.dob||'',local_id:m.id||'',device_secret:(typeof pandyStored==='function'?pandyStored('pandy_device_secret'):'')})})
+   .then(x=>afPost((x.d&&x.d.token)||'',pend.closed))})
  .then(res=>{afBusy=false;
   if(res&&res.ok){addFriendApply(res.j.add_friend);try{localStorage.removeItem('pandyAddFriendPending')}catch(e){}afTries=0;
    toast(addFriendCfg.closed?'👥 បានបិទ Add Friend តែ Bot ហើយ មនុស្សពិតមិនប៉ះពាល់ទេ':'👥 បានបើក Add Friend របស់ Bot វិញហើយ Bot Add បាន 3 នាក់ក្នុងមួយថ្ងៃ មនុស្សពិតមិនប៉ះពាល់ទេ');render();return}
@@ -6945,7 +7008,7 @@ async function aiBuilderSubmit(tplId){if(!aiFeatureOn('builder')){aiLoadFeatureF
 let aiFeatureFlags=(()=>{try{const f=JSON.parse(localStorage.getItem('pandy_ai_features')||'null');if(f&&typeof f==='object')return{bate_ai_builder:f.bate_ai_builder!==false,bate_ai_create_games:f.bate_ai_create_games!==false}}catch(e){}return{bate_ai_builder:true,bate_ai_create_games:true}})();
 let aiFeatureFlagsAt=0,aiFeatureFlagsLoading=false;
 function aiFeatureOn(tab){return tab==='builder'?aiFeatureFlags.bate_ai_builder!==false:tab==='game'?aiFeatureFlags.bate_ai_create_games!==false:true}
-async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<15000)return;aiFeatureFlagsLoading=true;try{const r=await fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/feature-flags?t='+Date.now(),{cache:'no-store'});const j=await r.json().catch(()=>null);if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
+async function aiLoadFeatureFlags(force){if(aiFeatureFlagsLoading)return;if(!force&&Date.now()-aiFeatureFlagsAt<15000)return;aiFeatureFlagsLoading=true;try{const x=await window.pandyDb34.fetchRotate('/feature-flags?t='+Date.now(),'db3',{cache:'no-store'});const j=x.d;if(j&&j.features){const nf={bate_ai_builder:j.features.bate_ai_builder!==false,bate_ai_create_games:j.features.bate_ai_create_games!==false};const changed=nf.bate_ai_builder!==aiFeatureFlags.bate_ai_builder||nf.bate_ai_create_games!==aiFeatureFlags.bate_ai_create_games;aiFeatureFlags=nf;aiFeatureFlagsAt=Date.now();try{localStorage.setItem('pandy_ai_features',JSON.stringify(nf))}catch(e){}if(changed&&view==='aiagent')render()}}catch(e){}finally{aiFeatureFlagsLoading=false}}
 
 /* Oun 2026-12-27: + face upload in creation text boxes. Hand-written SVG
    image+plus logo only. Uploaded own photo (male/female) is sent with the
@@ -7251,7 +7314,7 @@ try{window.addEventListener('online',()=>{try{aiResumeImageQueue()}catch(e){}})}
    serving DB, rotates back after reset. DB2 endpoint placeholder
    disables this until real base patched (never fake endpoint). */
 function aiDb2JobKey(){return 'pandy_ai_db2_image_job_'+(aiAcctKey()||'guest')}
-async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB4_BASE||''].filter(Boolean);/* web273: creation DB4 fixed */if(!bases.length)return null;
+async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB4_BASE||'',window.PANDY_DB3_BASE||''].filter(Boolean);/* web285 rotate 4<->3 creation: DB4 first, DB3 serves while DB4 limited; watcher+mine read both, creations never lost */if(!bases.length)return null;
  const sizeLabel={'1024x1024':'1:1 ការ៉េ','768x1024':'3:4 បញ្ឈរ','576x1024':'9:16 ស្ទូរី','1024x576':'16:9 ផ្តេក'}[aiImgSizeVal]||aiImgSizeVal;
  const styleLabel=aiImgStyle||'ធម្មតា';const qInfo=aiImgQualityInfo(),qDims=aiImgDims();const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
  const jobs=[];const faceImage=(typeof aiFaceComposite==='function')?await aiFaceComposite('image').catch(()=> ''):'';const faceNote=(typeof aiFaceNote==='function')?aiFaceNote('image'):'';
@@ -7308,12 +7371,16 @@ function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSO
    kinds via generic DB2 ai-queue below. Core account/chat/report
    data never splits: same account_key, queue/sync only, account
    itself stays primary and is never lost or duplicated. */
-async function aiDb2QueueSubmit(kind,prompt,payload){const base=window.PANDY_DB4_BASE||'';if(!base)return null;
- try{const r=await fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',kind:kind,prompt:prompt,payload:payload||{}})});
-  const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok&&d.id)?d.id:null}catch(e){return null}}
-async function aiDb2QueueJob(id){const base=window.PANDY_DB4_BASE||'';if(!base||!id)return null;
- try{const r=await fetch(base+'/ai-queue/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
-  const d=await r.json().catch(()=>null);return(r.ok&&d&&d.ok)?d:null}catch(e){return null}}
+async function aiDb2QueueSubmit(kind,prompt,payload){/* web285 rotate 4<->3 */
+ for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean)){
+  try{const r=await fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:aiAcctKey()||'guest',kind:kind,prompt:prompt,payload:payload||{}})});
+   const d=await r.json().catch(()=>null);if(r.ok&&d&&d.ok&&d.id)return d.id}catch(e){}}
+ return null}
+async function aiDb2QueueJob(id){if(!id)return null;
+ for(const base of [window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean)){
+  try{const r=await fetch(base+'/ai-queue/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(aiAcctKey()||'guest'));
+   const d=await r.json().catch(()=>null);if(r.ok&&d&&d.ok)return d}catch(e){}}
+ return null}
 window.PANDY_AI_QUEUE_DB3={submit:aiDb2QueueSubmit,job:aiDb2QueueJob};
 
 
@@ -8530,7 +8597,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=284;
+ var WEB=285;
  var q=new URLSearchParams(location.search);
  var apk=q.get('apk')||'';
  var code=parseInt(q.get('apkcode')||'0',10)||0;
@@ -8546,8 +8613,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
      Pop forced "Update New" ONLY after Oun taps announce in his Admin
      profile. Nothing reloads by itself; only tapping Update continues,
      and the Account is never affected. */
-  fetch('https://pandy-ai.skhoeun75.workers.dev/update-announce?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-   var a=d&&d.announce;
+  window.pandyDb34.announceCheck().then(function(a){
    /* web268 Oun: APK must NOT be downloaded again, only Update in-app.
       Popup when announced web is newer OR announced native APK is newer
       than the installed one. No announce tap = no popup, no Update Auto. */
@@ -8753,8 +8819,11 @@ function trServerSpeak(chunks,langCode,seq){
  function next(){
   if(seq!==trSpeakSeq||i>=chunks.length)return;
   var tok='';try{tok=pandyToken()}catch(e){}
-  fetch((window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev')+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:chunks[i],lang:langCode})})
-  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
+  (function(){var _b=window.pandyDb34.order('db3').map(function(d){return window.pandyDb34.base(d)});
+   function _try(k){return fetch(_b[k]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:chunks[i],lang:langCode})})
+    .then(function(r){if(!r.ok){if(r.status===429||r.status>=500)window.pandyDb34.markLimited(k===0&&_b[0].indexOf('db4')>=0?'db4':'db3');throw new Error('tts '+r.status)}return r.blob()})
+    .catch(function(e){if(k+1<_b.length)return _try(k+1);throw e})}
+   return _try(0)})()
   .then(function(blob){
    if(seq!==trSpeakSeq)return;
    var url=URL.createObjectURL(blob),a=new Audio(url);trAudio=a;
@@ -9089,8 +9158,8 @@ function chunks(text){
 }
 function ttsFetch(text){
  var tok='';try{tok=pandyToken()}catch(e){}
-  var bases=[];try{if(window.PANDY_DB3_BASE)bases.push(window.PANDY_DB3_BASE)}catch(e){}
-  /* web257: third database fixed, no auto-rotate to old DB. */
+  var bases=window.pandyDb34.order('db3').map(function(d){return window.pandyDb34.base(d)});
+  /* web285 rotate 3<->4 for voice too. */
  function attempt(i){
   if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
   return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang})})
@@ -10345,9 +10414,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   /* DB3 is where Admin saves Discount: it is the ONLY source of truth.
      Old DB flags must never overwrite it (race made Discount vanish). */
    /* web257: third database fixed, no auto-rotate/fallback to old DB. */
-   var db3='';try{if(typeof PANDY_DB3_BASE!=='undefined')db3=PANDY_DB3_BASE||''}catch(e){}
-   if(!db3)return;
-   fetchFlags(db3).then(setDiscs).catch(function(){});
+   /* web285 rotate 3<->4: DB3 first, DB4 serves Discount while DB3 limited */
+   window.pandyDb34.fetchRotate('/feature-flags?t='+Date.now(),'db3',{cache:'no-store'})
+    .then(function(x){if(x.r.ok&&x.d&&x.d.features)setDiscs(parseFlags(x.d.features))}).catch(function(){});
  }
  try{var cached=JSON.parse(localStorage.getItem('pandy_discounts_v1')||'null');if(cached&&cached.discs)discs=cached.discs}catch(e){}
  document.addEventListener('click',function(){setTimeout(apply,60);setTimeout(apply,400)},true);
@@ -10697,7 +10766,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=284;
+ var WEB=285;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -10965,13 +11034,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(typeof pend==='object')showUpdateNew(pend.ver,pend.ann);else showUpdateNew(pend);
  }
  var DB3U='https://pandy-ai.skhoeun75.workers.dev';
+ var DB4U='https://pandy-db4.hoeunsok138.workers.dev';
  var _updCheckAt=0;function checkUpdate(){
   if(checking||Date.now()-_updCheckAt<120000)return;_updCheckAt=Date.now();checking=true;
   /* web246: announce-only. No Admin announce tap = no Update notice,
      even when a newer version is already deployed. */
-  fetch(DB3U+'/update-announce?t='+Date.now(),{cache:'no-store'})
-   .then(function(r){return r.json()})
-   .then(function(d){checking=false;var a=d&&d.announce;
+  window.pandyDb34.announceCheck()
+   .then(function(a){checking=false;
      if(!a||!a.on)return;
      var installed=0;
      try{installed=(window.PandyNative&&PandyNative.appVersionCode)?PandyNative.appVersionCode():0}catch(e){}
@@ -11005,25 +11074,63 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function annPending(){try{var j=JSON.parse(localStorage.getItem('pandyAnnouncePending')||'null');return (j&&j.webVersion)?j:null}catch(e){return null}}
  function annSave(target,apkCode,apkName){try{localStorage.setItem('pandyAnnouncePending',JSON.stringify({webVersion:target,apkVersionCode:apkCode||0,apkVersionName:apkName||'',at:Date.now()}))}catch(e){}}
  function annClear(){try{localStorage.removeItem('pandyAnnouncePending')}catch(e){}}
- function annPost(tok,target,apkCode,apkName){
-  return fetch(DB3U+'/admin/update-announce',{method:'POST',
+ /* web285 Oun: announce lives on Database 4 AND rotates 3<->4.
+    One tap writes BOTH databases; whichever is not limited accepts
+    it and every phone checks both (newest wins), so Oun can announce
+    NOW even while DB3 is at its Free limit. No auto popup before
+    this tap; exact "Update New" body unchanged. */
+ function annPostBase(base,tok,target,apkCode,apkName,annId){
+  return fetch(base+'/admin/update-announce',{method:'POST',
    headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
-   body:JSON.stringify({announce:true,webVersion:target||WEB,apkVersionCode:apkCode||0,apkVersionName:apkName||''})})
-   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok&&!!(j&&j.announce&&j.announce.on),j:j}})});
+   body:JSON.stringify({announce:true,id:annId,webVersion:target||WEB,apkVersionCode:apkCode||0,apkVersionName:apkName||''})})
+   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+     var ok=r.ok&&!!(j&&j.announce&&j.announce.on);
+     if(!ok&&window.pandyDb34&&pandyDb34.isBad(r,j))pandyDb34.markLimited(base===DB4U?'db4':'db3');
+     if(ok&&window.pandyDb34)pandyDb34.markOk(base===DB4U?'db4':'db3');
+     return{ok:ok,j:j,status:r.status}})})
+   .catch(function(){if(window.pandyDb34)pandyDb34.markLimited(base===DB4U?'db4':'db3');return{ok:false,j:{},status:0}});
+ }
+ function annClaim(base){
+  /* Owner proof that does NOT depend on the limited database:
+     this phone's refresh token, its push subscription, then its
+     local account claim - whichever that database recognises. */
+  var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
+  if(!m)return Promise.resolve('');
+  var ds='';try{ds=(typeof pandyStored==='function'&&pandyStored('pandy_device_secret'))||''}catch(e){}
+  var rt='';try{rt=(typeof pandyRefreshToken==='function'&&pandyRefreshToken())||''}catch(e){}
+  var ep='';try{ep=localStorage.getItem('pandy_push_endpoint')||''}catch(e){}
+  function post(path,body){return fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}})})
+   .then(function(j){return(j&&j.token)||''}).catch(function(){return''})}
+  var steps=[];
+  if(rt)steps.push(function(){return post('/session/refresh',{refresh_token:rt})});
+  if(ep)steps.push(function(){return post('/session/recover-push',{endpoint:ep,login:m.user||m.name||''})});
+  steps.push(function(){return post('/session/claim-local',{name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',
+    dob:m.dob||'',phone:m.phone||'',location:m.location||'',interests:m.interests||[],
+    local_id:m.id||'',local_created:m.created||0,device_secret:ds})});
+  function go(i){if(i>=steps.length)return Promise.resolve('');
+   return steps[i]().then(function(t){return t||go(i+1)})}
+  return go(0);
+ }
+ function annPostOne(base,tok,target,apkCode,apkName,annId){
+  return annPostBase(base,tok,target,apkCode,apkName,annId).then(function(res){
+   if(res.ok||res.status>=500||res.status===429||res.status===0)return res;
+   return annClaim(base).then(function(t2){
+    if(!t2)return res;
+    return annPostBase(base,t2,target,apkCode,apkName,annId)});
+  });
  }
  function annAttempt(manual){
   var pend=annPending();if(!pend||annBusy)return;annBusy=true;annTries++;
   var target=pend.webVersion,apkCode=pend.apkVersionCode||0,apkName=pend.apkVersionName||'';
+  var annId=pend.at||Date.now();
   var tok='';try{tok=(typeof pandyToken==='function'&&pandyToken())||''}catch(e){}
-  annPost(tok,target,apkCode,apkName).then(function(res){
-   if(res.ok)return res;
-   var m=null;try{m=(typeof me==='function'&&me())||null}catch(e){}
-   if(!m)return res;
-   return fetch(DB3U+'/session/claim-local',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:m.name||'',username:m.user||'',email:m.googleEmail||m.email||'',local_id:m.id||''})})
-    .then(function(r){return r.json().catch(function(){return{}})})
-    .then(function(j){return annPost((j&&j.token)||'',target,apkCode,apkName)});
-  }).then(function(res){
+  /* Database 4 first (Oun moved announce there), Database 3 same tap:
+     rotate back and forth - one limited, the other still announces. */
+  Promise.all([annPostOne(DB4U,tok,target,apkCode,apkName,annId),
+               annPostOne(DB3U,tok,target,apkCode,apkName,annId)])
+  .then(function(rs){return{ok:rs.some(function(x){return x.ok}),j:(rs.filter(function(x){return x.ok})[0]||{}).j||{}}})
+  .then(function(res){
    annBusy=false;
    if(res&&res.ok){annClear();annTries=0;
     if(typeof toast==='function')toast('📣 ប្រកាស Update ហើយ · APK នឹងលោត Update New');
@@ -11116,9 +11223,9 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
  if(DB2.indexOf('__PANDY')===0)DB2='';
  window.PANDY_DB2_BASE=DB2;
  var DB3='https://pandy-ai.skhoeun75.workers.dev';
- window.PANDY_DB3_BASE=DB3; window.PANDY_DB3_FIXED=true;
+ window.PANDY_DB3_BASE=DB3; window.PANDY_DB34_ROTATE=true;
  /* Oun 2026-12-30 web274: DB3+DB4 = all website work except video. DB4 = creation queue + chat/call/presence/push/notifications/stats/views/feed/posts/channel/dub/CV/voice. DB3 = account/admin/settings/people/purchase/report/creations sync, fixed. DB1+DB2 = video pulling daily only. No rotate. */
- window.PANDY_DB4_BASE='https://pandy-db4.hoeunsok138.workers.dev'; window.PANDY_DB4_FIXED=true;
+ window.PANDY_DB4_BASE='https://pandy-db4.hoeunsok138.workers.dev'; window.PANDY_DB34_ROTATE=true;
  /* Oun 2026-12-29 23:07 ICT web257: third database NO auto-rotate.
     DB3 is fixed: its work always goes to DB3 only, never old DB
     first, never falls back to old DB, never rotates back. Clear the
@@ -11176,16 +11283,26 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
        implemented for real on DB3. Still fixed assignment, the
        third database never auto-rotates. */
     var db3Fixed=/^\/(login|signup|logout|me|auth\/google|account\/(password|sync|link-google)|saved\/sync|owner\/report|report-one|people\/search|friends\/add|add-friend|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
-    if(!heavy&&DB3&&db3Fixed){
-     if(opts&&opts.headers){try{delete opts.headers['X-Device-Id']}catch(e){}}
-     var tok='';try{tok=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
-     return fetch(DB3+path,Object.assign({},opts||{},{headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{},(opts&&opts.headers)||{})}))
-      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{r:r,d:d,db3:true,db3Fixed:true}})});
+    /* web285 Oun: DB3<->DB4 AUTO-ROTATE back and forth. DB3-owned
+       work tries DB3 first, DB4-owned work DB4 first; if that one is
+       limited/broken the other serves the same request at once and
+       stays in charge until reset, then it rotates back. Identity is
+       the same account on both (username/email/Google + DB4 bridge),
+       creations are read from both - never split, never lost.
+       DB4-only real-data routes (chat/call/push/friends/dub/CV/voice)
+       never fall to DB3 stubs; DB3-only routes now also exist on DB4. */
+    if(!heavy&&window.pandyDb34){
+     var tokR='';try{tokR=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
+     var devR='';try{devR=(typeof pandyDeviceId==='function')?pandyDeviceId():''}catch(e){}
+     var ownerDb=db3Fixed?'db3':'db4';
+     var db3CanServe=/^\/(tts|ai-image|ai-queue|client-error)(\?|\/|$)/.test(path);
+     var allowOther=db3Fixed?true:db3CanServe;
+     return window.pandyDb34.fetchRotate(path,ownerDb,function(db){
+      var hdrs=Object.assign({'Content-Type':'application/json'},tokR?{Authorization:'Bearer '+tokR}:{},(opts&&opts.headers)||{});
+      if(db==='db4')hdrs['X-Device-Id']=devR;else delete hdrs['X-Device-Id'];
+      return Object.assign({},opts||{},{headers:hdrs});
+     },allowOther).then(function(x){x.db34Rotate=true;return x});
     }
-   /* web274: everything else non-video is DB4 fixed (chat/call/
-      presence/push/notifications/stats/views/feed/posts/channel/
-      dub/CV/voice/account-links). Never DB1, never rotate. DB4
-      identity bridge accepts the DB3 token. */
    if(!heavy){
      var tok4='';try{tok4=(typeof pandyToken==='function')?pandyToken():''}catch(e){}
      var dev4='';try{dev4=(typeof pandyDeviceId==='function')?pandyDeviceId():''}catch(e){}
@@ -11599,7 +11716,7 @@ html.android #auth .card{max-width:420px;margin-left:auto;margin-right:auto}
   q=String(q||'').trim().toLowerCase();if(!q||loading[q]||window._pandyPeopleResults[q])return;
   var base='';try{base=window.PANDY_DB3_BASE||'https://pandy-ai.skhoeun75.workers.dev'}catch(e){base='https://pandy-ai.skhoeun75.workers.dev'}
   if(!base)return;loading[q]=true;
-  fetch(base+'/people/search?q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){
+  window.pandyDb34.fetchRotate('/people/search?q='+encodeURIComponent(q),'db3',{}).then(function(x){return x.d}).then(function(d){
    loading[q]=false;window._pandyPeopleResults[q]=(d&&d.people)||[];
    if(typeof view!=='undefined'&&view==='search'&&typeof render==='function'){render();
     var el=document.getElementById('q');if(el){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}
@@ -12196,9 +12313,10 @@ html[data-topbar="6"] nav{font-family:ui-monospace,"SF Mono",Menlo,monospace!imp
        try{body.followers=ownerFollowersTotal(m)}catch(e){}
      }
      if(!body.photo&&!body.cover)return;
-     return fetch(base+'/profile/sync',{method:'POST',
+     var syncOne=function(b){return fetch(b+'/profile/sync',{method:'POST',
        headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
-       body:JSON.stringify(body)});
+       body:JSON.stringify(body)}).catch(function(){return null})};
+     return Promise.all([syncOne(window.PANDY_DB4_BASE),syncOne(base)]);
    }).catch(function(){_photoSyncDone=false});
   }catch(e){}
  };
