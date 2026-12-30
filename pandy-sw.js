@@ -1,9 +1,9 @@
-/* PANDY service worker v7 web288 friend request/confirm phone notification: real Web Push from PANDY server.
+/* PANDY service worker v8 web292 friend request/confirm phone notification: real Web Push from PANDY server.
    Follow/purchase/etc. show on lock screen / outside app even when
    PANDY is closed (iPhone: Home Screen icon + Allow, iOS 16.4+).
    If PANDY is open, the same event also pops inside the app. */
 self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil((async () => { await self.clients.claim(); const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); for (const w of wins) { try { w.postMessage({ type: 'pandy-sw-updated', web: 288 }); } catch (err) {} } })()); });
+self.addEventListener('activate', (e) => { e.waitUntil((async () => { await self.clients.claim(); const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); for (const w of wins) { try { w.postMessage({ type: 'pandy-sw-updated', web: 292 }); } catch (err) {} } })()); });
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
