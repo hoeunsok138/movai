@@ -7789,7 +7789,7 @@ async function chatSyncPull(force){chatRetryQueued();if(chatSyncBusy||!me()||doc
   const d=await pandyApi('/chat/sync?since='+Math.max(0,since-1000));let maxT=since,changed=false;if(d.presence)presApply(d.presence);presenceBeat();
   (d.messages||[]).forEach(sm=>{maxT=Math.max(maxT,sm.created_at||0);
    const peerUser=sm.from_me?sm.recipient_username:sm.sender_username;if(!peerUser)return;
-   let peer=(typeof chatRealPeople!=='undefined'?chatRealPeople:[]).find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);
+   let peer=(typeof chatRealPeople!=='undefined'?chatRealPeople:[]).find(x=>x.user===peerUser)||users.find(x=>x.user===peerUser);if(!peer&&peerUser){peer={id:peerUser,serverId:'',name:(sm.from_me?sm.recipient_name:sm.sender_name)||peerUser,user:peerUser,real:true};try{chatRealPeople.push(peer)}catch(e){}}
    const pid=peer?peer.id:peerUser;if(!chats[pid])chats[pid]=[];
    const ex=chats[pid].find(m=>(sm.client_id&&m.cid===sm.client_id)||m.sid===sm.id);
    if(ex){if(sm.type==='call'&&(ex.text!==sm.text||ex.dur!==sm.dur)){ex.text=sm.text;ex.dur=sm.dur;changed=true}if(sm.read_at&&ex.from==='me'&&ex.status!=='read'){ex.status='read';changed=true}return}
@@ -7886,7 +7886,7 @@ function chatList(skipFetch){presenceClearStatus('typing');chatWith=null;if(!ski
  const active=q?'':'<div class="activelbl">'+T4('មិត្តកំពុងប្រើ','Active friends','活跃好友','Bạn đang hoạt động')+'</div><div class="activerow"><button class="activeperson" onclick="closeChat();go(\'friends\')"><span class="plusc">'+icon('plus')+'</span><span class="nm">'+T4('អ្នក','You','你','Bạn')+'</span></button>'+people.slice(0,14).map(p=>
   '<button class="activeperson" onclick="chatThread(\''+p.id+'\')"><span class="awrap">'+avatar(p,52)+'<span class="adot'+(presOnline(p)?'':' off')+'" data-pdot="'+p.id+'"></span></span><span class="nm">'+esc(p.name.split(' ')[0])+'</span></button>').join('')+'</div>';
  document.getElementById('chatwrap').innerHTML=
- '<div class="chathero"><div class="hrow"><button class="iconbtn" onclick="closeChat()" aria-label="ថយក្រោយ">'+icon('back')+'</button><span class="pwrap">'+panda(38)+'<span class="adot"></span></span><span><h2>'+T4('សារ','Messages','消息','Tin nhắn')+'</h2><span class="onl">PANDY • '+T4('កំពុងប្រើ','online','在线','đang hoạt động')+'</span></span><span class="hacts"><button class="iconbtn callact voice" onclick="startCall(false)" aria-label="ខលសំឡេង">'+icon('phone')+'</button><button class="iconbtn callact video" onclick="startCall(true)" aria-label="ខលវីដេអូ">'+icon('videocam')+'</button><button class="iconbtn" onclick="closeChat()" aria-label="បិទ">'+icon('dots')+'</button></span></div>'+
+ '<div class="chathero"><div class="hrow"><button class="iconbtn" onclick="closeChat()" aria-label="ថយក្រោយ">'+icon('back')+'</button><span class="pwrap">'+avatar(me(),38,true)+'<span class="adot"></span></span><span><h2>'+T4('សារ','Messages','消息','Tin nhắn')+'</h2><span class="onl">'+esc((me()&&me().name)||'')+' • '+T4('កំពុងប្រើ','online','在线','đang hoạt động')+'</span></span><span class="hacts"><button class="iconbtn callact voice" onclick="startCall(false)" aria-label="ខលសំឡេង">'+icon('phone')+'</button><button class="iconbtn callact video" onclick="startCall(true)" aria-label="ខលវីដេអូ">'+icon('videocam')+'</button><button class="iconbtn" onclick="closeChat()" aria-label="បិទ">'+icon('dots')+'</button></span></div>'+
  '<div class="chatsearch2">'+icon('search')+'<input type="text" placeholder="'+T4('ស្វែងរកឆាត','Search chats','搜索聊天','Tìm đoạn chat')+'" value="'+esc(chatQ)+'" oninput="chatQ=this.value;chatList();const i=document.querySelector(\'.chatsearch2 input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>'+
  '<svg class="wave" viewBox="0 0 400 30" preserveAspectRatio="none"><path d="M0 30 L0 18 Q110 0 220 14 T400 8 L400 30 Z" fill="#fff"/></svg></div>'+
  active+
@@ -8740,7 +8740,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=300;
+ var WEB=301;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -10927,7 +10927,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=300;
+ var WEB=301;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11570,7 +11570,7 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
        them. Account/Admin/AI/purchase work below is DB3-owned and
        implemented for real on DB3. Still fixed assignment, the
        third database never auto-rotates. */
-    var db3Fixed=/^\/(login|signup|logout|me|auth\/google|account\/(password|sync|link-google)|saved\/sync|owner\/report|report-one|people\/search|friends\/add|add-friend|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
+    var db3Fixed=/^\/(login|signup|logout|auth\/google|account\/(password|link-google)|saved\/sync|owner\/report|report-one|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
     /* web285 Oun: DB3<->DB4 AUTO-ROTATE back and forth. DB3-owned
        work tries DB3 first, DB4-owned work DB4 first; if that one is
        limited/broken the other serves the same request at once and
@@ -12928,7 +12928,7 @@ html,body{margin:0!important;padding:0!important;height:100dvh!important;height:
 #app{height:100dvh!important;height:100lvh!important;min-height:100lvh!important;margin:0 auto!important}
 header{position:sticky!important;top:0!important;left:0!important;right:0!important;margin:0!important;z-index:60!important;
  padding:calc(env(safe-area-inset-top) + 7px) 14px 7px!important;
- background:linear-gradient(100deg,rgba(5,46,22,.78),rgba(20,83,45,.72) 55%,rgba(22,101,52,.66))!important;
+ background:linear-gradient(100deg,var(--pandy-bar-top,rgba(5,46,22,.78)),var(--pandy-bar-top2,rgba(20,83,45,.72)) 55%,var(--pandy-bar-top3,rgba(22,101,52,.66)))!important;
  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important;
  border-bottom:1px solid rgba(187,247,208,.35)!important;box-shadow:0 8px 24px rgba(5,46,22,.25)!important;color:#fff!important}
 header .brandname,header .logo,header .logo small{color:#fff!important}
@@ -12936,16 +12936,16 @@ header .brandname .dy,header .brandname b{color:#4ade80!important}
 html.pandy-android header{padding-top:7px!important}
 body::before{content:''!important;position:fixed!important;top:0!important;left:0!important;right:0!important;
  height:env(safe-area-inset-top)!important;z-index:61!important;pointer-events:none!important;
- background:rgba(5,46,22,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important}
+ background:var(--pandy-bar-top,rgba(5,46,22,.55))!important;-webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important}
 body::after{content:''!important;position:fixed!important;bottom:0!important;left:0!important;right:0!important;
  height:env(safe-area-inset-bottom)!important;z-index:59!important;pointer-events:none!important;display:block!important;
- background:rgba(5,46,22,.55)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important}
+ background:var(--pandy-bar-top,rgba(5,46,22,.55))!important;-webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important}
 html[data-homebar] nav,nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;transform:none!important;
  width:100%!important;max-width:none!important;margin:0!important;z-index:60!important;
  height:calc(56px + env(safe-area-inset-bottom))!important;
  padding:4px 8px calc(4px + env(safe-area-inset-bottom))!important;
  border-radius:20px 20px 0 0!important;border:0!important;border-top:1px solid rgba(187,247,208,.4)!important;
- background:linear-gradient(100deg,rgba(5,46,22,.80),rgba(20,83,45,.74) 55%,rgba(22,101,52,.68))!important;
+ background:linear-gradient(100deg,var(--pandy-bar-bot,rgba(5,46,22,.80)),var(--pandy-bar-bot2,rgba(20,83,45,.74)) 55%,var(--pandy-bar-bot3,rgba(22,101,52,.68)))!important;
  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important;
  box-shadow:0 -8px 24px rgba(5,46,22,.28)!important}
 html.pandy-android nav{height:56px!important;padding:4px 8px 4px!important}
@@ -12974,5 +12974,81 @@ nav button svg{width:21px!important;height:21px!important}
  setTimeout(function(){try{if(chat&&typeof openChat==='function')openChat(chat);else if(friend&&typeof pandyOpenAddTarget==='function')pandyOpenAddTarget(friend)}catch(e){}},1600);
 }catch(e){}})();
 </script>
+
+<style>/* web301 dynamic edge bars follow app top/bottom form */
+body::after{background:var(--pandy-bar-bot,rgba(5,46,22,.55))!important}
+#pandyTopStrip{background:var(--pandy-bar-top,rgba(5,46,22,.55))!important}
+html,body{background:var(--pandy-bar-solid,#14532d)!important}
+</style>
+<script>/* web301 Oun: phone top/bottom bars follow the app's own top
+ form dynamically (chat gradient, music/watch colour, chosen top/
+ bottom styles, Day/Night) - never fixed green. Edge-to-Edge blur
+ stays. Also DB3/DB4 sync: chat/people/friends/account-sync are
+ canonical on DB4 for Android+iPhone alike (DB3 has no chat), so
+ both phones see the same Mr.M chat; DB1/DB2 video only. */
+(function(){
+ function hex(r,g,b){return '#'+[r,g,b].map(function(v){return Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')}).join('')}
+ function parseCol(c){if(!c)return null;c=String(c).trim();
+  var m=c.match(/^#([0-9a-f]{6})$/i);if(m){var n=parseInt(m[1],16);return[n>>16&255,n>>8&255,n&255]}
+  m=c.match(/rgba?\(([^)]+)\)/);if(m){var p=m[1].split(',').map(parseFloat);if(p.length>=3&&!(p[3]===0))return[p[0],p[1],p[2]]}
+  return null}
+ function gradCols(el){if(!el)return[];try{var bg=getComputedStyle(el).backgroundImage||'';
+  var out=[],re=/(#[0-9a-f]{6}|rgba?\([^)]+\))/gi,m;while((m=re.exec(bg))&&out.length<3){var c=parseCol(m[1]);if(c)out.push(c)}return out}catch(e){return[]}}
+ function solid(el){try{return parseCol(getComputedStyle(el).backgroundColor)}catch(e){return null}}
+ function rgba(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
+ function lum(c){return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+ function darken(c,f){return c.map(function(v){return v*f})}
+ var last='';
+ function paint(){
+  try{
+   if(window.__pandyWatchCol)return; /* watch colour painter owns bars */
+   var chat=document.querySelector('#chatwrap.open .chathero');
+   var head=chat||document.querySelector('header');
+   var nav=document.querySelector('nav');
+   var tc=gradCols(head);if(!tc.length&&head){var sc=solid(head);if(sc)tc=[sc]}
+   var bc=gradCols(nav);if(!bc.length&&nav){var sb=solid(nav);if(sb)bc=[sb]}
+   if(!tc.length)tc=[[20,83,45]];
+   if(!bc.length)bc=tc;
+   /* light top form -> darken so white service/battery stays clear */
+   tc=tc.map(function(c){return lum(c)>150?darken(c,.45):c});
+   bc=bc.map(function(c){return lum(c)>170?darken(c,.55):c});
+   while(tc.length<3)tc.push(tc[tc.length-1]);
+   while(bc.length<3)bc.push(bc[bc.length-1]);
+   var key=tc.map(function(c){return hex(c[0],c[1],c[2])}).join()+bc.map(function(c){return hex(c[0],c[1],c[2])}).join();
+   if(key===last)return;last=key;
+   var r=document.documentElement.style;
+   r.setProperty('--pandy-bar-top',rgba(tc[0],.78));r.setProperty('--pandy-bar-top2',rgba(tc[1],.72));r.setProperty('--pandy-bar-top3',rgba(tc[2],.66));
+   r.setProperty('--pandy-bar-bot',rgba(bc[0],.80));r.setProperty('--pandy-bar-bot2',rgba(bc[1],.74));r.setProperty('--pandy-bar-bot3',rgba(bc[2],.68));
+   var solidHex=hex(tc[0][0],tc[0][1],tc[0][2]);
+   r.setProperty('--pandy-bar-solid',solidHex);
+   var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',solidHex);
+   if(window.PandyNative&&PandyNative.setBarColor)try{PandyNative.setBarColor(solidHex)}catch(e){}
+   if(window.pandyNativeBar)try{pandyNativeBar(solidHex)}catch(e){}
+  }catch(e){}
+ }
+ window.pandyPaintBars=paint;
+ paint();[150,700,1800].forEach(function(t){setTimeout(paint,t)});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden){last='';paint()}});
+ window.addEventListener('pageshow',function(){last='';paint()});
+ window.addEventListener('focus',function(){last='';paint()});
+ try{new MutationObserver(function(){paint()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-homebar','data-topbar','class']})}catch(e){}
+ try{new MutationObserver(function(){paint()}).observe(document.body,{attributes:true,attributeFilter:['class']})}catch(e){}
+ setInterval(function(){if(!document.hidden)paint()},2500);
+ /* sync heal: opening chat pulls people+friends+messages together
+    from canonical DB4, full history once if list looks empty */
+ var healed=false;
+ setInterval(function(){try{
+  var w=document.getElementById('chatwrap');
+  if(w&&w.classList.contains('open')&&!healed){healed=true;
+   if(typeof fetchChatRealPeople==='function')fetchChatRealPeople(true);
+   if(typeof friendSync==='function')friendSync(true);
+   try{if(!Object.keys(chats||{}).length)localStorage.setItem('pandy_chat_since','0')}catch(e){}
+   if(typeof chatSyncPull==='function')chatSyncPull(true);
+  }
+  if(w&&!w.classList.contains('open'))healed=false;
+ }catch(e){}},1200);
+})();
+</script>
 </body>
+
 </html>
