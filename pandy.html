@@ -7789,6 +7789,26 @@ async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)r
   try{const _mx=Math.max(0,...(d.jobs||[]).map(j=>+j.done_at||0));if(_mx)localStorage.setItem('pandy_ai_mine_since',String(_mx))}catch(e){}
    if(added&&view==='aiagent')render();
  }catch(e){}finally{aiMineBusy=false}}
+
+/* web348 Oun: ALL old AI songs from old servers into Create Song.
+   Sources: DB3 + DB4 ai-creations (account songs), local legacy,
+   and for owner only MovAi old songs catalogue. Merge+dedupe by
+   url/id, newest first, nothing deleted, account preserved. */
+let aiOldSongsBusy=false,aiOldSongsAt=0;
+async function aiImportOldSongs(force){if(aiOldSongsBusy||!pandyToken())return;if(!force&&Date.now()-aiOldSongsAt<300000)return;aiOldSongsAt=Date.now();aiOldSongsBusy=true;
+ try{await aiLoadCreationsForAccount();const tok=pandyToken();let added=0;
+  const addSong=(x,src)=>{if(!x||!x.url)return;const url=String(x.url);if(aiCreations.some(y=>y.kind==='song'&&(y.url===url||(x.id&&String(y.id).replace(/^old-/,'')===String(x.id)))))return;
+   aiCreations.push({id:'old-'+(x.id||url.slice(-28)),kind:'song',url:url,title:x.title||'PANDY AI Song',prompt:x.prompt||'',style:x.style||x.genre||'',provider:x.provider||src,time:+(x.time||x.ts||x.created_at||0)||Date.now()-added,server:true,oldServer:src});added++};
+  for(const [base,src] of [[window.PANDY_DB4_BASE,'DB4'],[window.PANDY_DB3_BASE,'DB3']]){if(!base)continue;
+   try{const r=await fetch(base+'/ai-creations/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({items:[]})});const d=await r.json().catch(()=>null);
+    ((d&&d.items)||[]).filter(x=>x&&x.kind==='song').forEach(x=>addSong(x,src))}catch(e){}}
+  let owner=false;try{const m=me();owner=!!(m&&(m.isOwner||m.user==='បងមូវ'||m.user==='hoeunsok138'||m.name==='បងមូវ'))}catch(e){}
+  if(owner){try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/public/pandy-music?t='+Date.now(),{cache:'no-store'});const d=await r.json().catch(()=>null);
+    ((d&&d.songs)||[]).forEach(x=>addSong(x,'MovAi'))}catch(e){}}
+  (aiSongs||[]).forEach(x=>addSong(x,'phone'));
+  aiSortCreations();aiSaveCreations(false);
+  if(added&&view==='aiagent')render();
+ }catch(e){}finally{aiOldSongsBusy=false}}
 function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB4_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 4 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
 
@@ -9119,7 +9139,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=347;
+ var WEB=348;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11306,7 +11326,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=347;
+ var WEB=348;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13955,7 +13975,7 @@ html.pandy-light .post,html.pandy-light .vcard,html.pandy-light .card{box-shadow
    (PANDY AI Agent, Create image +, prices, Image/Thumbnail, prompt,
    upload, size/HD/style/count, Generator, My Recent Images).
    History sync kept so creations never vanish. */
-(function(){try{var old=aiAgentHTML;aiAgentHTML=function(){try{aiSyncCreations(true)}catch(e){}try{aiImportMineImages(true)}catch(e){}return old()}}catch(e){}
+(function(){try{var old=aiAgentHTML;aiAgentHTML=function(){try{aiSyncCreations(true)}catch(e){}try{aiImportMineImages(true)}catch(e){}try{aiImportOldSongs(true)}catch(e){}return old()}}catch(e){}
  /* Cover restore: dedicated key survives users-storage quota/reload/login */
  try{var m=(typeof me==='function')?me():null;
   if(m&&!m.cover){var cov='';try{cov=localStorage.getItem('pandy_cover_'+(m.user||m.id||session))||''}catch(e){}
