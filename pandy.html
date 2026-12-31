@@ -9022,7 +9022,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=335;
+ var WEB=336;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=335;
+ var WEB=336;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -14309,6 +14309,288 @@ window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},dec
   if(t.indexOf('ប្រព័ន្ធវិល 7')>=0){e.preventDefault();e.stopPropagation();window.openRotate7()}
   else if(t.indexOf('Focus')>=0){e.preventDefault();e.stopPropagation();window.openPandyFocus()}
  },true);
+})();
+</script>
+<style id="p336-live-chat">
+#plFarCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.p336-adminchip{display:inline-block;background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:900;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.p336-userchip{display:inline-block;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.p336-seclbl{padding:10px 14px 2px;font-weight:900;font-size:13px;color:#b45309}
+.p336-seclbl.u{color:#0369a1}
+.bub.sys{background:#fef3c7;color:#92400e;align-self:center;text-align:center;font-size:13px}
+</style>
+<script id="p336-live-stable">
+/* web336 Oun urgent: Live jumped out repeatedly iPhone+Android, stuck
+   live state, face must show immediately, smooth once.
+   Root causes fixed here:
+   1) far canvas 720x1280 + blur(28px) every rAF + captureStream(30)
+      overheated/lagged phones -> 540x960, cheap small-bg blur, 24fps.
+   2) any render() rebuilt #app, removing canvas/video = face gone /
+      looked jumped out -> while Live room open, render is held and
+      only counts/comments update; canvas reattached instantly.
+   3) visibility/Focus paused live videos -> resume + never hide raw
+      preview until canvas first frame painted (face immediate).
+   4) publish/connect had no timeout -> stuck starting; now timeout +
+      raw fallback, single-flight reconnect with backoff, old room
+      disconnected first (duplicate-identity kick loop server-fixed).
+   5) leave never cleaned canvas/tracks/room -> full cleanup + end API
+      keepalive on pagehide, stuck room cleared.
+   Camera mirror, music queue, chat/call untouched. */
+(function(){
+ PL.reconnecting=false;PL.hbFail=0;
+ function timeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},ms)})])}
+ /* --- light far canvas, mirror preserved --- */
+ pandyLiveFarStart=function(){try{
+  if(!PL.stream)return;
+  if(PL.farCanvas&&PL.farVideo&&PL.farVideo.srcObject===PL.stream)return;
+  if(PL.farRaf)cancelAnimationFrame(PL.farRaf);
+  var c=document.createElement('canvas');c.width=540;c.height=960;c.id='plFarCanvas';
+  PL.farCanvas=c;PL.farCtx=c.getContext('2d');PL.farPainted=false;
+  var bg=document.createElement('canvas');bg.width=90;bg.height=160;PL.farBg=bg;
+  PL.farVideo=document.createElement('video');PL.farVideo.muted=true;PL.farVideo.playsInline=true;
+  PL.farVideo.setAttribute('playsinline','');PL.farVideo.srcObject=PL.stream;
+  PL.farVideo.play().catch(function(){});
+  var last=0;
+  var draw=function(t){if(!PL.farCanvas)return;
+   if(t-last>=41){last=t;var v=PL.farVideo,x=PL.farCtx;
+    if(v.readyState>=2&&v.videoWidth){var vw=v.videoWidth,vh=v.videoHeight;
+     try{var bx=bg.getContext('2d');bx.save();bx.translate(90,0);bx.scale(-1,1);
+      var bs=Math.max(90/vw,160/vh)*1.2;bx.drawImage(v,(90-vw*bs)/2,(160-vh*bs)/2,vw*bs,vh*bs);bx.restore();
+      x.save();x.filter='brightness(.55)';x.drawImage(bg,0,0,540,960);x.restore();}catch(e){}
+     var fw=540*.84,fh=fw*vh/vw;if(fh>960*.74){fh=960*.74;fw=fh*vw/vh}
+     x.save();x.translate(540,0);x.scale(-1,1);x.drawImage(v,(540-fw)/2,64,fw,fh);x.restore();
+     if(!PL.farPainted){PL.farPainted=true;pandyLiveFarAttach()}
+    }}
+   PL.farRaf=requestAnimationFrame(draw)};
+  PL.farRaf=requestAnimationFrame(draw);
+ }catch(e){}};
+ pandyLiveFarAttach=function(){try{pandyLiveFarStart();
+  var host=document.querySelector('.p312-live-setup')||document.getElementById('plStage');
+  if(host&&PL.farCanvas&&PL.farCanvas.parentNode!==host)host.insertBefore(PL.farCanvas,host.firstChild);
+  /* face immediate: raw preview stays visible until canvas painted */
+  var pv=document.getElementById('plPreview'),lv=document.getElementById('plLocal');
+  if(pv){if(PL.stream&&pv.srcObject!==PL.stream)pv.srcObject=PL.stream;pv.play().catch(function(){});pv.style.opacity=PL.farPainted?'0':'1'}
+  if(lv){if(PL.stream&&lv.srcObject!==PL.stream)lv.srcObject=PL.stream;lv.play().catch(function(){});lv.style.opacity=PL.farPainted?'0':'1'}
+ }catch(e){}};
+ pandyLiveFarTrack=function(){try{pandyLiveFarStart();
+  if(PL.farCanvas&&PL.farCanvas.captureStream){var t=PL.farCanvas.captureStream(24).getVideoTracks()[0];if(t&&t.readyState==='live')return t}
+ }catch(e){}return PL.stream&&PL.stream.getVideoTracks()[0]};
+ var oldPreview=pandyLivePreview;
+ pandyLivePreview=async function(){
+  if(PL.stream&&PL.stream.getVideoTracks().some(function(t){return t.readyState==='live'})){
+   pandyLiveFarAttach();return}
+  PL.stream=null;PL.farCanvas=null;
+  try{PL.stream=await timeout(navigator.mediaDevices.getUserMedia(
+   {video:{facingMode:'user',width:{ideal:960},height:{ideal:540},frameRate:{ideal:24,max:30}},audio:false}),12000)}
+  catch(e1){try{PL.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false})}
+   catch(e2){toast('បើកកាមេរ៉ាមិនបាន សូមចុច Allow Camera');return}}
+  try{var tr=PL.stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};
+   if(cap.zoom)await tr.applyConstraints({advanced:[{zoom:cap.zoom.min}]});
+   tr.onended=function(){if(PL.roomId&&PL.host&&!PL.leaving){PL.stream=null;pandyLivePreview()}};
+  }catch(e){}
+  pandyLiveFarAttach();requestAnimationFrame(pandyLiveFarAttach);
+ };
+ /* --- hold render while live: no jump-out, no face flicker --- */
+ try{var _render=render;render=function(){
+   if(PL.roomId&&typeof view!=='undefined'&&view==='live'&&document.getElementById('plStage')&&!window.__p336force){
+    pandyLiveFarAttach();try{pandyLiveCount()}catch(e){}return}
+   var r=_render.apply(this,arguments);
+   if(typeof view!=='undefined'&&view==='live')requestAnimationFrame(function(){pandyLiveFarAttach()});
+   return r}}catch(e){}
+ document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&(PL.roomId||(typeof view!=='undefined'&&view==='live')))
+   setTimeout(pandyLiveFarAttach,60)});
+ /* --- publish with timeout + fallback --- */
+ window.pandyLivePublishHost=async function(room,LK){
+  try{if(!PL.stream)await pandyLivePreview()}catch(e){}
+  if(PL.stream){var published=false;
+   try{var ft=pandyLiveFarTrack();
+    if(ft){await timeout(room.localParticipant.publishTrack(new LK.LocalVideoTrack(ft),
+     {simulcast:false,videoEncoding:{maxBitrate:700000,maxFramerate:24},source:LK.Track.Source.Camera}),12000);published=true}}catch(e1){}
+   if(!published){try{var rt=PL.stream.getVideoTracks()[0];
+     if(rt)await timeout(room.localParticipant.publishTrack(new LK.LocalVideoTrack(rt.clone()),
+      {simulcast:false,videoEncoding:{maxBitrate:700000,maxFramerate:24},source:LK.Track.Source.Camera}),12000)}catch(e2){}}}
+  var audioDone=false;
+  try{var mixed=await timeout(pandyLiveMix(),10000);var mt=mixed&&mixed.getAudioTracks&&mixed.getAudioTracks()[0];
+   if(mt){await timeout(room.localParticipant.publishTrack(new LK.LocalAudioTrack(mt),
+    {audioPreset:{maxBitrate:256000},forceStereo:true,dtx:false,red:true,source:LK.Track.Source.Microphone}),12000);audioDone=true}}catch(e3){}
+  if(!audioDone){try{if(!PL.micStream)PL.micStream=await navigator.mediaDevices.getUserMedia(
+    {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    var at=PL.micStream.getAudioTracks()[0];
+    if(at)await timeout(room.localParticipant.publishTrack(new LK.LocalAudioTrack(at.clone()),
+     {dtx:false,red:true,source:LK.Track.Source.Microphone}),12000)}catch(e4){}}
+  pandyLiveMusicPlay();
+ };
+ /* --- connect: single-flight reconnect, never leaves UI --- */
+ pandyLiveConnect=async function(j,host){
+  await timeout(pandyLiveLoadSdk(),15000);var LK=window.LivekitClient;
+  if(PL.room){try{await PL.room.disconnect()}catch(e){}PL.room=null}
+  var room=new LK.Room({adaptiveStream:true,dynacast:true,
+   reconnectPolicy:{nextRetryDelayInMs:function(ctx){return Math.min(8000,1000*Math.pow(2,ctx.retryCount||0))}}});
+  PL.room=room;PL.lk=LK;PL.host=host;PL.roomId=j.room.id;PL.roomInfo=j.room;PL.lastJoin=j;PL.leaving=false;
+  if(!PL.comments)PL.comments=[];PL.hearts=j.room.hearts||0;PL.gifts=j.room.gifts||0;
+  room.on(LK.RoomEvent.TrackSubscribed,function(track){var box=document.getElementById('plStage');if(!box)return;
+   var el=track.attach();el.autoplay=true;el.playsInline=true;
+   if(track.kind==='video'){el.className='p310-video';if(!PL.host){box.innerHTML='';box.appendChild(el)}}
+   else{el.style.display='none';document.body.appendChild(el);el.play().catch(function(){})}});
+  room.on(LK.RoomEvent.DataReceived,function(payload){try{pandyLiveOnData(JSON.parse(new TextDecoder().decode(payload)))}catch(e){}});
+  room.on(LK.RoomEvent.ParticipantConnected,function(){pandyLiveCount()});
+  room.on(LK.RoomEvent.ParticipantDisconnected,function(){pandyLiveCount()});
+  if(LK.RoomEvent.Reconnecting)room.on(LK.RoomEvent.Reconnecting,function(){toast('Live កំពុងភ្ជាប់ឡើងវិញ… កុំចេញ')});
+  if(LK.RoomEvent.Reconnected)room.on(LK.RoomEvent.Reconnected,function(){PL.reconnects=0;PL.reconnecting=false;toast('🔴 Live ភ្ជាប់វិញហើយ');pandyLiveFarAttach();pandyLiveMusicPlay()});
+  if(LK.RoomEvent.Disconnected)room.on(LK.RoomEvent.Disconnected,function(){
+   if(PL.leaving||!PL.roomId||PL.reconnecting)return;
+   if(PL.reconnects>=10){toast('Live ដាច់បណ្ដាញ សូមចុច Go LIVE ម្ដងទៀត');return}
+   PL.reconnecting=true;PL.reconnects++;
+   toast('Live ដាច់ កំពុងភ្ជាប់វិញ '+PL.reconnects+'/10…');
+   setTimeout(async function(){PL.reconnecting=false;
+    if(PL.leaving||!PL.roomId)return;
+    try{var jj=await pandyLiveApi('join',{roomId:PL.roomId});
+     if(jj.ok)await pandyLiveConnect(jj,PL.host);
+     else if(PL.host){var cj=await pandyLiveApi('create',{title:(PL.roomInfo||{}).title||''});
+      if(cj.ok)await pandyLiveConnect(cj,true)}}
+    catch(e){}},Math.min(8000,1200*PL.reconnects))});
+  await timeout(room.connect(j.url,j.token),18000);
+  PL.reconnects=0;
+  window.__p336force=1;try{render()}finally{window.__p336force=0}
+  requestAnimationFrame(function(){pandyLiveFarAttach();pandyLiveCount();pandyLiveMusicLabel()});
+  if(host)await pandyLivePublishHost(room,LK);
+  clearInterval(PL.hb);PL.hbFail=0;
+  PL.hb=setInterval(function(){if(!PL.roomId)return;
+   pandyLiveApi('heartbeat',{roomId:PL.roomId}).then(function(x){
+    if(x.ok){PL.hbFail=0;PL.hearts=x.room.hearts;PL.gifts=x.room.gifts;pandyLiveCount(x.room.listeners)}
+    else{PL.hbFail++;if(PL.hbFail===3&&PL.host&&!PL.leaving){
+     pandyLiveApi('create',{title:(PL.roomInfo||{}).title||''}).then(function(cj){
+      if(cj.ok)pandyLiveConnect(cj,true)}).catch(function(){})}}
+   }).catch(function(){})},10000);
+  clearInterval(PL.uiTimer);
+  PL.uiTimer=setInterval(function(){if(!PL.roomId||view!=='live')return;pandyLiveFarAttach()},2000);
+ };
+ pandyLiveStart=async function(){if(PL.starting)return;PL.starting=true;
+  var btn=document.querySelector('.p312-go');if(btn){btn.disabled=true;btn.style.opacity='.6'}
+  try{toast('កំពុងភ្ជាប់ Live… មុខបង្ហាញភ្លាម');
+   await pandyLivePreview();pandyLiveFarAttach();
+   pandyLiveMusicEnsure();if((PL.queue||[]).length)pandyLiveMusicPlay();
+   try{if(typeof ensureServerSession==='function')await timeout(ensureServerSession(),8000)}catch(e){}
+   var title=(document.getElementById('plTitle')||{}).value||'';
+   var j=await pandyLiveApi('create',{title:title});
+   if(!j.ok){toast((j.error&&j.error!=='not_found')?j.error:'Server Live កំពុងភ្ញាក់ សូមចុច Go LIVE ម្ដងទៀត');return}
+   await pandyLiveConnect(j,true);
+   toast('🔴 Live ហើយ! ជាប់ Smooth ភ្លេងចាក់ខ្លួនឯង');
+  }catch(e){if(PL.roomId){window.__p336force=1;try{render()}finally{window.__p336force=0}
+     pandyLiveFarAttach();toast('Live នៅបន្ត កំពុងភ្ជាប់ឡើងវិញ…')}
+   else toast('Live មិនបាន៖ '+(e.message||e))}
+  finally{PL.starting=false;if(btn){btn.disabled=false;btn.style.opacity=''}}};
+ pandyLiveLeave=async function(){
+  PL.leaving=true;var wasHost=PL.host,id=PL.roomId;
+  clearInterval(PL.hb);clearInterval(PL.uiTimer);clearInterval(PL.duckTimer);
+  if(PL.musicEl)PL.musicEl.pause();
+  if(PL.room){try{await PL.room.disconnect()}catch(e){}}
+  if(wasHost&&id){try{await pandyLiveApi('end',{roomId:id})}catch(e){}}
+  PL.room=null;PL.roomId='';PL.host=false;PL.reconnects=0;PL.reconnecting=false;PL.comments=[];
+  go('live');setTimeout(function(){pandyLivePreview();pandyLiveRefresh()},120)};
+ window.addEventListener('pagehide',function(){
+  if(PL.host&&PL.roomId){try{fetch('https://movai-proxy-wasr.onrender.com/api/pandy/live/end',
+   {method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({pandyToken:pandyToken(),roomId:PL.roomId})}).catch(function(){})}catch(e){}}});
+})();
+</script>
+<script id="p336-chat-clear">
+/* web336 Chat messy fix: Admin vs user clearly separated, notification
+   message appears inside chat, recipient sees incoming immediately.
+   Root causes: closed-chat poll was 15min; sync cursor global across
+   accounts; thread key username vs server-id split; owner/user rows
+   looked identical; notifications never entered the thread. */
+(function(){
+ function isAdminPerson(p){if(!p)return false;
+  return !!(p.isOwner||p.is_owner||(p.verified&&(p.name==='បងមូវ'||p.user==='បងមូវ')))}
+ window.pandyChatIsAdmin=isAdminPerson;
+ /* per-account sync cursor + normalize keys + incoming pop */
+ try{var _sync=chatSyncPull;chatSyncPull=async function(force){
+   try{var m=me();if(m){var k='pandy_chat_since_'+(m.serverId||m.id||m.user);
+     var cur=localStorage.getItem(k);
+     if(cur===null){localStorage.setItem(k,localStorage.getItem('pandy_chat_since')||'0');cur=localStorage.getItem(k)}
+     localStorage.setItem('pandy_chat_since',cur)}}catch(e){}
+   var before=0;try{before=chatUnread()}catch(e){}
+   var r=await _sync.apply(this,arguments);
+   try{var m2=me();if(m2)localStorage.setItem('pandy_chat_since_'+(m2.serverId||m2.id||m2.user),
+     localStorage.getItem('pandy_chat_since')||'0');
+    chatNormalizeKeys();
+    if(chatWith){var p=chatRealPerson(chatWith);if(p&&p.id!==chatWith)chatWith=p.id}
+    var after=chatUnread();
+    if(after>before){var open=document.getElementById('chatwrap')&&
+      document.getElementById('chatwrap').classList.contains('open');
+     if(!open||!chatWith){try{notifPop('💬 សារថ្មីចូលក្នុង Chat','chat')}catch(e){}
+      try{updateChatFab()}catch(e){}}
+     if(open&&!chatWith)chatList(true);
+     if(open&&chatWith)chatRefresh()}
+   }catch(e){}
+   return r}}catch(e){}
+ /* recipient immediate: thread 2.5s, list 5s, closed visible 12s */
+ setInterval(function(){try{if(document.hidden||!me())return;
+   var open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
+   if(open)chatSyncPull()}catch(e){}},2500);
+ setInterval(function(){try{if(document.hidden||!me())return;
+   var open=document.getElementById('chatwrap')&&document.getElementById('chatwrap').classList.contains('open');
+   if(!open)chatSyncPull()}catch(e){}},12000);
+ /* notification message -> inside chat thread (dedup) */
+ try{var _notify=notify;notify=function(text,sys,meta){
+   var r=_notify.apply(this,arguments);
+   try{meta=meta||{};
+    if(/chat|message|friend|live/i.test(String(meta.kind||''))&&(meta.actorId||meta.actorName)){
+     var p=chatRealPerson(meta.actorId)||chatRealPerson(meta.actorName);
+     var pid=p?p.id:String(meta.actorId||meta.actorName);
+     if(pid){if(!chats[pid])chats[pid]=[];
+      var sid='notif-'+(meta.sid||text);
+      if(!chats[pid].some(function(x){return x.sid===sid})){
+       chats[pid].push({from:'them',type:'system',text:String(text||''),time:meta.time||Date.now(),
+        read:!!(chatWith===pid),sid:sid});
+       chats[pid].sort(function(a,b){return (a.time||0)-(b.time||0)});
+       save('chats',chats);chatRefresh();updateChatFab()}}}
+   }catch(e){}
+   return r}}catch(e){}
+ /* system bubble render */
+ try{var _msgs=chatMsgsHTML;chatMsgsHTML=function(id){
+   var a=chats[id]||[];
+   if(!a.some(function(m){return m.type==='system'}))return _msgs.apply(this,arguments);
+   var keep=chats[id];chats[id]=a.filter(function(m){return m.type!=='system'});
+   var html='';try{html=chats[id].length?_msgs.apply(this,arguments):''}finally{chats[id]=keep}
+   var sys=a.filter(function(m){return m.type==='system'}).map(function(m){
+     return '<div class="bubrow them" style="justify-content:center"><div class="bub sys">🔔 '+esc(m.text)+'</div></div>'}).join('');
+   return html+sys}}catch(e){}
+ /* Admin / user separation in list + thread header */
+ function decorate(){
+  try{var list=document.querySelector('.chatlist');if(!list)return;
+   var rows=[].slice.call(list.querySelectorAll('.chatrow'));
+   rows.forEach(function(row){
+    if(row.dataset.p336)return;row.dataset.p336='1';
+    var oc=row.getAttribute('onclick')||'';var mm=oc.match(/'([^']+)'/);
+    var p=mm?chatRealPerson(mm[1]):null;
+    var nameEl=row.querySelector('.cname');if(!nameEl)return;
+    var chip=document.createElement('span');
+    if(isAdminPerson(p)){chip.className='p336-adminchip';chip.textContent='👑 Admin';row.dataset.p336admin='1'}
+    else{chip.className='p336-userchip';chip.textContent='👤 អ្នកប្រើ'}
+    nameEl.appendChild(chip)});
+   var adminRows=rows.filter(function(r){return r.dataset.p336admin});
+   if(adminRows.length&&!list.querySelector('.p336-seclbl')){
+    var l1=document.createElement('div');l1.className='p336-seclbl';l1.textContent='👑 Admin · ម្ចាស់ PANDY';
+    list.insertBefore(l1,list.firstChild);
+    adminRows.forEach(function(r){list.insertBefore(r,l1.nextSibling)});
+    var l2=document.createElement('div');l2.className='p336-seclbl u';l2.textContent='👤 មិត្ត · អ្នកប្រើ';
+    var after=adminRows[adminRows.length-1];
+    if(after&&after.nextSibling)list.insertBefore(l2,after.nextSibling);
+   }
+   var h=document.querySelector('#chatwrap .chathero h2');
+   if(h&&chatWith&&!h.querySelector('.p336-adminchip,.p336-userchip')){
+    var p2=chatRealPerson(chatWith);var c2=document.createElement('span');
+    if(isAdminPerson(p2)){c2.className='p336-adminchip';c2.textContent='👑 Admin'}
+    else{c2.className='p336-userchip';c2.textContent='👤 អ្នកប្រើ'}
+    h.appendChild(c2)}
+  }catch(e){}}
+ try{var _list=chatList;chatList=function(){var r=_list.apply(this,arguments);decorate();return r}}catch(e){}
+ try{var _thread=chatThread;chatThread=function(){var r=_thread.apply(this,arguments);decorate();
+   setTimeout(function(){chatSyncPull()},300);return r}}catch(e){}
+ setInterval(decorate,3000);
 })();
 </script>
 </body>
