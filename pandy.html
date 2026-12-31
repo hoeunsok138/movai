@@ -5218,7 +5218,7 @@ async function pandyLivePreview(){try{if(!PL.stream){try{PL.stream=await navigat
 /* web321 far camera + auto server switch built into website itself.
    Canvas draws blurred full-screen background + smaller foreground,
    so face is far in preview AND published track. No manual switch. */
-function pandyLiveFarStart(){try{if(!PL.stream||PL.farCanvas)return;var c=document.createElement('canvas');c.width=720;c.height=1280;c.id='plFarCanvas';c.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000';PL.farCanvas=c;PL.farCtx=c.getContext('2d');PL.farVideo=document.createElement('video');PL.farVideo.muted=true;PL.farVideo.playsInline=true;PL.farVideo.srcObject=PL.stream;PL.farVideo.play().catch(function(){});var draw=function(){if(!PL.farCanvas)return;var v=PL.farVideo,x=PL.farCtx;if(v.readyState>=2){var vw=v.videoWidth||720,vh=v.videoHeight||1280;x.save();x.filter='blur(28px) brightness(.55)';var sc=Math.max(720/vw,1280/vh)*1.15;x.drawImage(v,(720-vw*sc)/2,(1280-vh*sc)/2,vw*sc,vh*sc);x.restore();var fw=720*.82,fh=fw*vh/vw;if(fh>1280*.72){fh=1280*.72;fw=fh*vw/vh}x.drawImage(v,(720-fw)/2,90,fw,fh)}PL.farRaf=requestAnimationFrame(draw)};draw()}catch(e){}}
+function pandyLiveFarStart(){try{if(!PL.stream||PL.farCanvas)return;var c=document.createElement('canvas');c.width=720;c.height=1280;c.id='plFarCanvas';c.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000';PL.farCanvas=c;PL.farCtx=c.getContext('2d');PL.farVideo=document.createElement('video');PL.farVideo.muted=true;PL.farVideo.playsInline=true;PL.farVideo.srcObject=PL.stream;PL.farVideo.play().catch(function(){});var draw=function(){if(!PL.farCanvas)return;var v=PL.farVideo,x=PL.farCtx;if(v.readyState>=2){var vw=v.videoWidth||720,vh=v.videoHeight||1280;x.save();x.translate(720,0);x.scale(-1,1);x.filter='blur(28px) brightness(.55)';var sc=Math.max(720/vw,1280/vh)*1.15;x.drawImage(v,(720-vw*sc)/2,(1280-vh*sc)/2,vw*sc,vh*sc);x.restore();var fw=720*.82,fh=fw*vh/vw;if(fh>1280*.72){fh=1280*.72;fw=fh*vw/vh}x.save();x.translate(720,0);x.scale(-1,1);x.drawImage(v,(720-fw)/2,90,fw,fh);x.restore()}PL.farRaf=requestAnimationFrame(draw)};draw()}catch(e){}}
 function pandyLiveFarAttach(){try{pandyLiveFarStart();var host=document.querySelector('.p312-live-setup')||document.getElementById('plStage');if(host&&PL.farCanvas&&PL.farCanvas.parentNode!==host){host.insertBefore(PL.farCanvas,host.firstChild)}var pv=document.getElementById('plPreview');if(pv)pv.style.opacity='0';var lv=document.getElementById('plLocal');if(lv)lv.style.opacity='0'}catch(e){}}
 function pandyLiveFarTrack(){try{pandyLiveFarStart();if(PL.farCanvas&&PL.farCanvas.captureStream)return PL.farCanvas.captureStream(30).getVideoTracks()[0]}catch(e){}return PL.stream&&PL.stream.getVideoTracks()[0]}
 function pandyLiveMusicFile(input){var f=input.files&&input.files[0];if(!f)return;PL.musicName=f.name;if(!PL.musicEl){PL.musicEl=new Audio();PL.musicEl.loop=true}PL.musicEl.src=URL.createObjectURL(f);var e=document.getElementById('plMusicName');if(e)e.textContent='🎵 '+f.name;toast('ជ្រើសភ្លេងហើយ ចុច Go LIVE')}
@@ -9022,7 +9022,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=332;
+ var WEB=333;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=332;
+ var WEB=333;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13967,6 +13967,56 @@ setTimeout(fetchRooms,2500);setInterval(fetchRooms,45000);
 setInterval(function(){if(rooms.length&&!document.hidden)decorate();},2500);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)fetchRooms();});
 window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},decorate:decorate};
+})();
+</script>
+<style id="p333-camera-cover">
+/* web333 merge: camera direction (4678b3f) + quota owner (e52af9f).
+   Front camera mirrored like a real mirror: turn left = image left,
+   preview AND published far-canvas track. */
+#plPreview,#plLocal{transform:scaleX(-1)}
+</style>
+<script id="p333-cover-persist">
+/* web333 cover root cause: DB4 /profile/sync ignores cover; a later
+   account sync carrying cover='' with a newer stamp deleted the cover
+   Oun just set; dedicated-key restore ran once before login finished
+   and keyed by a username that can change. Guard: cover + timestamp
+   under every identity key, restore on profile render/login, never let
+   an empty server cover erase a newer local cover, explicit remove wins. */
+(function(){
+ function keys(m){var ks=['me'];try{[m&&m.user,m&&m.id,(typeof session!=='undefined'?session:'')].forEach(function(k){if(k&&ks.indexOf(String(k))<0)ks.push(String(k))})}catch(e){}return ks}
+ function stored(m){var best='',at=0;keys(m).forEach(function(k){try{var v=localStorage.getItem('pandy_cover_'+k)||'';var t=+localStorage.getItem('pandy_cover_at_'+k)||0;if(v&&t>=at){best=v;at=t}}catch(e){}});return{cover:best,at:at}}
+ function removedAt(m){var r=0;keys(m).forEach(function(k){try{r=Math.max(r,+localStorage.getItem('pandy_cover_removed_'+k)||0)}catch(e){}});return r}
+ function persist(m){if(!m||!m.cover)return;var at=Date.now();keys(m).forEach(function(k){try{localStorage.setItem('pandy_cover_'+k,m.cover);localStorage.setItem('pandy_cover_at_'+k,String(at));localStorage.setItem('pandy_cover_color_'+k,m.coverColor||'');localStorage.removeItem('pandy_cover_removed_'+k)}catch(e){}})}
+ function restore(){try{var m=(typeof me==='function')?me():null;if(!m)return false;
+   var st=stored(m);if(st.cover&&st.at>=removedAt(m)&&m.cover!==st.cover){m.cover=st.cover;
+     try{m.coverColor=localStorage.getItem('pandy_cover_color_me')||m.coverColor||''}catch(e){}
+     try{save('users',users)}catch(e){}return true}
+   if(m.cover&&!st.cover)persist(m);
+  }catch(e){}return false}
+ window.pandyCoverRestore333=restore;
+ try{var _save=saveCoverEdit;saveCoverEdit=function(){var r=_save.apply(this,arguments);
+   try{var m=me();if(m&&m.cover){persist(m);if(window.pandySyncProfilePhoto)pandySyncProfilePhoto(true);queueAccountSync(true)}}catch(e){}
+   return r}}catch(e){}
+ try{var _rm=removeCover;removeCover=function(){try{var m=me();var at=Date.now();
+   keys(m).forEach(function(k){try{localStorage.removeItem('pandy_cover_'+k);localStorage.removeItem('pandy_cover_at_'+k);localStorage.setItem('pandy_cover_removed_'+k,String(at))}catch(e){}})}catch(e){}
+   return _rm.apply(this,arguments)}}catch(e){}
+ try{var _apply=applyAccountItems;applyAccountItems=function(items){
+   var m=null;try{m=me()}catch(e){}var before=m?m.cover:'';var st=m?stored(m):{cover:'',at:0};
+   var r=_apply.apply(this,arguments);
+   try{m=me();if(m&&st.cover&&st.at>=removedAt(m)&&m.cover!==st.cover&&(before===st.cover||!m.cover)){
+     m.cover=st.cover;try{save('users',users)}catch(e){}
+     if(window.pandySyncProfilePhoto)pandySyncProfilePhoto(true);queueAccountSync(true);
+     if(typeof view!=='undefined'&&view==='profile'&&typeof render==='function')render()}}catch(e){}
+   return r}}catch(e){}
+ try{var _collect=collectAccountItems;collectAccountItems=function(){restore();var it=_collect.apply(this,arguments);
+   try{var m=me();var st=m?stored(m):null;
+     if(it&&it.profile&&st&&st.cover&&st.at>=removedAt(m)){it.profile.value.cover=st.cover;
+       it.profile.value.profileVersion=2;
+       it.profile.updated_at=Math.max(it.profile.updated_at||0,st.at)}}catch(e){}
+   return it}}catch(e){}
+ try{var _prof=profileHTML;profileHTML=function(){restore();return _prof.apply(this,arguments)}}catch(e){}
+ restore();setTimeout(restore,800);setTimeout(restore,3000);
+ setInterval(function(){if(!document.hidden)restore()},20000);
 })();
 </script>
 </body>
