@@ -34,7 +34,7 @@
 <div class="meta">Android · កំណែ 2.1 · 3.0 MB</div>
 <div class="frost"><a class="dl" id="downloadBtn" href="https://movai-proxy-wasr.onrender.com/api/pandy/download.apk" download="PANDY-2.1.apk">⬇ ទាញយក PANDY</a>
 <div class="status" id="status" aria-live="polite"></div>
-<p class="steps">ទាញយកចប់ ចុចឯកសារ <b>PANDY-2.1.apk</b><br>រួចចុច <b>Install / ដំឡើង</b></p>
+<p class="steps" id="steps">ចុច <b>ទាញយក PANDY</b> ទាញនៅកន្លែងនេះតែម្ដង<br>ទាញចប់ ចុច <b>បើក / Open</b> រួច <b>Install / ដំឡើង</b><br>បើលោត Play Protect៖ <b>ព័ត៌មានលម្អិតបន្ថែម</b> → <b>ដំឡើងដដែល</b></p>
 <button class="iphone" id="iphoneBtn" type="button" aria-expanded="false">🍎 iPhone · Add to Home Screen</button>
 <div class="iosSteps" id="iosSteps">
 សម្រាប់ <b>iPhone</b>៖<br>
@@ -45,6 +45,35 @@
 រួចនឹងឃើញរូប <b>PANDY</b> នៅ Home Screen ចុចប្រើបានភ្លាម។
 </div></div>
 </main>
-<script>document.getElementById("downloadBtn").addEventListener("click",function(){document.getElementById("status").textContent="កំពុងទាញយក PANDY-2.1.apk…";});(function(){var l=document.createElement("link");l.rel="apple-touch-icon";l.href=document.querySelector(".logo").src;document.head.appendChild(l);})();document.getElementById("iphoneBtn").addEventListener("click",function(){var b=document.getElementById("iosSteps");var open=b.classList.toggle("open");this.setAttribute("aria-expanded",open);if(open)b.scrollIntoView({behavior:"smooth",block:"nearest"});});</script>
+<script>
+(function(){
+var btn=document.getElementById("downloadBtn"),st=document.getElementById("status"),busy=false;
+function set(t){st.textContent=t;}
+function fallback(){var f=document.createElement("iframe");f.style.display="none";f.src="https://movai-proxy-wasr.onrender.com/api/pandy/download.apk";document.body.appendChild(f);set("ទាញយកចប់ ចុច បើក / Open រួច Install / ដំឡើង");busy=false;}
+btn.addEventListener("click",function(e){
+ e.preventDefault(); if(busy)return; busy=true;
+ set("កំពុងទាញយក PANDY… 0%");
+ fetch("pandy-version.json?t="+Date.now()).then(function(r){return r.json();}).then(function(v){
+  var parts=(v.apk&&v.apk.parts)||[]; if(!parts.length)throw 0;
+  var done=0;
+  return Promise.all(parts.map(function(part){
+   return fetch(part).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){done++;set("កំពុងទាញយក PANDY… "+Math.round(done/parts.length*100)+"%");return t.replace(/\s+/g,"");});
+  })).then(function(texts){return {texts:texts,size:v.apk&&v.apk.size};});
+ }).then(function(o){
+  var bin=atob(o.texts.join("")),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  if(o.size&&bytes.length!==o.size)throw 0;
+  var url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.android.package-archive"}));
+  var a=document.createElement("a");a.href=url;a.download="PANDY-2.1.apk";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},60000);
+  set("ទាញយកចប់ ✓ ចុច បើក / Open រួច Install / ដំឡើង");
+  document.getElementById("steps").scrollIntoView({behavior:"smooth",block:"nearest"});
+  busy=false;
+ }).catch(function(){fallback();});
+});
+var l=document.createElement("link");l.rel="apple-touch-icon";l.href=document.querySelector(".logo").src;document.head.appendChild(l);
+document.getElementById("iphoneBtn").addEventListener("click",function(){var b=document.getElementById("iosSteps");var open=b.classList.toggle("open");this.setAttribute("aria-expanded",open);if(open)b.scrollIntoView({behavior:"smooth",block:"nearest"});});
+})();
+</script>
 </body>
 </html>
