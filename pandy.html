@@ -9022,7 +9022,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=337;
+ var WEB=338;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=337;
+ var WEB=338;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -14759,6 +14759,45 @@ window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},dec
       }catch(e){}_r7()})()}
    },3500)};
  }catch(e){}
+})();
+</script>
+<script id="p338-chat-self">
+/* web338: remove self/owner duplicate rows; incoming visible.
+ Root: server filtered self by username but owner canonical row
+ username differs -> self stayed as Admin cartoon row; local merge
+ re-added it. Chat list = other real people only. */
+(function(){
+ function selfKeys(){var m=(typeof me==='function'&&me())||{};var k={};
+  [m.id,m.user,m.username,m.serverId,m.name].forEach(function(v){if(v)k[String(v).trim().toLowerCase()]=1});
+  if(m.isOwner||m.is_owner||m.admin||String(m.name||'').trim()==='បងមូវ'||String(m.user||'').trim()==='បងមូវ'){k['បងមូវ']=1;k['__owner__']=1}
+  return k}
+ function isSelf(p){if(!p)return true;var k=selfKeys();
+  return !!([p.id,p.user,p.username,p.serverId].some(function(v){return v&&k[String(v).trim().toLowerCase()]}))}
+ window.__p338isSelf=isSelf;
+ try{var _cp=chatPeople;chatPeople=function(){var seen={},out=[];
+  (_cp()||[]).forEach(function(p){if(!p||isSelf(p))return;
+   var key=String(p.user||p.username||p.id).toLowerCase();
+   if(seen[key]){var ex=seen[key];var ph=p.photo||p.avatarData||'';
+    if(ph&&(!ex.photo||ph.length>String(ex.photo).length)){ex.photo=ph;ex.avatarData=ph}return}
+   seen[key]=p;
+   if(p.photo&&(!p.avatarData||p.photo.length>String(p.avatarData).length))p.avatarData=p.photo;
+   out.push(p)});return out}}catch(e){}
+ /* purge self from cached people + full resync once (cursor may skip) */
+ try{chatRealPeople=(chatRealPeople||[]).filter(function(p){return !isSelf(p)})}catch(e){}
+ try{if(!localStorage.getItem('pandy_chat338_full')){localStorage.setItem('pandy_chat338_full','1');
+  localStorage.removeItem('pandy_chat337_since')}}catch(e){}
+ function tick(){try{chatRealPeople=(chatRealPeople||[]).filter(function(p){return !isSelf(p)});
+  if(typeof chatSyncPull==='function')chatSyncPull();
+  if(typeof updateChatFab==='function')updateChatFab();
+  var w=document.getElementById('chatwrap');
+  if(w&&w.classList.contains('open')&&!chatWith&&typeof chatList==='function')chatList(true);
+ }catch(e){}}
+ setTimeout(tick,800);setInterval(tick,4000);
+ /* DOM guard: remove any self row paint left behind */
+ setInterval(function(){try{document.querySelectorAll('.chatrow,.activeperson').forEach(function(el){
+   var mm=el.innerHTML.match(/chatThread\('([^']+)'\)/);if(!mm)return;
+   var p=(typeof chatRealPerson==='function'&&chatRealPerson(mm[1]))||{id:mm[1],user:mm[1]};
+   if(isSelf(p))el.remove()})}catch(e){}},1500);
 })();
 </script>
 </body>
