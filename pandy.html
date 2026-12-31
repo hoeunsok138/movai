@@ -6514,7 +6514,7 @@ menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+(window.pandyCreatorHTML?pandyCreatorHTML():'')+
 menuRow('info','🎨 ពណ៌ផ្ទៃ 3 + អក្សរ PANDY 3 កំពុងប្រើ',"openPandyStyleProof()")+
-menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web390'),"toast(window.pandyVersionText?pandyVersionText():'web390')")+
+menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web391'),"toast(window.pandyVersionText?pandyVersionText():'web391')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
 '<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ</div>')+'</div>'}
@@ -8988,7 +8988,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   var standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
   var platform=android?'Android':(ios?'iOS':'Web');
   var app=name?('Version '+name+(code?' ('+code+')':'')):(android?'Android App':(ios?(standalone?'iPhone Home Screen App':'iPhone Website'):'Website App'));
-  return {web:390,webLabel:'web390',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
+  return {web:391,webLabel:'web391',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
  };
  window.pandyVersionText=function(){var v=window.pandyVersionInfo();
   return '📱 App Version: '+v.app+' · '+v.platform+'\n🌐 Website Version: '+v.webLabel;};
@@ -15339,7 +15339,7 @@ window.googleConnect389=async function(){
      /* Google blocked the account list (cookies/FedCM): replace the ONE
         button with Google's own button in the same place, never two. */
      var w2=document.getElementById('gbtn');if(w2)ownBtn389(w2);
-     err389('Google មិនទាន់បង្ហាញ Gmail សូមចុច Google Connect ម្ដងទៀត');
+     err389('កំពុងបើក Google…');
     }else if(n&&n.isDismissedMoment&&n.isDismissedMoment()){
      var w3=document.getElementById('gbtn');if(w3)ownBtn389(w3);
     }else{
@@ -15349,7 +15349,7 @@ window.googleConnect389=async function(){
   });
  }catch(e){
   var w5=document.getElementById('gbtn');if(w5)ownBtn389(w5);
-  err389('បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google Connect ម្ដងទៀត');
+  err389('បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ');
  }
 };
 window.mountGoogle=function(){
@@ -15376,9 +15376,9 @@ window.gisCallback=function(r){
    if(typeof me==='function'&&me()){view='home';render();return}
   }catch(e){}
   try{authMode='signin';renderAuth()}catch(e){}
-  err389('ចូល Google យូរពេក សូមចុច Google ម្ដងទៀត');
+  err389('ចូល Google យូរពេក សូមពិនិត្យអ៊ីនធឺណិត');
  },10000);
- try{origCb389(r)}catch(e){clearTimeout(wd);try{authMode='signin';renderAuth()}catch(x){}err389('ចូល Google មិនបាន សូមចុច Google ម្ដងទៀត');return}
+ try{origCb389(r)}catch(e){clearTimeout(wd);try{authMode='signin';renderAuth()}catch(x){}err389('ចូល Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត');return}
  /* socialAccount enters Home immediately; confirm, never white */
  setTimeout(function(){done=true;clearTimeout(wd);
   try{if(typeof me==='function'&&me()&&document.getElementById('auth')){view='home';render()}}catch(e){}
@@ -15392,6 +15392,137 @@ window.logout=function(){
  return origLogout389.apply(this,arguments);
 };
 window.pandyGoogle390={oneGoogleConnectOnly:true,neverContinue:true,autoSelect:true};window.pandyGoogle389={oneButton:true,autoSelect:true,logoutDisablesAuto:true,watchdog10s:true};
+})();
+</script>
+
+<script>
+/* web391 Oun logged in 3 times, not sticking. Root: identity (pandy_users+
+   pandy_session) lived ONLY in localStorage while token/refresh had
+   local+cookie+IndexedDB. If localStorage was evicted/segregated (APK
+   WebView, iOS Home Screen) or save('users') silently failed on quota
+   (big avatarData in users array), session pointed at a missing user ->
+   me() null -> login again, every time. Fix session only: small durable
+   identity snapshot in localStorage+cookie+IndexedDB, restored to same
+   account/Home on boot/refresh/reopen; server/network/quota errors never
+   sign out; only explicit Log out tap clears it. */
+(function(){
+var KEY='pandy_auth_identity_v391',OUT='pandy_explicit_logout_v391',lastSig='';
+function explicitOut(){try{return localStorage.getItem(OUT)==='1'||(typeof pandyCookieGet==='function'&&pandyCookieGet(OUT)==='1')}catch(e){return false}}
+function setExplicit(v){try{if(v)localStorage.setItem(OUT,'1');else localStorage.removeItem(OUT)}catch(e){}try{if(typeof pandyCookieSet==='function'){if(v)pandyCookieSet(OUT,'1',400);else pandyCookieClear(OUT)}}catch(e){}try{if(typeof pandyIdbSet==='function')pandyIdbSet(OUT,v?'1':'')}catch(e){}}
+function small(v,n){return typeof v==='string'&&v.length<=n?v:undefined}
+function snapUser(u){if(!u||!u.id)return null;var o={id:String(u.id),user:u.user||'',name:u.name||'',email:u.email||'',googleEmail:u.googleEmail||'',provider:u.provider||'',providerId:u.providerId||'',serverId:u.serverId||'',isOwner:!!u.isOwner,verified:!!u.verified,color:u.color||'#16A34A',bio:small(u.bio,300)||'',avatarIdx:u.avatarIdx||0,created:u.created||0,pass:small(u.pass,200)||'',dob:u.dob||'',phone:u.phone||'',location:small(u.location,200)||'',interests:Array.isArray(u.interests)?u.interests.slice(0,20):[],permsDone:true,otpVerified:true};
+ var av=small(u.avatarData,1500);if(av)o.avatarData=av;var cov=small(u.cover,1500);if(cov)o.cover=cov;if(u.coverColor)o.coverColor=u.coverColor;return o}
+function snapshot(){try{var m=(typeof me==='function')?me():null;if(!m)return false;
+ m.permsDone=true;m.otpVerified=true;setExplicit(false);
+ var rec={v:391,at:Date.now(),session:String(m.id),user:snapUser(m)};if(!rec.user)return false;
+ var j=JSON.stringify(rec);if(j===lastSig)return true;lastSig=j;
+ try{localStorage.setItem(KEY,j)}catch(e){try{if(typeof pandyStorageClean==='function')pandyStorageClean();localStorage.setItem(KEY,j)}catch(e2){}}
+ try{var cj=j;if(cj.length>3400){var r2=JSON.parse(j);delete r2.user.bio;delete r2.user.avatarData;delete r2.user.cover;delete r2.user.pass;cj=JSON.stringify(r2)}if(typeof pandyCookieSet==='function')pandyCookieSet(KEY,cj,400)}catch(e){}
+ try{if(typeof pandyIdbSet==='function')pandyIdbSet(KEY,j)}catch(e){}
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
+ return true}catch(e){return false}}
+function readLocal(){try{var j=localStorage.getItem(KEY)||'';if(!j&&typeof pandyCookieGet==='function')j=pandyCookieGet(KEY)||'';return j?JSON.parse(j):null}catch(e){return null}}
+function applyRec(rec){try{if(!rec||!rec.user||!rec.user.id||explicitOut())return false;
+ var su=rec.user;su.id=String(su.id);su.permsDone=true;su.otpVerified=true;
+ var ex=null;try{ex=(typeof users!=='undefined'?users:[]).find(function(x){return x&&(String(x.id)===su.id||(su.serverId&&String(x.serverId||'')===String(su.serverId))||(su.googleEmail&&x.googleEmail===su.googleEmail)||(su.email&&x.email===su.email)||(su.user&&x.user===su.user))})}catch(e){}
+ if(ex){Object.keys(su).forEach(function(k){if(su[k]!==''&&su[k]!=null&&su[k]!==false)ex[k]=su[k]});ex.id=String(ex.id);ex.permsDone=true;ex.otpVerified=true;su=ex}
+ else{try{users.push(su)}catch(e){return false}}
+ session=String(su.id);
+ try{save('users',users)}catch(e){}
+ try{save('session',session)}catch(e){}
+ try{localStorage.setItem('pandy_session',JSON.stringify(session))}catch(e){}
+ snapshot();
+ if(document.getElementById('auth')){try{view='home';render()}catch(e){}}
+ return true}catch(e){return false}}
+function restore(){if(explicitOut())return false;
+ try{var m=(typeof me==='function')?me():null;
+  if(m){m.permsDone=true;m.otpVerified=true;snapshot();
+   if(document.getElementById('auth')){try{view='home';render()}catch(e){}}return true}}catch(e){}
+ if(applyRec(readLocal()))return true;
+ /* session pointer survived but user row lost: identity may be in IDB */
+ try{if(typeof pandyIdbGet==='function')pandyIdbGet(KEY).then(function(j){try{if(j)applyRec(JSON.parse(j))}catch(e){}}).catch(function(){})}catch(e){}
+ return false}
+function clearIdentity(){lastSig='';try{localStorage.removeItem(KEY)}catch(e){}try{if(typeof pandyCookieClear==='function')pandyCookieClear(KEY)}catch(e){}try{if(typeof pandyIdbSet==='function')pandyIdbSet(KEY,'')}catch(e){}}
+/* wrap save: any users/session write while signed in refreshes snapshot;
+   a transient save('session',null) without explicit logout never erases it */
+try{var origSave391=save;save=function(k,v){var r;try{r=origSave391(k,v)}catch(e){r=false}
+ try{if((k==='users'||k==='session')&&typeof me==='function'&&me())snapshot()}catch(e){}return r}}catch(e){}
+/* only explicit Log out ends the session */
+try{var origLogout391=window.logout;window.logout=function(){setExplicit(true);clearIdentity();return origLogout391.apply(this,arguments)}}catch(e){}
+/* auth screen must never kick a signed-in/restorable account out */
+try{var origRenderAuth391=renderAuth;renderAuth=function(){if(!explicitOut()&&restore())return;return origRenderAuth391.apply(this,arguments)}}catch(e){}
+
+/* Google first-tap fix: GIS One Tap prompt() is blocked by FedCM/cookies
+   (not-displayed/skipped) and then demands a second tap, risking Google
+   block. Tap Google Connect now opens Google's OAuth account-chooser
+   popup directly (prompt=select_account): Gmail accounts already in the
+   phone/browser show immediately, tap one -> userinfo -> same account
+   Home, session snapshot above sticks. No typing, no second tap. */
+var oauth391=null,oauthBusy391=false;
+function oauthClient391(){
+ if(oauth391)return oauth391;
+ if(!window.google||!google.accounts||!google.accounts.oauth2)return null;
+ oauth391=google.accounts.oauth2.initTokenClient({
+  client_id:GOOGLE_CLIENT_ID,
+  scope:'openid email profile',
+  prompt:'select_account',
+  callback:function(resp){
+   oauthBusy391=false;
+   if(!resp||!resp.access_token){restoreBtn391();return}
+   fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+resp.access_token}})
+   .then(function(r){return r.json()})
+   .then(function(j){
+     if(!j||(!j.sub&&!j.email))throw new Error('no profile');
+     var prof={id:j.sub||'',name:j.name||'',email:j.email||'',picture:j.picture||''};
+     setExplicit(false);
+     try{socialAccount('google',prof)}catch(e){}
+     snapshot();
+     /* server link in background; failure never signs out */
+     try{pandyRaw('/auth/google',{method:'POST',body:JSON.stringify({access_token:resp.access_token,android_auto:/Android/i.test(navigator.userAgent||'')})})
+       .then(function(x){if(x&&x.r&&x.r.ok&&x.d&&x.d.user){enterServerAccount(x.d,prof);snapshot()}}).catch(function(){})}catch(e){}
+   }).catch(function(){restoreBtn391();try{toast('ចូល Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}catch(e){}});
+  },
+  error_callback:function(err){oauthBusy391=false;restoreBtn391();
+   if(err&&err.type==='popup_closed')return;
+   try{toast('បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}catch(e){}}
+ });
+ return oauth391}
+function restoreBtn391(){var w=document.getElementById('gbtn');
+ if(w&&!document.getElementById('auth'))return;
+ if(w)w.innerHTML='<button type="button" class="p387btn google" onclick="googleConnect389()">'+googleConnectBtnHTML()+'</button>'}
+window.googleConnect389=function(){
+ if(oauthBusy391)return;oauthBusy391=true;
+ try{localStorage.removeItem('pandy_google_noauto')}catch(e){}
+ var w=document.getElementById('gbtn');
+ if(w)w.innerHTML='<button type="button" class="p387btn google" disabled>កំពុងបើក Google…</button>';
+ var c=oauthClient391();
+ if(c){try{c.requestAccessToken({prompt:'select_account'});return}catch(e){}}
+ /* GIS not loaded yet: load once, then open chooser in same tap flow */
+ loadScript('https://accounts.google.com/gsi/client').then(function(){
+   var c2=oauthClient391();
+   if(c2){try{c2.requestAccessToken({prompt:'select_account'});return}catch(e){}}
+   oauthBusy391=false;restoreBtn391();try{toast('បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}catch(e){}
+ }).catch(function(){oauthBusy391=false;restoreBtn391();try{toast('បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត')}catch(e){}});
+};
+window.googleRedirect=function(){googleConnect389()};
+window.googleTap=function(){googleConnect389()};
+window.googleGIS=function(){googleConnect389()};
+window.mountGoogle=function(){
+ var w=document.getElementById('gbtn');
+ document.querySelectorAll('#gfallback').forEach(function(f){f.remove()});
+ if(w)restoreBtn391();
+ /* preload GIS+oauth client so the tap opens the chooser immediately;
+    no One Tap auto-prompt (session restore already keeps him signed in) */
+ if(!window.google||!google.accounts)loadScript('https://accounts.google.com/gsi/client').then(function(){oauthClient391()}).catch(function(){});
+ else oauthClient391();
+};
+
+restore();
+setTimeout(restore,400);setTimeout(restore,1500);
+setInterval(function(){try{if(typeof me==='function'&&me())snapshot();else if(document.getElementById('auth'))restore()}catch(e){}},3000);
+try{window.addEventListener('pagehide',snapshot);document.addEventListener('visibilitychange',function(){if(document.hidden)snapshot();else restore()});
+ window.addEventListener('storage',function(e){if(e.key===KEY||e.key==='pandy_session')restore()})}catch(e){}
+window.pandySession391={durableIdentity:true,stores:['localStorage','cookie','IndexedDB'],onlyExplicitLogout:true};
 })();
 </script>
 </body>
