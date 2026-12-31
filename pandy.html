@@ -9022,7 +9022,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=336;
+ var WEB=337;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=336;
+ var WEB=337;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -14591,6 +14591,174 @@ window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},dec
  try{var _thread=chatThread;chatThread=function(){var r=_thread.apply(this,arguments);decorate();
    setTimeout(function(){chatSyncPull()},300);return r}}catch(e){}
  setInterval(decorate,3000);
+})();
+</script>
+<script id="p337-chat-identity">
+/* web337 Oun: Chat identity one head + dedupe owner.
+   Root: message stored on one old DB, recipient synced another ->
+   no reply/recognition; duplicate owner rows (cartoon avatar, user
+   chip). Canonical chat via Render head/Supabase keyed by username:
+   same thread both sides, real name/photo/@username, owner = one
+   Admin row with real photo. Old DB sync merged as fallback. */
+(function(){
+ var HEAD='https://movai-proxy-wasr.onrender.com/api/pandy/chat';
+ function hdrs(){return {Authorization:'Bearer '+((typeof pandyToken==='function')?pandyToken():''),
+  'X-Pandy-Refresh':((typeof pandyRefreshToken==='function')?pandyRefreshToken():''),
+  'Content-Type':'application/json'}}
+ function isOwnerP(p){return !!(p&&(p.is_owner||p.isOwner||p.admin||
+  String(p.user||p.username||'').trim()==='បងមូវ'||String(p.name||'').trim()==='បងមូវ'))}
+ function dedupePeople(list){
+  var seen={},out=[];
+  (list||[]).forEach(function(p){if(!p)return;
+   var own=isOwnerP(p);
+   var k=own?'__owner__':String(p.user||p.username||p.id||'').toLowerCase();
+   if(!k)return;
+   if(own){p.id='បងមូវ';p.user='បងមូវ';p.username='បងមូវ';p.name='បងមូវ';
+    p.is_owner=true;p.isOwner=true;p.admin=true;p.verified=true}
+   var ex=seen[k];
+   if(!ex){seen[k]=p;out.push(p);return}
+   var ph=p.photo||p.avatarData||p.avatar||'',eh=ex.photo||ex.avatarData||ex.avatar||'';
+   if(ph&&(!eh||ph.length>eh.length)){ex.photo=ph;ex.avatarData=ph;ex.avatar=ph}
+   if(p.online)ex.online=true;
+   if(!own&&p.name&&ex.name===ex.user)ex.name=p.name;
+  });
+  /* owner first */
+  out.sort(function(a,b){return (isOwnerP(b)?1:0)-(isOwnerP(a)?1:0)});
+  return out}
+ window.__p337dedupe=dedupePeople;
+ try{
+  var _people=fetchChatRealPeople;
+  fetchChatRealPeople=async function(force){
+   try{
+    if(typeof restoreAuthFromIdb==='function')await restoreAuthFromIdb();
+    var r=await fetch(HEAD+'/people',{headers:hdrs()});
+    var d=await r.json().catch(function(){return null});
+    if(r.ok&&d&&d.people){
+     chatRealPeople=dedupePeople(d.people.map(function(x){
+      return {id:x.username,serverId:x.username,name:x.name||x.username,
+       user:x.username,username:x.username,
+       avatarData:x.photo||null,photo:x.photo||null,color:'#22C55E',
+       verified:!!x.verified||!!x.is_owner,is_owner:!!x.is_owner,
+       isOwner:!!x.is_owner,admin:!!x.admin,real:true,online:!!x.online}}));
+     /* merge old-DB people not in directory yet, deduped */
+     try{var old=await _people(force);
+      chatRealPeople=dedupePeople(chatRealPeople.concat(old||[]))}catch(e){}
+     chatRealAt=Date.now();chatNormalizeKeys();
+     var w=document.getElementById('chatwrap');
+     if(w&&w.classList.contains('open')&&!chatWith)chatList(true);
+     updateChatFab();return chatRealPeople}
+   }catch(e){}
+   var fb=await _people(force);
+   chatRealPeople=dedupePeople(chatRealPeople);return chatRealPeople};
+ }catch(e){}
+ try{
+  var _send=chatServerSend;
+  chatServerSend=async function(id,m){
+   var p=(typeof chatRealPerson==='function'&&chatRealPerson(id))||person(id);
+   if(p&&p.user){
+    try{
+     var r=await fetch(HEAD+'/send',{method:'POST',headers:hdrs(),
+      body:JSON.stringify({to_username:p.user,to_name:p.name||'',
+       to_photo:(p.photo||p.avatarData||'').slice(0,200000),
+       client_id:m.cid,type:m.type||'text',text:m.text||'',
+       data:(m.data&&m.data.length<650000)?m.data:'',dur:m.dur||0,
+       reply_text:m.reply||''})});
+     var d=await r.json().catch(function(){return null});
+     if(r.ok&&d&&d.ok){m.sid=d.id;m.status='delivered';delete m._err;
+      delete m._toasted;save('chats',chats);chatRefresh();
+      setTimeout(function(){chatSyncPull()},600);return true}
+    }catch(e){}
+   }
+   return _send(id,m)};
+ }catch(e){}
+ try{
+  var _sync=chatSyncPull;
+  chatSyncPull=async function(force){
+   var before=0;try{before=chatUnread()}catch(e){}
+   try{
+    var since=Number(localStorage.getItem('pandy_chat337_since')||0);
+    var r=await fetch(HEAD+'/sync?since='+Math.max(0,since-1000),{headers:hdrs()});
+    var d=await r.json().catch(function(){return null});
+    if(r.ok&&d&&d.messages){
+     var maxT=since,changed=false;
+     d.messages.forEach(function(sm){
+      maxT=Math.max(maxT,sm.created_at||0);
+      var peerUser=sm.from_me?sm.recipient_username:sm.sender_username;
+      if(!peerUser)return;
+      var peer=chatRealPerson(peerUser);
+      if(!peer){peer={id:peerUser,serverId:peerUser,
+        name:(sm.from_me?sm.recipient_name:sm.sender_name)||peerUser,
+        user:peerUser,username:peerUser,
+        photo:(sm.from_me?sm.recipient_photo:sm.sender_photo)||null,
+        avatarData:(sm.from_me?sm.recipient_photo:sm.sender_photo)||null,
+        is_owner:!!(!sm.from_me&&sm.sender_owner),admin:!!(!sm.from_me&&sm.sender_owner),
+        verified:!!(!sm.from_me&&sm.sender_owner),real:true};
+       chatRealPeople=dedupePeople(chatRealPeople.concat([peer]));
+       peer=chatRealPerson(peerUser)||peer}
+      else{var ph=sm.from_me?sm.recipient_photo:sm.sender_photo;
+       if(ph&&(!peer.photo||ph.length>String(peer.photo).length)){
+        peer.photo=ph;peer.avatarData=ph}}
+      var pid=peer.id;if(!chats[pid])chats[pid]=[];
+      var ex=chats[pid].find(function(x){
+       return (sm.client_id&&x.cid===sm.client_id)||x.sid===sm.id});
+      if(ex){if(sm.read_at&&ex.from==='me')ex.status='read';return}
+      var open=document.getElementById('chatwrap')&&
+       document.getElementById('chatwrap').classList.contains('open');
+      chats[pid].push({from:sm.from_me?'me':'them',type:sm.type||'text',
+       text:sm.text||'',data:sm.data||'',dur:sm.dur||0,
+       reply:sm.reply_text||'',time:sm.created_at,
+       read:sm.from_me||(open&&chatWith===pid),cid:sm.client_id,
+       sid:sm.id,status:sm.from_me?(sm.read_at?'read':'delivered'):''});
+      chats[pid].sort(function(a,b){return (a.time||0)-(b.time||0)});
+      chats[pid]=chats[pid].slice(-100);changed=true});
+     try{localStorage.setItem('pandy_chat337_since',String(maxT))}catch(e){}
+     if(changed){save('chats',chats);chatRefresh();updateChatFab()}
+    }
+   }catch(e){}
+   try{await _sync(force)}catch(e){}
+   try{chatRealPeople=dedupePeople(chatRealPeople);chatNormalizeKeys()}catch(e){}
+  };
+ }catch(e){}
+ /* identity paint: @username + Admin chip, dedupe active/list rows */
+ function paintIdentity(){
+  try{
+   document.querySelectorAll('.chatrow .cname').forEach(function(el){
+    if(el.dataset.p337)return;el.dataset.p337='1';
+    var row=el.closest('.chatrow');var mm=row&&row.innerHTML.match(/chatThread\('([^']+)'\)/);
+    var p=mm?chatRealPerson(mm[1]):null;if(!p)return;
+    el.innerHTML=esc(p.name)+(isOwnerP(p)?' <span style="background:#16a34a;color:#fff;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:800">👑 Admin</span>':'')+
+     '<span style="display:block;font-size:12px;opacity:.6;font-weight:500">@'+esc(p.user)+'</span>'});
+   var seenA={};
+   document.querySelectorAll('.activeperson').forEach(function(el){
+    var mm=el.innerHTML.match(/chatThread\('([^']+)'\)/);if(!mm)return;
+    var p=chatRealPerson(mm[1]);var k=p?(isOwnerP(p)?'__owner__':String(p.user).toLowerCase()):mm[1];
+    if(seenA[k]){el.remove();return}seenA[k]=1;
+    var nm=el.querySelector('.nm');
+    if(nm&&p)nm.textContent=isOwnerP(p)?'👑 Admin':p.name.split(' ')[0]});
+   var seenR={};
+   document.querySelectorAll('.chatrow').forEach(function(el){
+    var mm=el.innerHTML.match(/chatThread\('([^']+)'\)/);if(!mm)return;
+    var p=chatRealPerson(mm[1]);var k=p?(isOwnerP(p)?'__owner__':String(p.user).toLowerCase()):mm[1];
+    if(seenR[k])el.remove();else seenR[k]=1});
+   if(chatWith){var p2=chatRealPerson(chatWith);
+    var pres=document.getElementById('chatpres');
+    if(p2&&pres&&!pres.dataset.p337){pres.dataset.p337='1';
+     pres.innerHTML=(isOwnerP(p2)?'👑 Admin · ':'')+'@'+esc(p2.user)+' · '+pres.innerHTML}}
+  }catch(e){}}
+ setInterval(paintIdentity,1200);
+ /* Rotate7: retry once after session recover on owner-check fail */
+ try{
+  var _r7=openRotate7;
+  openRotate7=function(){_r7();
+   setTimeout(function(){
+    var el=document.getElementById('rotate7Body');
+    if(el&&/ពិនិត្យមិនបាន/.test(el.textContent)){
+     (async function(){try{
+       if(typeof recoverPandySession==='function')await recoverPandySession();
+       if(typeof ensureServerSession==='function')await ensureServerSession();
+      }catch(e){}_r7()})()}
+   },3500)};
+ }catch(e){}
 })();
 </script>
 </body>
