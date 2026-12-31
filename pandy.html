@@ -4648,7 +4648,7 @@ function cancelWizard(){session=null;save('session',null);wiz=null;authMode='sig
 function wizHead(step,title,sub){return '<div class="wizsteps">'+[1].map(i=>'<span class="'+(i<=step?'on':'')+'"></span>').join('')+'</div><div class="wiztitle">'+title+'</div>'+(sub?'<p class="wizsub">'+sub+'</p>':'')}
 function socialButtons(){return '<div class="orline">ឬ</div>'+
 '<div id="gbtn" class="gbtnwrap"></div>'+
-'<button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">Google Connect</button>'+
+''+
 '<button class="socialbtn fb" onclick="facebookLogin()"><svg viewBox="0 0 24 24" fill="#fff"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.6-.1-1.4-.2-2.2-.2-2.2 0-3.7 1.3-3.7 3.8V11H8v3h2.5v7z"/></svg>បន្តជាមួយ Facebook</button>'}
 /* Google Login: existing MovAi GIS Client ID (same origin movai-78r6.onrender.com). Facebook: set FB_APP_ID when Meta app created. */
 function googleGLogo(sz){sz=sz||20;return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 48 48" aria-hidden="true" style="flex:0 0 auto"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>'}
@@ -4665,7 +4665,7 @@ const FB_APP_ID="";
    account session to APK via verified https app link /pandy-auth. */
 function isPandyApk(){try{return /PANDY-Android/.test(navigator.userAgent||'')||new URLSearchParams(location.search).get('apk')==='small'}catch(e){return false}}
 function googleExtMode(){try{return new URLSearchParams(location.search).get('ext')==='1'}catch(e){return false}}
-function googleApkStart(){try{toast('កំពុងបើក Google ក្នុង App…')}catch(e){}try{if(window.PandyNative&&PandyNative.googleSignIn){PandyNative.googleSignIn();return}}catch(e){}location.href='google-login.html?inapp=1&v=389'}
+function googleApkStart(){try{toast('កំពុងបើក Google ក្នុង App…')}catch(e){}try{if(window.PandyNative&&PandyNative.googleSignIn){PandyNative.googleSignIn();return}}catch(e){}location.href='google-login.html?inapp=1&v=390'}
 function googleReturnToApk(payload){try{var b=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.href='intent://movai-78r6.onrender.com/pandy.html?pandy_auth='+encodeURIComponent(b)+'#Intent;scheme=https;package=com.movai.pandy;S.browser_fallback_url='+encodeURIComponent('https://movai-78r6.onrender.com/pandy.html#pandy_auth='+b)+';end'}catch(e){}}
 function handleApkAuthHash(){try{var b=null;if(location.hash&&location.hash.indexOf('pandy_auth=')>=0)b=new URLSearchParams(location.hash.slice(1)).get('pandy_auth');if(!b&&location.search.indexOf('pandy_auth=')>=0)b=new URLSearchParams(location.search).get('pandy_auth');if(!b)return false;history.replaceState(null,'',location.pathname);var j=JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&j.user){enterServerAccount({token:j.token||'',refresh_token:j.refresh_token||'',user:j.user},j.prof||null);if(j.cred){try{localStorage.setItem('pandy_pending_google_sync',JSON.stringify({cred:j.cred,prof:j.prof,queuedAt:Date.now()}))}catch(e){}}return true}if(j&&j.prof){androidEnterHomeOffline(j.cred||'',j.prof);return true}}catch(e){}return false}
 function enterServerAccount(r,prof){const _alreadyHome=!!(me()&&view==='home'&&prof&&prof.email&&(me().googleEmail===prof.email||me().email===prof.email));setPandySession(r);const su=r.user||{};
@@ -4715,36 +4715,15 @@ function gisCallback(r){try{closeSheet()}catch(e){}try{const j=decodeJWT(r.crede
 googleServerLogin(r.credential,{id:j.sub,name:j.name,email:j.email,picture:j.picture})}
 catch(e){toast('ចូលដោយ Google មិនបាន សូមព្យាយាមម្ដងទៀត')}}
 let gisReady=false;
-async function mountGoogle(){const wrap=document.getElementById('gbtn');if(!wrap)return;
-try{if(!window.google||!google.accounts)await loadScript('https://accounts.google.com/gsi/client');
-if(!document.getElementById('gbtn'))return;
-if(!gisReady){google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:gisCallback,auto_select:false,cancel_on_tap_outside:true});gisReady=true}
-const w=Math.max(220,Math.min(320,(wrap.parentElement?wrap.parentElement.clientWidth:300)-4));
-google.accounts.id.renderButton(wrap,{theme:'outline',size:'large',shape:'pill',text:'continue_with',logo_alignment:'left',width:w});
-setTimeout(()=>{const g=document.getElementById('gbtn'),f=document.getElementById('gfallback');
-if(g&&f&&!g.querySelector('iframe')){g.style.display='none';f.style.display='flex'}},1200);
-}catch(e){const g=document.getElementById('gbtn'),f=document.getElementById('gfallback');
-if(g)g.style.display='none';if(f)f.style.display='flex'}}
+async function mountGoogle(){const wrap=document.getElementById('gbtn');if(!wrap)return;wrap.innerHTML='<button type="button" class="p387btn google" onclick="googleRedirect()">'+googleConnectBtnHTML()+'</button>'}
 /* Google connect/login via GIS button only (Oun 2026-12-26): the OAuth
    redirect to pandy.html is NOT in the client Authorized redirect URIs, so
    Google blocked it with Error 400 redirect_uri_mismatch. GIS renderButton
    needs only the authorized origin (movai-78r6.onrender.com), which already
    works, so no redirect is used anywhere. */
-async function googleGIS(){try{openSheet('<div style="text-align:center;padding:8px 4px"><h3 style="margin:4px 0 6px">Google Account</h3><div id="gbtn2" style="display:flex;justify-content:center;min-height:48px"></div><div id="gerr" style="color:#dc2626;font-size:13px;margin-top:10px"></div></div>')}catch(e){}
-try{if(!window.google||!google.accounts)await loadScript('https://accounts.google.com/gsi/client');
-if(!gisReady){google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:gisCallback,auto_select:false,cancel_on_tap_outside:true});gisReady=true}
-const wrap=document.getElementById('gbtn2');if(!wrap)return;
-google.accounts.id.renderButton(wrap,{theme:'outline',size:'large',shape:'pill',text:'continue_with',logo_alignment:'left',width:300});
-setTimeout(()=>{const w=document.getElementById('gbtn2'),er=document.getElementById('gerr');if(w&&er&&!w.querySelector('iframe'))er.textContent=T4('ផ្ទាំង Google មិនទាន់លេច សូមពិនិត្យអ៊ីនធឺណិត ហើយបិទបើកវិញ','Google button did not load. Check internet and reopen.','Google 按钮未加载，请检查网络后重开','Nút Google chưa tải, kiểm tra mạng rồi mở lại')},4000);
-}catch(e){const er=document.getElementById('gerr');if(er)er.textContent=T4('ភ្ជាប់ Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត','Could not connect Google. Check internet.','无法连接 Google，请检查网络','Không kết nối được Google, kiểm tra mạng')}}
+async function googleGIS(){googleTap()}
 function googleRedirect(){googleTap()}
-async function googleTap(){try{toast('កំពុងបើក Google…')}catch(e){}
-try{if(!window.google||!google.accounts)await loadScript('https://accounts.google.com/gsi/client');
-if(!gisReady){google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:gisCallback,auto_select:false,cancel_on_tap_outside:true});gisReady=true}
-let shown=false;google.accounts.id.prompt(function(n){try{if(n&&(n.isDisplayed&&n.isDisplayed()||n.isNotDisplayed&&!n.isNotDisplayed()))shown=true;
-if(n&&n.isNotDisplayed&&n.isNotDisplayed())googleGIS()}catch(e){googleGIS()}});
-setTimeout(function(){if(!shown&&!me())googleGIS()},2600);
-}catch(e){googleGIS()}}
+async function googleTap(){if(window.googleConnect389)return googleConnect389();setTimeout(function(){if(window.googleConnect389)googleConnect389()},300)}
 
 function handleGoogleHash(){if(!location.hash||location.hash.indexOf('id_token=')<0)return false;
 try{const h=new URLSearchParams(location.hash.slice(1)),tok=h.get('id_token');if(!tok)return false;
@@ -4766,7 +4745,7 @@ function openCreateAccount(){androidCreateMode=true;authMode='signup';wiz=null;r
 function openExistingLogin(){androidCreateMode=true;authMode='signin';wiz=null;renderAuth()}
 function backToGoogleEntry(){androidCreateMode=false;authMode='signup';wiz=null;renderAuth()}
 function renderAuth(){try{document.body.classList.add('pandy-auth-open')}catch(e){}
-if(isAndroidUA()&&!me()&&!androidCreateMode){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">Google Connect</button>')+'<div id="a-err" class="err" style="text-align:center"></div><button class="btn" onclick="openExistingLogin()">មានគណនីហើយ ចូលគណនី</button><button class="btn" onclick="openCreateAccount()">បង្កើតគណនី · Create Account</button>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
+if(isAndroidUA()&&!me()&&!androidCreateMode){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div>')+'<div id="a-err" class="err" style="text-align:center"></div><button class="btn" onclick="openExistingLogin()">មានគណនីហើយ ចូលគណនី</button><button class="btn" onclick="openCreateAccount()">បង្កើតគណនី · Create Account</button>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
 markPermsGateDone();/* web372 no perms wizard before signup */
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
@@ -6535,7 +6514,7 @@ menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+(window.pandyCreatorHTML?pandyCreatorHTML():'')+
 menuRow('info','🎨 ពណ៌ផ្ទៃ 3 + អក្សរ PANDY 3 កំពុងប្រើ',"openPandyStyleProof()")+
-menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web389'),"toast(window.pandyVersionText?pandyVersionText():'web389')")+
+menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web390'),"toast(window.pandyVersionText?pandyVersionText():'web390')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
 '<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ</div>')+'</div>'}
@@ -9009,7 +8988,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   var standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
   var platform=android?'Android':(ios?'iOS':'Web');
   var app=name?('Version '+name+(code?' ('+code+')':'')):(android?'Android App':(ios?(standalone?'iPhone Home Screen App':'iPhone Website'):'Website App'));
-  return {web:389,webLabel:'web389',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
+  return {web:390,webLabel:'web390',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
  };
  window.pandyVersionText=function(){var v=window.pandyVersionInfo();
   return '📱 App Version: '+v.app+' · '+v.platform+'\n🌐 Website Version: '+v.webLabel;};
@@ -15227,6 +15206,7 @@ html.android #auth{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)!impor
 #auth .p387card input::placeholder{color:#94a3b8!important}
 #auth .p387btn{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:50px!important;border-radius:12px!important;border:0!important;background:#16a34a!important;color:#fff!important;font-size:16px!important;font-weight:900!important;cursor:pointer!important;box-sizing:border-box!important}
 #auth .p387btn.ghost{background:#fff!important;color:#16a34a!important;border:1.5px solid #16a34a!important}
+#auth #gfallback{display:none!important}
 #auth .p387btn.google{background:#fff!important;color:#111827!important;border:1.5px solid #cbd5e1!important;gap:9px!important}
 #auth .p387err{color:#dc2626!important;font-size:14px!important;font-weight:700!important;text-align:center!important;min-height:0}
 #auth .p387or{text-align:center;color:#94a3b8;font-size:13px}
@@ -15250,7 +15230,7 @@ window.renderAuth=function(){
  try{var pn=document.getElementById(create?'a-name':'w-name');if(pn)prevName=pn.value;var pp=document.getElementById(create?'a-pass':'w-pass');if(pp)prevPass=pp.value}catch(e){}
  var gbtn=(typeof isPandyApk==='function'&&isPandyApk())
   ?'<button type="button" class="p387btn google" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>'
-  :'<div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div><button type="button" id="gfallback" class="p387btn google" style="display:none" onclick="googleRedirect()">'+googleConnectBtnHTML()+'</button>';
+  :'<div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>';
  app.innerHTML='<div id="auth"><div class="p387wrap">'
  +'<div class="p387brand">pan<b>dy</b></div><p class="p387sub">'+(create?'បង្កើតគណនីថ្មី':'ចូលគណនីរបស់អ្នក')+'</p>'
  +'<div class="p387card">'
@@ -15320,7 +15300,7 @@ window.pandyLogin387={clean:true,inputsVisible:true,google:true,existing:true,cr
 </script>
 
 <script>
-/* web389 Oun: Google login 3-4 steps, duplicate buttons, asks again,
+/* web390 Oun: Google login 3-4 steps, duplicate buttons, asks again,
    spinner/white stuck. Root: GIS iframe "Continue with Google" PLUS
    fallback "Google Connect" shown after 1.2s while iframe still loading
    = two buttons; auto_select:false = asks every time; fallback tap ran
@@ -15332,7 +15312,7 @@ window.pandyLogin387={clean:true,inputsVisible:true,google:true,existing:true,cr
 (function(){
 var prompted389=false,init389=false;
 function err389(m){var e=document.getElementById('a-err')||document.getElementById('w-err');if(e)e.textContent=m;try{toast(m)}catch(x){}}
-function hideFallback389(){var f=document.getElementById('gfallback');if(f)f.style.display='none'}
+function hideFallback389(){document.querySelectorAll('#gfallback').forEach(function(f){f.remove()});var gs=document.querySelectorAll('#gbtn');for(var i=1;i<gs.length;i++)gs[i].remove()}
 function linked389(){try{return (typeof users!=='undefined'?users:[]).some(function(u){return u&&(u.provider==='google'||u.googleEmail)})}catch(e){return false}}
 function noAuto389(){try{return localStorage.getItem('pandy_google_noauto')==='1'}catch(e){return false}}
 async function ensureGis389(){
@@ -15358,9 +15338,8 @@ window.googleConnect389=async function(){
      if(settled)return;settled=true;
      /* Google blocked the account list (cookies/FedCM): replace the ONE
         button with Google's own button in the same place, never two. */
-     var w2=document.getElementById('gbtn');if(!w2)return;hideFallback389();w2.innerHTML='';
-     var w=Math.max(220,Math.min(320,(w2.parentElement?w2.parentElement.clientWidth:300)-4));
-     google.accounts.id.renderButton(w2,{theme:'outline',size:'large',shape:'pill',text:'continue_with',logo_alignment:'left',width:w});
+     var w2=document.getElementById('gbtn');if(w2)ownBtn389(w2);
+     err389('Google មិនទាន់បង្ហាញ Gmail សូមចុច Google Connect ម្ដងទៀត');
     }else if(n&&n.isDismissedMoment&&n.isDismissedMoment()){
      var w3=document.getElementById('gbtn');if(w3)ownBtn389(w3);
     }else{
@@ -15386,9 +15365,7 @@ window.mountGoogle=function(){
 };
 window.googleRedirect=function(){googleConnect389()};
 window.googleTap=function(){googleConnect389()};
-window.googleGIS=function(){
- try{openSheet('<div style="text-align:center;padding:8px 4px"><h3 style="margin:4px 0 6px">Google Account</h3><button type="button" class="p387btn google" style="width:100%" onclick="closeSheet();googleConnect389()">'+googleConnectBtnHTML()+'</button><div id="gerr" style="color:#dc2626;font-size:13px;margin-top:10px"></div></div>')}catch(e){}
-};
+window.googleGIS=function(){googleConnect389()};
 var origCb389=window.gisCallback;
 window.gisCallback=function(r){
  try{localStorage.removeItem('pandy_google_noauto')}catch(e){}
@@ -15414,7 +15391,7 @@ window.logout=function(){
  prompted389=false;
  return origLogout389.apply(this,arguments);
 };
-window.pandyGoogle389={oneButton:true,autoSelect:true,logoutDisablesAuto:true,watchdog10s:true};
+window.pandyGoogle390={oneGoogleConnectOnly:true,neverContinue:true,autoSelect:true};window.pandyGoogle389={oneButton:true,autoSelect:true,logoutDisablesAuto:true,watchdog10s:true};
 })();
 </script>
 </body>
