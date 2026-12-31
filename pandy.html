@@ -4645,7 +4645,7 @@ function allPermsDone(){return !!(wiz&&wiz.perms&&['notif','camera','mic','home'
 function permLabel(v){return v==='skipped'?'រំលងហើយ':permDone(v)?'អនុញ្ញាតហើយ':v==='denied'?'សាកម្ដងទៀត':'អនុញ្ញាត'}
 function skipGPS(){if(!wiz)return;wiz.perms.location='skipped';renderAuth();toast('រំលងទីតាំង GPS ហើយ ចូល PANDY បាន')}
 function cancelWizard(){session=null;save('session',null);wiz=null;authMode='signin';renderAuth()}
-function wizHead(step,title,sub){return '<div class="wizsteps">'+[1,2,3,4,5].map(i=>'<span class="'+(i<=step?'on':'')+'"></span>').join('')+'</div><div class="wiztitle">'+title+'</div>'+(sub?'<p class="wizsub">'+sub+'</p>':'')}
+function wizHead(step,title,sub){return '<div class="wizsteps">'+[1].map(i=>'<span class="'+(i<=step?'on':'')+'"></span>').join('')+'</div><div class="wiztitle">'+title+'</div>'+(sub?'<p class="wizsub">'+sub+'</p>':'')}
 function socialButtons(){return '<div class="orline">ឬ</div>'+
 '<div id="gbtn" class="gbtnwrap"></div>'+
 '<button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button>'+
@@ -4701,7 +4701,7 @@ async function googleServerLogin(cred,prof){
   await new Promise(res=>setTimeout(res,4000))}
  toast('ភ្ជាប់ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច Google ម្ដងទៀត គណនីរបស់អ្នកនៅដដែល')}
 function socialAccount(provider,prof){
-if(provider==='google'&&isAndroidUA()){let ex=users.find(x=>x.provider==='google'&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));if(!ex){const base=(prof.email?prof.email.split('@')[0]:'pandy').toLowerCase().replace(/[^a-z0-9.]+/g,'.');ex={id:'u'+Date.now(),name:prof.name||'PANDY',user:base,pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:prof.picture||null,interests:[],created:Date.now()};users.push(ex)}ex.provider='google';ex.providerId=prof.id;ex.email=prof.email||ex.email;ex.googleEmail=prof.email||'';if(prof.picture&&!ex.avatarData)ex.avatarData=prof.picture;ex.otpVerified=true;ex.permsDone=true;save('users',users);session=ex.id;save('session',session);wiz=null;view='home';markPermsGateDone();render();toast('សូមស្វាគមន៍ '+ex.name);return}
+if(provider==='google'){/* web372 Google auto enter, name later ok */let ex=users.find(x=>x.provider==='google'&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));if(!ex){const base=(prof.email?prof.email.split('@')[0]:'pandy').toLowerCase().replace(/[^a-z0-9.]+/g,'.');let _u=base||'pandy',_n=1;while(users.some(x=>x.user===_u))_u=base+(++_n);ex={id:'u'+Date.now(),name:prof.name||'PANDY',user:_u,pass:'',color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',avatarIdx:0,avatarData:prof.picture||null,interests:[],created:Date.now()};users.push(ex)}ex.provider='google';ex.providerId=prof.id;ex.email=prof.email||ex.email;ex.googleEmail=prof.email||'';if(prof.picture&&!ex.avatarData)ex.avatarData=prof.picture;ex.otpVerified=true;ex.permsDone=true;save('users',users);session=ex.id;save('session',session);wiz=null;view='home';markPermsGateDone();render();toast('សូមស្វាគមន៍ '+ex.name);try{queueAccountSync(true)}catch(e){}return}
 const existing=users.find(x=>x.provider===provider&&x.providerId===prof.id)||(prof.email&&users.find(x=>x.email===prof.email));
 session=null;save('session',null);authMode='signup';
 if(existing){wiz=wizFromUser(existing);wiz.name=prof.name||wiz.name;if(prof.picture&&!wiz.avatarData)wiz.avatarData=prof.picture;
@@ -4761,73 +4761,35 @@ function openCreateAccount(){androidCreateMode=true;authMode='signup';wiz=null;r
 function backToGoogleEntry(){androidCreateMode=false;authMode='signup';wiz=null;renderAuth()}
 function renderAuth(){try{document.body.classList.add('pandy-auth-open')}catch(e){}
 if(isAndroidUA()&&!me()&&!androidCreateMode){markPermsGateDone();var _apkBtn=isPandyApk()&&!googleExtMode();app.innerHTML='<div id="auth"><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div><div class="card"><div style="text-align:center;font-weight:800;font-size:18px;margin:6px 0 14px">ចូល PANDY ដោយ Google</div>'+(_apkBtn?'<button class="socialbtn" style="display:flex" onclick="googleApkStart()">'+googleConnectBtnHTML()+'</button>':'<div id="gbtn" class="gbtnwrap"></div><button id="gfallback" class="socialbtn" style="display:none" onclick="googleRedirect()">បន្តជាមួយ Google</button>')+'<div id="a-err" class="err" style="text-align:center"></div><button class="btn" onclick="openCreateAccount()">បង្កើតគណនី · Create Account</button>'+(_apkBtn?'':'<button class="btn ghost" onclick="installPandy()">ដាក់ PANDY លើ Home Screen</button>')+'</div></div>';if(!_apkBtn)mountGoogle();return}
-if(!permsGateDone()&&!isAndroidUA()){if(hasOldAccount())markPermsGateDone();else{renderFirstPerms();return}}
+markPermsGateDone();/* web372 no perms wizard before signup */
 if(authMode==='signin'){app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card"><label>ឈ្មោះ ឬ @</label><input id="a-name" autocomplete="username" placeholder="Oun ឬ @oun">'+
 '<label>ពាក្យសម្ងាត់</label><input id="a-pass" type="password" autocomplete="current-password" placeholder="••••••••">'+
 '<div class="err" id="a-err"></div><button class="btn" onclick="doSignin()">ចូលគណនី</button>'+socialButtons()+
 '<button class="btn ghost" onclick="authMode=\'signup\';wiz=null;renderAuth()">មិនទាន់មានគណនី បង្កើតថ្មី</button></div></div>';mountGoogle();return}
-if(!wiz)wiz=newWiz();
+if(!wiz)wiz=newWiz();wiz.step=1;/* web372 simple signup only */
 let inner='';
 if(wiz.step===1){inner=wizHead(1,'បង្កើតគណនី','')+
 '<label>ឈ្មោះ</label><input id="w-name" value="'+esc(wiz.name)+'" autocomplete="name" placeholder="ឧទាហរណ៍ Oun">'+
-'<label>@ nickname</label><input id="w-user" value="'+esc(wiz.user)+'" autocomplete="username" placeholder="@oun">'+
-'<label>ពាក្យសម្ងាត់</label><input id="w-pass" type="password" value="'+esc(wiz.pass)+'" autocomplete="new-password" placeholder="យ៉ាងតិច 4 ខ្ទង់">'+
-'<div class="err" id="w-err"></div><button class="btn" onclick="wizStep1()">បន្ទាប់</button>'+(wiz.provider?'':socialButtons())}
-else if(wiz.step===2){inner=wizHead(2,'រូបប្រូហ្វាល','')+
-'<div style="text-align:center;margin:3px 0">'+(wiz.avatarData?'<img src="'+wiz.avatarData+'" style="width:76px;height:76px;border-radius:50%;object-fit:cover">':'<div style="width:76px;height:76px;margin:0 auto;border-radius:50%;overflow:hidden;border:3px solid var(--green)">'+avatarImg(wiz.avatarIdx)+'</div>')+'</div>'+
-'<b style="font-size:11px">ប្រុស</b><div class="avgrid">'+ [0,1,2,3,4,5,6,7,8,18,19,20].map(i=>'<button class="avpick '+(!wiz.avatarData&&wiz.avatarIdx===i?'on':'')+'" onclick="pickAvatar('+i+')" aria-label="អវតារប្រុស '+(i+1)+'">'+avatarImg(i)+'</button>').join('')+'</div>'+
-'<b style="font-size:11px">ស្រី</b><div class="avgrid">'+[9,10,11,12,13,14,15,16,17,21,22,23].map((i,j)=>{return '<button class="avpick '+(!wiz.avatarData&&wiz.avatarIdx===i?'on':'')+'" onclick="pickAvatar('+i+')" aria-label="អវតារស្រី '+(j+1)+'">'+avatarImg(i)+'</button>'}).join('')+'</div>'+
-'<label class="filepick" style="margin:6px 0 14px"><span>អាប់ឡូតរូបខ្លួនឯង</span><input type="file" accept="image/*" onchange="pickAvatarPhoto(this)"></label>'+
-'<button class="btn" onclick="wiz.step=3;renderAuth()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=1;renderAuth()">ត្រឡប់</button>'}
-else if(wiz.step===3){inner=wizHead(3,'ទីតាំង និងចំណូលចិត្ត','')+
-'<label>ទីតាំង GPS (អាចរំលងបាន)</label><input id="w-loc" value="'+esc(wiz.location)+'" placeholder="ឧទាហរណ៍ ភ្នំពេញ កម្ពុជា ឬទុកទទេ">'+
-'<button class="btn ghost" style="margin:0 0 6px" onclick="useGPS()">ប្រើទីតាំង GPS របស់ខ្ញុំ</button>'+
-'<button class="btn ghost" style="margin:0 0 14px" onclick="skipGPS()">រំលងទីតាំង GPS</button>'+
-'<label>ថ្ងៃកំណើត</label><input id="w-dob" type="date" value="'+esc(wiz.dob)+'">'+
-'<label>ចំណូលចិត្ត (ជ្រើសប៉ុន្មានក៏បាន ឬរំលង) · បានជ្រើស '+wiz.interests.length+'</label><div class="chips">'+
-Object.keys(CATS).map(k=>'<button class="chip '+(wiz.interests.includes(k)?'on':'')+'" onclick="toggleInterest(\''+k+'\')">'+CATS[k][0]+'</button>').join('')+'</div>'+
-'<div class="err" id="w-err"></div><button class="btn" onclick="wizStep3()">បន្ទាប់</button><button class="btn ghost" onclick="wiz.step=2;renderAuth()">ត្រឡប់</button>'}
-else if(wiz.step===4){const c=COUNTRIES.find(x=>x[0]===wiz.country)||COUNTRIES[0];
-inner=wizHead(4,'កូដពី Admin PANDY','')+
-'<label>លេខទូរស័ព្ទ</label><div class="phonerow"><div class="countrybox"><span style="display:inline-block;width:26px;height:18px;flex:0 0 26px;overflow:hidden;border-radius:3px">'+flagSVG(c[0])+'</span><select id="w-country" aria-label="ប្រទេស" onchange="wiz.phone=document.getElementById(\'w-phone\').value;wiz.country=this.value;wiz.otpSent=false;wiz.otpVerified=false;wiz.phoneSkipped=false;renderAuth()">'+
-COUNTRIES.map(x=>'<option value="'+x[0]+'" '+(x[0]===wiz.country?'selected':'')+'>'+x[2]+'</option>').join('')+'</select></div>'+
-'<input id="w-phone" type="tel" inputmode="tel" autocomplete="tel-national" value="'+esc(wiz.phone)+'" placeholder="012 345 678" oninput="wiz.phone=this.value;wiz.phoneSkipped=false" onchange="wiz.phone=this.value;wiz.otpSent=false;wiz.otpVerified=false"></div>'+
-(wiz.otpWaiting?'<div class="bellnote" style="text-align:center;padding:18px 10px;font-size:15px">⏳ កំពុងរង់ចាំទទួលកូដ…</div><div class="err" id="w-err"></div>'
-:!wiz.otpSent?'<div class="err" id="w-err"></div><button class="btn" onclick="sendOTP()">ផ្ញើកូដ 6 ខ្ទង់ពី Admin</button>'
-:''+
-'<label>ដាក់កូដ 6 ខ្ទង់</label><div class="otpboxes">'+[0,1,2,3,4,5].map(i=>'<input id="otp-'+i+'" inputmode="numeric" maxlength="6" autocomplete="one-time-code" oninput="otpInput(this,'+i+')">').join('')+'</div>'+
-'<div class="err" id="w-err"></div><button class="btn" onclick="verifyOTP()">ផ្ទៀងផ្ទាត់កូដ</button>'+
-'<button class="btn ghost" onclick="sendOTP(true)">ផ្ញើកូដពី Admin ម្ដងទៀត</button>')+
-'<button class="btn ghost" onclick="wiz.step=3;wiz.otpSent=false;renderAuth()">ត្រឡប់</button>'}
-else{const pr=wiz.perms;
-const prow=(key,title,sub,fn)=>'<div class="permrow"><div class="grow"><b>'+title+'</b><span>'+sub+(pr[key]==='denied'?' · បើកក្នុង Settings រួចសាកម្ដងទៀត':'')+'</span></div>'+(key==='location'&&!permDone(pr.location)?'<button class="done" onclick="skipGPS()">រំលង GPS</button>':'')+'<button class="'+(permDone(pr[key])?'done':'')+'" onclick="'+fn+'">'+permLabel(pr[key])+'</button></div>';
-inner=wizHead(5,'អនុញ្ញាតទាំងអស់','')+
-prow('notif','កណ្ដឹងដំណឹង','កូដ OTP និងដំណឹង','askNotif()')+
-prow('location','ទីតាំង GPS','រកមនុស្ស និងវីដេអូនៅជិត (អាចរំលងបាន)','askLocationPerm()')+
-prow('camera','កាមេរ៉ា','ថតរូប និងវីដេអូ','askCamera()')+
-prow('mic','មីក្រូ','ថតសំឡេង និងវីដេអូ','askMic()')+
-prow('home','Home Screen','Share → Add to Home Screen → Add','installPandy()')+
-'<div class="err" id="w-err">'+'</div>'+
-'<button class="btn ghost" onclick="askAllPerms()">អនុញ្ញាតទាំងអស់ម្ដងមួយៗ</button>'+
-'<button class="btn" '+(allPermsDone()?'':'disabled')+' onclick="finishSignup()">ចូល PANDY</button>'}
+'<label>ពាក្យសម្ងាត់</label><input id="w-pass" type="password" value="" autocomplete="new-password" placeholder="យ៉ាងតិច 4 ខ្ទង់">'+
+'<label>ដាក់ពាក្យសម្ងាត់ម្ដងទៀត</label><input id="w-pass2" type="password" value="" autocomplete="new-password" placeholder="ដាក់ពាក្យសម្ងាត់ដដែលម្ដងទៀត">'+
+'<div class="err" id="w-err"></div><button class="btn" onclick="wizStep1()">បង្កើតគណនី · Create Account</button>'+(wiz.provider?'':socialButtons())}
 app.innerHTML='<div id="auth"><button class="belltop" onclick="showNotifs()" aria-label="ការជូនដំណឹង">'+icon('bell')+(notifs.some(n=>!n.read)?'<span class="badge">'+notifs.filter(n=>!n.read).length+'</span>':'')+'</button><div class="brandrow">'+panda(56)+'<h1><span>P</span><span>A</span><span>N</span><span>D</span><span>Y</span></h1></div>'+
 '<div class="card">'+inner+
 (wiz.step===1&&!wiz.provider&&!wiz.existingId?'<button class="btn ghost" onclick="authMode=\'signin\';renderAuth()">មានគណនីហើយ ចូលគណនី</button>':'')+(androidCreateMode&&wiz.step===1?'<button class="btn ghost" onclick="backToGoogleEntry()">ត្រឡប់ទៅចូលដោយ Google</button>':'')+
 ((wiz.provider||wiz.existingId)?'<button class="btn ghost" onclick="cancelWizard()">បោះបង់ / ចាកចេញ</button>':'')+
 '</div></div>';mountGoogle();
-if(wiz.step===4){wiz.otpVerified=true;wiz.step=5;setTimeout(()=>renderAuth(),30)}/* web302 step4 code removed */
-if(wiz.step===5&&!wiz.permAuto){wiz.permAuto=true;setTimeout(()=>askAllPerms(true),400)}}
+/* web372 no code/perms steps */}
 function wizErr(m){const e=document.getElementById('w-err');if(e)e.textContent=m}
 function wizStep1(){wiz.name=document.getElementById('w-name').value.trim();
-wiz.user=document.getElementById('w-user').value.trim().replace(/^@/,'').toLowerCase().replace(/\s+/g,'.');
 wiz.pass=document.getElementById('w-pass').value;
+const pass2=document.getElementById('w-pass2').value;
 if(!wiz.name)return wizErr('សូមដាក់ឈ្មោះរបស់អ្នក');
-if(!wiz.user)return wizErr('សូមដាក់ឈ្មោះគណនី @');
-if(!wiz.provider&&wiz.pass.length<4)return wizErr('ពាក្យសម្ងាត់យ៉ាងតិច 4 ខ្ទង់');
-if(wiz.pass&&wiz.pass.length<4)return wizErr('ពាក្យសម្ងាត់យ៉ាងតិច 4 ខ្ទង់');
-if(users.some(u=>u.user===wiz.user&&u.id!==wiz.existingId))return wizErr('ឈ្មោះគណនីនេះមានអ្នកប្រើហើយ សូមប្ដូរឈ្មោះផ្សេង');
-wiz.step=2;renderAuth()}
+if(wiz.pass.length<4)return wizErr('ពាក្យសម្ងាត់យ៉ាងតិច 4 ខ្ទង់');
+if(wiz.pass!==pass2)return wizErr('ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នា សូមដាក់ម្ដងទៀត');
+let base=wiz.name.toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'')||'pandy'+Math.floor(1000+Math.random()*9000);
+let user=base,n=1;while(users.some(u=>u.user===user&&u.id!==wiz.existingId))user=base+(++n);
+wiz.user=user;wiz.dob='';wiz.interests=[];wiz.otpVerified=true;finishSignup()}
 function pickAvatar(i){wiz.avatarIdx=i;wiz.avatarData=null;renderAuth()}
 function pickAvatarPhoto(inp){const f=inp.files[0];if(!f)return;const img=new Image(),url=URL.createObjectURL(f);
 img.onload=()=>{const c=document.createElement('canvas'),S=256;c.width=S;c.height=S;const x=c.getContext('2d');
@@ -5101,15 +5063,13 @@ await askNotif(auto);await askLocationPerm(auto);await askCamera(auto);await ask
 if(!auto&&!permDone(wiz.perms.home))await installPandy();
 if(wiz&&wiz.step===5)renderAuth()}
 async function finishSignup(){if(!wiz)return;wiz.otpVerified=true;/* web302 no code */
-if(!allPermsDone()){wiz.step=5;renderAuth();wizErr('សូមអនុញ្ញាតកណ្ដឹង កាមេរ៉ា មីក្រូ និង Home Screen · ទីតាំង GPS រំលងបាន');return}
-if(!wiz.dob){wiz.step=3;renderAuth();toast('សូមបំពេញថ្ងៃកំណើត');return}
 const c=COUNTRIES.find(x=>x[0]===wiz.country);
 const phoneFull=wiz.phone?(((c||[])[2]||'')+wiz.phone):'';
-if(!wiz.existingId||wiz.pass){try{const _pw=wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId);let r;try{r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:phoneFull,password:_pw,avatar:wiz.avatarData||'',location:wiz.location,dob:wiz.dob,interests:wiz.interests})})}catch(e1){r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:wiz.user||wiz.name,password:_pw})})}setPandySession(r);wiz.isOwner=!!(r.user&&r.user.is_owner);wiz.serverId=r.user&&r.user.id;wiz.createdAt=Number(r.user&&(r.user.created_at||r.user.createdAt)||0)||Date.now()}catch(e){}}
+if(!wiz.existingId||wiz.pass){try{const _pw=wiz.pass||('pandy-'+wiz.provider+'-'+wiz.providerId);let r;try{r=await pandyApi('/signup',{method:'POST',body:JSON.stringify({name:wiz.name,username:wiz.user,phone:phoneFull,password:_pw,avatar:wiz.avatarData||'',location:wiz.location||'',dob:'',interests:[]})})}catch(e1){r=await pandyApi('/login',{method:'POST',body:JSON.stringify({login:wiz.user||wiz.name,password:_pw})})}setPandySession(r);wiz.isOwner=!!(r.user&&r.user.is_owner);wiz.serverId=r.user&&r.user.id;wiz.createdAt=Number(r.user&&(r.user.created_at||r.user.createdAt)||0)||Date.now()}catch(e){}}
 let u=wiz.existingId?users.find(x=>x.id===wiz.existingId):null;const isNew=!u;
 const fields={name:wiz.name,user:wiz.user,color:'#16A34A',bio:'ខ្ញុំប្រើ PANDY',
 avatarIdx:wiz.avatarData?null:wiz.avatarIdx,avatarData:wiz.avatarData,
-location:wiz.location,dob:wiz.dob,interests:wiz.interests.slice(),
+location:wiz.location||'',dob:'',interests:[].slice(),
 phone:wiz.phone?((c?c[2]:'')+' '+wiz.phone):'',country:wiz.country,email:wiz.email||'',
 provider:wiz.provider||'',providerId:wiz.providerId||'',otpVerified:!!wiz.otpVerified,phoneSkipped:!!wiz.phoneSkipped,isOwner:!!wiz.isOwner,serverId:wiz.serverId||'',permsDone:true,perms:Object.assign({},wiz.perms)};
 if(u){Object.assign(u,fields);if(wiz.pass)u.pass=hash(wiz.pass)}
@@ -15241,5 +15201,6 @@ html.android #auth .card>.btn:not(.ghost),html.android #auth .card>.btn,html.and
 #auth{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)!important}
 html.android #auth{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)!important}
 </style>
-<script>window.pandyLogin371={stacked:true,overlapFixed:true};</script></body>
+<script>window.pandyLogin371={stacked:true,overlapFixed:true};</script><script>window.pandySignup372={googleAuto:true,manual:'name+password x2',interests:false,dob:false,code:false}</script>
+</body>
 </html>
