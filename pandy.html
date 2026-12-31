@@ -1804,7 +1804,7 @@ async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)thro
  /* web319 max30 lite: cache+dedupe read-only polls. Push/focus still wake app;
     writes and chat sync are never cached. */
  const _method=String(opts.method||'GET').toUpperCase();
- const _ttl=path.startsWith('/notifications')?45000:path.startsWith('/friends/requests')?45000:path.startsWith('/purchase/status')?1500000:path.startsWith('/feature-flags')?3600000:0;
+ const _ttl=path.startsWith('/notifications')?45000:path.startsWith('/friends/requests')?45000:path.startsWith('/purchase/status')?0:path.startsWith('/feature-flags')?3600000:0;
  if(_method==='GET'&&_ttl&&!retried){
   const _hit=_pandyGetCache[path];
   if(_hit&&Date.now()-_hit.at<_ttl)return _hit.data;
@@ -3896,21 +3896,44 @@ function buyBannerRender(){buyBannerDedupe();buyEnsureStyle();let wrap=document.
  Array.from(wrap.children).forEach(el=>{if(!liveIds.has(el.dataset.buyId))el.remove()});
  if(!wrap.children.length)wrap.remove();
  clearInterval(buyBannerTimer);buyBannerTimer=setInterval(buyBannerRender,1000)}
+function buyPoppedIds(){try{return JSON.parse(localStorage.getItem('pandy_buy_popped')||'[]')}catch(e){return[]}}
 function buyApplyStatus(row){if(!row)return;
  const prev=buyBanners.find(x=>x.id===row.id);
  const next=Object.assign({},prev||{},{id:row.id,pkg:row.package,label:buyPkgLabel(row.package),amount:row.amount,status:row.status,created_at:row.created_at,decided_at:row.decided_at||0,reason:row.reason||'',spinning:0});
- if(row.status==='approved'&&row.package==='music'&&prev&&prev.status==='pending'){try{localStorage.setItem('pandy_music_sub','1');if(row.until)localStorage.setItem('pandy_music_until',String(row.until))}catch(e){}}
+ if(row.status==='approved'){
+  if(row.package==='music'){try{localStorage.setItem('pandy_music_sub','1');if(row.until)localStorage.setItem('pandy_music_until',String(row.until))}catch(e){}}
+  const popped=buyPoppedIds();
+  if(!popped.includes(String(row.id))){
+   popped.push(String(row.id));try{localStorage.setItem('pandy_buy_popped',JSON.stringify(popped.slice(-50)))}catch(e){}
+   if(Date.now()-Number(row.decided_at||0)>240000)next.decided_at=Date.now(); /* late-seen approve still shows green 5:00 + popup once */
+   try{notifPop(buyPresetText('approved',row.package,row.amount),'purchase')}catch(e){}
+   try{notify(buyPresetText('approved',row.package,row.amount),true,{kind:'purchase'})}catch(e){}
+   try{if(typeof aiLoadPlan==='function')aiLoadPlan(true)}catch(e){}
+   try{if(typeof render==='function')setTimeout(render,60)}catch(e){}
+  }
+ }
  if(row.status==='approved'&&prev&&prev.status==='pending'&&!prev.spun){
   next.spinning=1;next.spun=1;buyBannerAdd(next,true);
   setTimeout(()=>{const x=buyBanners.find(y=>y.id===row.id);if(x){x.spinning=0;buyBannerSave();buyBannerRender()}},1400);return}
  buyBannerAdd(next,!prev||prev.status!==row.status)}
-let _buyPollAt=0;async function buyPoll(){try{if(!me()||!pandyToken())return;if(Date.now()-_buyPollAt<15000)return;_buyPollAt=Date.now();
- const d=await pandyApi('/purchase/status');const rows=(d&&d.purchases)||[];const now=Date.now();
+let _buyPollAt=0,_buyClaiming={};async function buyPoll(){try{if(!me()||!pandyToken())return;if(Date.now()-_buyPollAt<4000)return;_buyPollAt=Date.now();
+ const d=await pandyApi('/purchase/status');let rows=(d&&d.purchases)||[];const now=Date.now();
+ /* web346 legacy: old purchases went DB3 (blank username, approve granted
+    nothing). Read them with same token, claim approved into real DB4 account. */
+ try{const lr=await fetch('https://pandy-ai.skhoeun75.workers.dev/purchase/status',{headers:{Authorization:'Bearer '+pandyToken()}});
+  const ld=await lr.json().catch(()=>({}));const legacy=(ld&&ld.purchases)||[];
+  for(const x of legacy){
+   if(rows.some(y=>String(y.id)===String(x.id)))continue;
+   if(x.status==='approved'&&!_buyClaiming[x.id]){_buyClaiming[x.id]=1;
+    try{const c=await pandyApi('/purchase/claim-db3',{method:'POST',body:JSON.stringify({id:x.id})});
+     rows.push(Object.assign({},x,{until:c&&c.until,credits:c&&c.credits}));continue}catch(e){}}
+   rows.push(x);
+  }}catch(e){}
  {const ids=new Set(rows.map(x=>String(x.id)));const before=buyBanners.length;buyBanners=buyBanners.filter(b=>b.status!=='pending'||ids.has(String(b.id))||now-Number(b.created_at||0)<120000);if(buyBanners.length!==before)buyBannerSave()}
- rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<300000)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
+ rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<7*864e5)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
  buyBannerRender();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden&&buyBanners.some(b=>b.status==='pending'))buyPoll()},20000)}
+function buyPollStart(){if(buyPollTimer)return;let n=0;buyPollTimer=setInterval(()=>{if(document.hidden)return;n++;if(buyBanners.some(b=>b.status==='pending')||n%12===0)buyPoll()},5000)}
 setTimeout(()=>{try{if(buyBanners.length)buyBannersShow();buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);/* Oun: every first app open the banner pops out and marquee runs right-to-left regularly */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
@@ -7244,7 +7267,7 @@ function aiBatchMax(){return aiImageIsPro()?10:2} /* Oun: Free badge (incl. owne
 function aiPickCount(n){aiSaveDraft();n=Math.min(10,Math.max(1,+n||1));if(n>aiBatchMax()){toast(T4('Free បង្កើតបានត្រឹម 2 សន្លឹកក្នុងពេលតែមួយ សូមទិញកញ្ចប់ Pro ដើម្បីបង្កើតដល់ 10 សន្លឹក','Free can create up to 2 images at once. Buy Pro to create up to 10 at once','Free 一次最多 2 张，购买 Pro 可一次最多 10 张','Free tạo tối đa 2 ảnh một lần. Mua Pro để tạo tối đa 10 ảnh'));aiSellCredits();return}aiImgCount=n;try{localStorage.setItem('pandy_ai_img_count',String(n))}catch(e){}aiImgPanel='';aiKeepScroll(()=>render())}
 function aiCountPanelHTML(){const max=aiBatchMax();if(aiImgCount>max)aiImgCount=max;const lockSvg='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="10.5" rx="2.5" fill="currentColor"/><circle cx="12" cy="14.6" r="1.7" fill="#f3f4f6"/><path d="M12 15.8v1.9" stroke="#f3f4f6" stroke-width="1.7" stroke-linecap="round"/></svg>';return '<div class="aiimgpanel"><div class="aicounts">'+Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="'+(aiImgCount===n?'on':'')+(n>max?' locked':'')+'" aria-label="'+n+' '+T4('សន្លឹក','images','张','ảnh')+'" onclick="aiPickCount('+n+')">'+(n>max?lockSvg:'')+n+'</button>').join('')+'</div></div>'}
 function aiPendingDone(){aiPendingTile=Math.max(0,(+aiPendingTile||0)-1);if(!aiPendingTile){aiBusy=false;aiStopProgress()}}
-async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<300000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();try{localStorage.setItem('pandy_ai_plan_cache',JSON.stringify(d))}catch(e){}if(view==='aiagent')render()}catch(e){}return aiPlan}
+async function aiLoadPlan(force){if(!force&&aiPlan&&Date.now()-aiPlanAt<60000)return aiPlan;try{await ensureServerSession();const d=await pandyApi('/ai/plan');aiPlan=d;aiPlanAt=Date.now();try{localStorage.setItem('pandy_ai_plan_cache',JSON.stringify(d))}catch(e){}if(view==='aiagent')render()}catch(e){}return aiPlan}
 function aiDayResetLeft(){const off=7*36e5,now=Date.now();return Math.max(0,Math.ceil((Math.floor((now+off)/864e5)*864e5+864e5-off-now)/1000))}
 function aiDayResetText(){let n=aiDayResetLeft();const h=Math.floor(n/3600),m=Math.floor(n%3600/60),x=n%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')}
 function aiDayResetWatch(){if(window.__aiDayResetTimer)return;window.__aiDayResetTimer=setInterval(()=>{const e=document.getElementById('aiDayReset');if(!e)return;if(aiDayResetLeft()<=1){e.textContent='00:00:00';aiLoadPlan(true).then(()=>{try{aiSaveDraft()}catch(_){}if(view==='aiagent')render()})}else e.textContent=aiDayResetText()},1000)}
@@ -9063,7 +9086,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=345;
+ var WEB=346;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11250,7 +11273,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=345;
+ var WEB=346;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -11893,7 +11916,7 @@ html.android .yt-stage,html.ios .yt-stage{margin:0 auto}
        them. Account/Admin/AI/purchase work below is DB3-owned and
        implemented for real on DB3. Still fixed assignment, the
        third database never auto-rotates. */
-    var db3Fixed=/^\/(login|signup|logout|auth\/google|account\/(password|link-google)|saved\/sync|owner\/report|report-one|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|purchase|purchase-decision|purchase-receipt|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai|ai-creations|purchase|verify|monetize)\//.test(path);
+    var db3Fixed=/^\/(login|signup|logout|auth\/google|account\/(password|link-google)|saved\/sync|owner\/report|report-one|feature-flags|update-announce|music\/removed|appeal\/request|copyright\/request|client-error|admin\/(overview|discount|music-discount|update-announce|add-friend|report-approval|report-status|report-one|report-image|reports|feature-toggle|music-plan|music-remove|music-restore|verify-user|user-action|copyright|appeal|security|channel-api-keys))(\?|\/|$)|^\/(otp|session|ai-creations|verify|monetize)\//.test(path);
     /* web285 Oun: DB3<->DB4 AUTO-ROTATE back and forth. DB3-owned
        work tries DB3 first, DB4-owned work DB4 first; if that one is
        limited/broken the other serves the same request at once and
