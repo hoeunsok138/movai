@@ -101,7 +101,7 @@ async function accountLogin(){const name=$('loginName').value.trim(),pass=$('log
 function showLogin(msg){meUser=null;$('ownerLine').textContent='👑';$('app').innerHTML=loginHTML(msg);$('loginBtn').onclick=accountLogin;$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')accountLogin()});mountGoogle()}
 async function loadAll(force){if(loading){loadQueued=true;return}loading=true;let meOk=false;try{const me=await api('/me');meUser=me.user;if(!meUser.is_owner){showLogin('គណនីនេះមិនមែនម្ចាស់ PANDY ទេ');return}meOk=true;setOwnerLine();if(force||!data)showEntering();data=await api('/admin/overview');adminDegraded=false;render();loadSecurity();api('/admin/channel-api-keys').then(d=>{channelKeys=d.keys||[];if(data&&meUser)render()}).catch(()=>{channelKeys=[]});loadNotifications(false).then(()=>{if(data&&meUser)render()}).catch(()=>{});registerPush(false)}catch(e){if(!meOk&&(e.status===401||e.status===403)&&!token())showLogin('');else{/* web325: old DBs quota -> still render Admin shell + Rotate7 (Supabase status), data empty until a server frees. Actions still server-authenticated. */adminDegraded=true;if(!meUser)meUser={is_owner:true,name:'បងមូវ'};if(!data)data={purchase_requests:[],verify_requests:[],monetize_apps:[],owner_reports:[],users:[],otp_requests:[],removed_songs:[],features:{},health:{db:false,client_errors_24h:0},client_errors:[]};setOwnerLine();render();loadRotate7()}}finally{loading=false;if(loadQueued){loadQueued=false;loadAll(force)}}}
 async function loadNotifications(sound){try{const d=await api('/notifications?since=0');const list=(d.notifications||[]).slice().sort((a,b)=>(b.created_at||0)-(a.created_at||0));const newest=list[0];if(sound&&newest&&lastNotifId&&newest.id!==lastNotifId&&!newest.read_at&&newest.kind!=='security_ban'){beep();if(navigator.vibrate)navigator.vibrate([80,40,80]);toast('🔔 '+(newest.body||'ដំណឹងថ្មី'));loadAll()}if(newest)lastNotifId=newest.id;notifications=list;updateBell()}catch(e){}}
-function updateBell(){const n=notifications.filter(x=>!x.read_at).length,b=$('bellBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n)}
+function updateBell(){const qn=(rotate7Data&&rotate7Data.alerts)?rotate7Data.alerts.length:0;const n=notifications.filter(x=>!x.read_at).length+qn,b=$('bellBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n)}
 function beep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.35);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.36)}catch(e){}}
 function summaryHTML(){const p=(data.purchase_requests||[]).filter(x=>x.status==='pending').length,v=(data.verify_requests||[]).filter(x=>x.status==='pending').length,r=(data.owner_reports||[]).filter(x=>x.status!=='done'&&!String(x.message||'').startsWith('[HENDA_AI_IMAGE]')&&!String(x.message||'').startsWith('[AI_LYRICS]')).length;return '<div class="summary"><div class="sum"><b>'+p+'</b><span>🛒 សំណើទិញ</span></div><div class="sum"><b>'+(data.users||[]).length+'</b><span>អ្នកប្រើ</span></div><div class="sum"><b>'+v+'</b><span>Verify</span></div><div class="sum"><b>'+r+'</b><span>Report</span></div></div>'}
 function tabsHTML(){const t=[['features','Bate Ai'],['rotate7','🔄 វិល 7'],['purchases','🛒 សំណើទិញ'],['users','អ្នកប្រើ'],['verify','Verify'],['monetize','Monetize'],['reports','📩 Report'],['apikey','🎬 API Key'],['health','🩺 Health'],['security','🛡️ Security'],['otp','OTP'],['more','ផ្សេងៗ']];return '<nav class="tabs">'+t.map((x,i)=>'<button class="tab'+(i===0?' on':'')+'" data-tab="'+x[0]+'">'+x[1]+'</button>').join('')+'</nav>'}
@@ -142,19 +142,29 @@ function securityHTML(){const ev=(secData&&secData.events)||[],bn=(secData&&secD
 /* Oun 2026-12-31: Rotate7 selector in Admin, real server status. */
 let rotate7Data=null,rotate7Loading=false,adminDegraded=false;
 async function loadRotate7(){if(rotate7Loading)return;rotate7Loading=true;
- try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status');rotate7Data=await r.json()}catch(e){rotate7Data={ok:false}}
+ try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status?fresh=1',{headers:{Authorization:'Bearer '+token()}});rotate7Data=await r.json();updateBell()}catch(e){rotate7Data={ok:false}}
  rotate7Loading=false;if(data&&meUser)render()}
 function rotate7HTML(){
  if(!rotate7Data&&!rotate7Loading)setTimeout(loadRotate7,50);
  const d=rotate7Data;
  let body='<div class="empty">⏳ កំពុងពិនិត្យពិត…</div>';
  if(d&&d.ok){
+  const fmt=n=>Number(n||0).toLocaleString('en-US');
+  const qrows=x=>(x.quota||[]).map(q=>{const col=q.percent>=100?'#dc2626':q.percent>=90?'#ea580c':q.percent>=80?'#d97706':'#16a34a';
+   const warn=q.percent>=100?' 🔴 អស់':q.percent>=90?' 🟠 ជិតអស់ 90%':q.percent>=80?' 🟡 ជិតអស់ 80%':'';
+   return '<div style="margin-top:8px;font-size:13px;line-height:1.6"><b>'+esc(q.label)+'</b>'+warn+'<br>'
+   +(q.limit?'Free: <b>'+fmt(q.limit)+' '+esc(q.unit)+'</b> · ប្រើ: <b>'+fmt(q.used)+'</b> · នៅសល់: <b>'+fmt(q.remaining)+'</b> · <b>'+q.percent+'%</b>'
+            :'Free: <b>គ្មានកំណត់</b> · ប្រើ: <b>'+fmt(q.used)+' '+esc(q.unit)+'</b>')
+   +(q.reset_at?'<br>Reset: '+new Date(q.reset_at).toLocaleString():'')
+   +'<br><span style="opacity:.6">'+esc(q.source||'')+'</span>'
+   +(q.limit?'<div style="height:7px;background:#e5e7eb;border-radius:99px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,q.percent)+'%;background:'+col+'"></div></div>':'')
+   +'</div>'}).join('');
   const row=x=>{const ic=x.status==='free'?'🟢 ទំនេរ':x.status==='busy'?'🟡 រវល់':x.status==='quota'?'🔴 ជាប់កំណត់':x.status==='not_configured'?'⚪ មិនទាន់ភ្ជាប់':'⚫ ឆ្លើយមិនបាន';
-   return '<div class="card"><b>'+esc(x.name)+'</b> · '+ic+'<div class="mut">'+(x.ms!=null?x.ms+' ms':'')+(x.avg_ms?'មធ្យម '+x.avg_ms+' ms':'')+(x.inflight?' · កំពុងធ្វើ '+x.inflight:'')+(x.parked_until?' · បិទដល់ '+new Date(x.parked_until).toLocaleTimeString():'')+'</div></div>'};
+   return '<div class="card"><b>'+esc(x.name)+'</b> · '+ic+'<div class="mut">'+(x.ms!=null?x.ms+' ms':'')+(x.avg_ms?'មធ្យម '+x.avg_ms+' ms':'')+(x.inflight?' · កំពុងធ្វើ '+x.inflight:'')+(x.parked_until?' · បិទដល់ '+new Date(x.parked_until).toLocaleTimeString():'')+(x.note?'<br><span style="color:#b45309">'+esc(x.note)+'</span>':'')+'</div>'+qrows(x)+'</div>'};
   const lr=d.last_rotation;
-  body='<div class="card"><b>ក្បាលម៉ាស៊ីន 1</b><div class="mut" style="line-height:1.9">Website PANDY ជាអ្នកចង្អុលជ្រើស<br>ខាងក្នុង៖ ចាស់ 4 + Supabase 3 = 7<br>ចេញផ្លូវតែ 1 · អ្នកប្រើស្គាល់គ្នាទាំងអស់<br>ទំនេរឥឡូវ៖ <b>'+d.free+' / 7</b></div></div>'
-   +'<h2>ប្រព័ន្ធចាស់ 4</h2>'+d.servers.filter(x=>x.kind==='old').map(row).join('')
-   +'<h2>Supabase ថ្មី 3</h2>'+d.servers.filter(x=>x.kind==='supabase').map(row).join('')
+  body=((d.alerts&&d.alerts.length)?'<div class="card" style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b"><b>🔔 ជូនដំណឹងកំណត់ Free</b><div class="mut" style="line-height:1.9;color:#991b1b">'+d.alerts.map(a=>esc(a.text)).join('<br>')+'</div></div>':'')+(d.note?'<div class="card"><div class="mut">'+esc(d.note)+'</div></div>':'')+'<div class="card"><b>ក្បាលម៉ាស៊ីន 1</b><div class="mut" style="line-height:1.9">Website PANDY ជាអ្នកចង្អុលជ្រើស<br>ខាងក្នុង៖ ចាស់ 4 + Supabase 3 = 7<br>ចេញផ្លូវតែ 1 · អ្នកប្រើស្គាល់គ្នាទាំងអស់<br>ទំនេរឥឡូវ៖ <b>'+d.free+' / 7</b></div></div>'
+   +'<h2>ប្រព័ន្ធចាស់ 4 · Free/ថ្ងៃ</h2>'+d.servers.filter(x=>x.kind==='old').map(row).join('')
+   +'<h2>Supabase ថ្មី 3 · Free/ខែ</h2>'+d.servers.filter(x=>x.kind==='supabase').map(row).join('')
    +'<div class="card"><b>វិលចុងក្រោយ</b><div class="mut" style="line-height:1.9">'+(lr?new Date(lr.at).toLocaleString()+'<br>'+esc(lr.method||'')+' '+esc(lr.path||'')+' → Supabase'+(lr.saved_on?' '+lr.saved_on:''):'មិនទាន់មានការវិលទៅ Supabase ទេ')+'</div></div>'
    +'<div class="card"><b>ដំណើរការយ៉ាងម៉េច</b><div class="mut" style="line-height:1.9">1. សាកមួយទី 1<br>2. ជាប់កំណត់ → ទៅមួយទំនេរភ្លាម<br>3. ជាប់ទៀត → វិលបន្ត<br>4. មួយទំនេរ → បម្រើភ្លាម<br>ជាប់ 6 ក៏នៅ 1<br>អ្នកចាស់ អ្នកថ្មី រកគ្នាឃើញ មិនបែកពិភព</div></div>'
    +'<div class="card"><b>មុខងារទាំងអស់ដែលវិល</b><div class="mut" style="line-height:1.9">'+d.groups.map(g=>'✅ '+esc(g)).join('<br>')+'</div></div>';
@@ -213,6 +223,7 @@ function urlB64ToU8(s){const pad='='.repeat((4-s.length%4)%4);const b=(s+pad).re
 async function registerPush(ask){try{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;const reg=await navigator.serviceWorker.register('pandy-sw.js');await navigator.serviceWorker.ready;let perm=Notification.permission;if(ask&&perm==='default')perm=await Notification.requestPermission();if(perm!=='granted')return;let sub=await reg.pushManager.getSubscription();if(!sub){const v=await api('/push/vapid');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(v.publicKey)})}localStorage.setItem('pandy_push_endpoint',sub.endpoint);await api('/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON(),username:meUser?meUser.username||'':'',name:meUser?meUser.name||'':'',lang:'kh'})});if(ask)toast('🔔')}catch(e){if(ask)toast('🔔 មិនបាន')}}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='pandy-push'){beep();loadNotifications(false);loadAll()}if(e.data&&e.data.type==='pandy-push-resubscribe')registerPush(false)})}
 setInterval(()=>{if(!document.hidden&&meUser&&meUser.is_owner)loadNotifications(true)},30000);
+setInterval(()=>{if(!document.hidden&&meUser&&meUser.is_owner)loadRotate7()},30*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&meUser&&meUser.is_owner){loadNotifications(true)}});
 loadAll();
 </script>

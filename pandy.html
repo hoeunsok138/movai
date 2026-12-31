@@ -5371,23 +5371,40 @@ catch(e){try{await navigator.clipboard.writeText(url);announceEvent('share');toa
 /* Oun 2026-12-31 web323: visible Rotate7 selector. Click in Profile
    to see the one head-machine, old 4 + Supabase 3, real status from
    server, last rotation, every function group covered. No keys. */
+function rotate7Fmt(n){return Number(n||0).toLocaleString('en-US')}
+function rotate7Quota(x){
+ if(!x.quota||!x.quota.length)return '';
+ return x.quota.map(function(q){
+  var col=q.percent>=100?'#dc2626':q.percent>=90?'#ea580c':q.percent>=80?'#d97706':'#16a34a';
+  var warn=q.percent>=100?' 🔴 អស់':q.percent>=90?' 🟠 ជិតអស់ 90%':q.percent>=80?' 🟡 ជិតអស់ 80%':'';
+  return '<div style="margin-top:8px;font-size:12.5px;line-height:1.55"><b>'+esc(q.label)+'</b>'+warn+'<br>'+
+  (q.limit?'Free: <b>'+rotate7Fmt(q.limit)+' '+esc(q.unit)+'</b> · ប្រើ: <b>'+rotate7Fmt(q.used)+'</b> · នៅសល់: <b>'+rotate7Fmt(q.remaining)+'</b> · <b>'+q.percent+'%</b>'
+          :'Free: <b>គ្មានកំណត់</b> · ប្រើ: <b>'+rotate7Fmt(q.used)+' '+esc(q.unit)+'</b>')+
+  (q.reset_at?'<br>Reset: '+new Date(q.reset_at).toLocaleString():'')+
+  '<br><span style="opacity:.6">'+esc(q.source||'')+'</span>'+
+  (q.limit?'<div style="height:7px;background:#e5e7eb;border-radius:99px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,q.percent)+'%;background:'+col+'"></div></div>':'')+
+  '</div>'}).join('')}
 function rotate7Row(x){
  var ic=x.status==='free'?'🟢 ទំនេរ':x.status==='busy'?'🟡 រវល់':x.status==='quota'?'🔴 ជាប់កំណត់':x.status==='not_configured'?'⚪ មិនទាន់ភ្ជាប់':'⚫ ឆ្លើយមិនបាន';
- return '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;margin:6px 0"><span><b>'+esc(x.name)+'</b>'+(x.ms!=null?'<div style="font-size:12px;opacity:.65">'+x.ms+' ms</div>':'')+(x.avg_ms?'<div style="font-size:12px;opacity:.65">មធ្យម '+x.avg_ms+' ms</div>':'')+'</span><b>'+ic+'</b></div>'}
+ return '<div style="padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;margin:6px 0"><div style="display:flex;justify-content:space-between;gap:10px"><span><b>'+esc(x.name)+'</b>'+(x.ms!=null?'<div style="font-size:12px;opacity:.65">'+x.ms+' ms</div>':'')+(x.avg_ms?'<div style="font-size:12px;opacity:.65">មធ្យម '+x.avg_ms+' ms</div>':'')+(x.note?'<div style="font-size:12px;color:#b45309">'+esc(x.note)+'</div>':'')+'</span><b>'+ic+'</b></div>'+rotate7Quota(x)+'</div>'}
 function openRotate7(){
+ var _m=(typeof me==='function')?me():null;
+ if(!_m||!(_m.isOwner||_m.is_owner))return;
  openSheet('<div style="padding:4px 2px 18px"><h2 style="margin:6px 0">🔄 ប្រព័ន្ធវិល 7</h2>'+
  '<div>ក្បាលម៉ាស៊ីនមានតែ <b>1</b></div><div>Website PANDY ជាអ្នកចង្អុលជ្រើស</div>'+
  '<div>ខាងក្នុង៖ ចាស់ <b>4</b> + Supabase <b>3</b> = <b>7</b></div>'+
  '<div>ចេញផ្លូវតែ <b>1</b> · អ្នកប្រើស្គាល់គ្នាទាំងអស់</div>'+
  '<div id="rotate7Body" style="margin-top:12px">⏳ កំពុងពិនិត្យពិត…</div>'+
  '<button class="btn" style="width:100%;margin-top:10px" onclick="openRotate7()">↻ ពិនិត្យម្ដងទៀត</button></div>');
- fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status').then(function(r){return r.json()}).then(function(d){
+ fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status?fresh=1',{headers:{Authorization:'Bearer '+((typeof pandyToken==='function')?pandyToken():'')}}).then(function(r){return r.json()}).then(function(d){
   var el=document.getElementById('rotate7Body');if(!el)return;
   if(!d||!d.ok){el.innerHTML='⚠️ ពិនិត្យមិនបាន សូមចុចម្ដងទៀត';return}
+  var alertHtml=(d.alerts&&d.alerts.length)?'<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px 12px;margin-bottom:10px"><b>🔔 ជូនដំណឹងកំណត់ Free</b><br>'+d.alerts.map(function(a){return esc(a.text)}).join('<br>')+'</div>':'';
+  var noteHtml=d.note?'<div style="font-size:12px;opacity:.65;margin-bottom:8px">'+esc(d.note)+'</div>':'';
   var old=d.servers.filter(function(x){return x.kind==='old'}),supa=d.servers.filter(function(x){return x.kind==='supabase'});
   var lr=d.last_rotation;
-  el.innerHTML='<div style="font-weight:800;margin:8px 0">ប្រព័ន្ធចាស់ 4</div>'+old.map(rotate7Row).join('')+
-  '<div style="font-weight:800;margin:12px 0 8px">Supabase ថ្មី 3</div>'+supa.map(rotate7Row).join('')+
+  el.innerHTML=alertHtml+noteHtml+'<div style="font-weight:800;margin:8px 0">ប្រព័ន្ធចាស់ 4 · Free/ថ្ងៃ</div>'+old.map(rotate7Row).join('')+
+  '<div style="font-weight:800;margin:12px 0 8px">Supabase ថ្មី 3 · Free/ខែ</div>'+supa.map(rotate7Row).join('')+
   '<div style="margin-top:10px">ទំនេរឥឡូវ៖ <b>'+d.free+' / 7</b></div>'+
   '<div style="margin-top:8px"><b>វិលចុងក្រោយ</b><br>'+(lr?new Date(lr.at).toLocaleString()+'<br>'+esc(lr.path||'')+' → Supabase'+(lr.saved_on?' '+lr.saved_on:''):'មិនទាន់មានការវិលទៅ Supabase ទេ')+'</div>'+
   '<div style="margin-top:12px"><b>ដំណើរការយ៉ាងម៉េច</b><br>1. សាកមួយទី 1<br>2. ជាប់កំណត់ → ទៅមួយទំនេរភ្លាម<br>3. ជាប់ទៀត → វិលបន្ត<br>4. មួយទំនេរ → បម្រើភ្លាម<br>ជាប់ 6 ក៏នៅ 1</div>'+
@@ -6516,7 +6533,7 @@ return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><label class="profava"><input type="file" accept="image/*" onchange="pickProfilePhoto(this)"><span>'+avatar(m,92,1)+'</span><span class="epcam">'+icon('image')+'</span></label><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
-'<button class="secbtn" onclick="openRotate7()"><span class="secic">🔄</span><span><span class="secname">ប្រព័ន្ធវិល 7</span><div class="secsub">ក្បាលម៉ាស៊ីន 1 · ចាស់ 4 + Supabase 3 · ចុចមើល</div></span><span class="chev">›</span></button>'+
+((m&&(m.isOwner||m.is_owner))?'<button class="secbtn" onclick="openRotate7()"><span class="secic">🔄</span><span><span class="secname">ប្រព័ន្ធវិល 7</span><div class="secsub">ក្បាលម៉ាស៊ីន 1 · ចាស់ 4 + Supabase 3 · ចុចមើល</div></span><span class="chev">›</span></button>':'')+
 '<button class="secbtn" onclick="go(\'security\')"><span class="secic">'+secIcon('shield',30)+'</span><span><span class="secname">PANDY Security</span><div class="secsub">ប្រព័ន្ធការពារ · កំពុងការពារ 24 ម៉ោង</div></span><span class="chev">›</span></button>'+
 pandyFbGrid()+'<div class="menu"><div class="menugroup">'+
 ((m.googleEmail||m.provider==='google')?menuRow('shield','✅ Google Connect · '+esc(m.googleEmail||m.email||''),'connectGoogleAccount()'):menuLogoRow(googleGLogo(26),'Google Connect','connectGoogleAccount()'))+
@@ -7682,7 +7699,7 @@ async function aiDb2ImageSubmit(prompt,count){const bases=[window.PANDY_DB4_BASE
 let aiDb2PollToken=0;
 async function aiCropToSize(url,sizeVal){try{const b=(sizeVal||'1024x1024').split('x').map(Number);const tr=b[0]/b[1];const img=await aiLoadImageForResize(url);const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;if(!sw||!sh||Math.abs(sw/sh-tr)<0.03)return url;let cw=sw,ch=Math.round(sw/tr);if(ch>sh){ch=sh;cw=Math.round(sh*tr)}const c=document.createElement('canvas');const scale=Math.min(1,1080/Math.max(cw,ch));c.width=Math.max(1,Math.round(cw*scale));c.height=Math.max(1,Math.round(ch*scale));const cx=c.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(img,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9)}catch(e){return url}}
 async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(jobsIn&&jobsIn.id?[jobsIn]:[]);if(!jobs.length)return;const myToken=++aiDb2PollToken;const doneIds=new Set();
- try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB4_BASE||'';if(i>0&&i%6===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db[34]-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
+ try{for(let i=0;i<1800;i++){if(myToken!==aiDb2PollToken)return;const base=window.PANDY_DB4_BASE||'';if(i>0&&i%12===0){try{await aiImportMineImages(true)}catch(e){}const mineIds=new Set(aiCreations.map(x=>String(x.id||'').replace(/^db[34]-/,'')));jobs.forEach(j=>{if(mineIds.has(j.id))doneIds.add(j.id)});if(doneIds.size>=jobs.length){aiImgArrived=jobs.length;aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}if(view==='aiagent')render();return}}
   for(const job of jobs){if(doneIds.has(job.id))continue;
    try{const r=await fetch((job.base||base)+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(job.account_key||aiAcctKey()||'guest'));
     const d=await r.json().catch(()=>null);
@@ -7696,7 +7713,7 @@ async function aiDb2ImagePoll(jobsIn){const jobs=Array.isArray(jobsIn)?jobsIn:(j
   if(doneIds.size>=jobs.length){try{localStorage.removeItem(aiDb2JobKey());localStorage.removeItem(aiImageQueueKey())}catch(e){}
    aiPendingTile=0;aiBusy=false;aiStopProgress();aiImgDisplayPct=100;aiPctSuccess('image');
    aiStatus='⚡ PANDY AI Pro បង្កើតរូបភាពហើយ ✅ 100%';aiBatchDoneNotify(jobs.length,'db4-'+(jobs[0].batchId||jobs[0].id));if(view==='aiagent')render();return}
-  await new Promise(r=>setTimeout(r,5000))}/* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
+  await new Promise(r=>setTimeout(r,i<40?1200:i<130?2000:4000))}/* web329 fast poll */ /* web254: poll window ended, job stays saved + resume interval continues it - never stuck */aiBusy=false;if(view==='aiagent')render()}finally{}}
 let aiMineBusy=false,aiMineAt=0;
 async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)return;if(!force&&Date.now()-aiMineAt<((typeof aiPendingTile!=='undefined'&&aiPendingTile)||aiBusy?2000:300000))return;aiMineAt=Date.now();aiMineBusy=true;
  try{const tok=(typeof pandyToken==='function')?pandyToken():'';
@@ -7749,7 +7766,7 @@ async function aiGenImage(opts){opts=opts||{};if(aiBusy&&!aiPendingTile)aiBusy=f
  if(!opts.charged)aiLocalUsedAdd(batchCount);
  aiImgStage(2,'Server ទទួលហើយ កំពុងហៅ Muse…');render();
  const batchId='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
- try{await Promise.race([aiEnsureIdentity(),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+ try{await Promise.race([aiEnsureIdentity(),new Promise(r=>setTimeout(r,1200))])}catch(e){}
   /* Oun 2026-12-30 web284: Database 4 calling must NEVER pop an
      approval word. Create Image goes DB4 queue ONLY (face photos too,
      stored in DB4) — never owner/report fallback, which was the
@@ -9004,7 +9021,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=328;
+ var WEB=329;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11191,7 +11208,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=328;
+ var WEB=329;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13853,6 +13870,44 @@ html.pandy-light .post,html.pandy-light .vcard,html.pandy-light .card{box-shadow
   setTimeout(scan,800);setInterval(function(){if(!document.hidden)scan()},15000);}}catch(e){}
 })();
 </script>
-</body>
 
+<style id="p329-smooth">
+/* web329 Smooth strongest iPhone+Android, design unchanged */
+html.pandy-light .post,html.pandy-light .vcard,html.pandy-light .songcard,html.pandy-light .person,html.pandy-light .card{content-visibility:auto;contain-intrinsic-size:auto 380px;contain:layout paint}
+html.pandy-light img{content-visibility:auto}
+#app,.sheet,#sheet{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+html.pandy-light *{text-shadow:none!important}
+</style>
+<script id="p329-perf-quota">
+(function(){try{
+ /* lazy/async images + no video preload in Light; pause hidden videos.
+    Music audio untouched. Closed sections already leave DOM. */
+ var scan=function(){try{
+  document.querySelectorAll('img:not([loading])').forEach(function(im){im.loading='lazy';im.decoding='async'});
+  if(document.documentElement.classList.contains('pandy-light'))
+   document.querySelectorAll('video').forEach(function(v){if(v.preload!=='none'&&!v.paused===false)v.preload='metadata'});
+ }catch(e){}};
+ setTimeout(scan,600);setInterval(function(){if(!document.hidden)scan()},20000);
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden)document.querySelectorAll('video').forEach(function(v){try{if(!v.paused)v.pause()}catch(e){}})});
+ /* Owner-only quota alert: check 30min, toast once/day per alert set.
+    Normal users: never runs, never sees panel/limits/alerts. */
+ var check=function(){try{
+  var m=(typeof me==='function')?me():null;
+  if(!m||!(m.isOwner||m.is_owner)||document.hidden)return;
+  fetch('https://movai-proxy-wasr.onrender.com/api/pandy/rotate7/status',
+   {headers:{Authorization:'Bearer '+((typeof pandyToken==='function')?pandyToken():'')}})
+  .then(function(r){return r.json()}).then(function(d){
+   if(!d||!d.ok||!d.alerts||!d.alerts.length)return;
+   var key='pandy_quota_alert_'+new Date().toISOString().slice(0,10);
+   var sig=d.alerts.map(function(a){return a.server+a.level}).join('|');
+   if(localStorage.getItem(key)===sig)return;
+   localStorage.setItem(key,sig);
+   if(typeof toast==='function')toast('🔔 '+d.alerts[0].text);
+  }).catch(function(){});
+ }catch(e){}};
+ setTimeout(check,25000);setInterval(check,30*60*1000);
+}catch(e){}})();
+</script>
+</body>
 </html>
