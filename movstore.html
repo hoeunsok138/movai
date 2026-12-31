@@ -1,0 +1,96 @@
+<!doctype html><html lang="km"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MovStore · ហាង App</title><meta name="theme-color" content="#0b1020"><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Khmer",sans-serif;background:#0b1020;color:#fff}
+header{position:sticky;top:0;background:rgba(11,16,32,.92);backdrop-filter:blur(10px);padding:14px 16px calc(10px);z-index:5}
+.logo{font-size:28px;font-weight:900}.logo b{background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);-webkit-background-clip:text;color:transparent}
+.sub{color:#aab3cc;font-size:13px;margin-top:2px}
+.search{margin-top:12px;display:flex;gap:8px}.search input{flex:1;padding:13px 16px;border-radius:999px;border:1px solid #2a3352;background:#151c33;color:#fff;font-size:16px;outline:none}
+.btn{border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;background:linear-gradient(90deg,#2563eb,#7c3aed);color:#fff;font-size:15px;text-decoration:none;display:inline-block;text-align:center}
+.btn.ghost{background:#1c2542;color:#dbe4ff}.btn.green{background:linear-gradient(90deg,#16a34a,#22c55e)}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}.cats button{white-space:nowrap;border:1px solid #2a3352;background:#151c33;color:#dbe4ff;padding:9px 16px;border-radius:999px;font-weight:700;cursor:pointer}.cats button.on{background:#fff;color:#0b1020}
+main{padding:8px 16px 110px;max-width:980px;margin:auto}h2{margin:22px 0 12px;font-size:20px}
+.hero{background:linear-gradient(120deg,#1d4ed8,#7c3aed 55%,#db2777);border-radius:24px;padding:22px;display:flex;gap:16px;align-items:center}
+.hero h1{margin:0 0 6px;font-size:26px}.hero p{margin:0 0 14px;color:#e0e7ff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.card{background:#151c33;border:1px solid #232c4a;border-radius:20px;padding:16px;cursor:pointer}
+.icon{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;margin-bottom:10px}
+.card h3{margin:0 0 3px;font-size:16px}.card p{margin:0;color:#98a3c2;font-size:12.5px;min-height:32px}
+.tag{display:inline-block;background:#1e2a4d;color:#93c5fd;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;margin:8px 0}
+.card .btn{width:100%;padding:10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,18,36,.97);border-top:1px solid #232c4a;display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:#98a3c2;padding:10px 4px 8px;font-size:12px;font-weight:700;cursor:pointer}nav button.on{color:#fff}nav span{display:block;font-size:20px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:9}.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#111830;border-radius:26px 26px 0 0;padding:22px;max-width:720px;margin:auto}
+.panel .icon{width:84px;height:84px;border-radius:22px}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.row .btn{flex:1;min-width:140px}
+input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px solid #2a3352;background:#0f162c;color:#fff;margin:6px 0 12px;font-size:15px}
+label{font-size:13px;color:#aab3cc;font-weight:700}.note{color:#98a3c2;font-size:13px;line-height:1.6}
+.x{float:right;background:#1c2542;color:#fff;border:0;width:38px;height:38px;border-radius:50%;font-size:18px;cursor:pointer}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#fff;color:#0b1020;padding:12px 20px;border-radius:999px;font-weight:800;display:none;z-index:20;max-width:92vw;text-align:center}
+.empty{color:#98a3c2;text-align:center;padding:40px 0}
+</style></head><body>
+<header><div class="logo">🛍️ <b>MovStore</b></div><div class="sub">ហាង App · ទាញយក APK · បើក Website · មិនចូលគណនីក៏បាន</div>
+<div class="search"><input id="q" placeholder="🔍 ស្វែងរក App…" oninput="render()"><button class="btn ghost" id="gbtn" onclick="googleIn()">Google</button></div></header>
+<div class="cats" id="cats"></div>
+<main id="main"></main>
+<nav>
+<button class="on" onclick="tab('home',this)"><span>🏠</span>ទំព័រដើម</button>
+<button onclick="tab('apps',this)"><span>📱</span>App ទាំងអស់</button>
+<button onclick="openSubmit()"><span>➕</span>ដាក់ App</button>
+<button onclick="tab('mine',this)"><span>👤</span>របស់ខ្ញុំ</button>
+</nav>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const BASE='https://movai-78r6.onrender.com/';
+const svg=(bg,inner)=>`<svg width="44" height="44" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${bg}"/>${inner}</svg>`;
+const APPS=[
+{id:'pandy',name:'PANDY',cat:'សង្គម',desc:'បណ្ដាញសង្គម · វីដេអូ · ឆាត · Live · តន្ត្រី',icon:svg('#16a34a','<circle cx="24" cy="25" r="13" fill="#fff"/><circle cx="18" cy="21" r="4" fill="#111"/><circle cx="30" cy="21" r="4" fill="#111"/><ellipse cx="24" cy="29" rx="3" ry="2.4" fill="#111"/>'),apk:BASE+'pandy-download.html',web:BASE+'pandy.html',size:'Android 2.1 · 3.0 MB',feat:1,owner:'Oun'},
+{id:'movchat2',name:'MovChat2',cat:'ឆាត',desc:'ឆាត · Live · ហៅវីដេអូ/សំឡេង',icon:svg('#7c3aed','<path d="M12 14h24v16H22l-7 6v-6h-3z" fill="#fff"/><circle cx="19" cy="22" r="2.4" fill="#7c3aed"/><circle cx="29" cy="22" r="2.4" fill="#7c3aed"/>'),web:BASE+'movchat2.html',size:'Website App',feat:1,owner:'Oun'},
+{id:'movai',name:'MovAi',cat:'តន្ត្រី',desc:'បង្កើតបទចម្រៀងដោយ AI',icon:svg('#2563eb','<path d="M30 10v20.5a6 6 0 1 1-4-5.7V16l14-3v14.5a6 6 0 1 1-4-5.7V10z" fill="#fff" transform="scale(.82) translate(2 2)"/>'),web:BASE,size:'Website',feat:1,owner:'Oun'},
+{id:'player',name:'MovAi Player',cat:'តន្ត្រី',desc:'ចាក់តន្ត្រី · EQ · Vocal Remover',icon:svg('#db2777','<circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="3"/><path d="M21 17l11 7-11 7z" fill="#fff"/>'),web:BASE+'player.html',size:'Website',owner:'Oun'},
+{id:'movkeyboard',name:'MovKeyboard',cat:'ឧបករណ៍',desc:'ក្ដារចុចខ្មែរ · វាយហើយចម្លង',icon:svg('#0891b2','<rect x="8" y="15" width="32" height="19" rx="4" fill="#fff"/><rect x="13" y="20" width="5" height="4" fill="#0891b2"/><rect x="21" y="20" width="5" height="4" fill="#0891b2"/><rect x="29" y="20" width="5" height="4" fill="#0891b2"/><rect x="16" y="27" width="16" height="4" rx="2" fill="#0891b2"/>'),web:BASE+'keyboard.html',size:'Website',owner:'Oun'},
+{id:'sign',name:'MovAi Sign',cat:'ឧបករណ៍',desc:'ដំឡើង IPA លើ iPhone',icon:svg('#475569','<path d="M24 9l12 5v10c0 8-5 13-12 16C17 37 12 32 12 24V14z" fill="#fff"/><path d="M18 24l4 4 8-9" stroke="#475569" stroke-width="3" fill="none"/>'),web:BASE+'esign.html',size:'Website',owner:'Oun'}
+];
+let cat='ទាំងអស់',view='home';
+const approved=()=>JSON.parse(localStorage.getItem('movstore_approved')||'[]');
+const pending=()=>JSON.parse(localStorage.getItem('movstore_pending')||'[]');
+const all=()=>APPS.concat(approved());
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3200)}
+function cats(){const cs=['ទាំងអស់',...new Set(all().map(a=>a.cat))];document.getElementById('cats').innerHTML=cs.map(c=>`<button class="${c===cat?'on':''}" onclick="cat='${c}';render()">${c}</button>`).join('')}
+function card(a){return `<div class="card" onclick="detail('${a.id}')"><div class="icon">${a.icon}</div><h3>${a.name}</h3><p>${a.desc}</p><span class="tag">${a.cat}</span><button class="btn ${a.apk?'green':''}">${a.apk?'⬇ ទាញយក':'បើក'}</button></div>`}
+function render(){cats();const q=document.getElementById('q').value.trim().toLowerCase();
+ let list=all().filter(a=>(cat==='ទាំងអស់'||a.cat===cat)&&(!q||(a.name+' '+a.desc+' '+a.cat).toLowerCase().includes(q)));
+ const m=document.getElementById('main');
+ if(view==='mine'){const p=pending();m.innerHTML=`<h2>👤 របស់ខ្ញុំ</h2><p class="note">${localStorage.getItem('movstore_user')?('ចូលជា៖ '+localStorage.getItem('movstore_user')):'អ្នកកំពុងប្រើជា Guest — មិនចូលគណនីក៏ទាញយកបាន។'}</p><h2>App ដែលអ្នកដាក់</h2>`+(p.length?p.map(a=>`<div class="card" style="margin-bottom:10px"><h3>${a.name}</h3><p>${a.desc}</p><span class="tag">⏳ រង់ចាំ Admin អនុម័ត</span></div>`).join(''):'<div class="empty">មិនទាន់ដាក់ App ទេ</div>')+`<button class="btn" style="width:100%" onclick="openSubmit()">➕ ដាក់ App / APK / Website</button>`;return}
+ const feat=list.filter(a=>a.feat);
+ m.innerHTML=(view==='home'&&!q&&cat==='ទាំងអស់'?`<div class="hero"><div>${APPS[0].icon}</div><div><h1>PANDY</h1><p>វីដេអូ · ឆាត · Live · តន្ត្រី — ទាញយកឥឡូវ</p><a class="btn green" href="${APPS[0].apk}">⬇ ទាញយក PANDY</a></div></div><h2>⭐ App ពិសេស</h2><div class="grid">${feat.map(card).join('')}</div>`:'')
+ +`<h2>${q?'លទ្ធផលស្វែងរក':'📱 App ទាំងអស់'}</h2>`+(list.length?`<div class="grid">${list.map(card).join('')}</div>`:'<div class="empty">រកមិនឃើញ App ទេ</div>')}
+function tab(v,el){view=v;document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));el.classList.add('on');render();scrollTo(0,0)}
+function detail(id){const a=all().find(x=>x.id===id);if(!a)return;
+ document.getElementById('panel').innerHTML=`<button class="x" onclick="closeSheet()">✕</button><div class="icon">${a.icon}</div><h2 style="margin:8px 0 4px">${a.name}</h2><div class="note">${a.cat} · ${a.size||''} · ដោយ ${a.owner||'អ្នកដាក់'}</div><p style="line-height:1.7">${a.desc}</p>
+ <div class="row">${a.apk?`<a class="btn green" href="${a.apk}">⬇ Install / ទាញយក APK</a>`:''}${a.web?`<a class="btn" href="${a.web}" target="_blank" rel="noopener">🌐 បើក Website</a>`:''}</div>
+ <p class="note">ទាញយកបានដោយមិនចាំបាច់ចូលគណនី។ APK សម្រាប់ Android — ដំឡើងហើយបើកប្រើភ្លាម។</p>`;
+ document.getElementById('sheet').classList.add('open')}
+function closeSheet(){document.getElementById('sheet').classList.remove('open')}
+document.getElementById('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+function openSubmit(){document.getElementById('panel').innerHTML=`<button class="x" onclick="closeSheet()">✕</button><h2 style="margin-top:0">➕ ដាក់ App របស់អ្នក</h2>
+ <p class="note">ដាក់ App / File APK / Website របស់អ្នក ឬអ្នកដទៃក៏បាន។ Admin ពិនិត្យអនុម័តសិន ទើបបង្ហាញក្នុងហាង។</p>
+ <label>ឈ្មោះ App *</label><input id="s_name" placeholder="ឧ. My App">
+ <label>ប្រភេទ</label><select id="s_cat"><option>សង្គម</option><option>ឆាត</option><option>តន្ត្រី</option><option>ហ្គេម</option><option>ឧបករណ៍</option><option>ផ្សេងៗ</option></select>
+ <label>ការពិពណ៌នា *</label><textarea id="s_desc" rows="3" placeholder="App នេះធ្វើអ្វី?"></textarea>
+ <label>លីង Website</label><input id="s_web" placeholder="https://…">
+ <label>លីងទាញយក APK</label><input id="s_apk" placeholder="https://…/app.apk">
+ <label>ឈ្មោះអ្នកដាក់</label><input id="s_owner" placeholder="ឈ្មោះរបស់អ្នក">
+ <button class="btn green" style="width:100%" onclick="submitApp()">ផ្ញើទៅ Admin ពិនិត្យ</button>`;
+ document.getElementById('sheet').classList.add('open')}
+function submitApp(){const name=s_name.value.trim(),desc=s_desc.value.trim(),web=s_web.value.trim(),apk=s_apk.value.trim();
+ if(!name||!desc)return toast('សូមបំពេញឈ្មោះ និងការពិពណ៌នា');
+ if(!web&&!apk)return toast('សូមដាក់លីង Website ឬ APK យ៉ាងតិចមួយ');
+ if((web&&!/^https?:\/\//.test(web))||(apk&&!/^https?:\/\//.test(apk)))return toast('លីងត្រូវចាប់ផ្ដើម https://');
+ const p=pending();p.push({id:'u'+Date.now(),name,desc,web,apk,cat:s_cat.value,owner:s_owner.value.trim()||'Guest',icon:svg('#334155','<rect x="13" y="13" width="22" height="22" rx="6" fill="#fff"/>'),size:apk?'APK':'Website'});
+ localStorage.setItem('movstore_pending',JSON.stringify(p));closeSheet();toast('✅ ផ្ញើហើយ — រង់ចាំ Admin អនុម័ត');view='mine';render()}
+function googleIn(){const u=localStorage.getItem('movstore_user');
+ if(u){if(confirm('ចាកចេញពី '+u+'?')){localStorage.removeItem('movstore_user');gbtn.textContent='Google';toast('ចាកចេញហើយ — ប្រើជា Guest')}return}
+ toast('Google sign-in មិនទាន់ភ្ជាប់ — ប្រើជា Guest បានគ្រប់មុខងារ')}
+if(localStorage.getItem('movstore_user'))gbtn.textContent='👤 '+localStorage.getItem('movstore_user');
+render();
+</script></body></html>
