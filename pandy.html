@@ -1804,7 +1804,7 @@ async function pandyApi(path,opts,retried){opts=opts||{};if(!PANDY_API_BASE)thro
  /* web319 max30 lite: cache+dedupe read-only polls. Push/focus still wake app;
     writes and chat sync are never cached. */
  const _method=String(opts.method||'GET').toUpperCase();
- const _ttl=path.startsWith('/notifications')?870000:path.startsWith('/friends/requests')?1500000:path.startsWith('/purchase/status')?1500000:path.startsWith('/feature-flags')?3600000:0;
+ const _ttl=path.startsWith('/notifications')?45000:path.startsWith('/friends/requests')?45000:path.startsWith('/purchase/status')?1500000:path.startsWith('/feature-flags')?3600000:0;
  if(_method==='GET'&&_ttl&&!retried){
   const _hit=_pandyGetCache[path];
   if(_hit&&Date.now()-_hit.at<_ttl)return _hit.data;
@@ -4914,7 +4914,7 @@ async function notifyOwnerPush(kind,personObj){
 }
 let serverNotifBusy=false,serverNotifStarted=false;
 let _notifLastAt=0;async function fetchServerNotifications(pop){
- if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<870000)return;_notifLastAt=Date.now();
+ if(serverNotifBusy||!me()||!pandyToken())return;if(pop&&Date.now()-_notifLastAt<45000)return;_notifLastAt=Date.now();
  serverNotifBusy=true;
  try{
   const since=notifs.reduce((a,n)=>n.sid?Math.max(a,+n.time||0):a,0);
@@ -4932,7 +4932,7 @@ let _notifLastAt=0;async function fetchServerNotifications(pop){
 }
 function startServerNotifications(){
  if(serverNotifStarted)return;serverNotifStarted=true;
- setTimeout(()=>fetchServerNotifications(true),1800);
+ setTimeout(()=>fetchServerNotifications(true),1800);setInterval(()=>{if(!document.hidden)fetchServerNotifications(true)},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchServerNotifications(true)});
  window.addEventListener('focus',()=>fetchServerNotifications(true));
  window.addEventListener('online',()=>fetchServerNotifications(true));
@@ -5207,10 +5207,10 @@ return '<div class="page p309-page"><h2>'+title+'</h2>'+body+'</div>'}
    mic 48kHz echo/noise control, music stereo file/current song, separate
    voice/music gains, compressor, auto-duck music under voice, publish
    256kbps stereo Opus DTX off RED on so music does not break. */
-const PL={room:null,lk:null,host:false,roomId:'',rooms:[],stream:null,micStream:null,ctx:null,dest:null,micGain:null,musicGain:null,musicEl:null,musicSrc:null,musicName:'',voiceVol:.9,musicVol:.55,comments:[],hearts:0,gifts:0,hb:0,duck:0,analyser:null};
+const PL={room:null,lk:null,host:false,roomId:'',rooms:[],stream:null,micStream:null,ctx:null,dest:null,micGain:null,musicGain:null,musicEl:null,musicSrc:null,musicName:'',voiceVol:1.05,musicVol:.9,comments:[],hearts:0,gifts:0,hb:0,duck:0,analyser:null};
 async function pandyLiveApi(act,body,retried){try{if(typeof restoreAuthFromIdb==='function')await restoreAuthFromIdb()}catch(e){}if(!pandyToken()&&typeof recoverPandySession==='function'){try{await recoverPandySession()}catch(e){}}var r=await fetch('https://movai-proxy-wasr.onrender.com/api/pandy/live/'+act,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pandyToken:pandyToken(),pandyRefresh:(typeof pandyRefreshToken==='function'?pandyRefreshToken():''),pandyUser:(function(){try{var m=(typeof me==='function')?me():null;if(!m)return null;var av=String(m.avatarData||m.avatar||'');return{id:String(m.serverId||m.id||''),name:String(m.name||''),username:String(m.user||m.username||''),avatar:/^https?:/.test(av)?av.slice(0,500):''}}catch(e){return null}})()},body||{}))});var j=await r.json().catch(function(){return{ok:false}});if(!j.ok&&!retried&&/ផុតកំណត់|login|គណនី/i.test(String(j.error||''))&&typeof recoverPandySession==='function'){try{await recoverPandySession()}catch(e){}return pandyLiveApi(act,body,true)}return j}
 function pandyLiveLoadSdk(){return new Promise(function(res,rej){if(window.LivekitClient)return res();var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=function(){res()};sc.onerror=function(){rej(new Error('ទាញ Live SDK មិនបាន'))};document.head.appendChild(sc)})}
-function pandyLiveHTML(){if(PL.roomId)return pandyLiveRoomHTML();return '<div class="p312-live-setup"><video id="plPreview" autoplay muted playsinline></video><div class="p312-shade"></div><div class="p312-top"><button class="p312-round" onclick="go(\'home\')" aria-label="Back">‹</button><span class="p313-starttitle">Start Live<small>ចាប់ផ្ដើមផ្សាយផ្ទាល់</small></span><span class="p312-badge">● LIVE PREVIEW</span><button class="p312-round" onclick="pandyLiveRoomsToggle()" aria-label="Live list">☰</button></div><div id="plRooms" class="p312-rooms" style="display:none"><h3>Live កំពុងផ្សាយ</h3>'+pandyLiveRoomsHTML()+'</div><div class="p312-banner"><div class="p313-cameraon">● Camera On · កាមេរ៉ាបើក</div><input id="plTitle" maxlength="80" placeholder="✎ Live title… ចំណងជើង Live"><div class="p312-row"><label class="p312-file">🎵 Music MP3 · ជ្រើស MP3<input type="file" accept="audio/*,audio/mpeg,audio/mp3,audio/x-mpeg,audio/m4a,audio/x-m4a,audio/aac,audio/x-aac,audio/wav,audio/x-wav,audio/wave,audio/ogg,audio/flac,audio/x-flac,audio/opus,audio/amr,audio/aiff,audio/x-aiff,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.amr,.aif,.aiff,.caf,.mp4,.m4b,.3gp" multiple onchange="pandyLiveMusicFile(this)"></label><span id="plMusicName">'+esc(PL.musicName||'មិនទាន់ជ្រើសភ្លេងទេ')+'</span></div><div class="p312-sliders"><label>🎤 សំឡេងនិយាយ<input type="range" min="0" max="120" value="90" oninput="PL.voiceVol=this.value/100;pandyLiveGains()"></label><label>🎵 សំឡេងភ្លេង<input type="range" min="0" max="100" value="55" oninput="PL.musicVol=this.value/100;pandyLiveGains()"></label></div><button class="p312-go" onclick="pandyLiveStart()">🔴 Go LIVE ផ្សាយឥឡូវនេះ</button><div class="p312-sub">👥 Listeners Only · ❤️ Heart · 🎁 Gift<br>គ្មានកៅអី គ្មានភ្ញៀវអង្គុយទេ · អ្នកស្ដាប់ Comment · Heart · Gift ប៉ុណ្ណោះ</div></div></div>'}
+function pandyLiveHTML(){if(PL.roomId)return pandyLiveRoomHTML();return '<div class="p312-live-setup"><video id="plPreview" autoplay muted playsinline></video><div class="p312-shade"></div><div class="p312-top"><button class="p312-round" onclick="go(\'home\')" aria-label="Back">‹</button><span class="p313-starttitle">Start Live<small>ចាប់ផ្ដើមផ្សាយផ្ទាល់</small></span><span class="p312-badge">● LIVE PREVIEW</span><button class="p312-round" onclick="pandyLiveRoomsToggle()" aria-label="Live list">☰</button></div><div id="plRooms" class="p312-rooms" style="display:none"><h3>Live កំពុងផ្សាយ</h3>'+pandyLiveRoomsHTML()+'</div><div class="p312-banner"><div class="p313-cameraon">● Camera On · កាមេរ៉ាបើក</div><input id="plTitle" maxlength="80" placeholder="✎ Live title… ចំណងជើង Live"><div class="p312-row"><label class="p312-file">🎵 Music MP3 · ជ្រើស MP3<input type="file" accept="audio/*,audio/mpeg,audio/mp3,audio/x-mpeg,audio/m4a,audio/x-m4a,audio/aac,audio/x-aac,audio/wav,audio/x-wav,audio/wave,audio/ogg,audio/flac,audio/x-flac,audio/opus,audio/amr,audio/aiff,audio/x-aiff,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.amr,.aif,.aiff,.caf,.mp4,.m4b,.3gp" multiple onchange="pandyLiveMusicFile(this)"></label><span id="plMusicName">'+esc(PL.musicName||'មិនទាន់ជ្រើសភ្លេងទេ')+'</span></div><div class="p312-sliders"><label>🎤 សំឡេងនិយាយ<input type="range" min="0" max="140" value="105" oninput="PL.voiceVol=this.value/100;pandyLiveGains()"></label><label>🎵 សំឡេងភ្លេង<input type="range" min="0" max="130" value="90" oninput="PL.musicVol=this.value/100;pandyLiveGains()"></label></div><button class="p312-go" onclick="pandyLiveStart()">🔴 Go LIVE ផ្សាយឥឡូវនេះ</button><div class="p312-sub">👥 Listeners Only · ❤️ Heart · 🎁 Gift<br>គ្មានកៅអី គ្មានភ្ញៀវអង្គុយទេ · អ្នកស្ដាប់ Comment · Heart · Gift ប៉ុណ្ណោះ</div></div></div>'}
 function pandyLiveRoomsToggle(){var e=document.getElementById('plRooms');if(e){e.style.display=e.style.display==='none'?'block':'none';if(e.style.display==='block')pandyLiveRefresh()}}
 function pandyLiveRoomsHTML(){return PL.rooms.length?PL.rooms.map(function(r){return '<div class="p309-row"><span><b>🔴 '+esc(r.hostName)+'</b><small>'+esc(r.title||'Live')+' · អ្នកស្ដាប់ '+r.listeners+'</small></span><button onclick="pandyLiveJoin(\''+r.id+'\')">ចូលស្ដាប់</button></div>'}).join(''):'<div class="empty">មិនទាន់មាន Live កំពុងផ្សាយទេ</div>'}
 function pandyLiveRefresh(){pandyLiveApi('list',{}).then(function(j){if(j.ok){PL.rooms=j.rooms||[];var e=document.getElementById('plRooms');if(e)e.innerHTML=pandyLiveRoomsHTML()}}).catch(function(){})}
@@ -5223,7 +5223,7 @@ function pandyLiveFarAttach(){try{pandyLiveFarStart();var host=document.querySel
 function pandyLiveFarTrack(){try{pandyLiveFarStart();if(PL.farCanvas&&PL.farCanvas.captureStream)return PL.farCanvas.captureStream(30).getVideoTracks()[0]}catch(e){}return PL.stream&&PL.stream.getVideoTracks()[0]}
 function pandyLiveMusicFile(input){var f=input.files&&input.files[0];if(!f)return;PL.musicName=f.name;if(!PL.musicEl){PL.musicEl=new Audio();PL.musicEl.loop=true}PL.musicEl.src=URL.createObjectURL(f);var e=document.getElementById('plMusicName');if(e)e.textContent='🎵 '+f.name;toast('ជ្រើសភ្លេងហើយ ចុច Go LIVE')}
 function pandyLiveGains(){if(PL.micGain)PL.micGain.gain.value=PL.voiceVol;if(PL.musicGain&&!PL.duck)PL.musicGain.gain.value=PL.musicVol}
-async function pandyLiveMix(){var AC=window.AudioContext||window.webkitAudioContext;if(!PL.ctx){PL.ctx=new AC({sampleRate:48000});PL.dest=PL.ctx.createMediaStreamDestination();PL.micGain=PL.ctx.createGain();PL.musicGain=PL.ctx.createGain();var comp=PL.ctx.createDynamicsCompressor();comp.threshold.value=-12;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.18;PL.micGain.connect(comp);PL.musicGain.connect(comp);comp.connect(PL.dest);PL.analyser=PL.ctx.createAnalyser();PL.analyser.fftSize=512;PL.micGain.connect(PL.analyser)}if(PL.ctx.state==='suspended')await PL.ctx.resume();if(!PL.micStream){PL.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,sampleRate:48000,channelCount:1},video:false});PL.ctx.createMediaStreamSource(PL.micStream).connect(PL.micGain)}if(!PL.musicEl){PL.musicEl=new Audio();PL.musicEl.loop=true;if(typeof musicCurrent!=='undefined'&&musicCurrent&&musicCurrent.url){PL.musicEl.src=musicCurrent.url;PL.musicName=musicCurrent.title||'PANDY Music'}}if(PL.musicEl&&!PL.musicSrc){try{PL.musicSrc=PL.ctx.createMediaElementSource(PL.musicEl);PL.musicSrc.connect(PL.musicGain);PL.musicSrc.connect(PL.ctx.destination)}catch(e){}}pandyLiveGains();clearInterval(PL.duckTimer);PL.duckTimer=setInterval(function(){if(!PL.analyser||!PL.musicGain)return;var a=new Uint8Array(PL.analyser.frequencyBinCount);PL.analyser.getByteTimeDomainData(a);var peak=0;for(var i=0;i<a.length;i++)peak=Math.max(peak,Math.abs(a[i]-128));var target=peak>18?PL.musicVol*.45:PL.musicVol;PL.musicGain.gain.setTargetAtTime(target,PL.ctx.currentTime,.08)},120);return PL.dest.stream}
+async function pandyLiveMix(){var AC=window.AudioContext||window.webkitAudioContext;if(!PL.ctx){PL.ctx=new AC({sampleRate:48000});PL.dest=PL.ctx.createMediaStreamDestination();PL.micGain=PL.ctx.createGain();PL.musicGain=PL.ctx.createGain();var comp=PL.ctx.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=24;comp.ratio.value=2.5;comp.attack.value=.003;comp.release.value=.16;var micEq=PL.ctx.createBiquadFilter();micEq.type='peaking';micEq.frequency.value=3200;micEq.Q.value=.9;micEq.gain.value=4;var musHi=PL.ctx.createBiquadFilter();musHi.type='highshelf';musHi.frequency.value=6500;musHi.gain.value=5;var musLo=PL.ctx.createBiquadFilter();musLo.type='lowshelf';musLo.frequency.value=160;musLo.gain.value=3;PL.micGain.connect(micEq);micEq.connect(comp);PL.musicGain.connect(musLo);musLo.connect(musHi);musHi.connect(comp);comp.connect(PL.dest);PL.analyser=PL.ctx.createAnalyser();PL.analyser.fftSize=512;PL.micGain.connect(PL.analyser)}if(PL.ctx.state==='suspended')await PL.ctx.resume();if(!PL.micStream){PL.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,sampleRate:48000,channelCount:1},video:false});PL.ctx.createMediaStreamSource(PL.micStream).connect(PL.micGain)}if(!PL.musicEl){PL.musicEl=new Audio();PL.musicEl.loop=true;if(typeof musicCurrent!=='undefined'&&musicCurrent&&musicCurrent.url){PL.musicEl.src=musicCurrent.url;PL.musicName=musicCurrent.title||'PANDY Music'}}if(PL.musicEl&&!PL.musicSrc){try{PL.musicSrc=PL.ctx.createMediaElementSource(PL.musicEl);PL.musicSrc.connect(PL.musicGain);PL.musicSrc.connect(PL.ctx.destination)}catch(e){}}pandyLiveGains();clearInterval(PL.duckTimer);PL.duckTimer=setInterval(function(){if(!PL.analyser||!PL.musicGain)return;var a=new Uint8Array(PL.analyser.frequencyBinCount);PL.analyser.getByteTimeDomainData(a);var peak=0;for(var i=0;i<a.length;i++)peak=Math.max(peak,Math.abs(a[i]-128));var target=peak>18?PL.musicVol*.62:PL.musicVol;PL.musicGain.gain.setTargetAtTime(target,PL.ctx.currentTime,.08)},120);return PL.dest.stream}
 async function pandyLiveConnect(j,host){await pandyLiveLoadSdk();var LK=window.LivekitClient;var room=new LK.Room({adaptiveStream:true,dynacast:true});PL.room=room;PL.lk=LK;PL.host=host;PL.roomId=j.room.id;PL.roomInfo=j.room;PL.comments=[];PL.hearts=j.room.hearts||0;PL.gifts=j.room.gifts||0;
 room.on(LK.RoomEvent.TrackSubscribed,function(track){var box=document.getElementById('plStage');if(!box)return;var el=track.attach();el.autoplay=true;el.playsInline=true;if(track.kind==='video'){el.className='p310-video';box.innerHTML='';box.appendChild(el)}else{el.style.display='none';document.body.appendChild(el);el.play().catch(function(){})}});
 room.on(LK.RoomEvent.DataReceived,function(payload,participant){try{var m=JSON.parse(new TextDecoder().decode(payload));pandyLiveOnData(m)}catch(e){}});
@@ -5234,7 +5234,7 @@ render();setTimeout(function(){var v=document.getElementById('plLocal');if(v&&PL
 clearInterval(PL.hb);PL.hb=setInterval(function(){pandyLiveApi('heartbeat',{roomId:PL.roomId}).then(function(x){if(x.ok){PL.hearts=x.room.hearts;PL.gifts=x.room.gifts;pandyLiveCount(x.room.listeners)}}).catch(function(){})},8000)}
 async function pandyLiveStart(){try{toast('កំពុងភ្ជាប់ Live…');try{if(typeof ensureServerSession==='function')await ensureServerSession()}catch(e){}await pandyLivePreview();var title=(document.getElementById('plTitle')||{}).value||'';var j=await pandyLiveApi('create',{title:title});if(!j.ok){toast((j.error&&j.error!=='not_found')?j.error:'Server Live កំពុងភ្ញាក់ សូមចុច Go LIVE ម្ដងទៀត');return}await pandyLiveConnect(j,true);toast('🔴 Live ហើយ! សំឡេង និងភ្លេងច្បាស់')}catch(e){toast('Live មិនបាន៖ '+(e.message||e))}}
 async function pandyLiveJoin(id){try{toast('កំពុងចូលស្ដាប់…');var j=await pandyLiveApi('join',{roomId:id});if(!j.ok){toast(j.error||'ចូល Live មិនបាន');return}await pandyLiveConnect(j,!!j.host)}catch(e){toast('ចូល Live មិនបាន៖ '+(e.message||e))}}
-function pandyLiveRoomHTML(){var ri=PL.roomInfo||{};return '<div class="p310-room p313-room"><div id="plStage" class="p310-stage">'+(PL.host?'<video id="plLocal" class="p310-video" autoplay muted playsinline></video>':'<div class="p310-wait">កំពុងភ្ជាប់រូប និងសំឡេងម្ចាស់ Live…</div>')+'</div><div class="p310-top"><span class="p313-liveword">pandy</span><span class="p310-badge">● LIVE</span><span id="plCount">👁 អ្នកស្ដាប់ 0</span><button onclick="pandyLiveLeave()">✕</button></div><div class="p313-hostrow"><span class="p313-hostava">●</span><span><b>'+esc(ri.hostName||(me()||{}).name||'PANDY Live')+'</b><small>'+esc(ri.title||'Live Music')+'</small></span><button class="p313-follow" onclick="toast(\'កំពុងតាមដានម្ចាស់ Live\')">Follow</button></div><div class="p313-side"><button onclick="pandyLiveReact(\'heart\')">❤️<span id="plHeartsSide">'+PL.hearts+'</span></button><button onclick="pandyLiveGift()">🎁<span>Gift</span></button><button onclick="toast(\'ចែករំលែក Live\')">↗<span>Share</span></button></div><div class="p313-musicbar"><span class="p313-wave">▂▅▇▅▂▅▇</span><span><b>'+esc(PL.musicName||ri.title||'Live Music')+'</b><small>សំឡេងនិយាយ + ភ្លេងច្បាស់</small></span><span>❤️</span></div><div id="plComments" class="p310-comments">'+PL.comments.map(function(c){return '<div><b>'+esc(c.name)+'</b> '+esc(c.text)+'</div>'}).join('')+'</div><div class="p310-actions"><input id="plComment" placeholder="សរសេរ Comment…" onkeydown="if(event.key===\'Enter\')pandyLiveComment()"><button onclick="pandyLiveComment()">ផ្ញើ</button><button onclick="pandyLiveReact(\'heart\')">❤️ <span id="plHearts">'+PL.hearts+'</span></button><button onclick="pandyLiveGift()">🎁 <span id="plGifts">'+PL.gifts+'</span></button></div>'+(PL.host?'<div class="p310-host"><label class="p310-file">🎵 ដូរភ្លេង MP3<input type="file" accept="audio/*,audio/mpeg,audio/mp3,audio/x-mpeg,audio/m4a,audio/x-m4a,audio/aac,audio/x-aac,audio/wav,audio/x-wav,audio/wave,audio/ogg,audio/flac,audio/x-flac,audio/opus,audio/amr,audio/aiff,audio/x-aiff,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.amr,.aif,.aiff,.caf,.mp4,.m4b,.3gp" multiple onchange="pandyLiveMusicFile(this)"></label><button onclick="if(PL.musicEl){PL.musicEl.paused?PL.musicEl.play():PL.musicEl.pause()}">▶/⏸ ភ្លេង</button><button onclick="pandyLiveMusicNext()">⏭ បទបន្ទាប់</button><label>🎤<input type="range" min="0" max="120" value="90" oninput="PL.voiceVol=this.value/100;pandyLiveGains()"></label><label>🎵<input type="range" min="0" max="100" value="55" oninput="PL.musicVol=this.value/100;pandyLiveGains()"></label><button class="p310-end" onclick="pandyLiveLeave()">បញ្ចប់ Live</button></div>':'')+'</div>'}
+function pandyLiveRoomHTML(){var ri=PL.roomInfo||{};return '<div class="p310-room p313-room"><div id="plStage" class="p310-stage">'+(PL.host?'<video id="plLocal" class="p310-video" autoplay muted playsinline></video>':'<div class="p310-wait">កំពុងភ្ជាប់រូប និងសំឡេងម្ចាស់ Live…</div>')+'</div><div class="p310-top"><span class="p313-liveword">pandy</span><span class="p310-badge">● LIVE</span><span id="plCount">👁 អ្នកស្ដាប់ 0</span><button onclick="pandyLiveLeave()">✕</button></div><div class="p313-hostrow"><span class="p313-hostava">●</span><span><b>'+esc(ri.hostName||(me()||{}).name||'PANDY Live')+'</b><small>'+esc(ri.title||'Live Music')+'</small></span><button class="p313-follow" onclick="toast(\'កំពុងតាមដានម្ចាស់ Live\')">Follow</button></div><div class="p313-side"><button onclick="pandyLiveReact(\'heart\')">❤️<span id="plHeartsSide">'+PL.hearts+'</span></button><button onclick="pandyLiveGift()">🎁<span>Gift</span></button><button onclick="toast(\'ចែករំលែក Live\')">↗<span>Share</span></button></div><div class="p313-musicbar"><span class="p313-wave">▂▅▇▅▂▅▇</span><span><b>'+esc(PL.musicName||ri.title||'Live Music')+'</b><small>សំឡេងនិយាយ + ភ្លេងច្បាស់</small></span><span>❤️</span></div><div id="plComments" class="p310-comments">'+PL.comments.map(function(c){return '<div><b>'+esc(c.name)+'</b> '+esc(c.text)+'</div>'}).join('')+'</div><div class="p310-actions"><input id="plComment" placeholder="សរសេរ Comment…" onkeydown="if(event.key===\'Enter\')pandyLiveComment()"><button onclick="pandyLiveComment()">ផ្ញើ</button><button onclick="pandyLiveReact(\'heart\')">❤️ <span id="plHearts">'+PL.hearts+'</span></button><button onclick="pandyLiveGift()">🎁 <span id="plGifts">'+PL.gifts+'</span></button></div>'+(PL.host?'<div class="p310-host"><label class="p310-file">🎵 ដូរភ្លេង MP3<input type="file" accept="audio/*,audio/mpeg,audio/mp3,audio/x-mpeg,audio/m4a,audio/x-m4a,audio/aac,audio/x-aac,audio/wav,audio/x-wav,audio/wave,audio/ogg,audio/flac,audio/x-flac,audio/opus,audio/amr,audio/aiff,audio/x-aiff,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.amr,.aif,.aiff,.caf,.mp4,.m4b,.3gp" multiple onchange="pandyLiveMusicFile(this)"></label><button onclick="if(PL.musicEl){PL.musicEl.paused?PL.musicEl.play():PL.musicEl.pause()}">▶/⏸ ភ្លេង</button><button onclick="pandyLiveMusicNext()">⏭ បទបន្ទាប់</button><label>🎤<input type="range" min="0" max="140" value="105" oninput="PL.voiceVol=this.value/100;pandyLiveGains()"></label><label>🎵<input type="range" min="0" max="130" value="90" oninput="PL.musicVol=this.value/100;pandyLiveGains()"></label><button class="p310-end" onclick="pandyLiveLeave()">បញ្ចប់ Live</button></div>':'')+'</div>'}
 function pandyLiveCount(n){var e=document.getElementById('plCount');if(e)e.textContent='👁 អ្នកស្ដាប់ '+(typeof n==='number'?n:(PL.room?PL.room.remoteParticipants.size+(PL.host?0:1):0));var h=document.getElementById('plHearts');if(h)h.textContent=PL.hearts;var hs=document.getElementById('plHeartsSide');if(hs)hs.textContent=PL.hearts;var g=document.getElementById('plGifts');if(g)g.textContent=PL.gifts}
 function pandyLiveSend(m){if(PL.room)PL.room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(m)),{reliable:true}).catch(function(){})}
 function pandyLiveOnData(m){if(m.type==='comment'){PL.comments.push(m);PL.comments=PL.comments.slice(-40)}if(m.type==='heart')PL.hearts++;if(m.type==='gift'){PL.gifts++;PL.comments.push({name:m.name,text:m.icon+' ផ្ញើកាដូ '+m.gift})}var e=document.getElementById('plComments');if(e){e.innerHTML=PL.comments.map(function(c){return '<div><b>'+esc(c.name)+'</b> '+esc(c.text)+'</div>'}).join('');e.scrollTop=e.scrollHeight}pandyLiveCount()}
@@ -9021,7 +9021,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=330;
+ var WEB=331;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11208,7 +11208,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=330;
+ var WEB=331;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -13909,6 +13909,64 @@ html.pandy-light *{text-shadow:none!important}
  }catch(e){}};
  setTimeout(check,25000);setInterval(check,30*60*1000);
 }catch(e){}})();
+</script>
+<style id="p331-live-discover">
+.p331-strip{display:flex;gap:10px;overflow-x:auto;padding:10px 12px;margin:0 0 8px;background:var(--fb-card,#fff);scrollbar-width:none}
+.p331-strip::-webkit-scrollbar{display:none}
+.p331-card{flex:0 0 auto;display:flex;align-items:center;gap:10px;border:2px solid #e41e3f;background:#fff1f3;border-radius:16px;padding:8px 14px 8px 8px;cursor:pointer;font-family:inherit;text-align:left}
+.p331-av{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid #e41e3f;background:#e41e3f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;flex:0 0 auto}
+.p331-meta b{display:block;font-size:14px;color:#111}.p331-meta small{display:block;font-size:12px;color:#e41e3f;font-weight:800}
+.p331-live .awrap,.p331-live .ring{outline:3px solid #e41e3f;outline-offset:2px;border-radius:50%}
+.p331-badge{position:absolute;top:-6px;right:-8px;background:#e41e3f;color:#fff;font-size:9px;font-weight:900;border-radius:999px;padding:2px 6px;z-index:3;letter-spacing:.4px}
+.activeperson,.story{position:relative}
+</style>
+<script id="p331-live-discover-js">
+/* web331 Oun: Live visible on Home + red Live ring in Chat, tap joins.
+   Add Friend already pops to recipient + Confirm only (no auto); notif
+   polling tightened above. Light: list fetch 45s only when Home/Chat open. */
+(function(){if(window.__p331)return;window.__p331=true;var rooms=[],sig='';
+function escId(el){var oc=el.getAttribute&&el.getAttribute('onclick')||'';var m=oc.match(/'([^']+)'/);return m?m[1]:''}
+function roomFor(el){var id=escId(el);var nm=((el.querySelector('.nm')||{}).textContent||el.textContent||'').trim().split(/\s+/)[0];
+ for(var i=0;i<rooms.length;i++){var r=rooms[i];
+  if(id&&(id===r.hostId||id===r.hostUser))return r;
+  if(nm&&r.hostName&&nm===String(r.hostName).trim().split(/\s+/)[0])return r;}
+ return null}
+function decorate(){
+ var stories=document.querySelector('.stories');
+ if(stories&&rooms.length){var ns=rooms.map(function(r){return r.id+r.listeners}).join('|');
+  var strip=document.getElementById('p331LiveHome');
+  if(!strip){strip=document.createElement('div');strip.id='p331LiveHome';strip.className='p331-strip';stories.parentNode.insertBefore(strip,stories.nextSibling);sig='';}
+  if(sig!==ns){sig=ns;strip.innerHTML='';
+   rooms.forEach(function(r){var b=document.createElement('button');b.className='p331-card';b.dataset.p331room=r.id;
+    var av;if(r.hostAvatar&&/^(https?:|data:image)/.test(r.hostAvatar)){av=document.createElement('img');av.src=r.hostAvatar;av.alt='';}else{av=document.createElement('span');av.textContent=(r.hostName||'L').trim().charAt(0);}
+    av.className='p331-av';var meta=document.createElement('span');meta.className='p331-meta';
+    var bn=document.createElement('b');bn.textContent=r.hostName||'Live';
+    var sm=document.createElement('small');sm.textContent='🔴 LIVE · '+(r.title||'')+' · អ្នកស្ដាប់ '+(r.listeners||0);
+    meta.appendChild(bn);meta.appendChild(sm);b.appendChild(av);b.appendChild(meta);strip.appendChild(b);});}
+ }else{var old=document.getElementById('p331LiveHome');if(old)old.remove();sig='';}
+ document.querySelectorAll('.activeperson,.story,.chatlist [onclick]').forEach(function(el){
+  var r=rooms.length?roomFor(el):null;
+  if(r){el.classList.add('p331-live');el.dataset.p331room=r.id;
+   var wrap=el.querySelector('.awrap,.ring')||el;
+   if(!wrap.querySelector('.p331-badge')){var bd=document.createElement('span');bd.className='p331-badge';bd.textContent='LIVE';wrap.style.position='relative';wrap.appendChild(bd);}}
+  else{el.classList.remove('p331-live');delete el.dataset.p331room;
+   el.querySelectorAll('.p331-badge').forEach(function(x){x.remove()});}});
+}
+function fetchRooms(){if(document.hidden)return;
+ try{if(typeof pandyToken==='function'&&!pandyToken())return;}catch(e){return}
+ var need=document.querySelector('.stories')||document.querySelector('#chatwrap.open');
+ if(!need||typeof pandyLiveApi!=='function')return;
+ pandyLiveApi('list',{}).then(function(j){if(j&&j.ok){rooms=j.rooms||[];decorate();}}).catch(function(){});}
+document.addEventListener('click',function(e){var el=e.target.closest&&e.target.closest('[data-p331room]');
+ if(!el)return;e.preventDefault();e.stopPropagation();var id=el.dataset.p331room;
+ try{if(typeof closeChat==='function')closeChat();}catch(x){}
+ try{go('live');}catch(x){}
+ setTimeout(function(){if(typeof pandyLiveJoin==='function')pandyLiveJoin(id);},450);},true);
+setTimeout(fetchRooms,2500);setInterval(fetchRooms,45000);
+setInterval(function(){if(rooms.length&&!document.hidden)decorate();},2500);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)fetchRooms();});
+window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},decorate:decorate};
+})();
 </script>
 </body>
 </html>
