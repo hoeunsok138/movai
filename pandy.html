@@ -3726,7 +3726,7 @@ function toggleMyPlaylist(i){const x=musicList[i];if(!x)return;let pl=myPlaylist
    banner above bottom bar with 24h countdown, auto-delete at 0.
    Admin approve -> banner spins -> green check + 5:00 countdown -> gone.
    Labels/price/countdowns/buttons only. Song playback untouched. */
-let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBanners=[],buyBannersExpanded=true,buyBannerGroupTimer=0,buyBannerGroupArmed=false,buyBannerCollapsing=false,buyBannerExpanding=false;
+let buyFlow={pkg:'music',label:'PANDY Music',amount:2.99},buyKhqrTimer=0,buyBannerTimer=0,buyPollTimer=0,buyBanners=[],buyBannersExpanded=false,buyBannerGroupTimer=0,buyBannerGroupArmed=false,buyBannerCollapsing=false,buyBannerExpanding=false;
 try{buyBanners=JSON.parse(localStorage.getItem('pandy_buy_banners')||'null')||[];if(!Array.isArray(buyBanners))buyBanners=[];const _old=JSON.parse(localStorage.getItem('pandy_buy_banner')||'null');if(_old&&_old.id&&!buyBanners.some(x=>x.id===_old.id))buyBanners.push(_old)}catch(e){buyBanners=[]}
 function buyPkgLabel(pkg){return {music:'PANDY Music',verify:'Verify','credit-starter':'Starter','credit-pro':'Pro','credit-premium':'Premium',diamonds600:'600 Diamonds',diamonds1200:'1,200 Diamonds',diamonds6000:'6,000 Diamonds','image-pro-7':'PANDY AI Pro','image-unlimited':'PANDY AI Pro','lyrics-pro':'Ai អត្ថបទ Pro'}[pkg]||pkg}
 function buyPkgAmount(pkg){return {music:2.99,verify:2.99,'credit-starter':4.99,'credit-pro':9.99,'credit-premium':18.99,'image-pro-7':1.99,'image-unlimited':4.99,'lyrics-pro':1.99}[pkg]||2.99}
@@ -3738,13 +3738,13 @@ function buyPresetText(kind,pkg,amount){const price=buyPricePeriod(pkg,amount);
 function buyFmt(sec){sec=Math.max(0,Math.ceil(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=(h?String(m).padStart(2,'0'):m),ss=String(x).padStart(2,'0');return h?h+':'+mm+':'+ss:mm+':'+ss}
 function buyBannerText(st){return st.status==='rejected'?String(st.reason||buyPresetText('rejected',st.pkg,st.amount)):buyPresetText(st.status,st.pkg,st.amount)}
 function buyBannerDur(st){return Math.min(22,Math.max(9,buyBannerText(st).length*.28+7))}
-function buyBannerScheduleCollapse(){clearTimeout(buyBannerGroupTimer);if(!buyBanners.length)return;/* Oun: text runs right-to-left to the end, package name drops back, wait 5s, then ALL purchases collapse into ONE round with count badge. */const dur=Math.max.apply(null,buyBanners.map(buyBannerDur));buyBannerGroupTimer=setTimeout(()=>pandyCollapseOneByOne(()=>buyBannersCollapseSmooth()),dur*1000+5000)}
+function buyBannerScheduleCollapse(){clearTimeout(buyBannerGroupTimer);if(!buyBanners.length)return;/* Oun: text runs right-to-left to the end, package name drops back, wait 5s, then ALL purchases collapse into ONE round with count badge. */const dur=Math.max.apply(null,buyBanners.map(buyBannerDur));buyBannerGroupTimer=setTimeout(()=>buyBannersCollapseSmooth(),6000)}
 function buyBannersCollapseSmooth(){if(!buyBannersExpanded||buyBannerCollapsing)return;buyBannerCollapsing=true;buyBannerRender();setTimeout(()=>{buyBannerCollapsing=false;buyBannersExpanded=false;buyBannerRender()},700)}
-function buyBannersShow(){buyBannerCollapsing=false;buyBannersExpanded=true;buyBannerGroupArmed=true;buyBanners.forEach(st=>{st._restart=true});buyBannerScheduleCollapse()}
+function buyBannersShow(){buyBannerCollapsing=false;buyBannersExpanded=!document.querySelector('#app textarea,textarea');if(!buyBannersExpanded){buyBannerRender();return}buyBannerGroupArmed=true;buyBanners.forEach(st=>{st._restart=true});buyBannerScheduleCollapse()}
 function buyBannerSave(){try{const clean=buyBanners.map(st=>{const o={};Object.keys(st).forEach(k=>{if(k[0]!=='_')o[k]=st[k]});return o});localStorage.setItem('pandy_buy_banners',JSON.stringify(clean));localStorage.removeItem('pandy_buy_banner')}catch(e){}}
 function buyBannerAdd(st,expand){if(!st.id)st.id='local-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);const i=buyBanners.findIndex(x=>x.id===st.id);if(i>=0)buyBanners[i]=Object.assign(buyBanners[i],st);else buyBanners.push(st);buyBannerSave();if(expand!==false)buyBannersShow();buyBannerRender();buyPollStart()}
 function buyEnsureStyle(){if(document.getElementById('buyFlowStyle'))return;const st=document.createElement('style');st.id='buyFlowStyle';st.textContent=
-'#buyBanners{position:fixed;left:12px;width:calc(100% - 24px);bottom:calc(76px + env(safe-area-inset-bottom));z-index:146;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;transition:bottom .45s cubic-bezier(.22,1,.36,1)}'+
+'#buyBanners{position:fixed;right:12px;left:auto;width:min(340px,calc(100% - 24px));max-height:150px;overflow:hidden;bottom:calc(76px + env(safe-area-inset-bottom));z-index:146;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;transition:bottom .45s cubic-bezier(.22,1,.36,1)}'+
 '.buyBanner{position:relative;width:100%;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 14px;border-radius:999px;background:linear-gradient(90deg,#facc15,#eab308);color:#422006;font-weight:900;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.85);cursor:pointer;overflow:hidden;white-space:nowrap;box-sizing:border-box;transition:left .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),bottom .45s cubic-bezier(.22,1,.36,1),height .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),gap .3s ease}'+
 '.buyBanner.collapsed{width:48px;align-self:flex-end;height:48px;padding:0;gap:0;justify-content:center;border-radius:50%}'+
 '.buyBanner{margin-left:auto;transition:width .65s cubic-bezier(.22,1,.36,1),height .65s cubic-bezier(.22,1,.36,1),padding .65s cubic-bezier(.22,1,.36,1),gap .4s ease,opacity .45s ease,margin .65s cubic-bezier(.22,1,.36,1)}'+
@@ -3840,7 +3840,8 @@ function buyBannerShatter(el,st){
  setTimeout(()=>buyBannerClear(st.id),1500);
 }
 function buyBannerLeft(st,now){if(st.status==='pending')return (Number(st.created_at)+864e5-now)/1000;if(st.status==='approved')return (Number(st.decided_at)+300000-now)/1000;if(st.status==='rejected')return (Number(st.decided_at)+119000-now)/1000;return -1}
-function buyBannerRender(){buyEnsureStyle();let wrap=document.getElementById('buyBanners');
+function buyBannerDedupe(){const by={},prio={rejected:3,approved:2,pending:1};buyBanners.forEach(st=>{const k=String(st.pkg||st.id);const cur=by[k];const score=(prio[st.status]||0)*1e15+Number(st.decided_at||st.created_at||0);if(!cur||score>cur._s){st._s=score;by[k]=st}});const out=Object.values(by);if(out.length!==buyBanners.length){buyBanners=out;buyBannerSave()}buyBanners.forEach(st=>delete st._s)}
+function buyBannerRender(){buyBannerDedupe();buyEnsureStyle();let wrap=document.getElementById('buyBanners');
  buyBanners.sort((x,y)=>(Number(x.created_at)-Number(y.created_at))||String(x.id).localeCompare(String(y.id)));
  if(!buyBanners.length){if(wrap)wrap.remove();clearInterval(buyBannerTimer);return}
  if(!wrap){wrap=document.createElement('div');wrap.id='buyBanners';document.body.appendChild(wrap)}
@@ -3903,12 +3904,13 @@ function buyApplyStatus(row){if(!row)return;
   next.spinning=1;next.spun=1;buyBannerAdd(next,true);
   setTimeout(()=>{const x=buyBanners.find(y=>y.id===row.id);if(x){x.spinning=0;buyBannerSave();buyBannerRender()}},1400);return}
  buyBannerAdd(next,!prev||prev.status!==row.status)}
-let _buyPollAt=0;async function buyPoll(){try{if(!me()||!pandyToken())return;if(Date.now()-_buyPollAt<1500000&&!(typeof buyBanners!=='undefined'&&buyBanners.some(b=>b.status==='pending')))return;_buyPollAt=Date.now();
+let _buyPollAt=0;async function buyPoll(){try{if(!me()||!pandyToken())return;if(Date.now()-_buyPollAt<15000)return;_buyPollAt=Date.now();
  const d=await pandyApi('/purchase/status');const rows=(d&&d.purchases)||[];const now=Date.now();
+ {const ids=new Set(rows.map(x=>String(x.id)));const before=buyBanners.length;buyBanners=buyBanners.filter(b=>b.status!=='pending'||ids.has(String(b.id))||now-Number(b.created_at||0)<120000);if(buyBanners.length!==before)buyBannerSave()}
  rows.filter(x=>(x.status==='pending'&&now-Number(x.created_at)<864e5)||(x.status==='approved'&&now-Number(x.decided_at||0)<300000)||(x.status==='rejected'&&now-Number(x.decided_at||0)<119000)).forEach(buyApplyStatus);
  buyBannerRender();
  }catch(e){}}
-function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden)buyPoll()},1800000)}
+function buyPollStart(){if(buyPollTimer)return;buyPollTimer=setInterval(()=>{if(!document.hidden&&buyBanners.some(b=>b.status==='pending'))buyPoll()},20000)}
 setTimeout(()=>{try{if(buyBanners.length)buyBannersShow();buyBannerRender();buyPoll();buyPollStart()}catch(e){}},900);/* Oun: every first app open the banner pops out and marquee runs right-to-left regularly */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){buyBannerRender();buyPoll()}});
 
@@ -9022,7 +9024,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=342;
+ var WEB=343;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11211,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=342;
+ var WEB=343;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
