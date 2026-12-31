@@ -9701,7 +9701,7 @@ try{
 (function(){
 var VOICE={km:'km-KH',en:'en-US',zh:'zh-CN',vi:'vi-VN',ko:'ko-KR',ja:'ja-JP',fr:'fr-FR',es:'es-ES',pt:'pt-PT',de:'de-DE',it:'it-IT',ru:'ru-RU',ar:'ar-SA',hi:'hi-IN',id:'id-ID',ms:'ms-MY',fil:'fil-PH',lo:'lo-LA',my:'my-MM',bn:'bn-BD'};
 var SERVER_FIRST={km:1,lo:1,my:1,bn:1,fil:1};
-var busy=false,result='',lang='en',pct=0,pctTimer=null,voiceUrls=[],audio=null,seq=0;
+var busy=false,result='',lang='en',pct=0,pctTimer=null,voiceUrls=[],voiceCache={male:[],female:[]},voiceReady=false,audio=null,seq=0;window.__aiTrVoiceReady=false;
 function box(){return document.getElementById('aiTrResult')}
 function ringHTML(){
  var c=2*Math.PI*21;
@@ -9748,34 +9748,38 @@ function chunks(text){
   if(t)out.push(t);}
  return out.length?out:[text];
 }
-function ttsFetch(text){
+function ttsFetch(text,gender){gender=gender||window.__aiTrGender||'female';
  var tok='';try{tok=pandyToken()}catch(e){}
   var bases=window.pandyDb34.order('db3').map(function(d){return window.pandyDb34.base(d)});
   /* web285 rotate 3<->4 for voice too. */
  function attempt(i){
   if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
-  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang,voice:window.__aiTrGender||'female',gender:window.__aiTrGender||'female'})})
+  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang,voice:gender,gender:gender})})
   .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
   .then(function(b){if(!b||b.size<200)throw new Error('tts empty');return URL.createObjectURL(b)})
   .catch(function(e){return attempt(i+1)});
  }
  return attempt(0);
 }
-function pickVoice(l){
+function pickVoice(l,gender){gender=gender||window.__aiTrGender||'female';
  try{var vs=speechSynthesis.getVoices()||[],pre=l.split('-')[0].toLowerCase(),best=null,bs=-1;
  for(var i=0;i<vs.length;i++){var vl=(vs[i].lang||'').toLowerCase().replace('_','-');if(vl.indexOf(pre)!==0)continue;
   var sc=(vl===l.toLowerCase()?100:60),n=(vs[i].name||'').toLowerCase();
-  if(/natural|premium|enhanced|neural/.test(n))sc+=40;var g=window.__aiTrGender||'female';if(g==='male'&&/male|david|daniel|alex|fred|thomas|george|james|ryan|christopher|eric|guy|brian|matthew|arthur|oliver/.test(n))sc+=90;if(g==='female'&&/female|samantha|zira|aria|jenny|emma|joanna|salli|amy|nicole|kate|serena|fiona|moira|tessa|veena|karen|catherine/.test(n))sc+=90;if(g==='male'&&/female|samantha|zira|aria|jenny|emma/.test(n))sc-=60;if(g==='female'&&/\bmale\b|david|daniel/.test(n))sc-=60;if(n.indexOf('google')>=0)sc+=30;if(n.indexOf('samantha')>=0)sc+=30;
+  if(/natural|premium|enhanced|neural/.test(n))sc+=40;var g=gender;if(g==='male'&&/male|david|daniel|alex|fred|thomas|george|james|ryan|christopher|eric|guy|brian|matthew|arthur|oliver/.test(n))sc+=90;if(g==='female'&&/female|samantha|zira|aria|jenny|emma|joanna|salli|amy|nicole|kate|serena|fiona|moira|tessa|veena|karen|catherine/.test(n))sc+=90;if(g==='male'&&/female|samantha|zira|aria|jenny|emma/.test(n))sc-=60;if(g==='female'&&/\bmale\b|david|daniel/.test(n))sc-=60;if(n.indexOf('google')>=0)sc+=30;if(n.indexOf('samantha')>=0)sc+=30;
   if(sc>bs){bs=sc;best=vs[i]}}return best}catch(e){return null}
 }
 function createVoice(){
- pct=0;stage('3. កំពុងបង្កើតសំឡេង…',true);animateTo(90,1200);
- var cs=chunks(result);
- if(!SERVER_FIRST[lang]&&('speechSynthesis' in window)&&pickVoice(VOICE[lang]||'en-US')){
-  voiceUrls=[];animateTo(100,200);
+ /* web363 Oun: male+female created TOGETHER in same creation, both
+    cached; switching after speaks immediately, no recreate. */
+ pct=0;stage('3. កំពុងបង្កើតសំឡេងប្រុស + ស្រី…',true);animateTo(90,1200);
+ var cs=chunks(result);voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;
+ if(!SERVER_FIRST[lang]&&('speechSynthesis' in window)&&pickVoice(VOICE[lang]||'en-US','male')&&pickVoice(VOICE[lang]||'en-US','female')){
+  voiceUrls=[];voiceReady=true;window.__aiTrVoiceReady=true;animateTo(100,200);
   return new Promise(function(res){setTimeout(res,220)});
  }
- return Promise.all(cs.map(function(c){return ttsFetch(c)})).then(function(urls){voiceUrls=urls;animateTo(100,200);
+ return Promise.all(['male','female'].map(function(g){
+  return Promise.all(cs.map(function(c){return ttsFetch(c,g)})).then(function(urls){voiceCache[g]=urls});
+ })).then(function(){voiceUrls=voiceCache[window.__aiTrGender||'female']||[];voiceReady=true;window.__aiTrVoiceReady=true;animateTo(100,200);
   return new Promise(function(res){setTimeout(res,220)});});
 }
 function histKey(){var a='';try{a=(typeof aiAcctKey==='function'&&aiAcctKey())||''}catch(e){}return 'pandy_ai_translate_history:'+(a||'guest')}
@@ -9784,7 +9788,7 @@ function histSave(src){if(!result)return;var a=histLoad().filter(function(x){ret
 function escH(t){return String(t||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function renderHist(){var el=document.getElementById('aiTrHistory');if(!el)return;var a=histLoad();var h='<h4>ការបកប្រែរបស់ខ្ញុំ ('+a.length+')</h4>';if(!a.length)h+='<div class="aitrhistempty">មិនទាន់មានការបកប្រែនៅឡើយទេ</div>';else{h+='<div class="aitrhistlist">';for(var i=0;i<a.length;i++){h+='<button type="button" class="aitrhistrow" onclick="aiTrHistPick('+i+')"><span class="aitrhistnum">'+(i+1)+'</span><span class="aitrhisttxt"><b>'+escH(a[i].result)+'</b><span>'+escH(a[i].src)+' · '+escH(a[i].lang)+'</span></span></button>'}h+='</div>'}el.innerHTML=h}
 window.aiTrRenderHistory=renderHist;
-window.aiTrHistPick=function(i){var a=histLoad(),x=a[i];if(!x)return;result=x.result;lang=x.lang||lang;voiceUrls=[];var ta=document.getElementById('aiTrText');if(ta)ta.value=x.src||'';var sel=document.getElementById('aiTrLang');if(sel)sel.value=lang;stage('បកប្រែរួចហើយ ✓',true);setPct(100);finishStage();enableBtns()};
+window.aiTrHistPick=function(i){var a=histLoad(),x=a[i];if(!x)return;result=x.result;lang=x.lang||lang;voiceUrls=[];voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;createVoice().catch(function(){});var ta=document.getElementById('aiTrText');if(ta)ta.value=x.src||'';var sel=document.getElementById('aiTrLang');if(sel)sel.value=lang;stage('បកប្រែរួចហើយ ✓',true);setPct(100);finishStage();enableBtns()};
 function enableBtns(){
  var v=document.getElementById('aiTrVoice'),c=document.getElementById('aiTrCopy');
  if(v)v.disabled=!result;if(c)c.disabled=!result;
@@ -9832,7 +9836,7 @@ window.aiTranslateGo=function(){
  var ta=document.getElementById('aiTrText'),sel=document.getElementById('aiTrLang');
  var text=ta?ta.value.trim():'';lang=sel?sel.value:'en';
  if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
- seq++;var mySeq=seq;result='';voiceUrls=[];pct=0;enableBtns();goBusy(true);window.__aiTrActive=true;try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
+ seq++;var mySeq=seq;result='';voiceUrls=[];voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;pct=0;enableBtns();goBusy(true);window.__aiTrActive=true;try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
  stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);animateTo(100,400);
  Promise.race([aiUse('lyrics'),new Promise(function(r){setTimeout(function(){r('server-limited')},600)})]).then(function(ok){
   if(ok===false)throw new Error('limit');
@@ -9860,6 +9864,7 @@ window.aiTranslateSpeak=function(){
  seq++;var mySeq=seq;
  if(audio){try{audio.pause()}catch(e){}audio=null}
  try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+ voiceUrls=voiceCache[window.__aiTrGender||'female']||voiceUrls;
  if(voiceUrls.length){
   var i=0;
   (function next(){
@@ -9871,11 +9876,9 @@ window.aiTranslateSpeak=function(){
   })();
   return;
  }
- var l=VOICE[lang]||'en-US',pick=('speechSynthesis' in window)?pickVoice(l):null;
+ var l=VOICE[lang]||'en-US',pick=('speechSynthesis' in window)?pickVoice(l,window.__aiTrGender||'female'):null;
  if(SERVER_FIRST[lang]||!pick){
-  var cs=chunks(result),urls=[],chain=Promise.resolve();
-  cs.forEach(function(c){chain=chain.then(function(){return ttsFetch(c).then(function(u){urls.push(u)})})});
-  chain.then(function(){voiceUrls=urls;if(mySeq===seq)window.aiTranslateSpeak()})
+  createVoice().then(function(){if(mySeq===seq)window.aiTranslateSpeak()})
   .catch(function(){toast('សំឡេងមិនដំណើរការ សាកម្ដងទៀត')});
   return;
  }
@@ -15226,6 +15229,7 @@ function prewarm(){try{if('speechSynthesis' in window){speechSynthesis.getVoices
  try{var b=window.PANDY_DB4_BASE;if(b)fetch(b+'/health',{cache:'no-store'}).catch(function(){})}catch(e){}}
 window.aiTrSetGender=function(g){window.__aiTrGender=g;try{localStorage.setItem('pandy_ai_tr_gender',g)}catch(e){}
  document.querySelectorAll('.aitrgender362 button').forEach(function(b){b.classList.toggle('on',b.dataset.g===g)});prewarm();
+ if(window.__aiTrVoiceReady&&window.aiTranslateSpeak){window.aiTranslateSpeak();return}
  /* preview clear voice instantly so user hears male/female */
  try{if('speechSynthesis' in window){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(g==='male'?'Hello':'Hello');u.lang='en-US';u.rate=0.98;u.pitch=g==='male'?0.85:1.08;var vs=speechSynthesis.getVoices()||[];for(var i=0;i<vs.length;i++){var n=(vs[i].name||'').toLowerCase();if((vs[i].lang||'').indexOf('en')===0&&((g==='male'&&/male|david|daniel|alex|fred|thomas|george/.test(n))||(g==='female'&&/female|samantha|zira|aria|jenny|emma/.test(n)))){u.voice=vs[i];break}}speechSynthesis.speak(u)}}catch(e){}};
 var prev=window.aiTranslateOpen;
