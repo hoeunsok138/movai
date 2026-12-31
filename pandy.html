@@ -9440,7 +9440,7 @@ window.aiTranslateSpeak=function(){
    if(seq!==trSpeakSeq)return;
    for(var i=0;i<chunks.length;i++){
     var u=new SpeechSynthesisUtterance(chunks[i]);
-    u.lang=lang;u.rate=0.92;u.pitch=1;u.volume=1;u.voice=pick;
+    u.lang=lang;u.rate=0.98;u.pitch=(window.__aiTrGender==='male'?0.85:1.08);u.volume=1;u.voice=pick;
     speechSynthesis.speak(u);
    }
   }
@@ -9754,7 +9754,7 @@ function ttsFetch(text){
   /* web285 rotate 3<->4 for voice too. */
  function attempt(i){
   if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
-  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang})})
+  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang,voice:window.__aiTrGender||'female',gender:window.__aiTrGender||'female'})})
   .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
   .then(function(b){if(!b||b.size<200)throw new Error('tts empty');return URL.createObjectURL(b)})
   .catch(function(e){return attempt(i+1)});
@@ -9765,7 +9765,7 @@ function pickVoice(l){
  try{var vs=speechSynthesis.getVoices()||[],pre=l.split('-')[0].toLowerCase(),best=null,bs=-1;
  for(var i=0;i<vs.length;i++){var vl=(vs[i].lang||'').toLowerCase().replace('_','-');if(vl.indexOf(pre)!==0)continue;
   var sc=(vl===l.toLowerCase()?100:60),n=(vs[i].name||'').toLowerCase();
-  if(/natural|premium|enhanced|neural/.test(n))sc+=40;if(n.indexOf('google')>=0)sc+=30;if(n.indexOf('samantha')>=0)sc+=30;
+  if(/natural|premium|enhanced|neural/.test(n))sc+=40;var g=window.__aiTrGender||'female';if(g==='male'&&/male|david|daniel|alex|fred|thomas|george|james|ryan|christopher|eric|guy|brian|matthew|arthur|oliver/.test(n))sc+=90;if(g==='female'&&/female|samantha|zira|aria|jenny|emma|joanna|salli|amy|nicole|kate|serena|fiona|moira|tessa|veena|karen|catherine/.test(n))sc+=90;if(g==='male'&&/female|samantha|zira|aria|jenny|emma/.test(n))sc-=60;if(g==='female'&&/\bmale\b|david|daniel/.test(n))sc-=60;if(n.indexOf('google')>=0)sc+=30;if(n.indexOf('samantha')>=0)sc+=30;
   if(sc>bs){bs=sc;best=vs[i]}}return best}catch(e){return null}
 }
 function createVoice(){
@@ -9882,8 +9882,8 @@ window.aiTranslateSpeak=function(){
  var cs2=chunks(result);
  setTimeout(function(){
   if(mySeq!==seq)return;
-  for(var i=0;i<cs2.length;i++){var u=new SpeechSynthesisUtterance(cs2[i]);u.lang=l;u.rate=0.92;u.pitch=1;u.volume=1;u.voice=pick;speechSynthesis.speak(u)}
- },80);
+  for(var i=0;i<cs2.length;i++){var u=new SpeechSynthesisUtterance(cs2[i]);u.lang=l;u.rate=0.98;u.pitch=(window.__aiTrGender==='male'?0.85:1.08);u.volume=1;u.voice=pick;speechSynthesis.speak(u)}
+ },0);
 };
 window.aiTranslateCopy=function(){
  if(!result)return;
@@ -15215,6 +15215,28 @@ nav button.navaibtn.on .navai .ail{background:none!important;-webkit-text-fill-c
  window.addEventListener('popstate',function(){setTimeout(sync,60);setTimeout(sync,300)});
  setInterval(sync,700);
  sync();setTimeout(sync,400);
+})();
+</script>
+
+<style id="ai-tr-voice362">.aitrwrap362{position:relative}.aitrwrap362 textarea{padding-bottom:52px!important}.aitrgender362{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:3}.aitrgender362 button{border:1.5px solid #bbf7d0;background:rgba(255,255,255,.92);color:#14532d;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:900;cursor:pointer}.aitrgender362 button.on{background:linear-gradient(135deg,#16a34a,#0891b2);color:#fff;border-color:transparent}html[data-theme="dark"] .aitrgender362 button{background:rgba(18,36,26,.92);color:#bbf7d0}</style>
+<script id="ai-tr-voice362-js">
+(function(){
+try{window.__aiTrGender=localStorage.getItem('pandy_ai_tr_gender')||'female'}catch(e){window.__aiTrGender='female'}
+function prewarm(){try{if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices()}}}catch(e){}
+ try{var b=window.PANDY_DB4_BASE;if(b)fetch(b+'/health',{cache:'no-store'}).catch(function(){})}catch(e){}}
+window.aiTrSetGender=function(g){window.__aiTrGender=g;try{localStorage.setItem('pandy_ai_tr_gender',g)}catch(e){}
+ document.querySelectorAll('.aitrgender362 button').forEach(function(b){b.classList.toggle('on',b.dataset.g===g)});prewarm();
+ /* preview clear voice instantly so user hears male/female */
+ try{if('speechSynthesis' in window){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(g==='male'?'Hello':'Hello');u.lang='en-US';u.rate=0.98;u.pitch=g==='male'?0.85:1.08;var vs=speechSynthesis.getVoices()||[];for(var i=0;i<vs.length;i++){var n=(vs[i].name||'').toLowerCase();if((vs[i].lang||'').indexOf('en')===0&&((g==='male'&&/male|david|daniel|alex|fred|thomas|george/.test(n))||(g==='female'&&/female|samantha|zira|aria|jenny|emma/.test(n)))){u.voice=vs[i];break}}speechSynthesis.speak(u)}}catch(e){}};
+var prev=window.aiTranslateOpen;
+window.aiTranslateOpen=function(){prev&&prev();prewarm();
+ var ta=document.getElementById('aiTrText');if(!ta||document.getElementById('aiTrGender'))return;
+ var w=document.createElement('div');w.className='aitrwrap362';ta.parentNode.insertBefore(w,ta);w.appendChild(ta);
+ var d=document.createElement('div');d.id='aiTrGender';d.className='aitrgender362';
+ d.innerHTML='<button type="button" data-g="male" onclick="aiTrSetGender(\'male\')">♂ ប្រុស</button><button type="button" data-g="female" onclick="aiTrSetGender(\'female\')">♀ ស្រី</button>';
+ w.appendChild(d);
+ document.querySelectorAll('.aitrgender362 button').forEach(function(b){b.classList.toggle('on',b.dataset.g===window.__aiTrGender)});
+};
 })();
 </script>
 </body>
