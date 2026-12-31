@@ -7268,7 +7268,7 @@ function aiRowsKeyed(){const seen={},out=[];document.querySelectorAll(aiRowSel()
 function aiKeepScroll(fn){const y=(document.getElementById('app')||{}).scrollTop||0;const rows=aiRowsKeyed().map(r=>[r[0],r[1].scrollLeft]);fn();const now={};aiRowsKeyed().forEach(r=>{now[r[0]]=r[1]});rows.forEach(r=>{const e=now[r[0]];if(e&&r[1])e.scrollLeft=r[1]});const _a=document.getElementById('app');if(_a&&_a.scrollTop!==y)_a.scrollTo(0,y)}
 function aiSelBtn(k){const q=s=>document.querySelector('.aipg '+s),all=s=>document.querySelectorAll('.aipg '+s);if(k==='series')return q('.aimodels button.on');if(k==='model'){const r=all('.aimodels');return r[1]?r[1].querySelector('button.on'):q('.aimodels button.on')}if(k==='chip'){const r=all('.aichips'),row=r[r.length-1];return row?row.querySelector('button.on'):null}if(k==='mdur')return q('.aichips button.on');const map={size:'.aisizes',iquality:'.aiqualities',istyle:'.aistyles',voice:'.aivoice',dur:'.aidurs',vsize:'.aividsizes'};return map[k]?q(map[k]+' button.on'):null}
 function aiShowSelected(k){const btn=aiSelBtn(k);if(!btn)return;const row=btn.parentElement;if(!row||row.scrollWidth<=row.clientWidth)return;const br=btn.getBoundingClientRect(),rr=row.getBoundingClientRect();if(br.left<rr.left)row.scrollLeft-=(rr.left-br.left)+8;else if(br.right>rr.right)row.scrollLeft+=(br.right-rr.right)+8}
-function aiSetTab(t){if(!aiFeatureOn(t)){toast(T4('មុខងារនេះ Admin បានបិទហើយ','Admin has turned this feature off','管理员已关闭此功能','Admin đã tắt tính năng này'));aiLoadFeatureFlags(true);return}window.__aiPlusOpen=false;aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render()})}
+function aiSetTab(t){if(!aiFeatureOn(t)){toast(T4('មុខងារនេះ Admin បានបិទហើយ','Admin has turned this feature off','管理员已关闭此功能','Admin đã tắt tính năng này'));aiLoadFeatureFlags(true);return}window.__aiPlusOpen=false;aiSaveDraft();aiKeepScroll(()=>{aiTab=t;aiStatus='';render();if(t==='song')aiImportOldSongs(true)})}
 function aiImgTogglePanel(v){aiSaveDraft();aiImgPanel=aiImgPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiSongTogglePanel(v){aiSaveDraft();aiSongPanel=aiSongPanel===v?'':v;aiKeepScroll(()=>render())}
 function aiPick(k,v){aiSaveDraft();if(k==='size'||k==='iquality'||k==='istyle')aiImgPanel='';if(k==='chip'||k==='model'||k==='series'||k==='mdur')aiSongPanel='';if(k==='voice'&&v!=='custom')aiSongPanel='';aiKeepScroll(()=>{if(k==='iengine'){aiImgEngine='henda'}else if(k==='size')aiImgSizeVal=v;else if(k==='iquality'){aiImgQuality='fullhd';try{localStorage.setItem('pandy_ai_img_quality','fullhd')}catch(e){}}else if(k==='istyle')aiImgStyle=v;else if(k==='chip')aiSongChip=v;else if(k==='dur')aiVidDur=v;else if(k==='vsize')aiVidSize=v;else if(k==='model')aiSongModel=v;else if(k==='series')aiSongSeries=v;else if(k==='mdur')aiMagicDur=Number(v);else if(k==='voice')aiVoice=v;render()});aiShowSelected(k)}function aiImgQualityInfo(){return ['HD',1920,'HD quality, ultra detailed, sharp focus']}
@@ -7794,7 +7794,7 @@ async function aiImportMineImages(force){if(aiMineBusy||!window.PANDY_DB4_BASE)r
    Sources: DB3 + DB4 ai-creations (account songs), local legacy,
    and for owner only MovAi old songs catalogue. Merge+dedupe by
    url/id, newest first, nothing deleted, account preserved. */
-/* web349 Oun: obvious My Songs storage in Create Song.
+/* web350 Oun: obvious My Songs storage in Create Song.
    Big section at top: count + full old+new list visible immediately. */
 function aiMySongsList(){const seen={},list=[];
  const add=x=>{if(!x||!x.url)return;const u=String(x.url);if(seen[u])return;seen[u]=1;list.push(x)};
@@ -7805,35 +7805,35 @@ function aiOpenMySongIdx(i){const x=(window.__aiMySongs||[])[i];if(!x)return;
  const c=(aiCreations||[]).find(y=>y.kind==='song'&&y.url===x.url);
  if(c){aiOpenCreation(aiCreationKey(c));return}
  openSheet('<h3>♪ '+esc(x.title||'PANDY AI Song')+'</h3><audio controls autoplay style="width:100%" src="'+esc(x.url)+'"></audio>'+aiSongActionsHTML(x.url,x.title,x.style||''));translateDOM()}
-async function aiRefreshMySongs(){try{await aiImportOldSongs(true)}catch(e){}try{aiSyncCreations(true)}catch(e){}render()}
-function aiMySongsStorageHTML(){const list=aiMySongsList();window.__aiMySongs=list;
+async function aiRefreshMySongs(){aiOldSongsDone=false;try{await aiImportOldSongs(2)}catch(e){}try{aiSyncCreations(true)}catch(e){}render()}
+function aiMySongsStorageHTML(){const list=aiMySongsList();window.__aiMySongs=list;if(!list.length&&!aiOldSongsBusy&&Date.now()-aiOldSongsAt>15000)setTimeout(()=>aiImportOldSongs(true),50);
  const rows=list.length?list.map((x,i)=>'<button onclick="aiOpenMySongIdx('+i+')" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:rgba(255,255,255,.92);border:1px solid #bbf7d0;border-radius:14px;padding:9px 11px;margin:0 0 7px;cursor:pointer">'
   +'<span style="flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#16a34a,#ec4899);color:#fff;font-weight:900">▶</span>'
   +'<span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#14532d">'+(i+1)+'. '+esc(x.title||x.prompt||'PANDY AI Song')+'</b>'
   +'<small style="color:#4b5563">'+esc(x.style||x.genre||x.oldServer||x.provider||T4('បទចម្រៀងរបស់ខ្ញុំ','My song','我的歌曲','Bài hát của tôi'))+'</small></span>'
   +'<span style="color:#16a34a;font-weight:900">›</span></button>').join('')
-  :'<div style="background:rgba(255,255,255,.9);border-radius:14px;padding:14px;text-align:center;color:#14532d;font-weight:700">'+T4('កំពុងទាញបទចាស់+ថ្មីមកដាក់ទីនេះ…','Loading your old + new songs here…','正在加载你的新旧歌曲…','Đang tải bài hát cũ + mới…')+'</div>';
+  :'<div style="background:rgba(255,255,255,.9);border-radius:14px;padding:14px;text-align:center;color:#14532d;font-weight:700">'+(aiOldSongsDone?T4('មិនទាន់ឃើញបទទេ សូមចុចទាញម្ដងទៀតខាងក្រោម','No songs found yet — tap Reload below','尚未找到歌曲 — 请点下方重新加载','Chưa thấy bài hát — chạm Tải lại bên dưới'):T4('កំពុងទាញបទចាស់+ថ្មីមកដាក់ទីនេះ…','Loading your old + new songs here…','正在加载你的新旧歌曲…','Đang tải bài hát cũ + mới…'))+'</div>';
  return '<div id="aiMySongsTop" style="margin:0 0 12px;border-radius:20px;padding:14px;background:linear-gradient(150deg,#052e16,#14532d 55%,#831843);color:#fff;box-shadow:0 10px 28px rgba(20,83,45,.35)">'
   +'<div style="display:flex;align-items:center;gap:10px"><span style="font-size:30px">🎵</span><div style="flex:1;min-width:0"><b style="font-size:19px;display:block">'+T4('កន្លែងផ្ទុកបទចម្រៀងរបស់ខ្ញុំ','My Songs Storage','我的歌曲库','Kho bài hát của tôi')+'</b>'
   +'<small style="opacity:.92">'+T4('បទចាស់ + បទថ្មី ទាំងអស់នៅទីនេះ ចុចបទដើម្បីស្ដាប់','Old + new songs, all here — tap a song to listen','新旧歌曲全部在此 — 点按收听','Bài cũ + mới, tất cả ở đây — chạm để nghe')+'</small></div>'
   +'<span style="flex:0 0 auto;background:#facc15;color:#422006;font-weight:1000;border-radius:999px;padding:7px 12px;font-size:17px">'+list.length+' '+T4('បទ','songs','首','bài')+'</span></div>'
   +'<div style="max-height:330px;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:12px;padding-right:2px">'+rows+'</div>'
   +'<button onclick="aiRefreshMySongs()" style="width:100%;margin-top:10px;border:0;border-radius:999px;padding:11px;background:#fff;color:#14532d;font-weight:1000;cursor:pointer">↻ '+T4('ទាញបទចាស់+ថ្មីមកបង្ហាញម្ដងទៀត','Reload old + new songs','重新加载新旧歌曲','Tải lại bài cũ + mới')+'</button></div>'}
-let aiOldSongsBusy=false,aiOldSongsAt=0;
-async function aiImportOldSongs(force){if(aiOldSongsBusy||!pandyToken())return;if(!force&&Date.now()-aiOldSongsAt<300000)return;aiOldSongsAt=Date.now();aiOldSongsBusy=true;
+let aiOldSongsBusy=false,aiOldSongsAt=0,aiOldSongsDone=false;
+async function aiImportOldSongs(force){if(aiOldSongsBusy)return;if(force!==2&&aiOldSongsDone&&Date.now()-aiOldSongsAt<60000)return;if(!force&&Date.now()-aiOldSongsAt<300000)return;aiOldSongsAt=Date.now();aiOldSongsBusy=true;
  try{await aiLoadCreationsForAccount();const tok=pandyToken();let added=0;
   const addSong=(x,src)=>{if(!x||!x.url)return;const url=String(x.url);if(aiCreations.some(y=>y.kind==='song'&&(y.url===url||(x.id&&String(y.id).replace(/^old-/,'')===String(x.id)))))return;
    aiCreations.push({id:'old-'+(x.id||url.slice(-28)),kind:'song',url:url,title:x.title||'PANDY AI Song',prompt:x.prompt||'',style:x.style||x.genre||'',provider:x.provider||src,time:+(x.time||x.ts||x.created_at||0)||Date.now()-added,server:true,oldServer:src});added++};
   for(const [base,src] of [[window.PANDY_DB4_BASE,'DB4'],[window.PANDY_DB3_BASE,'DB3']]){if(!base)continue;
    try{const r=await fetch(base+'/ai-creations/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({items:[]})});const d=await r.json().catch(()=>null);
     ((d&&d.items)||[]).filter(x=>x&&x.kind==='song').forEach(x=>addSong(x,src))}catch(e){}}
-  let owner=false;try{const m=me();owner=!!(m&&(m.isOwner||m.user==='បងមូវ'||m.user==='hoeunsok138'||m.name==='បងមូវ'))}catch(e){}
+  let owner=false;try{const m=me();owner=!!(m&&(m.isOwner||m.is_owner||m.user==='បងមូវ'||m.user==='hoeunsok138'||m.name==='បងមូវ'||String(m.email||m.googleEmail||'').toLowerCase()==='hoeunsok138@gmail.com'))}catch(e){}
   if(owner){try{const r=await fetch('https://movai-proxy-wasr.onrender.com/api/public/pandy-music?t='+Date.now(),{cache:'no-store'});const d=await r.json().catch(()=>null);
     ((d&&d.songs)||[]).forEach(x=>addSong(x,'MovAi'))}catch(e){}}
   (aiSongs||[]).forEach(x=>addSong(x,'phone'));
-  aiSortCreations();aiSaveCreations(false);
-  if(added&&view==='aiagent')render();
- }catch(e){}finally{aiOldSongsBusy=false}}
+  aiSortCreations();aiSaveCreations(false);aiOldSongsDone=true;
+  if(view==='aiagent')render();
+ }catch(e){aiOldSongsDone=true;if(view==='aiagent')render()}finally{aiOldSongsBusy=false}}
 function aiResumeDb2Image(){try{aiImportMineImages()}catch(e){}try{const raw=JSON.parse(localStorage.getItem(aiDb2JobKey())||'null');const jobs=Array.isArray(raw)?raw:(raw&&raw.id?[raw]:[]);if(jobs.length&&window.PANDY_DB4_BASE&&!aiBusy){aiImgExpected=jobs[0].total||jobs.length;aiImgArrived=Math.max(0,aiImgExpected-jobs.length);aiPendingTile=jobs.length;aiBusy=true;if(!aiImgStartedAt)aiImgStartedAt=jobs[0].at||Date.now();aiImgStage(5,'ដាក់ចូល Database ទី 4 ហើយ កំពុងរង់ចាំ Muse Ai បង្កើតរូបភាព…');aiDb2ImagePoll(jobs)}}catch(e){}}
 
 
@@ -9164,7 +9164,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=349;
+ var WEB=350;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11351,7 +11351,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=349;
+ var WEB=350;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
