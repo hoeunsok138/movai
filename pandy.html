@@ -628,6 +628,8 @@ html[data-theme="dark"] .aimodels button.aieng-free b{color:#9ca3af}
 .aivoice{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.aivoice button{flex:0 0 auto;border:1.5px solid #d7e5db;background:#fbfefb;border-radius:999px;padding:9px 13px;font-weight:900;color:inherit;cursor:pointer}.aivoice button.on{border-color:#22c55e;background:#e7f7eb;color:#14532d}
 .aitoggle{display:flex;align-items:center;gap:10px;border:1.5px solid #d7e5db;border-radius:16px;padding:12px;margin-top:10px;font-weight:900}.aitoggle small{display:block;color:#5b6b60;font-weight:700}.aitoggle .sw{margin-left:auto;width:52px;height:30px;border-radius:999px;border:0;background:#cbd5d1;position:relative;cursor:pointer;flex:0 0 auto}.aitoggle .sw:after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}.aitoggle.on .sw{background:#22c55e}.aitoggle.on .sw:after{left:25px}
 .aiback{width:40px;height:40px;border-radius:50%;border:1px solid #dcefe0;background:#fff;display:grid;place-items:center;cursor:pointer;color:#14532d;flex:0 0 auto}
+.aiback svg,.aitop .aibell svg{width:22px;height:22px;display:block;color:#14532d;stroke:#14532d;stroke-width:2.4}
+html[data-theme="dark"] .aiback svg,html[data-theme="dark"] .aitop .aibell svg{color:#bbf7d0;stroke:#bbf7d0}
 html[data-theme="dark"] .aimodels button,html[data-theme="dark"] .aivoice button,html[data-theme="dark"] .aiback{background:#16241a;border-color:#2a352d;color:#e8f5ea}.aichips button{border:1.5px solid #d7e5db;background:#fbfefb;border-radius:999px;padding:8px 13px;font-weight:800;font-size:12.5px;color:inherit;cursor:pointer}
 .aimodel{display:flex;align-items:center;gap:10px;border:1.5px solid #bbf7d0;background:#f0fdf4;border-radius:14px;padding:12px;font-weight:900}.aimodel small{display:block;color:#5b6b60;font-weight:700}
 .aidurs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.aidurs button{border:1.5px solid #d7e5db;background:#f7fcf7;border-radius:999px;padding:9px 0;font-weight:900;color:inherit;cursor:pointer}
@@ -9767,16 +9769,14 @@ function pickVoice(l){
   if(sc>bs){bs=sc;best=vs[i]}}return best}catch(e){return null}
 }
 function createVoice(){
- pct=0;stage('3. កំពុងបង្កើតសំឡេង…',true);animateTo(95,1400);
+ pct=0;stage('3. កំពុងបង្កើតសំឡេង…',true);animateTo(90,1200);
  var cs=chunks(result);
  if(!SERVER_FIRST[lang]&&('speechSynthesis' in window)&&pickVoice(VOICE[lang]||'en-US')){
-  voiceUrls=[];animateTo(100,350);
-  return new Promise(function(res){setTimeout(res,380)});
+  voiceUrls=[];animateTo(100,200);
+  return new Promise(function(res){setTimeout(res,220)});
  }
- var urls=[],chain=Promise.resolve();
- cs.forEach(function(c){chain=chain.then(function(){return ttsFetch(c).then(function(u){urls.push(u)})})});
- return chain.then(function(){voiceUrls=urls;animateTo(100,300);
-  return new Promise(function(res){setTimeout(res,330)})});
+ return Promise.all(cs.map(function(c){return ttsFetch(c)})).then(function(urls){voiceUrls=urls;animateTo(100,200);
+  return new Promise(function(res){setTimeout(res,220)});});
 }
 function histKey(){var a='';try{a=(typeof aiAcctKey==='function'&&aiAcctKey())||''}catch(e){}return 'pandy_ai_translate_history:'+(a||'guest')}
 function histLoad(){try{var a=JSON.parse(localStorage.getItem(histKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -9794,19 +9794,35 @@ function goBusy(b){
  if(go){go.disabled=b;go.innerHTML=b?'<span class="aitrspin"></span>កំពុងបកប្រែ…':'បកប្រែ'}
 }
 function claudeFallback(text){
- var msg='[AI_TRANSLATE] FAST: translate directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when translated.\nTarget language code: '+lang+' — the whole translation ONLY in this language.\nTranslate faithfully and naturally. result_text ONLY the translation.\n<<<TEXT>>>\n'+text+'\n<<<END>>>';
- var cid=(typeof ownerReportNewId==='function')?ownerReportNewId():('translate-'+Date.now());
- return pandyApi('/owner/report',{method:'POST',body:JSON.stringify({message:msg,image:'',client_id:cid,view:'aiagent-ai-translate',theme:document.documentElement.getAttribute('data-theme')||''})})
- .then(function(sent){
-  if(!sent||!sent.id)throw new Error('Server មិនបានទទួល សាកម្ដងទៀត');
+ /* web359 root cause: /owner/report routes DB3-first (db3_reports) but
+    Muse fast watcher reads DB1 owner_reports + DB4 ai-queue only, so
+    translate job was never seen -> 95% timeout Try again. Fix: DB4
+    ai-queue (5s hook, proven exact Khmer->English 25.2s), poll 350ms,
+    one re-submit at 22s if worker stuck, hard cap 45s (<50 total). */
+ var msg='[AI_TRANSLATE] FAST under 50 seconds total: translate directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately via ai-queue complete, result_text ONLY the translation.\nTarget language code: '+lang+' — the whole translation ONLY in this language.\nTranslate faithfully and naturally, keeping meaning, tone and line breaks.\n<<<TEXT>>>\n'+text+'\n<<<END>>>';
+ var acct='guest';try{acct=(typeof aiAcctKey==='function'&&aiAcctKey())||'guest'}catch(e){}
+ var base=window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev';
+ function submit(){
+  return fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct,kind:'translate',prompt:msg,payload:{lang:lang}})})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok||!d.id)throw new Error('submit '+(d.error||r.status));return d.id})});
+ }
+ return submit().then(function(id){
   return new Promise(function(resolve,reject){
-   var started=Date.now();
+   var started=Date.now(),ids=[id],resubmitted=false,done=false;
    (function step(){
-    if(Date.now()-started>90000){reject(new Error('timeout'));return}
-    aiReportOne(sent.id).then(function(r){
-     if(r&&r.status==='done'){var t=String(r.result_text||'').trim();if(t)resolve(t);else reject(new Error('empty'));return}
-     setTimeout(step,700);
-    }).catch(function(){setTimeout(step,1200)});
+    if(done)return;
+    var el=Date.now()-started;
+    if(el>45000){done=true;reject(new Error('timeout'));return}
+    if(el>22000&&!resubmitted){resubmitted=true;submit().then(function(id2){ids.push(id2)}).catch(function(){})}
+    var checks=ids.map(function(jid){
+     return fetch(base+'/ai-queue/job?id='+encodeURIComponent(jid)+'&account_key='+encodeURIComponent(acct),{cache:'no-store'})
+     .then(function(r){return r.json().catch(function(){return{}})}).catch(function(){return{}});
+    });
+    Promise.all(checks).then(function(rs){
+     for(var i=0;i<rs.length;i++){var r=rs[i];
+      if(r&&r.status==='done'){var t=String(r.result_text||'').trim();if(t){done=true;resolve(t);return}}}
+     setTimeout(step,350);
+    });
    })();
   });
  });
@@ -9817,19 +9833,17 @@ window.aiTranslateGo=function(){
  var text=ta?ta.value.trim():'';lang=sel?sel.value:'en';
  if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
  seq++;var mySeq=seq;result='';voiceUrls=[];pct=0;enableBtns();goBusy(true);window.__aiTrActive=true;try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
- stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);animateTo(100,900);
- aiUse('lyrics').then(function(ok){
-  if(!ok)throw new Error('limit');
-  return ensureServerSession();
- }).then(function(){
-  pct=0;stage('2. កំពុងបកប្រែទៅភាសាដែលបានជ្រើស…',false);animateTo(95,9000);
-  return claudeFallback(text); /* web255 Muse himself only */
+ stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);animateTo(100,400);
+ Promise.race([aiUse('lyrics'),new Promise(function(r){setTimeout(function(){r('server-limited')},600)})]).then(function(ok){
+  if(ok===false)throw new Error('limit');
+  pct=0;stage('2. កំពុងបកប្រែទៅភាសាដែលបានជ្រើស…',false);animateTo(90,20000);
+  return claudeFallback(text); /* web359 Muse himself via DB4 ai-queue fast hook */
  }).then(function(t){
   if(mySeq!==seq)return;
   if(!t)throw new Error('empty');
   result=t;clearInterval(pctTimer);setPct(100);
   stage('2. បកប្រែរួចហើយ ✓',true);setPct(100);enableBtns();histSave(text);
-  return new Promise(function(res){setTimeout(res,250)}).then(createVoice).catch(function(){voiceUrls=[]});
+  return createVoice().catch(function(){voiceUrls=[]});
  }).then(function(){
   if(mySeq!==seq)return;
   setStageTxt('3. សំឡេងរួចហើយ ✓');setPct(100);finishStage();goBusy(false);enableBtns();window.__aiTrActive=false;renderHist();
