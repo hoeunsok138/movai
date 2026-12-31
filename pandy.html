@@ -4408,8 +4408,8 @@ function showHomebarChoose(){if(document.getElementById('hbChoose266'))return;co
 /* web268: no choose popup - Oun set bottom 9 + top 3 for everyone; picker stays in Profile/Settings */
 function nav(){document.documentElement.dataset.homebar=String(homebarStyle());const items=[['home','home','ទំព័រដើម'],['video','video','វីដេអូ'],['create','plus',''],['aiagent','spark','Ai'],['profile','user','ប្រូហ្វាល']];
 return '<nav>'+items.map(i=>i[0]==='create'
-?'<button class="createbtn" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
-:'<button class="'+(view===i[0]?'on ':'')+(i[0]==='aiagent'?'navaibtn':'')+'" onclick="go(\''+i[0]+'\')">'+(i[0]==='aiagent'?'':icon(i[1],view===i[0]&&i[0]==='home'))+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+(i[0]==='aiagent'?'<span class="navai" aria-label="Ai"><span class="ail ail-a">A</span><span class="ail ail-i">i</span></span>':'<span>'+i[2]+'</span>')+'<i class="navdot"></i></button>').join('')+'</nav>'}
+?'<button class="createbtn'+(view==='create'?' on':'')+'" data-nav="create" aria-current="'+(view==='create')+'" onclick="go(\'create\')" aria-label="បង្កើតការផុស"><span class="create">'+icon('plus')+'</span></button>'
+:'<button class="'+(view===i[0]?'on ':'')+(i[0]==='aiagent'?'navaibtn':'')+'" data-nav="'+i[0]+'" aria-current="'+(view===i[0])+'" onclick="go(\''+i[0]+'\')">'+(i[0]==='aiagent'?'':icon(i[1],view===i[0]))+(i[0]==='profile'&&notifs.some(n=>!n.read)?'<span class="badge" style="position:absolute;top:2px;right:calc(50% - 24px)">'+Math.min(99,notifs.filter(n=>!n.read).length)+'</span>':'')+(i[0]==='aiagent'?'<span class="navai" aria-label="Ai"><span class="ail ail-a">A</span><span class="ail ail-i">i</span></span>':'<span>'+i[2]+'</span>')+'<i class="navdot"></i></button>').join('')+'</nav>'}
 let viewStack=[];
 let _navRaf=0;function _navRender(){if(_navRaf)return;_navRaf=requestAnimationFrame(()=>{_navRaf=0;render();(document.getElementById('app')||document.body).scrollTo(0,0)})}
 function go(v){if(v!==view){viewStack.push(view);try{history.pushState({pandyView:v,depth:viewStack.length},'',location.pathname+location.search)}catch(e){}}if(v==='home'){feedOrderIds=null;feedShown=12}view=v;_navRender()}
@@ -4487,7 +4487,7 @@ else if(view==='help')body=infoHTML('help');
 else if(view==='menu')body=pandyMenuHTML();
 else if(view==='fbx')body=pandyFbHTML();
 else if(view==='live'){body=pandyLiveHTML();setTimeout(function(){pandyLiveRefresh();if(!PL.roomId)pandyLivePreview()},80)}
-const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent'||view==='live');app.innerHTML=(_bt?'':header()+backBar())+body+((view==='home'||view==='video'||view==='settings'||view==='aiagent'||view==='menu'||view==='fbx')?nav():'');const _defer=()=>{hydrateMedia();checkAutoGrowth()};if(window.requestIdleCallback)requestIdleCallback(_defer,{timeout:1200});else setTimeout(_defer,60)}
+const _bt=(view==='profile'||view==='channel'||view==='music'||view==='video'||view==='aiagent'||view==='live');app.innerHTML=(_bt?'':header()+backBar())+body+(view==='live'?'':nav());const _defer=()=>{hydrateMedia();checkAutoGrowth()};if(window.requestIdleCallback)requestIdleCallback(_defer,{timeout:1200});else setTimeout(_defer,60)}
 let renderRecovered=false;
 function render(){const _ae=document.activeElement,_fid=_ae&&['aiImgPrompt','aiThumbTitle','aiThumbChannel','aiSongTitle','aiSongLyrics','aiSongStyle','aiVidPrompt','aiVoiceCustom','aiBuilderPrompt','aiGamePrompt','aiBuilderPrompt'].includes(_ae.id)?_ae.id:'',_fval=_fid?_ae.value:'',_fs=_fid?_ae.selectionStart:null,_fe=_fid?_ae.selectionEnd:null;try{if(_fid&&typeof aiSaveDraft==='function')aiSaveDraft()}catch(e){}try{renderInner();renderRecovered=false;if(_fid){const _ne=document.getElementById(_fid);if(_ne){if(_ne.value!==_fval)_ne.value=_fval;_ne.focus({preventScroll:true});try{_ne.setSelectionRange(_fs,_fe)}catch(e){}}}}catch(e){
  if(!renderRecovered){renderRecovered=true;try{localStorage.removeItem('pandy_feed_seen_ct');for(const k in interest)if(!CATS[k])delete interest[k];save('interest',interest);feedOrderIds=null;view='home';renderInner();renderRecovered=false;return}catch(e2){}}
@@ -15162,5 +15162,60 @@ html[data-theme="dark"] :is(.psub,.muted,.small,small){color:#c7d2ca}
 html.pandy-weak img,html.pandy-weak video{content-visibility:auto}
 html.pandy-weak .stories,html.pandy-weak .p309-short{scroll-behavior:auto!important;-webkit-overflow-scrolling:touch}
 </style>
+
+<style id="p361-nav-active-css">
+/* web361 Oun: bottom active indicator moves to tapped place, never stuck Home */
+nav button{position:relative!important}
+nav button:not(.on){color:#65676b!important}
+html[data-theme="dark"] nav button:not(.on){color:#b0b3b8!important}
+nav button.on{color:#1877f2!important;background:none!important}
+nav button.on svg{color:#1877f2!important;stroke:#1877f2!important}
+nav button.on::before{content:""!important;position:absolute!important;top:-3px!important;left:16%!important;right:16%!important;height:3px!important;background:#1877f2!important;border-radius:0 0 4px 4px!important;z-index:2}
+nav button.createbtn.on .create{box-shadow:0 0 0 3px #ffffff,0 0 0 6px #1877f2,0 2px 8px rgba(24,119,242,.45)!important}
+html[data-theme="dark"] nav button.createbtn.on .create{box-shadow:0 0 0 3px #000000,0 0 0 6px #1877f2!important}
+nav button.navaibtn.on .navai .ail{background:none!important;-webkit-text-fill-color:#1877f2!important;color:#1877f2!important}
+</style>
+<script id="p361-nav-active-js">
+/* web361: keep bottom-bar active in sync with the real view everywhere.
+   Sub-views map to their parent tab so the line never stays on Home. */
+(function(){
+ var MAP={home:'home',video:'video',create:'create',aiagent:'aiagent',profile:'profile',
+  channel:'profile',music:'profile',friends:'profile',settings:'profile',menu:'profile',
+  fbx:'profile',monetize:'profile',security:'profile',analytics:'profile',saved:'profile',
+  privacy:'profile',terms:'profile',help:'profile',search:'home'};
+ function cur(){try{return (typeof view!=='undefined'&&view)||'home'}catch(e){return 'home'}}
+ function sync(){
+  try{
+   var v=cur(),tab=MAP[v]||'home';
+   var nv=document.querySelector('nav');
+   if(!nv){
+    if(v==='live')return;
+    try{if(!(typeof me==='function'&&me()))return}catch(e){return}
+    var app=document.getElementById('app');if(!app||typeof nav!=='function')return;
+    app.insertAdjacentHTML('beforeend',window.__p361navHTML());
+    nv=document.querySelector('nav');if(!nv)return;
+   }
+   nv.querySelectorAll('button[data-nav]').forEach(function(b){
+    var on=b.getAttribute('data-nav')===tab;
+    if(b.classList.contains('on')!==on)b.classList.toggle('on',on);
+    b.setAttribute('aria-current',String(on));
+   });
+  }catch(e){}
+ }
+ window.__p361navHTML=function(){return (typeof nav==='function')?nav():''};
+ window.pandyNavSync=sync;
+ function wrap(){
+  if(typeof window.go!=='function'||window.go.__p361)return;
+  var old=window.go;
+  var w=function(v){var r=old.apply(this,arguments);
+   requestAnimationFrame(sync);setTimeout(sync,60);setTimeout(sync,300);return r};
+  w.__p361=true;window.go=w;
+ }
+ wrap();setTimeout(wrap,600);setTimeout(wrap,2200);
+ window.addEventListener('popstate',function(){setTimeout(sync,60);setTimeout(sync,300)});
+ setInterval(sync,700);
+ sync();setTimeout(sync,400);
+})();
+</script>
 </body>
 </html>
