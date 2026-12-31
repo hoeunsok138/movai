@@ -15243,5 +15243,53 @@ window.aiTranslateOpen=function(){prev&&prev();prewarm();
 };
 })();
 </script>
+
+<style id="ai-tr-scan364">.aitrscan364{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:6px;border:1.5px solid #bbf7d0;background:rgba(255,255,255,.94);color:#14532d;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:900;cursor:pointer}.aitrscan364 svg{width:18px;height:18px}.aitrscan364.busy{opacity:.6;pointer-events:none}html[data-theme="dark"] .aitrscan364{background:rgba(18,36,26,.94);color:#bbf7d0}.aitrscanthumb364{position:absolute;left:10px;top:10px;width:54px;height:54px;object-fit:cover;border-radius:12px;border:2px solid #22c55e;z-index:3;display:none}</style>
+<script id="ai-tr-scan364-js">
+(function(){
+var prev=window.aiTranslateOpen;
+function status(t){var b=document.getElementById('aiTrResult');if(b){b.style.display='block';b.textContent=t}}
+function loadTesseract(){return new Promise(function(res,rej){if(window.Tesseract)return res(window.Tesseract);var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=function(){res(window.Tesseract)};sc.onerror=function(){rej(new Error('OCR load failed'))};document.head.appendChild(sc)})}
+async function ocr(file,url){
+ /* 1) Native TextDetector (Android Chrome) — fast, on-device */
+ try{if('TextDetector' in window){var bmp=await createImageBitmap(file);var det=new TextDetector();var blocks=await det.detect(bmp);var t=(blocks||[]).map(function(b){return b.rawValue}).filter(Boolean).join('\n').trim();if(t)return t}}catch(e){}
+ /* 2) Tesseract.js lazy-loaded only on scan tap (weak phones pay nothing until used) */
+ status('កំពុងស្កេនអក្សរ… OCR');
+ var T=await loadTesseract();
+ var r=await T.recognize(url,'eng+vie+chi_sim',{logger:function(m){if(m&&m.status==='recognizing text')status('កំពុងស្កេនអក្សរ… '+Math.round((m.progress||0)*100)+'%')}});
+ return ((r&&r.data&&r.data.text)||'').trim();
+}
+window.aiTrScanPick=function(){var i=document.getElementById('aiTrScanFile');if(i)i.click()};
+window.aiTrScanFile=function(input){
+ var f=input&&input.files&&input.files[0];if(!f)return;
+ var btn=document.getElementById('aiTrScanBtn');if(btn)btn.classList.add('busy');
+ var url=URL.createObjectURL(f);
+ var th=document.getElementById('aiTrScanThumb');if(th){th.src=url;th.style.display='block'}
+ status('កំពុងស្កេនអក្សរពីរូបភាព…');
+ ocr(f,url).then(function(text){
+  if(btn)btn.classList.remove('busy');
+  text=(text||'').replace(/\n{3,}/g,'\n\n').slice(0,1400).trim();
+  if(!text){status('រកអក្សរក្នុងរូបមិនឃើញ សូមថតឲ្យច្បាស់ជិតជាងនេះ');if(window.toast)toast('រកអក្សរមិនឃើញ');return}
+  var ta=document.getElementById('aiTrText');if(ta){ta.value=text;ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  status('ស្កេនបានអក្សរហើយ កំពុងបកប្រែ…');
+  /* auto translate to chosen language; existing flow creates male+female voice together */
+  setTimeout(function(){if(window.aiTranslateGo)aiTranslateGo()},250);
+ }).catch(function(e){
+  if(btn)btn.classList.remove('busy');
+  status('ស្កេនមិនបាន៖ '+((e&&e.message)||e)+' សូមសាកម្ដងទៀត');
+ });
+ input.value='';
+};
+window.aiTranslateOpen=function(){prev&&prev();
+ var ta=document.getElementById('aiTrText');if(!ta||document.getElementById('aiTrScanBtn'))return;
+ var w=ta.closest('.aitrwrap362')||ta.parentNode;
+ var b=document.createElement('button');b.type='button';b.id='aiTrScanBtn';b.className='aitrscan364';b.setAttribute('aria-label','Scan text');
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M3 12h18"/></svg>ស្កេនអក្សរ';
+ b.onclick=window.aiTrScanPick;w.appendChild(b);
+ var img=document.createElement('img');img.id='aiTrScanThumb';img.className='aitrscanthumb364';img.alt='';w.appendChild(img);
+ var i=document.createElement('input');i.type='file';i.id='aiTrScanFile';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';i.onchange=function(){aiTrScanFile(i)};w.appendChild(i);
+};
+})();
+</script>
 </body>
 </html>
