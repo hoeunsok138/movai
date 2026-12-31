@@ -9693,6 +9693,7 @@ try{
 .aitrring .fgc{fill:none;stroke:url(#aitrgrad);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .25s ease}
 .aitrpct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900}
 .aitrtext{margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.aitrhist{margin-top:14px}.aitrhist h4{margin:0 0 8px;font-size:14px;font-weight:900}.aitrhistlist{max-height:calc(64px*4 + 8px*3);overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}.aitrhistrow{min-height:64px;box-sizing:border-box;text-align:left;border:1.5px solid var(--line,#d7e5da);border-radius:14px;background:var(--card,#fff);color:inherit;font:inherit;padding:9px 12px;cursor:pointer;display:flex;gap:10px;align-items:center}.aitrhistnum{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#0891b2,#7c3aed);color:#fff;font-size:12px;font-weight:900}.aitrhisttxt{flex:1;min-width:0}.aitrhisttxt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}.aitrhisttxt span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;opacity:.75;margin-top:2px}.aitrhistempty{font-size:13px;opacity:.7;padding:6px 2px}
 </style>
 <script id="ai-translate-fast-web175-js">
 (function(){
@@ -9766,7 +9767,7 @@ function pickVoice(l){
   if(sc>bs){bs=sc;best=vs[i]}}return best}catch(e){return null}
 }
 function createVoice(){
- setStageTxt('កំពុងបង្កើតសំឡេង…');animateTo(95,1400);
+ pct=0;stage('3. កំពុងបង្កើតសំឡេង…',true);animateTo(95,1400);
  var cs=chunks(result);
  if(!SERVER_FIRST[lang]&&('speechSynthesis' in window)&&pickVoice(VOICE[lang]||'en-US')){
   voiceUrls=[];animateTo(100,350);
@@ -9777,6 +9778,13 @@ function createVoice(){
  return chain.then(function(){voiceUrls=urls;animateTo(100,300);
   return new Promise(function(res){setTimeout(res,330)})});
 }
+function histKey(){var a='';try{a=(typeof aiAcctKey==='function'&&aiAcctKey())||''}catch(e){}return 'pandy_ai_translate_history:'+(a||'guest')}
+function histLoad(){try{var a=JSON.parse(localStorage.getItem(histKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function histSave(src){if(!result)return;var a=histLoad().filter(function(x){return !(x.src===src&&x.lang===lang&&x.result===result)});a.unshift({id:'tr'+Date.now().toString(36),time:Date.now(),src:src,lang:lang,result:result});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,500)))}catch(e){}renderHist()}
+function escH(t){return String(t||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function renderHist(){var el=document.getElementById('aiTrHistory');if(!el)return;var a=histLoad();var h='<h4>ការបកប្រែរបស់ខ្ញុំ ('+a.length+')</h4>';if(!a.length)h+='<div class="aitrhistempty">មិនទាន់មានការបកប្រែនៅឡើយទេ</div>';else{h+='<div class="aitrhistlist">';for(var i=0;i<a.length;i++){h+='<button type="button" class="aitrhistrow" onclick="aiTrHistPick('+i+')"><span class="aitrhistnum">'+(i+1)+'</span><span class="aitrhisttxt"><b>'+escH(a[i].result)+'</b><span>'+escH(a[i].src)+' · '+escH(a[i].lang)+'</span></span></button>'}h+='</div>'}el.innerHTML=h}
+window.aiTrRenderHistory=renderHist;
+window.aiTrHistPick=function(i){var a=histLoad(),x=a[i];if(!x)return;result=x.result;lang=x.lang||lang;voiceUrls=[];var ta=document.getElementById('aiTrText');if(ta)ta.value=x.src||'';var sel=document.getElementById('aiTrLang');if(sel)sel.value=lang;stage('បកប្រែរួចហើយ ✓',true);setPct(100);finishStage();enableBtns()};
 function enableBtns(){
  var v=document.getElementById('aiTrVoice'),c=document.getElementById('aiTrCopy');
  if(v)v.disabled=!result;if(c)c.disabled=!result;
@@ -9808,25 +9816,26 @@ window.aiTranslateGo=function(){
  var ta=document.getElementById('aiTrText'),sel=document.getElementById('aiTrLang');
  var text=ta?ta.value.trim():'';lang=sel?sel.value:'en';
  if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
- seq++;var mySeq=seq;result='';voiceUrls=[];pct=0;enableBtns();goBusy(true);
- stage('កំពុងបកប្រែ…',false);animateTo(88,9000);
+ seq++;var mySeq=seq;result='';voiceUrls=[];pct=0;enableBtns();goBusy(true);window.__aiTrActive=true;try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
+ stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);animateTo(100,900);
  aiUse('lyrics').then(function(ok){
   if(!ok)throw new Error('limit');
   return ensureServerSession();
  }).then(function(){
+  pct=0;stage('2. កំពុងបកប្រែទៅភាសាដែលបានជ្រើស…',false);animateTo(95,9000);
   return claudeFallback(text); /* web255 Muse himself only */
  }).then(function(t){
   if(mySeq!==seq)return;
   if(!t)throw new Error('empty');
-  result=t;clearInterval(pctTimer);setPct(70);
-  stage('បកប្រែរួចហើយ ✓',true);setPct(70);enableBtns();
+  result=t;clearInterval(pctTimer);setPct(100);
+  stage('2. បកប្រែរួចហើយ ✓',true);setPct(100);enableBtns();histSave(text);
   return new Promise(function(res){setTimeout(res,250)}).then(createVoice).catch(function(){voiceUrls=[]});
  }).then(function(){
   if(mySeq!==seq)return;
-  setStageTxt('សំឡេងរួចហើយ ✓');setPct(100);finishStage();goBusy(false);enableBtns();
+  setStageTxt('3. សំឡេងរួចហើយ ✓');setPct(100);finishStage();goBusy(false);enableBtns();window.__aiTrActive=false;renderHist();
  }).catch(function(e){
   if(mySeq!==seq)return;
-  clearInterval(pctTimer);goBusy(false);
+  clearInterval(pctTimer);goBusy(false);window.__aiTrActive=false;
   if(e&&e.message==='limit'){var b=box();if(b)b.style.display='none';return}
   setStageTxt('បកប្រែមិនបាន សាកម្ដងទៀត');
   toast('បកប្រែមិនបាន៖ '+((e&&e.message)||e||''));
@@ -10116,7 +10125,7 @@ window.aiCentreCreateHide=hide;
 var prevUse=window.aiUse;
 window.aiUse=function(kind,count){
  var labels={lyrics:'កំពុងបង្កើត…',song:'កំពុងបង្កើតបទចម្រៀង…',video:'កំពុងបង្កើតវីដេអូ…'};
- if(kind==='image'){hide()}
+ if(kind==='image'||window.__aiTrActive){hide()}
  else{window.aiCentreCreate(labels[kind]||'កំពុងបង្កើត…')}
  var r=prevUse(kind,count);
  if(kind!=='image'&&r&&r.then)r.then(function(ok){if(!ok)hide()}).catch(function(){hide()});
@@ -15076,6 +15085,23 @@ html[data-theme="dark"] .aicard.aiimgbg .aiprompt,html[data-theme="dark"] .aicar
  var t=null;
  try{new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;sweep()},400)}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
  setInterval(sweep,3000);
+})();
+</script>
+<script id="ai-translate-history-web358-js">
+(function(){
+var prev=window.aiTranslateOpen;
+if(typeof prev!=='function')return;
+window.aiTranslateOpen=function(){
+ prev();
+ try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
+ var sheet=document.getElementById('sheet');
+ if(sheet&&!document.getElementById('aiTrHistory')){
+  var d=document.createElement('div');d.id='aiTrHistory';d.className='aitrhist';
+  var act=sheet.querySelector('.aitractions');
+  if(act&&act.parentNode)act.parentNode.insertBefore(d,act.nextSibling);else sheet.appendChild(d);
+ }
+ if(window.aiTrRenderHistory)window.aiTrRenderHistory();
+};
 })();
 </script>
 </body>
