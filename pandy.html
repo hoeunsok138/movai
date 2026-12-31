@@ -6514,7 +6514,7 @@ menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+(window.pandyCreatorHTML?pandyCreatorHTML():'')+
 menuRow('info','🎨 ពណ៌ផ្ទៃ 3 + អក្សរ PANDY 3 កំពុងប្រើ',"openPandyStyleProof()")+
-menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web393'),"toast(window.pandyVersionText?pandyVersionText():'web393')")+
+menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web394'),"toast(window.pandyVersionText?pandyVersionText():'web394')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
 '<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ</div>')+'</div>'}
@@ -8988,7 +8988,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   var standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
   var platform=android?'Android':(ios?'iOS':'Web');
   var app=name?('Version '+name+(code?' ('+code+')':'')):(android?'Android App':(ios?(standalone?'iPhone Home Screen App':'iPhone Website'):'Website App'));
-  return {web:392,webLabel:'web393',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
+  return {web:394,webLabel:'web394',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
  };
  window.pandyVersionText=function(){var v=window.pandyVersionInfo();
   return '📱 App Version: '+v.app+' · '+v.platform+'\n🌐 Website Version: '+v.webLabel;};
@@ -13443,33 +13443,12 @@ html.p306-bars-hidden nav{transform:translateY(110%)!important;pointer-events:no
 @media (prefers-reduced-motion:reduce){header,nav{transition:none!important}}
 </style>
 <script id="p306-fb-bars-js">
-(function(){
- var lastY=0,acc=0,ticking=false,hidden=false;
- function measure(){var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--p306-h',h.offsetHeight+'px');}
- function setHidden(h){measure();if(h===hidden)return;hidden=h;document.documentElement.classList.toggle('p306-bars-hidden',h);}
- function yOf(t){if(!t||t===document||t===window)return window.scrollY||document.documentElement.scrollTop||0;return t.scrollTop||0;}
- function onScroll(e){
-   var t=e.target;
-   if(t&&t.nodeType===1){
-     if(t.closest&&t.closest('.sheet,.sheetwrap,.modal,.chatmsgs,#musicFull,.yt-watch-scroll'))return;
-     var app=document.getElementById('app');
-     if(app&&t!==app&&!t.classList.contains('page')&&!t.classList.contains('feed')&&t.id!=='chatlist')return;
-   }
-   if(ticking)return;ticking=true;
-   requestAnimationFrame(function(){
-     ticking=false;
-     var y=Math.max(0,yOf(t)),d=y-lastY;lastY=y;
-     if(y<70){acc=0;setHidden(false);return;}
-     acc+=d;
-     if(d>0&&acc>24&&y>90){setHidden(true);acc=0;}
-     else if(d<0&&acc<-12){setHidden(false);acc=0;}
-     else if(Math.abs(acc)>80)acc=0;
-   });
- }
- document.addEventListener('scroll',onScroll,{passive:true,capture:true});
- document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('nav button,header button'))setHidden(false);},true);
- window.addEventListener('resize',function(){measure();setHidden(false);},{passive:true});measure();setTimeout(measure,600);
-})();
+/* web394: p306 toggle handler REMOVED. It fought the p311 proportional
+   handler: both wrote header margin-top, changing layout height on every
+   scroll step -> scroll anchoring moved scrollTop -> opposite scroll
+   event -> top bar + feed jitter / auto-scroll (Oun video). Only the
+   p311 proportional handler remains, transform-only (see p394 CSS). */
+(function(){try{document.documentElement.classList.remove('p306-bars-hidden')}catch(e){}})();
 </script>
 
 <style id="p307-fb-home">
@@ -13573,10 +13552,10 @@ header{position:sticky!important;top:0!important;z-index:60!important;
  box-shadow:0 1px 2px rgba(0,0,0,.12)!important;border-bottom:1px solid var(--fb-line,#ced0d4)!important;
  border-radius:0!important;min-height:52px!important;
  padding:calc(env(safe-area-inset-top) + 4px) 12px 4px!important;
- margin-top:calc(-1 * var(--p311-off,0px))!important;
+ margin-top:0!important;
  transform:translateY(calc(-1 * var(--p311-off,0px)))!important;
- transition:none!important;will-change:transform,margin-top}
-html.p311-snap header{transition:transform .18s ease,margin-top .18s ease!important}
+ transition:none!important;will-change:transform}
+html.p311-snap header{transition:transform .18s ease!important}
 header .logo>svg{display:none!important}
 header .brandname{color:#1877f2!important;font-size:28px!important;font-weight:800!important;letter-spacing:-1.6px!important;text-transform:lowercase!important;line-height:1!important}
 header .brandname .dy{color:#1877f2!important}
@@ -13625,12 +13604,13 @@ nav .navai{font-size:20px!important}
    var y=Math.max(0,pendY);pendY=null;
    if(lastY===null){lastY=y;return;}
    var dy=y-lastY;lastY=y;
-   if(!dy)return;
+   if(Math.abs(dy)<1)return; /* web394 dead-zone: momentum noise never shakes bar */
    document.documentElement.classList.remove('p311-snap');
    var h=headerH();
+   var prev=off;
    if(y<=0){off=0;}
    else{off=Math.min(h,Math.max(0,off+dy));}
-   apply();
+   if(Math.abs(off-prev)>=0.5)apply();
    clearTimeout(idle);idle=setTimeout(snap,140);
  }
  function onScroll(e){
@@ -15569,6 +15549,60 @@ setInterval(function(){
  }catch(e){}
 },1000);
 window.pandyGoogle392={apkAutoStart:true,noPopupInApk:true,whiteWatchdog8s:true};
+})();
+</script>
+<style id="p394-home-stable">
+/* web394 Oun video: Home feed shakes, auto-scrolls down by itself, top
+   bar shakes. Root: TWO scroll handlers (p306 toggle + p311
+   proportional) both writing header margin-top; every margin change
+   resized layout, scroll anchoring shifted scrollTop, firing the
+   opposite handler -> oscillation. Fix: p306 handler removed above,
+   header moves by transform ONLY (layout never moves), bottom bar
+   fixed always, no scroll anchoring jumps, reserved story height,
+   one consistent post intrinsic size. */
+header,html.p306-bars-hidden header{margin-top:0!important;transform:translateY(calc(-1 * var(--p311-off,0px)))!important;transition:none!important;will-change:transform}
+html.p311-snap header{transition:transform .18s ease!important}
+nav,html.p306-bars-hidden nav,html.p311-snap nav{transform:none!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;bottom:0!important;transition:none!important}
+#app{overflow-anchor:none!important;scroll-behavior:auto!important}
+.post,.vcard,.songcard,.ecard,.aicard,.yt-card,.pm-song,.stories,.fbcomposer{overflow-anchor:none!important}
+.stories{min-height:96px;box-sizing:border-box}
+.post,.vcard,.songcard,.ecard,.aicard,.yt-card,.pm-song{contain-intrinsic-size:auto 560px}
+html:not(.pandy-weak) .post{content-visibility:visible}
+.post .media img,.post .media video{display:block;width:100%}
+</style>
+<script id="p394-home-stable-js">
+/* web394: feed re-render (music load, notifications, banners) replaced
+   #app innerHTML and the scroll position clamped/jumped by itself.
+   Preserve Home scroll position across same-view re-renders only;
+   navigation to a new view still starts at top. Login/Google/Ai
+   Translate untouched. */
+(function(){
+ try{
+  var oldRender=window.render;
+  if(typeof oldRender!=='function'||oldRender._p394)return;
+  var lastView=null;
+  var wrapped=function(){
+   var app=document.getElementById('app');
+   var y=app?app.scrollTop:0;
+   var v=(typeof view!=='undefined')?view:null;
+   var sameHome=(v==='home'&&lastView==='home'&&y>0);
+   var r=oldRender.apply(this,arguments);
+   lastView=(typeof view!=='undefined')?view:v;
+   if(sameHome&&lastView==='home'){
+    var a2=document.getElementById('app');
+    if(a2&&Math.abs(a2.scrollTop-y)>1)a2.scrollTop=y;
+    requestAnimationFrame(function(){
+     var a3=document.getElementById('app');
+     if(a3&&(typeof view==='undefined'||view==='home')&&Math.abs(a3.scrollTop-y)>2)a3.scrollTop=y;
+    });
+   }
+   return r;
+  };
+  wrapped._p394=1;
+  window.render=wrapped;
+  try{render=wrapped}catch(e){}
+ }catch(e){}
+ window.pandyHome394={oneScrollHandler:true,transformOnlyTopBar:true,bottomFixed:true,preserveHomeScroll:true,noScrollAnchor:true};
 })();
 </script>
 </body>
