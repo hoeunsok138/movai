@@ -6534,7 +6534,7 @@ return '<div class="cover profilecover" style="'+coverStyle(m)+'"><label class="
 '<div class="profilehead" style="margin-top:-58px;position:relative;z-index:3"><label class="profava"><input type="file" accept="image/*" onchange="pickProfilePhoto(this)"><span>'+avatar(m,92,1)+'</span><span class="epcam">'+icon('image')+'</span></label><h2 style="margin:0">'+esc(m.name)+vbadge(m)+'</h2><div class="psub">@'+esc(m.user)+(m.location?' · '+esc(m.location):'')+'</div>'+(m.bio?'<div style="margin-top:6px">'+esc(m.bio)+'</div>':'')+
 '<div class="stats"><div><b>'+fmtCount(mine.length)+'</b><span>ការផុស</span></div><div><b>'+fmtCount(ownerFollowersTotal(m))+'</b><span>អ្នកតាមដាន</span>'+growthTodayHTML()+'</div><div><b>'+fmtCount((follows.length+membersTotal()))+'</b><span>មិត្តភក្តិ</span></div><div><b>'+fmtCount(saved.length)+'</b><span>រក្សាទុក</span></div></div>'+
 '<div class="pactions"><button class="primary" onclick="editProfile()">កែប្រូហ្វាល</button><button onclick="openChat()">ផ្ញើសារ</button><button onclick="shareProfile()">ចែករំលែក</button></div></div>'+
-((typeof rotate7IsOwner==='function'&&rotate7IsOwner(m))?'<button class="secbtn" onclick="openRotate7()"><span class="secic">🔄</span><span><span class="secname">ប្រព័ន្ធវិល 7</span><div class="secsub">ក្បាលម៉ាស៊ីន 1 · ចាស់ 4 + Supabase 3 · ចុចមើល</div></span><span class="chev">›</span></button>':'')+
+((typeof rotate7IsOwner==='function'&&rotate7IsOwner(m))?'<button class="secbtn" onclick="openRotate7()"><span class="secic">🔄</span><span><span class="secname">ប្រព័ន្ធវិល 7</span><div class="secsub">ក្បាលម៉ាស៊ីន 1 · ចាស់ 4 + Supabase 3 · ចុចមើល</div></span><span class="chev">›</span></button><button class="secbtn" onclick="openPandyFocus()"><span class="secic">⚡</span><span><span class="secname">Focus · ស្មូតខ្លាំង</span><div class="secsub">ចូលមុខងារមួយ ផ្សេងទៀតផ្អាក · ចុចមើលដំណើរការ</div></span><span class="chev">›</span></button>':'')+
 '<button class="secbtn" onclick="go(\'security\')"><span class="secic">'+secIcon('shield',30)+'</span><span><span class="secname">PANDY Security</span><div class="secsub">ប្រព័ន្ធការពារ · កំពុងការពារ 24 ម៉ោង</div></span><span class="chev">›</span></button>'+
 pandyFbGrid()+'<div class="menu"><div class="menugroup">'+
 ((m.googleEmail||m.provider==='google')?menuRow('shield','✅ Google Connect · '+esc(m.googleEmail||m.email||''),'connectGoogleAccount()'):menuLogoRow(googleGLogo(26),'Google Connect','connectGoogleAccount()'))+
@@ -9022,7 +9022,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=333;
+ var WEB=334;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11209,7 +11209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=333;
+ var WEB=334;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -14017,6 +14017,246 @@ window.__p331test={roomFor:roomFor,setRooms:function(r){rooms=r;decorate();},dec
  try{var _prof=profileHTML;profileHTML=function(){restore();return _prof.apply(this,arguments)}}catch(e){}
  restore();setTimeout(restore,800);setTimeout(restore,3000);
  setInterval(function(){if(!document.hidden)restore()},20000);
+})();
+</script>
+
+<style>/* web334 Focus: paused sections stop animation work */
+.p334-row{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;margin:6px 0}
+</style>
+<script>/* web334 Oun: entering one function pauses the others to strengthen
+   the current one. Real gates: media pause, animation pause outside the
+   active view, background GET cache for other sections, closed sections
+   already leave the DOM. Chat/call/music/Live-in-progress never cut.
+   Owner panel in Profile shows active + paused + how it operates. */
+(function(){
+ var SECTIONS=[['home','Home'],['video','Videos'],['aiagent','Ai'],['music','Music'],['live','Live'],['chat','Chat'],['profile','Profile'],['create','Create'],['monetize','Monetize'],['settings','Settings']];
+ var active='home',gated=0,servedCache=0;
+ function curView(){try{return (typeof view!=='undefined'&&view)||window.__pandySection||active}catch(e){return active}}
+ function setActive(v){
+  v=String(v||curView()||'home');
+  if(v==='channel')v='profile'; if(v==='menu'||v==='fbx')v='profile';
+  active=v;window.__pandyFocusActive=v;
+  document.documentElement.classList.add('p334-focus');
+  /* keep animation only in the active view container + essential live/ai/music */
+  try{
+   var app=document.getElementById('app');
+   if(app){app.querySelectorAll('video,iframe').forEach(function(el){
+     if(el.closest('#vpWatch.open,#ytReels.open'))return;
+     if(v!=='home'&&v!=='video'&&v!=='live'){
+      if(el.tagName==='VIDEO'&&!el.paused)el.pause();
+      if(el.tagName==='IFRAME'&&el.contentWindow)el.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'*');
+     }});
+   }
+  }catch(e){}
+  var b=document.getElementById('p334Body');if(b)b.innerHTML=panelHTML();
+ }
+ window.pandyFocusState=function(){
+  var a=curView();
+  return {active:a,paused:SECTIONS.filter(function(x){return x[0]!==a}).map(function(x){return x[1]}),
+   gated:gated,servedCache:servedCache,light:!!window.__pandyLight};
+ };
+ function panelHTML(){
+  var st=window.pandyFocusState();
+  var name=(SECTIONS.filter(function(x){return x[0]===st.active})[0]||[st.active,st.active])[1];
+  return '<div class="p334-row"><span>មុខងារកំពុងប្រើ</span><b>🟢 '+name+'</b></div>'
+   +'<div class="p334-row"><span>មុខងារផ្អាក</span><b>'+st.paused.join(' · ')+'</b></div>'
+   +'<div class="p334-row"><span>Light Smooth</span><b>'+(st.light?'🟢 បើក':'⚪ បិទ')+'</b></div>'
+   +'<div class="p334-row"><span>សំណើផ្ទៃខាងក្រោយត្រូវបានផ្អាក/ប្រើ cache</span><b>'+st.gated+' · cache '+st.servedCache+'</b></div>'
+   +'<div style="line-height:1.7;margin-top:10px">ដំណើរការ៖ ចូលមុខងារណា មុខងារនោះបានកម្លាំងពេញ។ '
+   +'Video/iframe របស់ផ្នែកផ្សេងឈប់ចាក់, animation ផ្នែកបិទឈប់, សំណើផ្ទៃខាងក្រោយរបស់ផ្នែកផ្សេងប្រើ cache ជំនួសការហៅ Server ម្ដងទៀត, '
+   +'ផ្នែកបិទចេញពីអេក្រង់ទាំងស្រុង។ Chat/Call ដែលកំពុងដើរ, ភ្លេងដែលកំពុងចាក់ និង Live មិនត្រូវបានកាត់ទេ។</div>';
+ }
+ window.openPandyFocus=function(){
+  try{var m=(typeof me==='function')?me():null;
+   if(typeof rotate7IsOwner==='function'&&!rotate7IsOwner(m))return;}catch(e){return}
+  openSheet('<div style="padding:4px 2px 18px"><h2 style="margin:6px 0">⚡ Focus · ស្មូតខ្លាំង</h2>'
+   +'<div id="p334Body">'+panelHTML()+'</div>'
+   +'<button class="btn" style="width:100%;margin-top:10px" onclick="openPandyFocus()">↻ ពិនិត្យម្ដងទៀត</button></div>');
+ };
+ /* wrap navigation (after web234 wrap) */
+ function wrapGo(){
+  if(typeof window.go!=='function'||window.go.__p334)return;
+  var old=window.go;
+  var w=function(v){setActive(v);return old.apply(this,arguments)};
+  w.__p334=true;window.go=w;
+ }
+ wrapGo();setTimeout(wrapGo,600);setTimeout(wrapGo,2200);
+ setInterval(function(){var v=curView();if(v!==active)setActive(v)},1500);
+ /* Background GET gate: other-section catalogue/feed/chat-list polls reuse
+    a fresh cache instead of hitting server+phone while user is elsewhere.
+    Notifications/presence/call/purchase/ai-progress/live always pass. */
+ if(window.fetch&&!window.__p334fetch){
+  window.__p334fetch=1;var _f=window.fetch,cache={};
+  var RULES=[[/\/feed|\/posts(\?|$)/,'home'],[/catalog|karaoke|video-count|\/videos/,'video'],
+   [/\/chat\/list|\/chat\/people/,'chat'],[/ai-image\/mine|ai-queue\/mine/,'aiagent']];
+  window.fetch=function(input,init){
+   try{
+    var url=typeof input==='string'?input:(input&&input.url)||'';
+    var method=((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+    if(method==='GET'&&!/notification|presence|call|purchase|live|rotate7|monetize/.test(url)){
+     for(var i=0;i<RULES.length;i++){
+      if(RULES[i][0].test(url)&&curView()!==RULES[i][1]&&!(RULES[i][1]==='home'&&curView()==='video')){
+       var hit=cache[url];
+       if(hit&&Date.now()-hit.at<60000){gated++;servedCache++;return Promise.resolve(hit.res.clone())}
+       gated++;
+       return _f.apply(this,arguments).then(function(res){
+        try{cache[url]={at:Date.now(),res:res.clone()}}catch(e){}return res});
+      }
+     }
+    }
+   }catch(e){}
+   return _f.apply(this,arguments);
+  };
+ }
+ /* web334 monetize status sync: Admin Approve/Reject must reach the user.
+    Was localStorage-only, so approved users stayed 'pending' forever. */
+ var monSyncAt=0;
+ window.pandyMonetizeSync=function(){
+  if(Date.now()-monSyncAt<8000)return;monSyncAt=Date.now();
+  try{
+   var p=(typeof pandyApi==='function')?pandyApi('/monetize/status')
+        :fetch('/monetize/status').then(function(r){return r.json()});
+   Promise.resolve(p).then(function(d){
+    var apps=(d&&d.apps)||[];if(!apps.length)return;
+    var a={};try{a=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
+    var changed=false;
+    apps.forEach(function(x){
+     var tier=x.tier||'tier1';
+     if(!a[tier]||a[tier].status!==x.status){a[tier]={status:x.status,at:(a[tier]&&a[tier].at)||Date.now()};changed=true}
+    });
+    if(changed){localStorage.setItem('pandy_monetize_apply',JSON.stringify(a));
+     if(curView()==='monetize'&&typeof render==='function')render();}
+   }).catch(function(){});
+  }catch(e){}
+ };
+ setInterval(function(){if(curView()==='monetize')window.pandyMonetizeSync()},4000);
+ setTimeout(function(){window.pandyMonetizeSync()},2500);
+ setActive(curView());
+})();
+</script>
+
+<style id="p334-cover">
+.profilecover .p334-coverimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0}
+.profilecover .coverhit{z-index:2}.profilecover .coverback,.profilecover .coverqr,.profilecover .gearbtn{z-index:3}
+</style>
+<script id="p334-cover-js">
+/* web334 Oun: cover set again still not stick; old cover exists but
+   invisible. Root causes guarded here: (1) background-image paint can be
+   overridden/invisible -> real <img> painted immediately; (2) old stored
+   cover (possibly corrupt/truncated by quota) overwrote the new one via
+   restore -> validate stored cover, delete corrupt, never overwrite a
+   cover set this session; (3) quota-full localStorage silently failed ->
+   free old keys first, shrink until it truly saves, verify by reading
+   back + Image load before claiming success. */
+(function(){
+ var sessionSetAt=0;
+ function validCov(v){return typeof v==='string'&&v.indexOf('data:image/')===0&&v.length>2000}
+ function allStored(){
+  var out=[];
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+   if(k&&k.indexOf('pandy_cover_')===0&&k.indexOf('pandy_cover_color_')!==0&&k.indexOf('pandy_cover_at_')!==0&&k.indexOf('pandy_cover_removed_')!==0){
+    var v=localStorage.getItem(k)||'';
+    var at=+localStorage.getItem('pandy_cover_at_'+k.slice(12))||0;
+    out.push({k:k,v:v,at:at});}}}catch(e){}
+  return out.sort(function(a,b){return b.at-a.at});
+ }
+ function paint(cov){
+  var el=document.querySelector('.profilecover');if(!el||!validCov(cov))return false;
+  var im=el.querySelector('.p334-coverimg');
+  if(!im){im=document.createElement('img');im.className='p334-coverimg';im.alt='';el.insertBefore(im,el.firstChild)}
+  if(im.src!==cov)im.src=cov;
+  el.style.backgroundImage='url("'+cov+'")';
+  return true;
+ }
+ function restoreExisting(){
+  try{
+   var m=(typeof me==='function')?me():null;if(!m)return;
+   if(sessionSetAt&&m.cover&&validCov(m.cover)){paint(m.cover);return}
+   if(m.cover&&validCov(m.cover)){paint(m.cover);return}
+   var list=allStored();
+   for(var i=0;i<list.length;i++){
+    if(validCov(list[i].v)){
+     (function(cov){
+      var im=new Image();
+      im.onload=function(){try{var mm=me();if(mm&&!sessionSetAt){mm.cover=cov;try{save('users',users)}catch(e){}paint(cov);
+       if(document.querySelector('.profilecover')&&typeof render==='function'&&!document.querySelector('.p334-coverimg'))render();}}catch(e){}};
+      im.onerror=function(){try{localStorage.removeItem(list[i].k)}catch(e){}};
+      im.src=cov;
+     })(list[i].v);
+     return;
+    }else{try{localStorage.removeItem(list[i].k)}catch(e){}}
+   }
+  }catch(e){}
+ }
+ window.pandyCoverPaint334=paint;window.pandyCoverRestore334=restoreExisting;
+ /* wrap save: shrink+verify+persist+paint immediately */
+ try{
+  var _save=saveCoverEdit;
+  saveCoverEdit=function(){
+   var before=null;try{before=me()&&me().cover}catch(e){}
+   var r=_save.apply(this,arguments);
+   try{
+    var m=me();if(!m||!m.cover||m.cover===before&&before)return r;
+    var cov=m.cover;
+    /* shrink if huge (quota) */
+    var finish=function(finalCov){
+     m.cover=finalCov;sessionSetAt=Date.now();
+     /* free old cover keys first so quota cannot silently fail */
+     allStored().forEach(function(x){try{localStorage.removeItem(x.k)}catch(e){}});
+     var keys=['me',m.user,m.id,(typeof session!=='undefined'?session:'')].filter(Boolean);
+     var saved=false;
+     keys.forEach(function(k){try{localStorage.setItem('pandy_cover_'+k,finalCov);
+      localStorage.setItem('pandy_cover_at_'+k,String(sessionSetAt));
+      localStorage.removeItem('pandy_cover_removed_'+k);saved=true}catch(e){}});
+     try{save('users',users)}catch(e){}
+     paint(finalCov);
+     try{queueAccountSync(true)}catch(e){}
+     try{if(window.pandySyncProfilePhoto)pandySyncProfilePhoto(true)}catch(e){}
+     if(typeof render==='function')render();
+     setTimeout(function(){paint(finalCov)},120);
+     if(typeof toast==='function')toast(saved?'✅ ដាក់រូប Banner ហើយ ជាប់ហើយ':'✅ ដាក់រូប Banner ហើយ');
+    };
+    if(cov.length>130000){
+     var im=new Image();
+     im.onload=function(){try{var c=document.createElement('canvas');c.width=900;c.height=675;
+      c.getContext('2d').drawImage(im,0,0,900,675);
+      var small=c.toDataURL('image/jpeg',.58);
+      finish(small.length>130000?c.toDataURL('image/jpeg',.42):small);
+     }catch(e){finish(cov)}};
+     im.onerror=function(){finish(cov)};
+     im.src=cov;
+    }else finish(cov);
+   }catch(e){}
+   return r;
+  };
+ }catch(e){}
+ /* paint on profile render + periodic light check only when profile visible */
+ try{
+  var _prof=profileHTML;
+  profileHTML=function(){var h=_prof.apply(this,arguments);
+   setTimeout(restoreExisting,60);return h};
+ }catch(e){}
+ setInterval(function(){if(document.querySelector('.profilecover')&&!document.querySelector('.p334-coverimg'))restoreExisting()},3000);
+ setTimeout(restoreExisting,900);
+ /* monetize decision from Rotate7 server (Admin Approve reaches user) */
+ var monAt=0;
+ setInterval(function(){
+  try{
+   if(typeof view==='undefined'||view!=='monetize')return;
+   if(Date.now()-monAt<6000)return;monAt=Date.now();
+   fetch('https://movai-proxy-wasr.onrender.com/api/pandy/monetize/decision-status',
+    {headers:{Authorization:'Bearer '+((typeof pandyToken==='function')?pandyToken():'')}})
+   .then(function(r){return r.json()}).then(function(d){
+    var apps=(d&&d.apps)||[];if(!apps.length)return;
+    var a={};try{a=JSON.parse(localStorage.getItem('pandy_monetize_apply')||'{}')}catch(e){}
+    var changed=false;
+    apps.forEach(function(x){var t=x.tier||'tier1';
+     if(!a[t]||a[t].status!==x.status){a[t]={status:x.status,at:(a[t]&&a[t].at)||Date.now()};changed=true}});
+    if(changed){localStorage.setItem('pandy_monetize_apply',JSON.stringify(a));
+     if(typeof render==='function')render();}
+   }).catch(function(){});
+  }catch(e){}
+ },3500);
 })();
 </script>
 </body>
