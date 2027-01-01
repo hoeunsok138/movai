@@ -13,6 +13,18 @@ header,nav{transform:none!important;transition:none!important}
 <script id="p431-firstpaint-js">(function(){function ready(){requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.add('p431ready')})})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 setTimeout(function(){document.documentElement.classList.add('p431ready')},2200);})();</script>
+<script id="p440-early">/* web440 light load: registry so login can pause heavy timers/observers and resume after */
+(function(){if(window.__p440)return;var R={timers:new Map(),obs:new Set(),paused:false,origSI:window.setInterval,origCI:window.clearInterval,origMO:window.MutationObserver};
+window.__p440=R;window.PANDY_WEB=440;
+window.setInterval=function(fn,d){var a=[].slice.call(arguments,2);var id=R.origSI.apply(window,[fn,d].concat(a));R.timers.set(id,{fn:fn,d:d,a:a,cur:id});return id};
+window.clearInterval=function(id){var t=R.timers.get(id);R.origCI(t?t.cur:id);R.timers.delete(id)};
+if(R.origMO){function MO(cb){var o=new R.origMO(cb);o.__p440calls=[];var ob=o.observe.bind(o),dc=o.disconnect.bind(o);
+o.observe=function(t,opts){o.__p440calls.push([t,opts]);if(!R.paused)ob(t,opts)};o.disconnect=function(){o.__p440calls=[];dc()};o.__p440rawObserve=ob;o.__p440rawDisconnect=dc;R.obs.add(o);return o}
+MO.prototype=R.origMO.prototype;window.MutationObserver=MO}
+R.pause=function(){if(R.paused)return;R.paused=true;R.timers.forEach(function(t){R.origCI(t.cur)});R.obs.forEach(function(o){try{o.__p440rawDisconnect()}catch(e){}})};
+R.resume=function(){if(!R.paused)return;R.paused=false;R.timers.forEach(function(t){t.cur=R.origSI.apply(window,[t.fn,t.d].concat(t.a))});
+R.obs.forEach(function(o){(o.__p440calls||[]).forEach(function(c){try{o.__p440rawObserve(c[0],c[1])}catch(e){}})})};
+})();</script>
 
 <script>
 /* Oun 2026-12-30 web285: Database 3 <-> Database 4 AUTO-ROTATE back and
@@ -6562,7 +6574,7 @@ menuRow('help','ជំនួយ',"go('help')")+
 menuRow('info','អំពី PANDY',"location.href='about.html'")+menuRow('help','ទាក់ទងយើង',"location.href='contact.html'")+menuRow('lock','គោលការណ៍ឯកជនភាព',"location.href='privacy.html'")+
 '</div><div class="menugroup">'+(window.pandyCreatorHTML?pandyCreatorHTML():'')+
 menuRow('info','🎨 ពណ៌ផ្ទៃ 3 + អក្សរ PANDY 3 កំពុងប្រើ',"openPandyStyleProof()")+
-menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web404'),"toast(window.pandyVersionText?pandyVersionText():'web404')")+
+menuRow('info','📱 App Version · '+(window.pandyVersionInfo?pandyVersionInfo().app:'')+' · 🌐 '+(window.pandyVersionInfo?pandyVersionInfo().webLabel:'web440'),"toast(window.pandyVersionText?pandyVersionText():'web440')")+
 menuRow('lock','ចាកចេញពីគណនី','logout()',true)+
 '</div></div>'+
 '<div class="feed">'+(mine.length?mine.slice(0,24).map(postHTML).join(''):'<div class="empty">អ្នកមិនទាន់ផុសអ្វីទេ</div>')+'</div>'}
@@ -9007,7 +9019,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
   var standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
   var platform=android?'Android':(ios?'iOS':'Web');
   var app=name?('Version '+name+(code?' ('+code+')':'')):(android?'Android App':(ios?(standalone?'iPhone Home Screen App':'iPhone Website'):'Website App'));
-  return {web:396,webLabel:'web403',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
+  return {web:440,webLabel:'web440',app:app,appName:name,appCode:code,platform:platform,standalone:standalone};
  };
  window.pandyVersionText=function(){var v=window.pandyVersionInfo();
   return '📱 App Version: '+v.app+' · '+v.platform+'\n🌐 Website Version: '+v.webLabel;};
@@ -9030,7 +9042,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=439;
+ var WEB=440;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11274,7 +11286,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=439;
+ var WEB=440;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -17129,3 +17141,35 @@ html[data-theme="dark"] #sheet.p435sheet{color-scheme:dark}
 html[data-theme="dark"] #sheet.p435sheet .p435lang{color-scheme:dark;background:#120b2a!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
 html[data-theme="dark"] #sheet.p435sheet .p435lang option{background:#17102e!important;color:#ffffff!important}
 </style>
+<style id="p440-light">
+/* web440: readable + light. Login one layer, no heavy animation/blur behind it. */
+#app{content-visibility:visible}
+.post,.feedcard,.videocard,.p422tool{content-visibility:auto;contain-intrinsic-size:auto 320px}
+img{max-width:100%}
+body.p440-login #splash{display:none!important}
+body.p440-login *,body.p440-login *::before,body.p440-login *::after{animation-play-state:paused!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.p440-login #auth{position:relative;z-index:20;pointer-events:auto;overflow-y:auto;max-height:100dvh;-webkit-overflow-scrolling:touch}
+#auth input,#auth button{pointer-events:auto!important}
+</style>
+<script id="p440-light-js">
+(function(){var WEB=440;window.PANDY_WEB=WEB;
+function signedIn(){try{return typeof me==='function'&&!!me()}catch(e){return false}}
+function authOpen(){return document.body.classList.contains('pandy-auth-open')||!!document.querySelector('#auth')}
+function lazy(){try{document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async'});
+document.querySelectorAll('video:not([preload])').forEach(function(v){v.preload='none'});
+document.querySelectorAll('iframe:not([loading])').forEach(function(f){f.loading='lazy'})}catch(e){}}
+function fixVersion(){try{if(window.pandyVersionInfo&&!window.__p440v){window.__p440v=1;var o=window.pandyVersionInfo;
+window.pandyVersionInfo=function(){var v=o();v.web=WEB;v.webLabel='web'+WEB;return v}}}catch(e){}}
+var wentHome=false;
+function tick(){fixVersion();var a=authOpen(),si=signedIn();
+if(si&&a&&!wentHome){wentHome=true;try{document.body.classList.remove('pandy-auth-open');
+if(typeof view!=='undefined')view='home';if(typeof render==='function')render()}catch(e){}return}
+if(a&&!si){document.body.classList.add('p440-login');if(window.__p440)__p440.pause()}
+else{document.body.classList.remove('p440-login');if(window.__p440)__p440.resume();wentHome=wentHome&&a}
+if(window.requestIdleCallback)requestIdleCallback(lazy,{timeout:2000});else setTimeout(lazy,300)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+var rawSI=(window.__p440&&__p440.origSI)||window.setInterval;
+rawSI(tick,1500);
+window.pandy440={web:WEB,light:true,loginPause:true,signedInHome:true,versionDynamic:true};
+})();
+</script>
