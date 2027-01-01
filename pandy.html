@@ -9045,7 +9045,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=419;
+ var WEB=420;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11289,7 +11289,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=419;
+ var WEB=420;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -15903,7 +15903,7 @@ html:not(.pandy-weak) .post{content-visibility:visible}
    Translate/CV/Dub/Text - every Ai card and Ai sheet, once each. */
 (function(){
  function addTo(root,label){
-  if(!root||root.querySelector(':scope > .p400panda'))return;
+  if(!root||root.querySelector('.p400panda'))return; /*web420 dedupe any depth*/
   var d=document.createElement('div');d.className='p400panda';
   d.innerHTML='<img class="p396logo p396-creating" src="'+(window.PANDY396_LOGO||'')+'" alt="Pandy Ai"><span>Pandy Ai '+(label||'កំពុងធ្វើការ…')+'</span>';
   var h=root.querySelector(':scope > h3,:scope > h4');
@@ -15989,6 +15989,68 @@ html:not(.pandy-weak) .post{content-visibility:visible}
 .p419bigplay:active{transform:translate(-50%,-50%) scale(.95)}
 </style>
 <script>window.pandyAi419={storyVideoForm:true,myStoriesThumbnailCards:true,bigPlayOverlay:true,latestStoryPlayerOnOpen:true};</script>
+
+<style id="p420-translate-scroll-css">
+/* web420 ROOT CAUSE (Oun screenshot 16:38, duplicate header + no swipe):
+   1) p418 wrapped Translate content in .p418scroll, so the panda header
+      was no longer a DIRECT child of #sheet. p400 addAll only checked
+      ':scope > .p400panda', saw none, and inserted a SECOND panda header
+      as direct child OUTSIDE the scroll container (2 layers in screenshot).
+   2) That outside header (~70px) + .p418scroll height:100% made the
+      scroller taller than the visible sheet and pushed its bottom off
+      screen; nested scroller inside overflow:hidden sheet with
+      max-height caps from older rules left swipe with nowhere to go.
+   FIX: no wrapper. #sheet itself is the ONE scroller, fixed inset 0,
+   exactly one panda header inside it, back beside panda. */
+#sheet.p420tr{position:fixed!important;inset:0!important;width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 70px)!important;overflow-y:scroll!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;overscroll-behavior:contain!important;border-radius:0!important;box-sizing:border-box!important;scrollbar-width:none}
+#sheet.p420tr::-webkit-scrollbar{display:none}
+#sheet.p420tr *{touch-action:pan-y!important}
+#sheet.p420tr .sheetback{display:none!important}
+#sheet.p420tr #aiTrText{overflow-y:hidden!important}
+#sheet.p420tr>.p400panda{margin-top:0!important}
+</style>
+<script id="p420-translate-scroll-js">
+(function(){
+ function fix(){
+  var sh=document.getElementById('sheet');
+  if(!sh||!sh.querySelector('#aiTrText'))return;
+  sh.classList.add('p420tr');sh.classList.remove('p418tr');
+  /* unwrap p418 scroll container: children back into sheet itself */
+  var sc=sh.querySelector(':scope > .p418scroll');
+  if(sc){while(sc.firstChild)sh.insertBefore(sc.firstChild,sc);sc.remove()}
+  /* exactly ONE panda header: keep first, remove duplicates */
+  var pandas=sh.querySelectorAll('.p400panda');
+  for(var i=1;i<pandas.length;i++)pandas[i].remove();
+  var panda=pandas[0];
+  if(panda){
+   /* header first inside scroller, back beside panda, only one back */
+   if(sh.firstElementChild!==panda)sh.insertBefore(panda,sh.firstChild);
+   var backs=panda.querySelectorAll('.p416back');
+   for(var j=1;j<backs.length;j++)backs[j].remove();
+   if(!backs.length){
+    var b=document.createElement('button');b.type='button';b.className='p416back';b.textContent='‹';
+    b.setAttribute('aria-label','ថយក្រោយ');
+    b.onclick=function(){if(window.closeSheet)closeSheet()};
+    panda.insertBefore(b,panda.firstChild);
+   }
+  }
+  /* manual drag fallback on the sheet scroller itself (Android WebView):
+     swipe anywhere incl. textarea/cards moves scrollTop directly */
+  if(!sh._p420drag){
+   sh._p420drag=true;var y0=null,top0=0,moved=false;
+   sh.addEventListener('touchstart',function(e){var t=e.touches&&e.touches[0];if(t&&sh.classList.contains('p420tr')){y0=t.clientY;top0=sh.scrollTop;moved=false}},{passive:true});
+   sh.addEventListener('touchmove',function(e){var t=e.touches&&e.touches[0];if(!t||y0==null||!sh.classList.contains('p420tr'))return;var dy=y0-t.clientY;if(Math.abs(dy)>6)moved=true;if(moved){sh.scrollTop=top0+dy;if(e.cancelable)e.preventDefault()}},{passive:false});
+   sh.addEventListener('touchend',function(){y0=null},{passive:true});
+   sh.addEventListener('touchcancel',function(){y0=null},{passive:true});
+  }
+ }
+ var prev=window.aiTranslateOpen;
+ if(typeof prev==='function'&&!prev._p420){var w=function(){var r=prev.apply(this,arguments);[30,120,400,900].forEach(function(ms){setTimeout(fix,ms)});return r};w._p420=true;window.aiTranslateOpen=w}
+ document.addEventListener('click',function(){setTimeout(fix,180)},true);
+ setInterval(function(){var w=document.getElementById('sheetwrap');if(w&&w.classList.contains('open'))fix()},700);
+ window.pandyAi420={translateOnePandaHeader:true,sheetItselfScroller:true,noWrapper:true,manualDrag:true,backBesidePanda:true};
+})();
+</script>
 </body>
 </html>
 <style id="p401">
