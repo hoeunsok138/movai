@@ -9045,7 +9045,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=417;
+ var WEB=418;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11289,7 +11289,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=417;
+ var WEB=418;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -15919,6 +15919,57 @@ html:not(.pandy-weak) .post{content-visibility:visible}
  },true);
  setTimeout(addAll,600);setTimeout(addAll,1800);
  window.pandyAi400={pandaEveryAiSection:true,priceOnePlaceEverySection:true};
+})();
+</script>
+
+<style id="p418-translate-scroll-css">
+/* web418 ROOT CAUSE: scroll rules depended on .aibg-translate class
+   tagged 60/380ms after a click (p368 tagSheet) and on the sheet
+   itself being the scroller while textarea/cards capture touch
+   (touch-action:manipulation) and overscroll-behavior:contain stops
+   chaining on Android WebView -> swipe up did nothing on Oun phone.
+   Fix: dedicated scroll container wrapping ALL Translate content,
+   detected by #aiTrText (not class timing), touch-action pan-y
+   !important on every descendant, plus manual touch-drag fallback. */
+#sheet.p418tr{height:100dvh!important;max-height:100dvh!important;width:100vw!important;max-width:100vw!important;padding:0!important;overflow:hidden!important;border-radius:0!important}
+#sheet.p418tr .p418scroll{height:100dvh;height:100%;overflow-y:scroll!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;overscroll-behavior:auto!important;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 60px);box-sizing:border-box;scrollbar-width:none}
+#sheet.p418tr .p418scroll::-webkit-scrollbar{display:none}
+#sheet.p418tr .p418scroll *{touch-action:pan-y!important}
+#sheet.p418tr .sheetback{display:none!important}
+#sheet.p418tr #aiTrText{overflow-y:hidden!important}
+</style>
+<script id="p418-translate-scroll-js">
+(function(){
+ function wrap(){
+  var sh=document.getElementById('sheet');
+  if(!sh||!sh.querySelector('#aiTrText'))return;
+  sh.classList.add('p418tr');sh.classList.add('aibg-translate');
+  var sc=sh.querySelector(':scope > .p418scroll');
+  if(!sc){
+   sc=document.createElement('div');sc.className='p418scroll';
+   while(sh.firstChild)sc.appendChild(sh.firstChild);
+   sh.appendChild(sc);
+   /* manual drag fallback: guarantees swipe-up scrolls on Android
+      WebView even if native pan is captured by textarea/cards */
+   var y0=null,top0=0,moved=false;
+   sc.addEventListener('touchstart',function(e){var t=e.touches&&e.touches[0];if(t){y0=t.clientY;top0=sc.scrollTop;moved=false}},{passive:true});
+   sc.addEventListener('touchmove',function(e){var t=e.touches&&e.touches[0];if(!t||y0==null)return;var dy=y0-t.clientY;if(Math.abs(dy)>6)moved=true;if(moved){sc.scrollTop=top0+dy;if(e.cancelable)e.preventDefault()}},{passive:false});
+   sc.addEventListener('touchend',function(){y0=null},{passive:true});
+  }
+  /* back beside panda kept (p416 :scope check broke after wrap) */
+  var panda=sc.querySelector('.p400panda');
+  if(panda&&!panda.querySelector('.p416back')){
+   var b=document.createElement('button');b.type='button';b.className='p416back';b.textContent='‹';
+   b.setAttribute('aria-label','ថយក្រោយ');
+   b.onclick=function(){if(window.closeSheet)closeSheet()};
+   panda.insertBefore(b,panda.firstChild);
+  }
+ }
+ var prev=window.aiTranslateOpen;
+ if(typeof prev==='function'){window.aiTranslateOpen=function(){prev.apply(this,arguments);[30,120,400,900].forEach(function(ms){setTimeout(wrap,ms)})}}
+ document.addEventListener('click',function(){setTimeout(wrap,150)},true);
+ setInterval(function(){var w=document.getElementById('sheetwrap');if(w&&w.classList.contains('open'))wrap()},700);
+ window.pandyAi418={translateScrollContainer:true,manualDragFallback:true,backBesidePanda:true};
 })();
 </script>
 </body>
