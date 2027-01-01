@@ -9045,7 +9045,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=415;
+ var WEB=416;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -9605,12 +9605,11 @@ function finishStage(){
    setTimeout(function(){if(row&&row.parentNode)row.parentNode.removeChild(row)},480);}
  },650);
 }
-function chunks(text){
- var parts=String(text).match(/[^.!?…。！？\n]+[.!?…。！？]*/g)||[text],out=[];
- for(var i=0;i<parts.length;i++){var t=parts[i].trim();if(!t)continue;
-  while(t.length>180){var cut=t.lastIndexOf(',',180);if(cut<80)cut=t.lastIndexOf(' ',180);if(cut<80){var nx=t.indexOf(' ',180);cut=(nx>180&&nx<=195)?nx:180;}out.push(t.slice(0,cut+1).trim());t=t.slice(cut+1).trim();}
-  if(t)out.push(t);}
- return out.length?out:[text];
+function chunks(text){/* web416: full words, complete sentences, split ONLY at sentence boundaries (។ . ! ? …), long sentence sent whole */
+ var raw=String(text||'').replace(/\s+/g,' ').trim();if(!raw)return[];
+ var parts=raw.match(/[^.!?…។]+(?:[.!?…។]+["'»”)]*)?/g)||[raw],out=[],cur='';
+ parts.forEach(function(p){var t=p.trim();if(!t)return;if(cur&&(cur+' '+t).length>180){out.push(cur);cur=t}else cur=cur?cur+' '+t:t});
+ if(cur)out.push(cur);return out;
 }
 function ttsFetch(text,gender){gender=gender||window.__aiTrGender||'female';
  var tok='';try{tok=pandyToken()}catch(e){}
@@ -9618,7 +9617,8 @@ function ttsFetch(text,gender){gender=gender||window.__aiTrGender||'female';
   /* web285 rotate 3<->4 for voice too. */
  function attempt(i){
   if(i>=bases.length)return Promise.reject(new Error('tts unavailable'));
-  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:text,lang:lang,voice:gender,gender:gender,character:(gender==='male'?'man':'woman')})})
+  var _ac=window.AbortController?new AbortController():null;if(_ac)setTimeout(function(){try{_ac.abort()}catch(e){}},25000);
+  return fetch(bases[i]+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},signal:_ac?_ac.signal:undefined,body:JSON.stringify({text:text,lang:lang,voice:gender,gender:gender,character:(gender==='male'?'man':'woman')})})
   .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()})
   .then(function(b){if(!b||b.size<200)throw new Error('tts empty');return URL.createObjectURL(b)})
   .catch(function(e){return attempt(i+1)});
@@ -9639,14 +9639,14 @@ function createVoice(){
  if(voiceReady&&voiceKey===key)return Promise.resolve();
  if(voicePromise&&voiceKey===key)return voicePromise;
  voiceKey=key;deviceReady=false;
- pct=0;stage('3. កំពុងបង្កើតសំឡេងប្រុស + ស្រី…',true);animateTo(90,8000);
+ pct=90;stage('3. កំពុងបង្កើតសំឡេងប្រុស + ស្រី…',true);animateTo(97,30000);
  var cs=chunks(result);voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;
  /* web395: NO device-voice shortcut. On Oun phone it marked voiceReady
     with voiceUrls empty, so every listen tap re-ran createVoice/process.
     Always create real male+female audio once and cache playable URLs. */
  voicePromise=Promise.all(['male','female'].map(function(g){
-  return Promise.all(cs.map(function(c){return ttsFetch(c,g)})).then(function(urls){voiceCache[g]=urls});
- })).then(function(){voiceUrls=voiceCache[window.__aiTrGender||'female']||[];voiceReady=true;window.__aiTrVoiceReady=true;animateTo(100,120);})
+  return Promise.all(cs.map(function(c){return ttsFetch(c,g)})).then(function(urls){voiceCache[g]=urls}).catch(function(){voiceCache[g]=[]});
+ })).then(function(){if(!voiceCache.male.length&&!voiceCache.female.length)throw new Error('tts unavailable');voiceUrls=voiceCache[window.__aiTrGender||'female']||voiceCache.male||voiceCache.female||[];voiceReady=true;window.__aiTrVoiceReady=true;animateTo(100,120);})
  .catch(function(e){voicePromise=null;throw e});
  return voicePromise;
 }
@@ -9722,38 +9722,58 @@ function goBusy(b){
  busy=b;var go=document.getElementById('aiTrGo');
  if(go){go.disabled=b;go.innerHTML=b?'<span class="aitrspin"></span>កំពុងបកប្រែ…':'បកប្រែ'}
 }
-function claudeFallback(text){
- /* web359 root cause: /owner/report routes DB3-first (db3_reports) but
-    Muse fast watcher reads DB1 owner_reports + DB4 ai-queue only, so
-    translate job was never seen -> 95% timeout Try again. Fix: DB4
-    ai-queue (5s hook, proven exact Khmer->English 25.2s), poll 350ms,
-    one re-submit at 22s if worker stuck, hard cap 45s (<50 total). */
- var msg='[AI_TRANSLATE] FAST under 50 seconds total: translate directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately via ai-queue complete, result_text ONLY the translation.\nTarget language code: '+lang+' — the whole translation ONLY in this language.\nTranslate faithfully and naturally, keeping meaning, tone and line breaks.\n<<<TEXT>>>\n'+text+'\n<<<END>>>';
+function claudeFallback(text,onTick){
+ /* web416 Oun screenshot: stuck 90% then failed, call never came out.
+    Root causes: (a) single DB4 queue - if that job is missed/busy the
+    whole translate dies at 45s; (b) poll fetch had NO timeout, one hung
+    fetch stalls the poll chain forever; (c) failed/error job status was
+    ignored until timeout. Fix: submit to DB4 AND DB3 ai-queue in the
+    same tap (Rotate7, Muse watcher reads both), first done wins,
+    every fetch abort-timeout, dead jobs resubmit immediately, one
+    staggered resubmit round at 20s, cap 75s, tick reports real elapsed. */
+ var msg='[AI_TRANSLATE] FAST: translate directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately via ai-queue complete, result_text ONLY the translation.\nTarget language code: '+lang+' — the whole translation ONLY in this language.\nTranslate faithfully and naturally, keeping meaning, tone and line breaks, every word in full, never cut a word or sentence.\n<<<TEXT>>>\n'+text+'\n<<<END>>>';
  var acct='guest';try{acct=(typeof aiAcctKey==='function'&&aiAcctKey())||'guest'}catch(e){}
- var base=window.PANDY_DB4_BASE||'https://pandy-db4.hoeunsok138.workers.dev';
- function submit(){
-  return fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct,kind:'translate',prompt:msg,payload:{lang:lang}})})
-  .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok||!d.id)throw new Error('submit '+(d.error||r.status));return d.id})});
+ var bases=[window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean);
+ if(!bases.length)bases=['https://pandy-db4.hoeunsok138.workers.dev'];
+ function fetchT(url,opt,ms){
+  opt=opt||{};
+  if(window.AbortController){var ac=new AbortController();opt.signal=ac.signal;setTimeout(function(){try{ac.abort()}catch(e){}},ms||8000)}
+  return fetch(url,opt);
  }
- return submit().then(function(id){
-  return new Promise(function(resolve,reject){
-   var started=Date.now(),ids=[id],resubmitted=false,done=false;
-   (function step(){
+ return new Promise(function(resolve,reject){
+  var started=Date.now(),jobs=[],done=false,round=0,lastSubmit=0;
+  function submitAll(){
+   round++;lastSubmit=Date.now();
+   bases.forEach(function(base){
+    fetchT(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct,kind:'translate',prompt:msg,payload:{lang:lang}})},10000)
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(r.ok&&d.id&&!done)jobs.push({base:base,id:d.id,dead:false})})})
+    .catch(function(){});
+   });
+  }
+  submitAll();
+  (function step(){
+   if(done)return;
+   var el=Date.now()-started;
+   if(onTick)try{onTick(el,round)}catch(e){}
+   if(el>75000){done=true;reject(new Error('timeout'));return}
+   var live=jobs.filter(function(j){return !j.dead});
+   if(el>20000&&round<2)submitAll();
+   else if(jobs.length&&!live.length&&round<3)submitAll();
+   if(!live.length){setTimeout(step,400);return}
+   var checks=live.map(function(j){
+    return fetchT(j.base+'/ai-queue/job?id='+encodeURIComponent(j.id)+'&account_key='+encodeURIComponent(acct),{cache:'no-store'},8000)
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{j:j,d:d}})})
+    .catch(function(){return{j:j,d:{}}});
+   });
+   Promise.all(checks).then(function(rs){
     if(done)return;
-    var el=Date.now()-started;
-    if(el>45000){done=true;reject(new Error('timeout'));return}
-    if(el>9000&&!resubmitted){resubmitted=true;submit().then(function(id2){ids.push(id2)}).catch(function(){})}
-    var checks=ids.map(function(jid){
-     return fetch(base+'/ai-queue/job?id='+encodeURIComponent(jid)+'&account_key='+encodeURIComponent(acct),{cache:'no-store'})
-     .then(function(r){return r.json().catch(function(){return{}})}).catch(function(){return{}});
-    });
-    Promise.all(checks).then(function(rs){
-     for(var i=0;i<rs.length;i++){var r=rs[i];
-      if(r&&r.status==='done'){var t=String(r.result_text||'').trim();if(t){done=true;resolve(t);return}}}
-     setTimeout(step,200);
-    });
-   })();
-  });
+    for(var i=0;i<rs.length;i++){var d=rs[i].d||{};
+     if(d.status==='done'){var t=String(d.result_text||'').trim();if(t){done=true;resolve(t);return}rs[i].j.dead=true}
+     else if(d.status==='error'||d.status==='failed')rs[i].j.dead=true;
+    }
+    setTimeout(step,300);
+   });
+  })();
  });
 }
 window.aiTranslateGo=function(){
@@ -9762,12 +9782,12 @@ window.aiTranslateGo=function(){
  var text=ta?ta.value.trim():'';lang=sel?sel.value:'en';
  if(!text){toast('សូមសរសេរអត្ថបទជាមុនសិន');if(ta)ta.focus();return}
  seq++;var mySeq=seq;result='';voiceUrls=[];voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;pct=0;enableBtns();goBusy(true);window.__aiTrActive=true;try{if(window.aiCentreCreateHide)aiCentreCreateHide()}catch(e){}
- stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);animateTo(100,400);
+ stage('1. កំពុងអាន និងយល់អត្ថបទ…',false);setPct(5);
  var beat414=null,mediaJobs=[],prog413=null,limit413=null;
   Promise.race([aiUse('lyrics'),new Promise(function(r){setTimeout(function(){r('server-limited')},250)})]).then(function(ok){
   if(ok===false)throw new Error('limit');
-  pct=0;stage('2. កំពុងបកប្រែទៅភាសាដែលបានជ្រើស…',false);animateTo(90,9000);
-  return claudeFallback(text); /* web359 Muse himself via DB4 ai-queue fast hook */
+  pct=5;stage('2. កំពុងបកប្រែទៅភាសាដែលបានជ្រើស…',false);
+  return claudeFallback(text,function(el,round){setPct(Math.min(89,5+Math.round(el/75000*84)));if(el>20000)setStageTxt('2. កំពុងបកប្រែ… សាកផ្ញើម្តងទៀត ('+Math.round(el/1000)+' វិនាទី)')}); /* web359 Muse himself via DB4 ai-queue fast hook */
  }).then(function(t){
   if(mySeq!==seq)return;
   if(!t)throw new Error('empty');
@@ -9776,13 +9796,13 @@ window.aiTranslateGo=function(){
   return createVoice().then(function(){return true}).catch(function(){voiceUrls=[];voiceReady=false;window.__aiTrVoiceReady=false;return false});
  }).then(function(voiceOk){
   if(mySeq!==seq)return;
-  if(voiceOk){setStageTxt('3. សំឡេងរួចហើយ ✓');setPct(100)}else{setStageTxt('បកប្រែរួចហើយ ✓ សំឡេងបង្កើតមិនបាន ចុចសំឡេងសាកម្តងទៀត')}
-  finishStage();goBusy(false);enableBtns();window.__aiTrActive=false;renderHist();
+  if(voiceOk){setStageTxt('3. សំឡេងរួចហើយ ✓');setPct(100);finishStage()}else{clearInterval(pctTimer);setPct(0);setStageTxt('បកប្រែរួចហើយ ✓ សំឡេងបង្កើតមិនបាន ចុច ▶ ប្រុស/ស្រី សាកម្តងទៀត')}
+  goBusy(false);enableBtns();window.__aiTrActive=false;renderHist();
  }).catch(function(e){
   if(mySeq!==seq)return;
   clearInterval(pctTimer);goBusy(false);window.__aiTrActive=false;
   if(e&&e.message==='limit'){var b=box();if(b)b.style.display='none';return}
-  setStageTxt('បកប្រែមិនបាន សាកម្ដងទៀត');
+  setPct(0);setStageTxt('បកប្រែមិនបាន សាកម្ដងទៀត');
   toast('បកប្រែមិនបាន៖ '+((e&&e.message)||e||''));
  });
 };
@@ -9797,6 +9817,7 @@ window.aiTranslateSpeak=function(fromCreate){
   (function next(){
    if(mySeq!==seq||i>=voiceUrls.length)return;
    var a=new Audio(voiceUrls[i]);audio=a;a.playbackRate=1.0;try{a.preservesPitch=true}catch(e){}
+   try{var AC=window.AudioContext||window.webkitAudioContext;if(AC&&window.pandyStudio415){if(!window.__aiTrStudioCtx)window.__aiTrStudioCtx=new AC();var _ctx=window.__aiTrStudioCtx;if(_ctx.state==='suspended')_ctx.resume();var _src=_ctx.createMediaElementSource(a);if(!window.pandyStudio415(_ctx,_src,[_ctx.destination]))_src.connect(_ctx.destination)}}catch(e){}
    a.onended=function(){i++;next()};
    a.onerror=function(){toast('ចាក់សំឡេងមិនបាន')};
    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){deviceSpeak()});
@@ -11268,7 +11289,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=415;
+ var WEB=416;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -15982,7 +16003,7 @@ function bars(seed){
 }
 function ensure(){
  var res=document.getElementById('aiTrResult');
- if(!res||!window.__aiTrVoiceReady)return;
+ if(!res)return;
  var txtEl=document.getElementById('aiTrTextOut');
  var txt=(txtEl&&txtEl.textContent)||res.textContent||'';
  if(!txt.trim())return;
@@ -16008,8 +16029,8 @@ function ensure(){
    if(g===curGender&&curAudio&&playing){curAudio.pause();return}
    if(g===curGender&&curAudio&&curAudio.currentTime>0&&!curAudio.ended){curAudio.play();return}
    curGender=g;playing=true;paint();
-   if(window.aiTrSetGender)window.aiTrSetGender(g); /* speaks cached voice, no recreate */
-   else if(window.aiTranslateSpeak)window.aiTranslateSpeak();
+   if(window.__aiTrVoiceReady&&window.aiTrSetGender)window.aiTrSetGender(g); /* speaks cached voice, no recreate */
+   else if(window.aiTranslateSpeak)window.aiTranslateSpeak(); /* creates studio male/female voice then plays */
   });
  });
  paint();
@@ -16342,5 +16363,40 @@ function inject(){
 }
 setInterval(inject,800);
 window.pandyAi415={aiStory:true,fullWords:true,completeSentences:true,ttsSentenceBoundaries:true,studioVoice:true,autoMaleFemale:true};window.pandyAi414={aiStory:true,animatedStages:true,dynamicScenes:true,autoVoice:true,autoplay:true};window.pandyAi413={aiStory:true,imagePerScene:true,subtitle2Lines:true,clearStages:true,pipeline:true};window.pandyAi412={aiStory:true,plusCircleFixed52:true,rotateIconOnly:true};window.pandyAi411={aiStory:true,plusCircle:true,horizontalTray:true};window.pandyAi410={aiStory:true,tray:true,smoothPercent:true};window.pandyAi409={aiStory:true,design:'approved-compact',autoVoice:true};window.pandyAi408={aiStory:true,compact:true,imageRetry:true,playerTime:true};window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
+})();
+</script>
+
+<style id="p416-translate-css">
+/* web416 Oun: back beside panda logo compact (no long top bar);
+   Translate sheet inner scroll must work swipe up anywhere. */
+#sheet.aibg-translate{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;overscroll-behavior:contain!important;height:100dvh!important;max-height:100dvh!important;padding-bottom:calc(env(safe-area-inset-bottom) + 44px)!important}
+#sheet.aibg-translate *{touch-action:pan-y}
+#sheet.aibg-translate .sheetback{display:none!important}
+#sheet.aibg-translate #aiTrText{overflow-y:hidden!important}
+#sheet.aibg-translate #aiTrHistory .aitrhistlist{overscroll-behavior:auto!important}
+.p416back{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1.5px solid #bbf7d0;background:#fff;color:#14532d;font-size:22px;font-weight:900;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.p416back:active{transform:scale(.94)}
+</style>
+<script id="p416-translate-js">
+/* web416: compact back button inside panda header row, Translate only */
+(function(){
+ function fix(){
+  var sh=document.getElementById('sheet');
+  if(!sh||!sh.querySelector('#aiTrText'))return;
+  var panda=sh.querySelector(':scope > .p400panda');
+  if(!panda)return;
+  if(panda.querySelector('.p416back'))return;
+  var b=document.createElement('button');
+  b.type='button';b.className='p416back';b.textContent='‹';
+  b.setAttribute('aria-label','ថយក្រោយ');
+  b.onclick=function(){if(window.closeSheet)closeSheet()};
+  panda.insertBefore(b,panda.firstChild);
+ }
+ var prev=window.aiTranslateOpen;
+ if(typeof prev==='function'){
+  window.aiTranslateOpen=function(){prev.apply(this,arguments);[80,250,700].forEach(function(ms){setTimeout(fix,ms)})};
+ }
+ document.addEventListener('click',function(){setTimeout(fix,200)},true);
+ window.pandyAi416={translateQueueRace:true,fetchTimeout:true,honestPercent:true,studioVoice:true,waveformPlayers:true,sheetInnerScroll:true,compactBackBesidePanda:true};
 })();
 </script>
