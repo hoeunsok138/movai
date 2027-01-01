@@ -15987,6 +15987,7 @@ window.pandyAi402={naturalVoice:true,playbackRate:1.0,voicePlayer:true};
 .aistorysegs403 i.on{background:#fff}
 .aistoryctl403{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:14px}
 .aistoryctl403 button{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:18px;cursor:pointer}
+.aistorystyles405{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.aistorystyles405 button{border:2px solid rgba(255,255,255,.35);border-radius:16px;padding:10px 6px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:900;font-size:13px;cursor:pointer;line-height:1.35}.aistorystyles405 button i{display:block;width:34px;height:34px;border-radius:50%;margin:0 auto 5px}.aistorystyles405 button.on{border-color:#22c55e;background:rgba(34,197,94,.35);box-shadow:0 0 0 2px rgba(34,197,94,.5)}
 .aistoryhist403 button{width:100%;text-align:left;border:0;border-radius:14px;padding:11px 13px;margin:6px 0;background:rgba(255,255,255,.14);color:#fff;font:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.aistoryplayer403 img.scene,.aistorybtn403 img{animation:none}}
 </style>
@@ -15999,10 +16000,20 @@ window.pandyAi402={naturalVoice:true,playbackRate:1.0,voicePlayer:true};
    Price tidy one place, shares Ai Text/Translate Free 20/day counter. */
 (function(){
 var scenes=[],idx=0,playing=false,audio=null,timer=null,gender='female',busy=false,ratio='9:16',elapsed0=0,sceneElapsed=0;
+var STYLES405={
+ realistic:{km:'ពិតៗ',en:'Realistic',dot:'linear-gradient(135deg,#f59e0b,#ef4444)',prompt:'ultra realistic photorealistic, real people and real places, natural skin and light, sharp detail, beautiful lifelike storybook film still'},
+ cartoon3d:{km:'តុក្កតា 3D',en:'3D Cartoon',dot:'linear-gradient(135deg,#ec4899,#8b5cf6)',prompt:'beautiful 3D cartoon animation, cute Pixar-like 3D characters, soft round faces, big expressive eyes, colorful, polished 3D render'},
+ anime:{km:'Anime',en:'Anime',dot:'linear-gradient(135deg,#06b6d4,#3b82f6)',prompt:'beautiful anime illustration, clean line art, expressive anime characters, vibrant colors, detailed anime background'},
+ khmer:{km:'ខ្មែរបុរាណ',en:'Khmer Traditional',dot:'linear-gradient(135deg,#b45309,#facc15)',prompt:'Khmer traditional art style, Cambodian apsara and Angkor temple motifs, traditional Khmer clothing, golden ornaments, rich Cambodian cultural detail, beautiful'},
+ watercolor:{km:'Watercolor',en:'Watercolor',dot:'linear-gradient(135deg,#34d399,#60a5fa)',prompt:'soft watercolor painting, gentle brush strokes, dreamy pastel colors, storybook watercolor illustration, beautiful and warm'},
+ cinematic:{km:'Cinematic',en:'Cinematic',dot:'linear-gradient(135deg,#111827,#f59e0b)',prompt:'cinematic film still, dramatic lighting, shallow depth of field, rich color grading, epic movie composition, beautiful'}
+};
+var style405='cartoon3d';try{var _sv=localStorage.getItem('pandy_ai_story_style');if(_sv&&STYLES405[_sv])style405=_sv}catch(e){}
+function styleLabel405(){var x=STYLES405[style405];return x?x.km+' · '+x.en:style405}
 function acct(){try{return (typeof aiAcctKey==='function'&&aiAcctKey())||'guest'}catch(e){return 'guest'}}
 function histKey(){return 'pandy_ai_story_history:'+acct()}
 function histLoad(){try{var a=JSON.parse(localStorage.getItem(histKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
-function histSave(title){try{var a=histLoad();a.unshift({id:'st'+Date.now().toString(36),time:Date.now(),title:title,gender:gender,scenes:scenes.map(function(x){return{text:x.text,img:x.img||''}})});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,10)))}catch(e){a[0].scenes.forEach(function(x){x.img=''});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,10)))}catch(e2){}}}catch(e){}}
+function histSave(title){try{var a=histLoad();a.unshift({id:'st'+Date.now().toString(36),time:Date.now(),title:title,gender:gender,style:style405,ratio:ratio,scenes:scenes.map(function(x){return{text:x.text,img:x.img||''}})});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,10)))}catch(e){a[0].scenes.forEach(function(x){x.img=''});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,10)))}catch(e2){}}}catch(e){}}
 function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function stage(txt,pct){var e=document.getElementById('aiStoryStage');if(e)e.innerHTML=esc(txt)+' '+Math.round(pct)+'%<div class="aistorybar403"><i style="width:'+pct+'%"></i></div>'}
 function chunks(text){var parts=String(text).match(/[^.!?…។\n]+[.!?…។]*/g)||[text],out=[];parts.forEach(function(p){var t=p.trim();while(t.length>180){var cut=t.lastIndexOf(' ',180);if(cut<80){var nx=t.indexOf(' ',180);cut=(nx>180&&nx<=195)?nx:180}out.push(t.slice(0,cut+1).trim());t=t.slice(cut+1).trim()}if(t)out.push(t)});return out}
@@ -16022,7 +16033,7 @@ function imageJob(prompt,i,total){var SZ={'9:16':'720x1280','16:9':'1280x720','1
  var bases=[window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean);
  function submit(bi){
   if(bi>=bases.length)return Promise.reject(new Error('image unavailable'));
-  return fetch(bases[bi]+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),client_id:'story-'+Date.now()+'-'+i,prompt:'បង្កើតរូបភាពរឿងនិទានមួយសន្លឹក ទំហំ '+ratio+'  តាមអត្ថបទនេះតែប៉ុណ្ណោះ ហាម logo/watermark/អក្សរ: '+prompt,count:1,ratio:ratio,size:SZ[ratio]||'720x1280',style:'Story',batch_id:'story'+Date.now(),idx:i,total:total})})
+  return fetch(bases[bi]+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),client_id:'story-'+Date.now()+'-'+i,prompt:'បង្កើតរូបភាពរឿងនិទានមួយសន្លឹក ទំហំ '+ratio+' ស្ទាយ '+styleLabel405()+' ('+STYLES405[style405].prompt+') តួអង្គដដែលគ្រប់ឈុត មុខ សក់ សម្លៀកបំពាក់ ពណ៌ ដូចគ្នាទាំងអស់ consistent same characters every scene, beautiful, no logo/watermark/text: '+prompt,count:1,ratio:ratio,size:SZ[ratio]||'720x1280',style:'Story '+STYLES405[style405].en,batch_id:'story'+Date.now(),idx:i,total:total})})
   .then(function(r){return r.json()}).then(function(d){if(!d.id)throw new Error('queue');return{base:bases[bi],id:d.id}}).catch(function(){return submit(bi+1)});
  }
  return submit(0).then(function(job){return new Promise(function(resolve){var t0=Date.now();(function step(){
@@ -16050,7 +16061,7 @@ function renderPlayer(){
   +'<div class="aistorysub403">'+esc(sc.text)+'</div>'
   +'<input class="aistoryseek404" id="aiStorySeek" type="range" min="0" max="'+Math.max(0,scenes.length-1)+'" step="0.01" value="'+idx+'"><div class="aistorytime404" id="aiStoryTime">ឈុត '+(idx+1)+'/'+scenes.length+'</div>'
   +'<div class="aistoryctl403"><button id="aiStoryPrev">⏮</button><button id="aiStoryPlay">'+(playing?'❚❚':'▶')+'</button><button id="aiStoryNext">⏭</button><button id="aiStoryFull">⛶</button></div></div>'
-  +'<div style="text-align:center;font-weight:900">ឈុត '+(idx+1)+' / '+scenes.length+' · '+(gender==='male'?'♂ ប្រុស':'♀ ស្រី')+'</div>';
+  +'<div style="text-align:center;font-weight:900">ឈុត '+(idx+1)+' / '+scenes.length+' · '+(gender==='male'?'♂ ប្រុស':'♀ ស្រី')+' · '+styleLabel405()+'</div>';
  document.getElementById('aiStoryPrev').onclick=function(){go(idx-1)};
  document.getElementById('aiStoryNext').onclick=function(){go(idx+1)};
  document.getElementById('aiStoryPlay').onclick=function(){playing?pause():play()};
@@ -16077,8 +16088,8 @@ function playScene(){
 function renderHist(){
  var el=document.getElementById('aiStoryHist');if(!el)return;
  var a=histLoad();
- el.innerHTML='<h3>រឿងរបស់ខ្ញុំ ('+a.length+')</h3>'+a.map(function(x,i){return '<button data-i="'+i+'">📖 '+esc(x.title||'រឿងនិទាន')+' · '+x.scenes.length+' ឈុត</button>'}).join('');
- el.querySelectorAll('button').forEach(function(b){b.onclick=function(){var x=a[+b.dataset.i];scenes=x.scenes.map(function(s){return{text:s.text,img:s.img,urls:[]}});gender=x.gender||gender;idx=0;playing=false;renderPlayer()}});
+ el.innerHTML='<h3>រឿងរបស់ខ្ញុំ ('+a.length+')</h3>'+a.map(function(x,i){return '<button data-i="'+i+'">📖 '+esc(x.title||'រឿងនិទាន')+' · '+x.scenes.length+' ឈុត'+(x.style&&STYLES405[x.style]?' · '+STYLES405[x.style].km:'')+'</button>'}).join('');
+ el.querySelectorAll('button').forEach(function(b){b.onclick=function(){var x=a[+b.dataset.i];scenes=x.scenes.map(function(s){return{text:s.text,img:s.img,urls:[]}});gender=x.gender||gender;if(x.style&&STYLES405[x.style])style405=x.style;if(x.ratio)ratio=x.ratio;idx=0;playing=false;renderPlayer()}});
 }
 window.aiStoryOpen=function(){
  if(document.getElementById('aiStorySheet'))return;
@@ -16095,6 +16106,9 @@ window.aiStoryOpen=function(){
   +'<div id="aiStoryDurNote" style="font-size:12px;opacity:.9"></div></div>'
   +'<div class="aistoryrow403"><select id="aiStoryLang"><option value="km">ភាសាខ្មែរ</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option><option value="ko">한국어</option><option value="ja">日本語</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ru">Русский</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="fil">Filipino</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="bn">বাংলা</option></select>'
   +'<button id="aiStoryMale">♂ ប្រុស</button><button id="aiStoryFemale" class="on">♀ ស្រី</button></div>'
+  +'<div class="aistoryprice403">ស្ទាយរូបភាព៖ <b id="aiStoryStyleLabel"></b><div class="aistorystyles405" id="aiStoryStyles">'
+  +Object.keys(STYLES405).map(function(k){var x=STYLES405[k];return '<button data-style="'+k+'"><i style="background:'+x.dot+'"></i>'+x.km+'<br>'+x.en+'</button>'}).join('')
+  +'</div></div>'
   +'<div class="aistoryprice403">ទំហំវីដេអូ៖<div class="aistoryrow403" id="aiStoryRatio">'
   +['9:16','16:9','1:1'].map(function(r){return '<button data-ratio="'+r+'"'+(r==='9:16'?' class="on"':'')+'>'+r+(r==='9:16'?' ឈរ':r==='16:9'?' ដេក':' ការ៉េ')+'</button>'}).join('')
   +'</div></div>'
@@ -16121,6 +16135,9 @@ window.aiStoryOpen=function(){
  document.getElementById('aiStoryDurNum').onchange=function(){setDur(this.value)};
  setDur(3);
  document.querySelectorAll('#aiStoryRatio button').forEach(function(b){b.onclick=function(){ratio=b.dataset.ratio;document.querySelectorAll('#aiStoryRatio button').forEach(function(x){x.classList.toggle('on',x===b)});renderPlayer()}});
+ function setStyle405(k){if(!STYLES405[k])return;style405=k;try{localStorage.setItem('pandy_ai_story_style',k)}catch(e){}document.querySelectorAll('#aiStoryStyles button').forEach(function(x){x.classList.toggle('on',x.dataset.style===k)});var lb=document.getElementById('aiStoryStyleLabel');if(lb)lb.textContent=styleLabel405()}
+ document.querySelectorAll('#aiStoryStyles button').forEach(function(b){b.onclick=function(){setStyle405(b.dataset.style)}});
+ setStyle405(style405);
  renderHist();
  document.getElementById('aiStoryGo').onclick=function(){
   if(busy)return;
@@ -16132,14 +16149,14 @@ window.aiStoryOpen=function(){
   if(!idea){stage('សូមសរសេរគំនិតរឿងជាមុនសិន',0);return}
   busy=true;var goBtn=document.getElementById('aiStoryGo');goBtn.disabled=true;
   var t0=Date.now();
-  stage('1. Muse កំពុងបង្កើតរឿង '+minutes+' នាទី ('+totalScenes+' ឈុត · '+chapters+' ជំពូក)…',2);
+  stage('1. Muse កំពុងបង្កើតរឿង '+minutes+' នាទី · '+styleLabel405()+' ('+totalScenes+' ឈុត · '+chapters+' ជំពូក)…',2);
   Promise.race([aiUse('lyrics'),new Promise(function(r){setTimeout(function(){r('server-limited')},400)})])
   .then(function(ok){if(ok===false)throw new Error('limit');
    var title='',all=[],per=Math.ceil(totalScenes/chapters),chapDone=0;
    function chapter(ci){
     var n=Math.min(per,totalScenes-ci*per);
-    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, clear natural narration, each scene about 20 seconds spoken, 3-5 sentences)\nScenes this chapter: exactly '+n+'\nJSON: {"title":"...","scenes":[{"text":"...","image_prompt":"detailed visual English, same characters, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
-    return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters}).then(function(txt){
+    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, clear natural narration, each scene about 20 seconds spoken, 3-5 sentences)\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nScenes this chapter: exactly '+n+'\nJSON: {"title":"...","scenes":[{"text":"...","image_prompt":"detailed visual English, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
+    return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters,style:style405}).then(function(txt){
      var data=null;try{data=JSON.parse(txt.replace(/```json|```/g,''))}catch(e){}
      if(!data||!Array.isArray(data.scenes))data={title:idea.slice(0,60),scenes:txt.split(/\n+/).filter(Boolean).slice(0,n).map(function(t){return{text:t,image_prompt:idea+' '+t}})};
      if(data.title&&!title)title=data.title;
@@ -16181,6 +16198,6 @@ function inject(){
  pg.appendChild(b);
 }
 setInterval(inject,800);
-window.pandyAi404={aiStory:true,ratio:function(){return ratio}};
+window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
 })();
 </script>
