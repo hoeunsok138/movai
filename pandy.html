@@ -9016,7 +9016,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=437;
+ var WEB=438;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11260,7 +11260,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=437;
+ var WEB=438;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -17120,7 +17120,7 @@ html[data-theme="dark"] .p435text{--card:#17102e;--tx:#ffffff;--mut:#c9bcf0;--bd
    lyrics plan Free 20/day, $1.99/mo = 100/day, NO character limit,
    Muse himself via the same [AI_LYRICS] queue that already reaches
    Muse, result returned into this section + own per-account storage. */
-var busy=false,polling=false,timer=null,startedAt=0,curPct=0,lastIdea='',lastLang='km',lastEmo='',selEmos=[],revealTimer=null,shownWords=0;
+var busy=false,polling=false,timer=null,startedAt=0,curPct=0,lastStatus='',checks=0,lastIdea='',lastLang='km',lastEmo='',selEmos=[],revealTimer=null,shownWords=0;
 function acct(){try{return (typeof aiAcctKey==='function'&&aiAcctKey())||'guest'}catch(e){return 'guest'}}
 function jobKey(){return 'pandy_ai_text_job_v1:'+acct()}
 function resKey(){return 'pandy_ai_text_result_v1:'+acct()}
@@ -17148,11 +17148,15 @@ function setProg(pct,stage,state){
  var bar=document.getElementById('p435BarFill');if(bar)bar.style.width=curPct+'%';
  var go=document.getElementById('p435Go');if(go)go.disabled=!!busy;
 }
+function mmss(el){var t=Math.floor(el/1000);return Math.floor(t/60)+':'+('0'+(t%60)).slice(-2)}
 function stageFor(el){
- if(el<3000)return 'កំពុងផ្ញើទៅ Muse…';
- if(el<15000)return 'Muse ទទួលហើយ កំពុងចាប់ផ្ដើមសរសេរ…';
- if(el<60000)return 'Muse កំពុងសរសេរអត្ថបទ មានខ្លឹមសារ អារម្មណ៍ពិត…';
- return 'Muse កំពុងសរសេរ អត្ថបទនឹងលោតមកបន្តិចម្ដងៗ…';
+ var base;
+ if(el<3000)base='កំពុងផ្ញើទៅ Muse…';
+ else if(el<15000)base='Muse ទទួលហើយ កំពុងចាប់ផ្ដើមសរសេរ…';
+ else if(el<60000)base='Muse កំពុងសរសេរអត្ថបទ មានខ្លឹមសារ អារម្មណ៍ពិត…';
+ else if(el<120000)base='Muse នៅកំពុងសរសេរ មិនជាប់ទេ កំពុងពិនិត្យលទ្ធផលរាល់វិនាទី…';
+ else base='យូរជាងធម្មតា នៅកំពុងពិនិត្យបន្ត បើដល់ 3:00 មិនមក នឹងបង្ហាញក្រហម + សាកម្ដងទៀត…';
+ return base+' · '+mmss(el)+(checks?' · ពិនិត្យ '+checks+' ដង':'')+(lastStatus?' · '+lastStatus:'');
 }
 function startTimer(){
  stopTimer();
@@ -17161,7 +17165,7 @@ function startTimer(){
   var el=Date.now()-startedAt;
   /* Honest cap: percent rises with real elapsed writing time but
      never claims done; 100% only when the text truly arrives. */
-  var pct=Math.min(90,15+Math.floor(75*(1-Math.exp(-el/90000))));
+  var pct=Math.min(85,15+Math.floor(70*(1-Math.exp(-el/60000))));
   setProg(Math.max(curPct,pct),stageFor(el),'working');
  },500);
 }
@@ -17232,18 +17236,36 @@ function parseResult(r){
 }
 async function poll(id){
  if(polling)return;polling=true;
- var started=Date.now(),errs=0;
+ var started=Date.now(),errs=0,nulls=0,lastTxt='',sameTxt=0;
+ checks=0;lastStatus='';
  try{
-  while(Date.now()-started<600000){
+  while(Date.now()-started<180000){
    var el=Date.now()-started;
-   await new Promise(function(r){setTimeout(r,el<30000?700:el<120000?1200:2000)});
+   await new Promise(function(r){setTimeout(r,el<30000?700:1200)});
    var r=null;
-   try{r=await aiReportOne(id);errs=0}catch(e){errs++;if(errs>=8){fail('ភ្ជាប់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចសាកម្ដងទៀត');return}continue}
-   if(r&&r.status!=='done'&&r.result_text&&String(r.result_text).trim().length>40){
+   try{
+    r=await Promise.race([aiReportOne(id),new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},12000)})]);
+    errs=0;checks++;
+   }catch(e){errs++;checks++;lastStatus='ភ្ជាប់យឺត កំពុងសាកម្ដងទៀត';
+    if(errs>=8){fail('ភ្ជាប់ទៅ Server មិនបាន (ពិនិត្យ '+checks+' ដង) សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចសាកម្ដងទៀត');return}continue}
+   if(!r){nulls++;lastStatus='រកការសរសេរមិនទាន់ឃើញ';
+    if(nulls>=12){fail('Server រកការសរសេរនេះមិនឃើញ សូមចុចសាកម្ដងទៀត');return}continue}
+   nulls=0;
+   var st=String(r.status||'').toLowerCase();lastStatus=st||'កំពុងរង់ចាំ';
+   var txt=String(r.result_text||'').trim();
+   var isDone=['done','completed','complete','success','succeeded','finished'].indexOf(st)>=0;
+   var isFail=['error','failed','fail','cancelled','canceled','rejected'].indexOf(st)>=0;
+   /* Result text arrived but status never flipped: same full text on
+      2 consecutive checks = arrived, do not sit at 89% forever. */
+   if(txt.length>200&&txt===lastTxt)sameTxt++;else sameTxt=0;
+   lastTxt=txt;
+   if(!isDone&&!isFail&&txt.length>200&&sameTxt>=1)isDone=true;
+   if(!isDone&&txt.length>40){
     var part=parseResult(r);
-    if(part){var rb2=document.getElementById('p435Result');if(rb2)rb2.className='p435result show';streamShow(part,part.body)}
+    if(part){var rb2=document.getElementById('p435Result');if(rb2)rb2.className='p435result show';streamShow(part,part.body);
+     setProg(Math.max(curPct,88),'អត្ថបទកំពុងលោតមក… · '+mmss(Date.now()-startedAt),'working')}
    }
-   if(r&&r.status==='done'){
+   if(isDone){
     var parsed=parseResult(r);
     jobSave(null);
     if(!parsed){fail('Muse សរសេររួច តែអត្ថបទទទេ សូមចុចសាកម្ដងទៀត');return}
@@ -17256,16 +17278,16 @@ async function poll(id){
     });
     return;
    }
-   if(r&&(r.status==='error'||r.status==='failed')){
+   if(isFail){
     jobSave(null);
     fail(String(r.result_text||r.error||'Server បដិសេធការសរសេរ សូមចុចសាកម្ដងទៀត').slice(0,300));
     return;
    }
   }
-  /* 10 min: job stays saved, retry resumes checking the same job,
-     never a silent loss and never a second charge to re-check. */
+  /* 3 min with no result: red reason + retry, never silent stuck %.
+     Job stays saved; retry re-checks the SAME job, no second charge. */
   busy=false;stopTimer();
-  setProg(curPct,'យូរពេកហើយ អត្ថបទនៅរក្សាទុក ចុចសាកម្ដងទៀតដើម្បីពិនិត្យបន្ត កុំបង្កើតថ្មី','fail');
+  setProg(curPct,'✕ រង់ចាំ 3 នាទីហើយ អត្ថបទមិនទាន់មក (ពិនិត្យ '+checks+' ដង'+(lastStatus?' · '+lastStatus:'')+') ចុចសាកម្ដងទៀតដើម្បីពិនិត្យបន្ត ការសរសេរនៅរក្សាទុក មិនគិតថ្មីទេ','fail');
  }finally{polling=false}
 }
 async function submit(idea,lang,emo){
@@ -17387,3 +17409,89 @@ window.aiTextOpen=openText;
 window.pandyAiText435={dayNightContrastExplicit:true,ownSectionOwnStorage:true,resultShownInSection:true,spinnerStagePercent0to100:true,redFailureReasonRetry:true,free20PerDay:true,pro199_100PerDay:true,noCharLimit:true,emotionOptionalMulti:true,createInsideBox:true,resultScrollInsideBox:true,streamingProgressive:true,smallCompact340x88vw:true,humanContentMeaning:true,noRandomScenery:true,songAiWriteUntouched:true};
 })();
 </script>
+
+<style id="p438-ai-contrast">
+/* web438 contrast only: Ai home + Ai Text, Day and Night.
+   Root 1: #sheet.aibg-other h3{color:#fff!important} beat .p435text h3,
+   so Ai Text heading was white/pale on the light Day card.
+   Root 2: p422 design-2 hard-coded .aipg/.p422home/.p422tool white with
+   no dark overrides, while global dark rules turn labels white, so Night
+   Ai tools were white labels on a light page. Song (.p423song) untouched. */
+/* ---------- Ai home DAY ---------- */
+.aipg:not(.p423song){background:#ffffff!important;background-image:none!important;color:#111827!important}
+.p422home{background:#ffffff!important;color:#111827!important}
+.p422brand b,.p422title,.p422toolshead b,.p422banner b{color:#0b1220!important}
+.p422brand b i{color:#15803d!important}
+.p422brand small,.p422hello{color:#374151!important}
+.p422sub,.p422banner span{color:#4b5563!important}
+.p422search{background:#ffffff!important;border-color:#dfe7df!important}
+.p422search input{background:transparent!important;color:#111827!important;-webkit-text-fill-color:#111827!important}
+.p422search input::placeholder{color:#6b7280!important;-webkit-text-fill-color:#6b7280!important;opacity:1}
+.p422bell,.p422avatar,.p422x{background:#ffffff!important;color:#111827!important;border-color:#e5e7eb!important}
+.p422banner{background:linear-gradient(100deg,#e7f9ee,#f2fde9 60%,#fbfde6)!important}
+.p422banner button{background:#0da34e!important;color:#ffffff!important}
+.p422toolshead button{color:#15803d!important}
+.p422tool{background:#ffffff!important;color:#111827!important;border-color:#eef2ee!important}
+.p422tool span{color:#111827!important}
+/* ---------- Ai home NIGHT ---------- */
+html[data-theme="dark"] .aipg:not(.p423song){background:#0b0f14!important;background-image:none!important;color:#ffffff!important}
+html[data-theme="dark"] .p422home{background:#0b0f14!important;color:#ffffff!important}
+html[data-theme="dark"] .p422brand b,html[data-theme="dark"] .p422title,html[data-theme="dark"] .p422toolshead b,html[data-theme="dark"] .p422banner b{color:#ffffff!important}
+html[data-theme="dark"] .p422brand b i{color:#4ade80!important}
+html[data-theme="dark"] .p422brand small,html[data-theme="dark"] .p422hello,html[data-theme="dark"] .p422sub{color:#cbd5e1!important}
+html[data-theme="dark"] .p422search{background:#151c26!important;border-color:#2a3646!important;box-shadow:none!important}
+html[data-theme="dark"] .p422search input{background:transparent!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html[data-theme="dark"] .p422search input::placeholder{color:#94a3b8!important;-webkit-text-fill-color:#94a3b8!important;opacity:1}
+html[data-theme="dark"] .p422bell,html[data-theme="dark"] .p422avatar,html[data-theme="dark"] .p422x{background:#151c26!important;color:#ffffff!important;border-color:#2a3646!important;box-shadow:none!important}
+html[data-theme="dark"] .p422banner{background:linear-gradient(100deg,#0f2e1d,#132a1a 60%,#1a2a12)!important}
+html[data-theme="dark"] .p422banner span{color:#d1fae5!important}
+html[data-theme="dark"] .p422banner button{background:#16a34a!important;color:#ffffff!important}
+html[data-theme="dark"] .p422toolshead button{color:#4ade80!important}
+html[data-theme="dark"] .p422tool{background:#151c26!important;color:#ffffff!important;border-color:#263242!important;box-shadow:none!important}
+html[data-theme="dark"] .p422tool span{color:#ffffff!important}
+/* ---------- Ai Text DAY (beats #sheet.aibg-* h3 white) ---------- */
+#sheet.p435sheet{background:#ffffff!important;color:#111827!important}
+#sheet.p435sheet .p435text{--card:#f8fafc;--tx:#111827;--mut:#475569;--bd:#cbd5e1;--in:#ffffff;--plan:#eef2ff;--plantx:#1e1b4b;background:#f8fafc!important;color:#111827!important}
+#sheet.p435sheet h3,#sheet.p435sheet.aibg-other h3,#sheet.p435sheet.aibg-translate h3,#sheet.p435sheet .p435lab,#sheet.p435sheet .p435rtitle,#sheet.p435sheet .p435stream{color:#111827!important;text-shadow:none!important}
+#sheet.p435sheet .p435sub,#sheet.p435sheet .p435note,#sheet.p435sheet .p435count,#sheet.p435sheet .p435rmeta,#sheet.p435sheet .p435ph,#sheet.p435sheet .p435live{color:#475569!important;text-shadow:none!important}
+#sheet.p435sheet .p435idea,#sheet.p435sheet .p435lang,#sheet.p435sheet .p435emo{background:#ffffff!important;color:#111827!important;-webkit-text-fill-color:#111827!important}
+#sheet.p435sheet .p435idea::placeholder{color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1}
+#sheet.p435sheet .p435emo.on{background:linear-gradient(100deg,#7c3aed,#c026d3)!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+#sheet.p435sheet .p435box{background:#ffffff!important}
+#sheet.p435sheet .p435boxfoot{background:#f8fafc!important}
+#sheet.p435sheet .aiplanrow{background:#eef2ff!important;color:#1e1b4b!important}
+#sheet.p435sheet .aiplanrow b,#sheet.p435sheet .aiplanrow span{color:#1e1b4b!important}
+#sheet.p435sheet .aiplanrow .aifree-badge,#sheet.p435sheet .aiplanrow .aipro-badge,#sheet.p435sheet .aiplanrow button,#sheet.p435sheet .p435go{color:#ffffff!important}
+#sheet.p435sheet .sheetback{background:#eef2ff!important;color:#3730a3!important;border-color:#c7d2fe!important}
+#sheet.p435sheet .p435racts button{background:#ffffff!important;color:#111827!important}
+#sheet.p435sheet .p435racts button.primary{background:linear-gradient(100deg,#7c3aed,#c026d3)!important;color:#ffffff!important}
+/* ---------- Ai Text NIGHT ---------- */
+html[data-theme="dark"] #sheet.p435sheet{background:#0b0724!important;color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .p435text{--card:#17102e;--tx:#ffffff;--mut:#c9bcf0;--bd:#46306f;--in:#120b2a;--plan:#1b1238;--plantx:#ffffff;background:#17102e!important;color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet h3,html[data-theme="dark"] #sheet.p435sheet.aibg-other h3,html[data-theme="dark"] #sheet.p435sheet.aibg-translate h3,html[data-theme="dark"] #sheet.p435sheet .p435lab,html[data-theme="dark"] #sheet.p435sheet .p435rtitle,html[data-theme="dark"] #sheet.p435sheet .p435stream{color:#ffffff!important;text-shadow:none!important}
+html[data-theme="dark"] #sheet.p435sheet .p435sub,html[data-theme="dark"] #sheet.p435sheet .p435note,html[data-theme="dark"] #sheet.p435sheet .p435count,html[data-theme="dark"] #sheet.p435sheet .p435rmeta,html[data-theme="dark"] #sheet.p435sheet .p435ph,html[data-theme="dark"] #sheet.p435sheet .p435live{color:#c9bcf0!important;text-shadow:none!important}
+html[data-theme="dark"] #sheet.p435sheet .p435idea,html[data-theme="dark"] #sheet.p435sheet .p435lang,html[data-theme="dark"] #sheet.p435sheet .p435emo{background:#120b2a!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .p435idea::placeholder{color:#a99ad6!important;-webkit-text-fill-color:#a99ad6!important;opacity:1}
+html[data-theme="dark"] #sheet.p435sheet .p435emo.on{background:linear-gradient(100deg,#7c3aed,#c026d3)!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .p435box{background:#120b2a!important}
+html[data-theme="dark"] #sheet.p435sheet .p435boxfoot{background:#17102e!important}
+html[data-theme="dark"] #sheet.p435sheet .aiplanrow{background:#1b1238!important;color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .aiplanrow b,html[data-theme="dark"] #sheet.p435sheet .aiplanrow span{color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .sheetback{background:#1b1238!important;color:#ffffff!important;border-color:#46306f!important}
+html[data-theme="dark"] #sheet.p435sheet .p435racts button{background:#120b2a!important;color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .p435racts button.primary{background:linear-gradient(100deg,#7c3aed,#c026d3)!important;color:#ffffff!important}
+</style>
+<script id="p438-ai-contrast-js">window.pandy438={aiHomeDayNightContrast:true,aiTextDayNightContrast:true,noWhiteOnWhite:true,songUntouched:true};</script>
+<style id="p438-free-lang">
+/* Free pill was white text (p435 override) on #e5e7eb grey = faint.
+   Solid green pill, white text, both themes. Language select native
+   popup follows color-scheme; options explicit both themes. */
+#sheet.p435sheet{color-scheme:light}
+html[data-theme="dark"] #sheet.p435sheet{color-scheme:dark}
+#sheet.p435sheet .aiplanrow .aifree-badge{background:#15803d!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;padding:4px 12px!important;border-radius:999px!important;font-weight:1000!important;opacity:1!important}
+#sheet.p435sheet .aiplanrow .aipro-badge{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important}
+#sheet.p435sheet .p435lang{color-scheme:light}
+#sheet.p435sheet .p435lang option{background:#ffffff!important;color:#111827!important}
+html[data-theme="dark"] #sheet.p435sheet .p435lang{color-scheme:dark;background:#120b2a!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html[data-theme="dark"] #sheet.p435sheet .p435lang option{background:#17102e!important;color:#ffffff!important}
+</style>
