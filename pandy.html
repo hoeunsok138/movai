@@ -9016,7 +9016,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=435;
+ var WEB=436;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11260,7 +11260,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=435;
+ var WEB=436;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -17082,15 +17082,45 @@ html[data-theme="dark"] .p435text{--card:#17102e;--tx:#ffffff;--mut:#c9bcf0;--bd
 .p435racts{display:flex;gap:9px;margin-top:11px}
 .p435racts button{flex:1;border:1.5px solid var(--bd);border-radius:14px;padding:13px 8px;font:inherit;font-weight:1000;cursor:pointer;background:var(--in)!important;color:var(--tx)!important}
 .p435racts button.primary{background:linear-gradient(100deg,#7c3aed,#c026d3)!important;color:#ffffff!important;border-color:transparent}
+/* web436: SMALL compact popup like Music $2.99 banner (340px/88vw centred), not full-screen */
+#sheetwrap.p435wrap{align-items:center!important;justify-content:center!important;padding:12px!important;box-sizing:border-box!important}
+#sheet.p435sheet{width:min(340px,88vw)!important;max-width:min(340px,88vw)!important;max-height:82dvh!important;border-radius:24px!important;padding:10px!important;margin:auto!important;overflow-y:auto!important}
+.p435text{padding:12px 12px 10px;border-radius:18px}
+.p435text h3{font-size:18px}
+.p435sub{font-size:12px;margin-bottom:7px;line-height:1.45}
+.p435lab{margin:8px 0 5px;font-size:13.5px}
+.p435text .aiplanrow{padding:6px 8px!important;border-radius:12px;font-size:12.5px}
+.p435emo{padding:6px 9px;font-size:12.5px}
+.p435emos{gap:5px}
+.p435lang{height:38px;border-radius:11px;padding:0 10px;font-size:13.5px}
+.p435note{font-size:11.5px;margin-top:6px}
+.p435box{border:1.5px solid var(--bd);border-radius:16px;background:var(--in);display:flex;flex-direction:column;height:min(40dvh,360px);min-height:230px;overflow:hidden;box-sizing:border-box}
+.p435box .p435idea{border:0!important;border-radius:0;padding:11px 12px 7px;flex:none;height:74px;min-height:74px;overflow-y:auto;resize:none;background:transparent!important}
+.p435boxdiv{height:1px;background:var(--bd);flex:none;margin:0 10px}
+.p435stream{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:9px 12px;color:var(--tx)!important;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
+.p435stream .p435rtitle{font-size:16px}
+.p435stream .p435rmeta{margin-bottom:5px}
+.p435ph{color:var(--mut)!important;font-weight:700;font-size:13px}
+.p435boxfoot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--bd);background:var(--card)}
+.p435live{flex:1;min-width:0;font-size:12px;font-weight:800;color:var(--mut)!important;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p435boxfoot .p435go{width:auto;flex:none;margin:0;border-radius:999px;padding:11px 16px;font-size:15px}
+.p435box .p435prog{margin:0 10px 8px;padding:9px 10px;border-radius:12px}
+.p435box .p435spin{width:26px;height:26px;border-width:3px;font-size:14px}
+.p435box .p435pct{font-size:16px}
+.p435box .p435bar{height:9px;margin-top:8px}
+.p435box .p435stage{font-size:13px}
+.p435result{margin-top:9px}
+.p435racts{margin-top:0}
+.p435racts button{padding:10px 6px;border-radius:11px;font-size:13.5px}
 </style>
 <script id="p435-ai-text-js">(function(){
 "use strict";
 /* Ai Text (✨ Ai អត្ថបទ) own section. Song AI Write untouched:
    Song keeps aiOpenLyrics + Free 10/day; Ai Text keeps the server
-   lyrics plan Free 20/day, $1.99/mo = 100/day, 3,000-6,000 words,
+   lyrics plan Free 20/day, $1.99/mo = 100/day, NO character limit,
    Muse himself via the same [AI_LYRICS] queue that already reaches
    Muse, result returned into this section + own per-account storage. */
-var busy=false,polling=false,timer=null,startedAt=0,curPct=0,lastIdea='',lastLang='km',lastEmo='សោកសៅ · Sad';
+var busy=false,polling=false,timer=null,startedAt=0,curPct=0,lastIdea='',lastLang='km',lastEmo='',selEmos=[],revealTimer=null,shownWords=0;
 function acct(){try{return (typeof aiAcctKey==='function'&&aiAcctKey())||'guest'}catch(e){return 'guest'}}
 function jobKey(){return 'pandy_ai_text_job_v1:'+acct()}
 function resKey(){return 'pandy_ai_text_result_v1:'+acct()}
@@ -17103,8 +17133,10 @@ function words(t){t=String(t||'').trim();return t?t.split(/\s+/).length:0}
 function planHTML(){try{return aiPlanHTML('lyrics')}catch(e){return '<div class="aiplanrow"><span class="aifree-badge">Free</span><b>20/Day</b></div>'}}
 function langs(){try{if(typeof AI_LYRICS_LANGS!=='undefined'&&AI_LYRICS_LANGS.length)return AI_LYRICS_LANGS}catch(e){}return [['km','ខ្មែរ · Khmer'],['en','English']]}
 function langName(code){var L=langs();for(var i=0;i<L.length;i++)if(L[i][0]===code)return L[i][1];return 'ខ្មែរ · Khmer'}
-window.p435Emo=function(v,btn){lastEmo=v;try{aiDraft.aiLyricsEmotion=v;aiPersistDraft()}catch(e){}
- var row=btn&&btn.parentElement;if(row)row.querySelectorAll('.p435emo').forEach(function(b){b.classList.toggle('on',b===btn)})};
+/* Emotion optional multi-select: tap all, some, or none. Never required. */
+window.p435Emo=function(v,btn){var i=selEmos.indexOf(v);if(i>=0)selEmos.splice(i,1);else selEmos.push(v);
+ lastEmo=selEmos.join(', ');if(btn)btn.classList.toggle('on',i<0);
+ try{aiDraft.aiLyricsEmotion=lastEmo;aiPersistDraft()}catch(e){}};
 function setProg(pct,stage,state){
  curPct=Math.max(0,Math.min(100,Math.round(pct)));
  var box=document.getElementById('p435Prog');if(!box)return;
@@ -17120,7 +17152,7 @@ function stageFor(el){
  if(el<3000)return 'កំពុងផ្ញើទៅ Muse…';
  if(el<15000)return 'Muse ទទួលហើយ កំពុងចាប់ផ្ដើមសរសេរ…';
  if(el<60000)return 'Muse កំពុងសរសេរអត្ថបទ មានខ្លឹមសារ អារម្មណ៍ពិត…';
- return 'Muse កំពុងសរសេរវែង 3,000–6,000 ពាក្យ សូមរង់ចាំបន្តិច…';
+ return 'Muse កំពុងសរសេរ អត្ថបទនឹងលោតមកបន្តិចម្ដងៗ…';
 }
 function startTimer(){
  stopTimer();
@@ -17134,15 +17166,43 @@ function startTimer(){
  },500);
 }
 function stopTimer(){if(timer){clearInterval(timer);timer=null}}
+function liveCount(n,total){var el=document.getElementById('p435Live');
+ if(el)el.textContent=n.toLocaleString()+' ពាក្យ'+(total&&total!==n?' / '+total.toLocaleString():'');
+ var m=document.getElementById('p435RMeta');
+ if(m)m.textContent=n.toLocaleString()+' ពាក្យ'+(busy?' · កំពុងសរសេរ…':' · រក្សាទុកក្នុងគណនីរបស់អ្នកហើយ')}
+function streamShow(r,partialBody){
+ var ph=document.getElementById('p435Ph');if(ph)ph.style.display='none';
+ var t=document.getElementById('p435RTitle');if(t)t.textContent=(r&&r.title)||'';
+ var b=document.getElementById('p435RBody');if(b)b.textContent=partialBody||'';
+ var sc=document.getElementById('p435Stream');if(sc)sc.scrollTop=sc.scrollHeight;
+ liveCount(words(partialBody),r?words(r.body):0);
+}
 function showResult(r){
- var box=document.getElementById('p435Result');if(!box||!r)return;
- box.className='p435result show';
- var t=document.getElementById('p435RTitle');if(t)t.textContent=r.title||'✨ Ai អត្ថបទ';
- var m=document.getElementById('p435RMeta');if(m)m.textContent=words(r.body).toLocaleString()+' ពាក្យ · រក្សាទុកក្នុងគណនីរបស់អ្នកហើយ';
- var b=document.getElementById('p435RBody');if(b){b.textContent=r.body;b.scrollTop=0}
+ var box=document.getElementById('p435Result');if(box)box.className='p435result show';
+ streamShow(r,r.body);
+ var sc=document.getElementById('p435Stream');if(sc)sc.scrollTop=0;
+ liveCount(words(r.body),words(r.body));
+}
+/* Progressive reveal: partial chunks from queue show as they arrive;
+   if queue returns only final text, reveal it in chunks with live
+   word count, honestly still 'writing' until the final chunk + ✓. */
+function revealResult(r,done){
+ if(revealTimer){clearInterval(revealTimer);revealTimer=null}
+ var box=document.getElementById('p435Result');if(box)box.className='p435result show';
+ var toks=String(r.body||'').split(/(\s+)/),total=toks.length,i=0,acc='';
+ var chunk=Math.max(6,Math.ceil(total/90));
+ setProg(Math.max(curPct,90),'កំពុងសរសេរ អត្ថបទកំពុងលោតមក…','working');
+ revealTimer=setInterval(function(){
+  var end=Math.min(total,i+chunk*2);
+  for(;i<end;i++)acc+=toks[i];
+  streamShow(r,acc);
+  var frac=total?i/total:1;
+  setProg(Math.min(99,90+Math.floor(9*frac)),'កំពុងសរសេរ អត្ថបទកំពុងលោតមក…','working');
+  if(i>=total){clearInterval(revealTimer);revealTimer=null;done&&done()}
+ },45);
 }
 function fail(reason){
- busy=false;stopTimer();
+ busy=false;stopTimer();if(revealTimer){clearInterval(revealTimer);revealTimer=null}
  setProg(curPct||0,'✕ សរសេរមិនបាន៖ '+reason,'fail');
  try{toast('Ai អត្ថបទ សរសេរមិនបាន៖ '+reason)}catch(e){}
 }
@@ -17166,7 +17226,7 @@ function parseResult(r){
  var txt=String((r&&r.result_text)||'').trim();if(!txt)return null;
  var title='',body=txt;
  var m=txt.match(/^TITLE:\s*(.+)\n(?:STYLE:\s*.+\n)?---\n([\s\S]+)$/);
- if(m){title=m[1].trim().slice(0,200);body=m[2].trim()}
+ if(m){title=m[1].trim();body=m[2].trim()}
  if(!body)return null;
  return {title:title,body:body,at:Date.now()};
 }
@@ -17179,15 +17239,21 @@ async function poll(id){
    await new Promise(function(r){setTimeout(r,el<30000?700:el<120000?1200:2000)});
    var r=null;
    try{r=await aiReportOne(id);errs=0}catch(e){errs++;if(errs>=8){fail('ភ្ជាប់ទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចសាកម្ដងទៀត');return}continue}
+   if(r&&r.status!=='done'&&r.result_text&&String(r.result_text).trim().length>40){
+    var part=parseResult(r);
+    if(part){var rb2=document.getElementById('p435Result');if(rb2)rb2.className='p435result show';streamShow(part,part.body)}
+   }
    if(r&&r.status==='done'){
     var parsed=parseResult(r);
     jobSave(null);
     if(!parsed){fail('Muse សរសេររួច តែអត្ថបទទទេ សូមចុចសាកម្ដងទៀត');return}
-    busy=false;stopTimer();resSave(parsed);
-    setProg(100,'✓ សរសេររួចហើយ អត្ថបទនៅខាងក្រោមនេះ','done');
-    showResult(parsed);
-    try{toast('✨ Ai អត្ថបទ សរសេររួចហើយ ✓ 100%')}catch(e){}
-    var rb=document.getElementById('p435Result');if(rb)rb.scrollIntoView({block:'start',behavior:'smooth'});
+    stopTimer();resSave(parsed);
+    revealResult(parsed,function(){
+     busy=false;
+     setProg(100,'✓ សរសេររួចហើយ អត្ថបទនៅក្នុងប្រអប់នេះ','done');
+     showResult(parsed);
+     try{toast('✨ Ai អត្ថបទ សរសេររួចហើយ ✓ 100%')}catch(e){}
+    });
     return;
    }
    if(r&&(r.status==='error'||r.status==='failed')){
@@ -17205,7 +17271,8 @@ async function poll(id){
 async function submit(idea,lang,emo){
  if(busy)return;
  lastIdea=idea;lastLang=lang;lastEmo=emo;
- busy=true;startedAt=Date.now();curPct=0;
+ busy=true;startedAt=Date.now();curPct=0;shownWords=0;
+ streamShow(null,'');liveCount(0,0);
  setProg(5,'កំពុងពិនិត្យកម្រិត Free 20/ថ្ងៃ…','working');startTimer();
  try{
   var usedOk=await aiUse('lyrics');
@@ -17214,13 +17281,13 @@ async function submit(idea,lang,emo){
   if(typeof pandyToken==='function'&&!pandyToken()&&!(await ensureServerSession()))
    throw new Error('ភ្ជាប់គណនីទៅ Server មិនបាន សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត');
   var message='[AI_LYRICS] FAST: write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\n'
-   +'Section: Ai Text (not Song). Idea (title/meaning, up to 500 words): '+idea+'\n'
-   +'Emotion (must truly be felt in every section): '+emo+'\n'
+   +'Section: Ai Text (not Song). Idea (title/meaning, NO length limit): '+idea+'\n'
+   +(emo?'Emotions chosen by user (ALL of them must truly be felt together in every section): '+emo+'\n':'Emotion: user chose none — choose the emotion that truly fits the idea yourself.\n')
    +'Text language: '+langName(lang)+' — title and ALL text only in this language, even if idea is Khmer/other.\n'
    +'Write a complete rhyming text FAST and return it immediately, in clear sections. RHYME IS REQUIRED: arrange rhyming words in every section (AABB or ABAB), line endings must rhyme clearly; never loose unrhymed lines. '
    +'EMOTION AND MEANING ARE REQUIRED: every line must carry real feeling and clear meaning, connected as one story from first line to last — why this feeling, what happened, what was lost or hoped for, and what the heart wants now. Never empty generic filler, never disconnected lines. Stay exactly on the idea theme. '
    +'KHMER PRONUNCIATION RULE (Oun): whenever the word អតីតកាល (past) would appear, write it អាដិតតាកាល instead so it reads/sings clearly. '
-   +'Length: at least 3,000 words, target 4,000-5,000 words, maximum 6,000 words — never 10,000+ (too slow). Write it in ONE fast pass and return immediately, rhyming throughout; if idea is detailed follow every point.\n'
+   +'Length: NO word/character limit at all — write as long as the idea truly needs, complete from start to end, never cut short because of a limit and never pad with filler. Write it in ONE fast pass and return immediately, rhyming throughout; if idea is detailed follow every point.\n'
    +'result_text ONLY in this exact form:\nTITLE: <title>\n---\n<full text>';
   var sent=null,lastErr=null;
   var clientId=(typeof ownerReportNewId==='function')?ownerReportNewId():('aitext-'+Date.now());
@@ -17242,37 +17309,39 @@ window.p435Submit=function(){
  var e=document.getElementById('p435Idea');
  var idea=e?e.value.trim():'';
  if(!idea){try{toast('សូមដាក់គំនិត ឬចំណងជើងជាមុនសិន')}catch(_){}if(e)e.focus();return}
- if(words(idea)>500){try{toast('គំនិតលើស 500 ពាក្យហើយ សូមកាត់ឲ្យខ្លីបន្តិច')}catch(_){}if(e)e.focus();return}
  var lg=document.getElementById('p435Lang');
- submit(idea,lg?lg.value:'km',lastEmo);
+ submit(idea,lg?lg.value:'km',selEmos.join(', '));
 };
 function openText(){
  try{if(typeof aiSaveDraft==='function')aiSaveDraft()}catch(e){}
- try{lastEmo=(typeof aiDraft!=='undefined'&&aiDraft.aiLyricsEmotion)||lastEmo}catch(e){}
+ selEmos=[];lastEmo=''; /* emotion starts unchosen: optional */
  var emos=['សោកសៅ · Sad','ឈឺចាប់ · Heartbroken','ស្ដាយក្រោយ · Regret','នឹក · Longing','ស្រលាញ់ · Love','សង្ឃឹម · Hope','ខឹង · Angry'];
  var pre='';try{pre=(typeof aiDraft!=='undefined'&&(aiDraft.aiLyricsIdea||''))||''}catch(e){}
  var curLang='km';try{curLang=(typeof aiLyricsLang==='function'&&aiLyricsLang())||'km'}catch(e){}
  openSheet('<div class="p435text">'
   +'<h3>✨ Ai អត្ថបទ</h3>'
-  +'<div class="p435sub">Muse សរសេរអត្ថបទមានខ្លឹមសារ អារម្មណ៍ពិត រឿងភ្ជាប់គ្នា ចាប់ពី 3,000 ដល់ 6,000 ពាក្យ</div>'
+  +'<div class="p435sub">Muse សរសេរអត្ថបទមានខ្លឹមសារ អារម្មណ៍ពិត រឿងភ្ជាប់គ្នា គ្មានកំណត់អក្សរ</div>'
   +planHTML()
-  +'<div class="p435lab">គំនិត / រឿងដែលចង់សរសេរ</div>'
-  +'<textarea id="p435Idea" class="p435idea" rows="5" maxlength="6000" oninput="var c=document.getElementById(\'p435Words\');if(c)c.textContent=(this.value.trim()?this.value.trim().split(/\\s+/).length:0)+\' / 500 ពាក្យ\'" placeholder="ឧ. គេស្រលាញ់គ្នាយូរ តែគេទៅចោល នៅនឹក ស្ដាយក្រោយ…">'+esc435(pre)+'</textarea>'
-  +'<div class="p435count"><span id="p435Words">0 / 500 ពាក្យ</span></div>'
-  +'<div class="p435lab">អារម្មណ៍</div>'
-  +'<div class="p435emos">'+emos.map(function(x){return '<button type="button" class="p435emo'+(x===lastEmo?' on':'')+'" onclick="p435Emo(\''+x+'\',this)">'+x+'</button>'}).join('')+'</div>'
+  +'<div class="p435lab">គំនិត / អត្ថបទ <span style="font-weight:700;opacity:.75">(គ្មានកំណត់)</span></div>'
+  +'<div class="p435box">'
+  +'<textarea id="p435Idea" class="p435idea" rows="3" oninput="var c=document.getElementById(\'p435Words\');if(c)c.textContent=(this.value.trim()?this.value.trim().split(/\\s+/).length:0)+\' ពាក្យ\'" placeholder="ដាក់គំនិត / រឿងដែលចង់សរសេរ… ឧ. គេស្រលាញ់គ្នាយូរ តែគេទៅចោល នៅនឹក ស្ដាយក្រោយ…">'+esc435(pre)+'</textarea>'
+  +'<div class="p435boxdiv"></div>'
+  +'<div id="p435Stream" class="p435stream"><div id="p435Ph" class="p435ph">អត្ថបទនឹងលោតមកក្នុងប្រអប់នេះ បន្តិចម្ដងៗ ពេលកំពុងសរសេរ…</div><div id="p435RTitle" class="p435rtitle"></div><div id="p435RMeta" class="p435rmeta"></div><div id="p435RBody"></div></div>'
+  +'<div id="p435Prog" class="p435prog" role="status" aria-live="polite"><div class="p435prow"><div id="p435Spin" class="p435spin"></div><div id="p435Stage" class="p435stage"></div><div id="p435Pct" class="p435pct">0%</div></div><div class="p435bar"><i id="p435BarFill"></i></div><button type="button" class="p435retry" onclick="p435Retry()">សាកម្ដងទៀត</button></div>'
+  +'<div class="p435boxfoot"><span class="p435live"><span id="p435Live">0 ពាក្យ</span> · <span id="p435Words">0 ពាក្យ</span></span><button type="button" id="p435Go" class="p435go" onclick="p435Submit()">✨ បង្កើត</button></div>'
+  +'</div>'
+  +'<div class="p435lab">អារម្មណ៍ <span style="font-weight:700;opacity:.75">(ចុចទាំងអស់ក៏បាន មិនចុចក៏បាន)</span></div>'
+  +'<div class="p435emos">'+emos.map(function(x){return '<button type="button" class="p435emo" onclick="p435Emo(\''+x+'\',this)">'+x+'</button>'}).join('')+'</div>'
   +'<div class="p435lab">ភាសា</div>'
   +'<select id="p435Lang" class="p435lang" aria-label="Language">'+langs().map(function(x){return '<option value="'+x[0]+'"'+(x[0]===curLang?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'
-  +'<button type="button" id="p435Go" class="p435go" onclick="p435Submit()">✨ បង្កើតអត្ថបទ</button>'
-  +'<div class="p435note">Free 20/ថ្ងៃ · $1.99/ខែ = 100/ថ្ងៃ · អត្ថបទ 3,000–6,000 ពាក្យ</div>'
-  +'<div id="p435Prog" class="p435prog" role="status" aria-live="polite"><div class="p435prow"><div id="p435Spin" class="p435spin"></div><div id="p435Stage" class="p435stage"></div><div id="p435Pct" class="p435pct">0%</div></div><div class="p435bar"><i id="p435BarFill"></i></div><button type="button" class="p435retry" onclick="p435Retry()">សាកម្ដងទៀត</button></div>'
-  +'<div id="p435Result" class="p435result"><div id="p435RTitle" class="p435rtitle"></div><div id="p435RMeta" class="p435rmeta"></div><div id="p435RBody" class="p435rbody"></div><div class="p435racts"><button type="button" class="primary" onclick="p435Copy()">ចម្លងអត្ថបទ</button><button type="button" onclick="p435New()">សរសេរថ្មី</button></div></div>'
+  +'<div class="p435note">Free 20/ថ្ងៃ · $1.99/ខែ = 100/ថ្ងៃ · គ្មានកំណត់អក្សរ</div>'
+  +'<div id="p435Result" class="p435result"><div class="p435racts"><button type="button" class="primary" onclick="p435Copy()">ចម្លងអត្ថបទ</button><button type="button" onclick="p435New()">សរសេរថ្មី</button></div></div>'
   +'</div>');
  var sh=document.getElementById('sheet');
  if(sh){sh.classList.remove('p420tr','aibg-translate','aibg-other');sh.classList.add('p435sheet')}
- var w=document.getElementById('sheetwrap');if(w)w.classList.add('open');
+ var w=document.getElementById('sheetwrap');if(w){w.classList.add('open');w.classList.add('p435wrap')}
  var ideaEl=document.getElementById('p435Idea');
- if(ideaEl){var c=document.getElementById('p435Words');if(c)c.textContent=words(ideaEl.value)+' / 500 ពាក្យ'}
+ if(ideaEl){var c=document.getElementById('p435Words');if(c)c.textContent=words(ideaEl.value)+' ពាក្យ'}
  var saved=resLoad();if(saved)showResult(saved);
  var job=jobLoad();
  if(job){
@@ -17305,6 +17374,7 @@ try{
   var wrappedClose=function(){
    var r=origClose.apply(this,arguments);
    var sh=document.getElementById('sheet');if(sh)sh.classList.remove('p435sheet');
+   var sw=document.getElementById('sheetwrap');if(sw)sw.classList.remove('p435wrap');
    return r;
   };
   wrappedClose._p435=1;window.closeSheet=wrappedClose;
@@ -17312,6 +17382,6 @@ try{
 }catch(e){}
 window.p435AiTextOpen=openText;
 window.aiTextOpen=openText;
-window.pandyAiText435={dayNightContrastExplicit:true,ownSectionOwnStorage:true,resultShownInSection:true,spinnerStagePercent0to100:true,redFailureReasonRetry:true,free20PerDay:true,pro199_100PerDay:true,words3000to6000:true,songAiWriteUntouched:true};
+window.pandyAiText435={dayNightContrastExplicit:true,ownSectionOwnStorage:true,resultShownInSection:true,spinnerStagePercent0to100:true,redFailureReasonRetry:true,free20PerDay:true,pro199_100PerDay:true,noCharLimit:true,emotionOptionalMulti:true,createInsideBox:true,resultScrollInsideBox:true,streamingProgressive:true,smallCompact340x88vw:true,songAiWriteUntouched:true};
 })();
 </script>
