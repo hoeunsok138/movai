@@ -9654,6 +9654,63 @@ function histKey(){var a='';try{a=(typeof aiAcctKey==='function'&&aiAcctKey())||
 function histLoad(){try{var a=JSON.parse(localStorage.getItem(histKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 function histSave(src){if(!result)return;var a=histLoad().filter(function(x){return !(x.src===src&&x.lang===lang&&x.result===result)});a.unshift({id:'tr'+Date.now().toString(36),time:Date.now(),src:src,lang:lang,result:result});try{localStorage.setItem(histKey(),JSON.stringify(a.slice(0,500)))}catch(e){}renderHist()}
 function escH(t){return String(t||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function downloadStory407(){
+ var st=document.getElementById('aiStoryDlStage');
+ function say(t){if(st)st.textContent=t}
+ if(!scenes.length){say('មិនទាន់មានរឿងទេ');return}
+ if(!window.MediaRecorder||!document.createElement('canvas').captureStream){
+  var txt=scenes.map(function(x,i){return (i+1)+'. '+x.text}).join('\n\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='pandy-story.txt';a.click();
+  say('ទូរស័ព្ទនេះមិនគាំទ្រនាំចេញវីដេអូទេ បានទាញយកអត្ថបទរឿងជំនួស');return;
+ }
+ pause();
+ var W=ratio==='16:9'?960:ratio==='1:1'?720:540,H=ratio==='16:9'?540:ratio==='1:1'?720:960;
+ var cv=document.createElement('canvas');cv.width=W;cv.height=H;var cx=cv.getContext('2d');
+ var AC=window.AudioContext||window.webkitAudioContext,actx=null,adest=null;
+ try{actx=new AC();adest=actx.createMediaStreamDestination()}catch(e){}
+ var stream=cv.captureStream(30);
+ if(adest)adest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
+ var mime=MediaRecorder.isTypeSupported('video/mp4')?'video/mp4':'video/webm';
+ var rec;try{rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000})}catch(e){rec=new MediaRecorder(stream)}
+ var parts=[];rec.ondataavailable=function(e){if(e.data.size)parts.push(e.data)};
+ rec.onstop=function(){var blob=new Blob(parts,{type:mime});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pandy-story.'+(mime==='video/mp4'?'mp4':'webm');a.click();say('ទាញយកវីដេអូរឿងរួច ✓ ('+(mime==='video/mp4'?'MP4':'WebM')+')')};
+ function drawScene(sc,prog){
+  cx.fillStyle='#052e16';cx.fillRect(0,0,W,H);
+  if(sc._imgEl&&sc._imgEl.complete&&sc._imgEl.naturalWidth){
+   var im=sc._imgEl,scale=Math.max(W/im.naturalWidth,H/im.naturalHeight)*(1+0.1*prog);
+   var w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+   cx.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  }
+  cx.fillStyle='rgba(0,0,0,.62)';var bh=H*0.18;cx.fillRect(12,H-bh-14,W-24,bh);
+  cx.fillStyle='#fff';cx.font='bold '+Math.round(W*0.045)+'px sans-serif';cx.textAlign='center';
+  var words=String(sc.text).split(/\s+/),lines=[],line='';
+  words.forEach(function(wd){if(cx.measureText(line+' '+wd).width>W-60&&line){lines.push(line);line=wd}else line=line?line+' '+wd:wd});
+  if(line)lines.push(line);
+  lines.slice(0,4).forEach(function(l,i){cx.fillText(l,W/2,H-bh+34+i*Math.round(W*0.06))});
+ }
+ function loadImg(sc){return new Promise(function(res){if(!sc.img){res();return}var im=new Image();im.crossOrigin='anonymous';im.onload=function(){sc._imgEl=im;res()};im.onerror=function(){var im2=new Image();im2.onload=function(){sc._imgEl=im2;res()};im2.onerror=function(){res()};im2.src=sc.img};im.src=sc.img})}
+ say('កំពុងនាំចេញវីដេអូ… កុំបិទទំព័រ');
+ Promise.all(scenes.map(loadImg)).then(function(){
+  rec.start(500);
+  var si=0;
+  function nextScene(){
+   if(si>=scenes.length){setTimeout(function(){try{rec.stop()}catch(e){}},400);return}
+   var sc=scenes[si];say('កំពុងនាំចេញឈុត '+(si+1)+'/'+scenes.length+'…');
+   var urls=sc.urls||[],ui=0,t0=Date.now(),raf;
+   (function frame(){drawScene(sc,Math.min(1,(Date.now()-t0)/20000));raf=requestAnimationFrame(frame)})();
+   function doneScene(){cancelAnimationFrame(raf);si++;nextScene()}
+   if(!urls.length){setTimeout(doneScene,6000);return}
+   (function nextUrl(){
+    if(ui>=urls.length){doneScene();return}
+    var au=new Audio(urls[ui]);au.playbackRate=1;
+    if(actx&&adest){try{var src=actx.createMediaElementSource(au);src.connect(adest);src.connect(actx.destination)}catch(e){}}
+    au.onended=function(){ui++;nextUrl()};au.onerror=function(){ui++;nextUrl()};
+    var pr=au.play();if(pr&&pr.catch)pr.catch(function(){ui++;nextUrl()});
+   })();
+  }
+  nextScene();
+ }).catch(function(){say('នាំចេញវីដេអូមិនបាន សូមសាកម្តងទៀត')});
+}
 function renderHist(){var el=document.getElementById('aiTrHistory');if(!el)return;var a=histLoad();var h='<h4>ការបកប្រែរបស់ខ្ញុំ ('+a.length+')</h4>';if(!a.length)h+='<div class="aitrhistempty">មិនទាន់មានការបកប្រែនៅឡើយទេ</div>';else{h+='<div class="aitrhistlist">';for(var i=0;i<a.length;i++){h+='<button type="button" class="aitrhistrow" onclick="aiTrHistPick('+i+')"><span class="aitrhistnum">'+(i+1)+'</span><span class="aitrhisttxt"><b>'+escH(a[i].result)+'</b><span>'+escH(a[i].src)+' · '+escH(a[i].lang)+'</span></span></button>'}h+='</div>'}el.innerHTML=h}
 window.aiTrRenderHistory=renderHist;
 window.aiTrHistPick=function(i){var a=histLoad(),x=a[i];if(!x)return;result=x.result;lang=x.lang||lang;voiceUrls=[];voiceCache={male:[],female:[]};voiceReady=false;window.__aiTrVoiceReady=false;createVoice().catch(function(){});var ta=document.getElementById('aiTrText');if(ta)ta.value=x.src||'';var sel=document.getElementById('aiTrLang');if(sel)sel.value=lang;stage('បកប្រែរួចហើយ ✓',true);setPct(100);finishStage();enableBtns()};
@@ -16050,7 +16107,7 @@ function voiceUrls(text,lang){
  var base=window.PANDY_DB4_BASE;
  return Promise.all(chunks(text).map(function(c){
   return fetch(base+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:c,lang:lang,voice:gender,gender:gender,character:(gender==='male'?'man':'woman')})})
-  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(function(b){return URL.createObjectURL(b)});
+  .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(function(b){return URL.createObjectURL(b)}).catch(function(){return fetch(base+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:c,lang:lang,voice:gender,gender:gender,character:(gender==='male'?'man':'woman')})}).then(function(r){if(!r.ok)throw new Error('tts');return r.blob()}).then(function(b){return URL.createObjectURL(b)})});
  }));
 }
 function renderPlayer(){
@@ -16061,22 +16118,25 @@ function renderPlayer(){
   +'<div class="aistorysegs403">'+scenes.map(function(_,i){return '<i class="'+(i<=idx?'on':'')+'"></i>'}).join('')+'</div>'
   +'<div class="aistorysub403">'+esc(cleanSub406(sc.text))+'</div>'
   +'<input class="aistoryseek404" id="aiStorySeek" type="range" min="0" max="'+Math.max(0,scenes.length-1)+'" step="0.01" value="'+idx+'"><div class="aistorytime404" id="aiStoryTime">ឈុត '+(idx+1)+'/'+scenes.length+'</div>'
-  +'<div class="aistoryctl403"><button id="aiStoryPrev">⏮</button><button id="aiStoryPlay">'+(playing?'❚❚':'▶')+'</button><button id="aiStoryNext">⏭</button><button id="aiStoryFull">⛶</button></div></div>'
+  +'<div class="aistoryctl403"><button id="aiStoryPrev" title="ថយក្រោយ">⏮</button><button id="aiStoryPlay" title="ចាក់/ផ្អាក">'+(playing?'❚❚':'▶')+'</button><button id="aiStoryStop" title="ឈប់">⏹</button><button id="aiStoryNext" title="ទៅមុខ">⏭</button><button id="aiStoryFull" title="ពេញអេក្រង់">⛶</button></div></div>'
+  +'<button class="aistorygo403" id="aiStoryDownload" style="margin-top:10px;background:linear-gradient(90deg,#16a34a,#0891b2)">⬇ ទាញយកវីដេអូរឿង</button><div id="aiStoryDlStage" style="text-align:center;font-weight:800;margin-top:6px"></div>'
   +'<div style="text-align:center;font-weight:900">ឈុត '+(idx+1)+' / '+scenes.length+' · '+(gender==='male'?'♂ ប្រុស':'♀ ស្រី')+' · '+styleLabel405()+'</div>';
  document.getElementById('aiStoryPrev').onclick=function(){go(idx-1)};
  document.getElementById('aiStoryNext').onclick=function(){go(idx+1)};
  document.getElementById('aiStoryPlay').onclick=function(){playing?pause():play()};
+ document.getElementById('aiStoryStop').onclick=function(){playing=false;stopAudio();try{speechSynthesis.cancel()}catch(e){}idx=0;renderPlayer()};
+ document.getElementById('aiStoryDownload').onclick=function(){downloadStory407()};
  var sk=document.getElementById('aiStorySeek');sk.oninput=function(){var t=document.getElementById('aiStoryTime');if(t)t.textContent='ឈុត '+(Math.round(+sk.value)+1)+'/'+scenes.length};sk.onchange=function(){go(Math.round(+sk.value))};
  document.getElementById('aiStoryFull').onclick=function(){var b=document.getElementById('aiStoryStageBox');if(b.classList.contains('p406full')){b.classList.remove('p406full');return}if(document.fullscreenElement){document.exitFullscreen();return}var done=false;try{if(b.requestFullscreen){var pr=b.requestFullscreen();if(pr&&pr.then){pr.then(function(){done=true}).catch(function(){b.classList.add('p406full')});setTimeout(function(){if(!done&&!document.fullscreenElement)b.classList.add('p406full')},600)}else done=true}}catch(e){b.classList.add('p406full')}if(!b.requestFullscreen)b.classList.add('p406full')};
 }
-function stopAudio(){if(audio){try{audio.pause()}catch(e){}audio=null}clearTimeout(timer)}
+function stopAudio(){if(audio){try{audio.pause()}catch(e){}audio=null}clearTimeout(timer);try{speechSynthesis.cancel()}catch(e){}}
 function pause(){playing=false;stopAudio();renderPlayer()}
 function go(i){stopAudio();idx=Math.max(0,Math.min(scenes.length-1,i));renderPlayer();if(playing)playScene()}
 function play(){playing=true;renderPlayer();playScene()}
 function playScene(){
  stopAudio();if(!playing||!scenes[idx])return;
  var urls=scenes[idx].urls||[],i=0;
- if(!urls.length){timer=setTimeout(function(){if(idx<scenes.length-1)go(idx+1);else pause()},6000);return}
+ if(!urls.length){try{var u=new SpeechSynthesisUtterance(scenes[idx].text);u.rate=1;u.pitch=gender==='male'?0.9:1.1;u.onend=function(){if(playing){if(idx<scenes.length-1)go(idx+1);else{playing=false;renderPlayer()}}};speechSynthesis.cancel();speechSynthesis.speak(u);timer=setTimeout(function(){if(playing&&!speechSynthesis.speaking){if(idx<scenes.length-1)go(idx+1);else pause()}},25000)}catch(e){timer=setTimeout(function(){if(idx<scenes.length-1)go(idx+1);else pause()},6000)}return}
  (function next(){
   if(!playing)return;
   if(i>=urls.length){if(idx<scenes.length-1)go(idx+1);else{playing=false;renderPlayer()}return}
@@ -16156,7 +16216,7 @@ window.aiStoryOpen=function(){
    var title='',all=[],per=Math.ceil(totalScenes/chapters),chapDone=0;
    function chapter(ci){
     var n=Math.min(per,totalScenes-ci*per);
-    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, PURE language only, NO English words mixed in (except proper names), no language/country labels, clear natural narration, each scene about 20 seconds spoken, 3-5 sentences)\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nScenes this chapter: exactly '+n+'\nJSON: {"title":"...","scenes":[{"text":"...","image_prompt":"detailed visual English, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
+    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, PURE language only, NO English words mixed in (except proper names), no language/country labels, clear natural STORYTELLING narration like a storyteller telling a tale (Khmer: begin chapter 1 with កាលពីព្រេងនាយ… , other languages: Once upon a time… equivalent), warm storytelling voice always, never silent, each scene about 20 seconds spoken, 3-5 sentences)\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nScenes this chapter: exactly '+n+'\nJSON: {"title":"...","scenes":[{"text":"...","image_prompt":"detailed visual English, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
     return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters,style:style405}).then(function(txt){
      var data=null;try{data=JSON.parse(txt.replace(/```json|```/g,''))}catch(e){}
      if(!data||!Array.isArray(data.scenes))data={title:idea.slice(0,60),scenes:txt.split(/\n+/).filter(Boolean).slice(0,n).map(function(t){return{text:t,image_prompt:idea+' '+t}})};
@@ -16199,6 +16259,6 @@ function inject(){
  pg.appendChild(b);
 }
 setInterval(inject,800);
-window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
+window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
 })();
 </script>
