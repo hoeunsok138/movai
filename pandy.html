@@ -9045,7 +9045,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=414;
+ var WEB=415;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -9703,7 +9703,7 @@ function downloadStory407(){
    (function nextUrl(){
     if(ui>=urls.length){doneScene();return}
     var au=new Audio(urls[ui]);au.playbackRate=1;
-    if(actx&&adest){try{var src=actx.createMediaElementSource(au);src.connect(adest);src.connect(actx.destination)}catch(e){}}
+    if(actx&&adest){try{var src=actx.createMediaElementSource(au);if(!(window.pandyStudio415&&window.pandyStudio415(actx,src,[adest,actx.destination]))){src.connect(adest);src.connect(actx.destination)}}catch(e){}}
     au.onended=function(){ui++;nextUrl()};au.onerror=function(){ui++;nextUrl()};
     var pr=au.play();if(pr&&pr.catch)pr.catch(function(){ui++;nextUrl()});
    })();
@@ -11268,7 +11268,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=414;
+ var WEB=415;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -16095,7 +16095,7 @@ function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return{'&':'&
 var stagePct410=0,stageTarget410=0,stageTxt410='',stageTimer410=null;
 function stageRender410(){var e=document.getElementById('aiStoryStage');if(!e)return;var lines=String(stageTxt410||'').split('\n').map(function(ln){var done=/✓/.test(ln)&&!/…/.test(ln);var active=!done&&(/…|កំពុង/.test(ln));return '<div class="st414line '+(done?'st414done':active?'st414active':'st414wait')+'">'+(active?'<span class="st414spin"></span>':'')+esc(ln)+(active?'<span class="st414dots"><i>.</i><i>.</i><i>.</i></span>':'')+'</div>'}).join('');e.innerHTML=lines+'<div class="st414pct">'+Math.round(stagePct410)+'%</div><div class="aistorybar403"><i style="width:'+stagePct410+'%;transition:width .25s linear"></i></div>'}
 function stage(txt,pct){stageTxt410=txt;pct=Math.max(0,Math.min(100,pct));if(pct===0&&/មិនបាន|សូមសរសេរ/.test(txt)){stagePct410=0;stageTarget410=0;clearInterval(stageTimer410);stageRender410();return}stageTarget410=Math.max(stageTarget410,Math.min(pct,100));if(stageTarget410<100)stageTarget410=Math.min(stageTarget410,99);clearInterval(stageTimer410);stageTimer410=setInterval(function(){if(stagePct410<stageTarget410){stagePct410=Math.min(stageTarget410,stagePct410+1);stageRender410()}else clearInterval(stageTimer410)},30);stageRender410()}
-function chunks(text){var parts=String(text).match(/[^.!?…។\n]+[.!?…។]*/g)||[text],out=[];parts.forEach(function(p){var t=p.trim();while(t.length>140){var cut=t.lastIndexOf(' ',140);if(cut<60){var nx=t.indexOf(' ',140);cut=(nx>140&&nx<=160)?nx:140}out.push(t.slice(0,cut+1).trim());t=t.slice(cut+1).trim()}if(t)out.push(t)});return out}
+function chunks(text){/* web415 Oun: full words, complete sentences, NEVER cut a word/phrase - TTS chunks split ONLY at sentence boundaries (។ . ! ? …), whole sentences grouped, a long sentence is sent whole */var raw=String(text||'').replace(/\s+/g,' ').trim();if(!raw)return[];var parts=raw.match(/[^.!?…។]+(?:[.!?…។]+["'»”)]*)?/g)||[raw],out=[],cur='';parts.forEach(function(p){var t=p.trim();if(!t)return;if(cur&&(cur+' '+t).length>180){out.push(cur);cur=t}else cur=cur?cur+' '+t:t});if(cur)out.push(cur);return out}
 function queueJob(kind,prompt,payload){
  var base=window.PANDY_DB4_BASE;
  return fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),kind:kind,prompt:prompt,payload:payload||{}})})
@@ -16138,6 +16138,23 @@ function voiceUrls(text,lang,g409){var gender=g409||gender;text=String(text||'')
   .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(function(b){return URL.createObjectURL(b)}).catch(function(){return fetch(base+'/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({text:c,lang:lang,voice:gender,gender:gender,character:(gender==='male'?'man':'woman')})}).then(function(r){if(!r.ok)throw new Error('tts');return r.blob()}).then(function(b){return URL.createObjectURL(b)})});
  }));
 }
+var studio415ctx=null;
+function studio415Impulse(ctx){var rate=ctx.sampleRate,len=Math.floor(rate*1.4),buf=ctx.createBuffer(2,len,rate);for(var ch=0;ch<2;ch++){var d=buf.getChannelData(ch);for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)}return buf}
+window.pandyStudio415=function(ctx,srcNode,dests){/* Oun approved Khmer studio male/female: soft studio reverb + warm EQ + gentle compression, auto by character (voice itself male/female from TTS) */try{
+ var hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=75;
+ var bass=ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=160;bass.gain.value=1.2;
+ var pres=ctx.createBiquadFilter();pres.type='peaking';pres.frequency.value=3200;pres.Q.value=.9;pres.gain.value=1.5;
+ var air=ctx.createBiquadFilter();air.type='highshelf';air.frequency.value=8000;air.gain.value=2.2;
+ var comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=24;comp.ratio.value=2.5;comp.attack.value=.003;comp.release.value=.16;
+ var dry=ctx.createGain();dry.gain.value=.92;
+ var conv=ctx.createConvolver();conv.buffer=studio415Impulse(ctx);
+ var wet=ctx.createGain();wet.gain.value=.14;
+ var out=ctx.createGain();out.gain.value=1;
+ srcNode.connect(hp);hp.connect(bass);bass.connect(pres);pres.connect(air);air.connect(comp);
+ comp.connect(dry);dry.connect(out);comp.connect(conv);conv.connect(wet);wet.connect(out);
+ (dests||[ctx.destination]).forEach(function(d){out.connect(d)});
+ return true}catch(e){return false}};
+function studio415Play(el){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!studio415ctx)studio415ctx=new AC();if(studio415ctx.state==='suspended')studio415ctx.resume();var src=studio415ctx.createMediaElementSource(el);if(!window.pandyStudio415(studio415ctx,src,[studio415ctx.destination]))src.connect(studio415ctx.destination)}catch(e){}}
 var tick408=null,playStart408=0,playBase408=0;
 function sceneDur408(sc){return Math.max(4,Math.round(String(sc&&sc.text||'').length/13))}
 function totalDur408(){return scenes.reduce(function(a,x){return a+sceneDur408(x)},0)}
@@ -16176,7 +16193,7 @@ function playScene(){
  (function next(){
   if(!playing)return;
   if(i>=urls.length){if(idx<scenes.length-1)go(idx+1);else{playing=false;renderPlayer()}return}
-  audio=new Audio(urls[i]);audio.playbackRate=1.0;
+  audio=new Audio(urls[i]);audio.playbackRate=1.0;studio415Play(audio); /* web415 studio voice */
   audio.onended=function(){i++;next()};
   audio.onerror=function(){i++;next()};
   var pr=audio.play();if(pr&&pr.catch)pr.catch(function(){i++;next()});
@@ -16285,19 +16302,19 @@ window.aiStoryOpen=function(){
    }
    function chapter(ci){
     var chapMin=minutes/chapters, lo=Math.max(2,Math.round(chapMin*6)), hi=Math.max(lo+1,Math.round(chapMin*10)), cap414=hi+Math.ceil(hi/4);
-    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, PURE language only, NO English words mixed in (except proper names), no language/country labels, clear natural STORYTELLING narration like a storyteller telling a tale (Khmer: begin chapter 1 with កាលពីព្រេងនាយ… , other languages: Once upon a time… equivalent), warm storytelling voice always, never silent)\nSCENE COUNT IS NOT FIXED: split this chapter into as many scenes as the story phrases/moments need - one scene per short phrase or single visual moment, each scene only 1-2 short sentences (about 6-9 seconds spoken). Guide about 6-10 scenes per minute, so a 1-minute story often has about 8 scenes, NOT fixed 3. YOU choose the exact count from the story (guide this chapter '+lo+'-'+hi+' scenes, more if distinct phrases/moments need it, never merge different moments or pad to hit a fixed number). Every scene gets its OWN image matching that exact phrase/moment.\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nJSON: {"title":"...","scenes":[{"text":"...","speaker":"male|female|narrator (AUTOMATIC voice by character: split dialogue into separate scenes per speaker - male character=male, female character=female, narrator=female; if story has only female or only male characters use only that voice)","image_prompt":"detailed visual English of THIS exact phrase/moment, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
+    var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, PURE language only, NO English words mixed in (except proper names), no language/country labels, clear natural STORYTELLING narration like a storyteller telling a tale (Khmer: begin chapter 1 with កាលពីព្រេងនាយ… , other languages: Once upon a time… equivalent), warm storytelling voice always, never silent)\nFULL WORDS, COMPLETE SENTENCES, NEVER CUT: write every word in full and every sentence complete from beginning to its ending punctuation (Khmer ។) - NEVER cut a word, phrase or sentence in the middle, never truncate, never use ellipsis to shorten, never leave a scene text unfinished. Each scene text must be complete narration/dialogue that can be read aloud exactly as written, ending with full sentence punctuation. If a sentence is long, keep it whole in one scene instead of cutting it\nSCENE COUNT IS NOT FIXED: split this chapter into as many scenes as the story phrases/moments need - one scene per short phrase or single visual moment, each scene only 1-2 short sentences (about 6-9 seconds spoken). Guide about 6-10 scenes per minute, so a 1-minute story often has about 8 scenes, NOT fixed 3. YOU choose the exact count from the story (guide this chapter '+lo+'-'+hi+' scenes, more if distinct phrases/moments need it, never merge different moments or pad to hit a fixed number). Every scene gets its OWN image matching that exact phrase/moment.\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nJSON: {"title":"...","scenes":[{"text":"...","speaker":"male|female|narrator (AUTOMATIC voice by character: split dialogue into separate scenes per speaker - male character=male, female character=female, narrator=female; if story has only female or only male characters use only that voice)","image_prompt":"detailed visual English of THIS exact phrase/moment, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
     return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters,style:style405}).then(function(txt){
      var data=null;try{data=JSON.parse(txt.replace(/```json|```/g,''))}catch(e){}
-     if(!data||!Array.isArray(data.scenes)||!data.scenes.length)data={title:idea.slice(0,60),scenes:txt.split(/\n+/).filter(Boolean).slice(0,cap414).map(function(t){return{text:t,image_prompt:idea+' '+t}})};
+     if(!data||!Array.isArray(data.scenes)||!data.scenes.length)data={title:idea,scenes:txt.split(/\n+/).filter(Boolean).map(function(t){return{text:t,image_prompt:idea+' '+t}})};
      if(data.title&&!title)title=data.title;
-     var arr=data.scenes.slice(0,cap414).filter(function(x){return x&&String(x.text||'').trim()}).map(function(x,j){var sc413={text:cleanSub406(String(x.text||'')),speaker:(x.speaker==='male'?'male':'female'),prompt:String(x.image_prompt||x.text||idea),chapter:ci,img:'',urls:[]};startSceneMedia413(sc413,'(chapter '+(ci+1)+' scene '+(j+1)+')');return sc413});
+     var arr=data.scenes.filter(function(x){return x&&String(x.text||'').trim()}).map(function(x,j){var _t415=cleanSub406(String(x.text||'')).trim();if(_t415&&!/[.!?…។]["'»”)]*$/.test(_t415))_t415+=(_t415.match(/[\u1780-\u17FF]/)?'។':'.');var sc413={text:_t415,speaker:(x.speaker==='male'?'male':'female'),prompt:String(x.image_prompt||x.text||idea),chapter:ci,img:'',urls:[]};startSceneMedia413(sc413,'(chapter '+(ci+1)+' scene '+(j+1)+')');return sc413});
      chapScenes414[ci]=arr;scenes=flat414();if(scenes.length)renderPlayer();
      chapDone++;prog413();
      return true;
     });
    }
    var chapJobs=[];for(var ci0=0;ci0<chapters;ci0++)chapJobs.push(chapter(ci0));prog413();
-   return Promise.all(chapJobs).then(function(){return{title:title||idea.slice(0,60),scenes:flat414()}});
+   return Promise.all(chapJobs).then(function(){return{title:title||idea,scenes:flat414()}});
   }).then(function(data){
    scenes=data.scenes;idx=0;renderPlayer();prog413();
    return Promise.all(mediaJobs).then(function(){
@@ -16309,7 +16326,7 @@ window.aiStoryOpen=function(){
    });
   }).then(function(data){
    clearInterval(beat414);stage('1. ✍️ សរសេររឿង ✓\n2. 🖼️ បង្កើតរូបភាពតាមឈុតឆាក '+scenes.length+'/'+scenes.length+' សន្លឹក ✓\n3. 🎙️ បង្កើតសំឡេងនិទាន '+scenes.length+'/'+scenes.length+' ឈុត ✓\n🎬 វីដេអូរឿង '+minutes+' នាទី ('+scenes.length+' ឈុត) រួចរាល់ជោគជ័យ ✓ បង្កើតអស់ '+Math.round((Date.now()-t0)/1000)+' វិនាទី ចុច ▶ ចាក់វីដេអូ',100);
-   histSave((data.title||idea.slice(0,60))+' · '+minutes+'នាទី');renderHist();idx=0;renderPlayer();var _pb=document.getElementById('aiStoryPlayer');if(_pb&&_pb.scrollIntoView)_pb.scrollIntoView({behavior:'smooth',block:'center'});play();
+   histSave((data.title||idea)+' · '+minutes+'នាទី');renderHist();idx=0;renderPlayer();var _pb=document.getElementById('aiStoryPlayer');if(_pb&&_pb.scrollIntoView)_pb.scrollIntoView({behavior:'smooth',block:'center'});play();
   }).catch(function(e){try{clearInterval(beat414)}catch(_e){}stage('បង្កើតរឿងមិនបាន៖ '+((e&&e.message)||e),0)})
   .then(function(){busy=false;goBtn.disabled=false});
  };
@@ -16324,6 +16341,6 @@ function inject(){
  pg.appendChild(b);
 }
 setInterval(inject,800);
-window.pandyAi414={aiStory:true,animatedStages:true,dynamicScenes:true,autoVoice:true,autoplay:true};window.pandyAi413={aiStory:true,imagePerScene:true,subtitle2Lines:true,clearStages:true,pipeline:true};window.pandyAi412={aiStory:true,plusCircleFixed52:true,rotateIconOnly:true};window.pandyAi411={aiStory:true,plusCircle:true,horizontalTray:true};window.pandyAi410={aiStory:true,tray:true,smoothPercent:true};window.pandyAi409={aiStory:true,design:'approved-compact',autoVoice:true};window.pandyAi408={aiStory:true,compact:true,imageRetry:true,playerTime:true};window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
+window.pandyAi415={aiStory:true,fullWords:true,completeSentences:true,ttsSentenceBoundaries:true,studioVoice:true,autoMaleFemale:true};window.pandyAi414={aiStory:true,animatedStages:true,dynamicScenes:true,autoVoice:true,autoplay:true};window.pandyAi413={aiStory:true,imagePerScene:true,subtitle2Lines:true,clearStages:true,pipeline:true};window.pandyAi412={aiStory:true,plusCircleFixed52:true,rotateIconOnly:true};window.pandyAi411={aiStory:true,plusCircle:true,horizontalTray:true};window.pandyAi410={aiStory:true,tray:true,smoothPercent:true};window.pandyAi409={aiStory:true,design:'approved-compact',autoVoice:true};window.pandyAi408={aiStory:true,compact:true,imageRetry:true,playerTime:true};window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
 })();
 </script>
