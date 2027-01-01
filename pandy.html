@@ -9016,7 +9016,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=433;
+ var WEB=434;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11260,7 +11260,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=433;
+ var WEB=434;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -16940,3 +16940,81 @@ body.p423-song-open header,body.p423-song-open nav:not(.p429nav),body.p423-song-
 #sheetwrap.open{z-index:9999!important}
 </style>
 <script id="p433-song-fix-js">window.pandySong433={oldLayersDeleted:true,noBlankFlickerSyncBuild:true,controlsUncovered:true,aiWriteOpens:true,headingWhite:true};</script>
+
+<style id="p434-aiwrite-open">/* web434: AI Write click MUST open sheet visibly */
+#p423AiWrite{position:relative!important;z-index:5!important;pointer-events:auto!important;cursor:pointer!important;touch-action:manipulation!important}
+#p423AiWrite *{pointer-events:none!important}
+#sheetwrap.open{display:flex!important;visibility:visible!important;opacity:1!important;z-index:99999!important;pointer-events:auto!important}
+#sheetwrap.open #sheet{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;max-height:92dvh!important;overflow-y:auto!important;transform:none!important}
+</style>
+<script id="p434-aiwrite-open-js">(function(){
+/* Root causes a tap could show nothing:
+   1) aiLyricsBusy stuck true -> aiOpenLyrics only toasts, no sheet.
+   2) sync()/aiSaveDraft throwing before openSheet -> only a toast.
+   3) sheet opened then immediately closed / covered (z-index, display).
+   Fix: capture-phase delegate on the button itself, busy reset,
+   sync errors ignored, force-visible sheet, re-assert open briefly,
+   and a built-in fallback sheet if the opener still produced nothing. */
+var token=0;
+function forceVisible(){
+ var w=document.getElementById('sheetwrap'),sh=document.getElementById('sheet');
+ if(!w||!sh)return false;
+ sh.classList.remove('p420tr','aibg-translate','aibg-other');
+ w.classList.add('open');
+ w.style.display='flex';w.style.visibility='visible';w.style.opacity='1';
+ w.style.zIndex='99999';w.style.pointerEvents='auto';
+ sh.style.display='block';sh.style.visibility='visible';sh.style.opacity='1';
+ sh.style.pointerEvents='auto';sh.style.transform='none';
+ return !!document.getElementById('aiLyricsIdea');
+}
+function fallbackSheet(){
+ var sh=document.getElementById('sheet');if(!sh)return;
+ var idea='';try{idea=(typeof aiDraft!=='undefined'&&(aiDraft.aiLyricsIdea||aiDraft.aiSongTitle))||''}catch(e){}
+ idea=String(idea).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ sh.innerHTML='<button class="backbtn sheetback" onclick="closeSheet()">\u2039 \u1790\u1799\u1780\u17d2\u179a\u17c4\u1799</button>'
+ +'<div style="background:linear-gradient(180deg,#17102e,#0b0724);color:#fff;border-radius:22px;padding:18px 16px 16px;margin:-6px -4px 0">'
+ +'<h3 style="margin:2px 0 4px;font-size:22px;color:#fff">\u2728 AI Write</h3>'
+ +'<div class="aiplanrow" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px"></div>'
+ +'<textarea id="aiLyricsIdea" rows="5" maxlength="6000" placeholder="\u17a7\u17bb. \u1782\u17c1\u179f\u17d2\u179a\u179b\u17b6\u1789\u17cb\u1782\u17d2\u1793\u17b6\u1799\u17bc\u179a \u178f\u17c2\u1782\u17c1\u1791\u17c5\u1785\u17c4\u179b\u2026" style="width:100%;box-sizing:border-box;border:1.5px solid #46306f;border-radius:16px;padding:13px 14px;font:inherit;background:#120b2a;color:#fff">'+idea+'</textarea>'
+ +'<select id="aiLyricsLang" aria-label="Language" style="width:100%;height:46px;margin-top:12px;box-sizing:border-box;border:1.5px solid #46306f;border-radius:14px;padding:0 14px;background:#120b2a;color:#fff;font:inherit;font-weight:800"><option value="km" selected>\u1781\u17d2\u1798\u17c2\u179a \u00b7 Khmer</option><option value="en">English</option></select>'
+ +'<button onclick="aiSubmitLyrics()" style="width:100%;margin-top:16px;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:1000;cursor:pointer;color:#fff;background:linear-gradient(100deg,#7c3aed,#c026d3)">\u2728 \u1794\u1784\u17d2\u1780\u17be\u178f\u17a2\u178f\u17d2\u1790\u1794\u1791\u1785\u1798\u17d2\u179a\u17c0\u1784</button>'
+ +'<div style="text-align:center;color:#a99bc9;font-size:12.5px;font-weight:700;margin-top:9px">Free 10/day \u00b7 Upgrade $1.99 = 100/day</div></div>';
+}
+function openAiWrite(){
+ var my=++token;
+ try{aiLyricsBusy=false}catch(e){}
+ try{if(typeof aiSaveDraft==='function')aiSaveDraft()}catch(e){}
+ var opened=false;
+ try{if(typeof aiOpenLyrics==='function'){aiOpenLyrics();opened=forceVisible()}}catch(e){opened=false}
+ if(!opened){try{aiLyricsBusy=false}catch(e){} fallbackSheet();forceVisible()}
+ /* re-assert: if something closes/covers it right after the tap, reopen.
+    Stops as soon as the user closes it themselves (closeSheet bumps token via wrap below is not needed: checks only run 3x in 600ms). */
+ [60,250,600].forEach(function(ms){setTimeout(function(){
+   if(my!==token)return;
+   var w=document.getElementById('sheetwrap');
+   if(w&&!w.classList.contains('open')&&document.getElementById('aiLyricsIdea'))forceVisible();
+ },ms)});
+ setTimeout(function(){var e=document.getElementById('aiLyricsIdea');if(e)try{e.focus({preventScroll:true})}catch(_){e.focus()}},80);
+}
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest?e.target.closest('#p423AiWrite,.p429aiwrite'):null;
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ /* sync title/lyrics into draft, but never let it block opening */
+ try{
+  var w=b.closest('.p423wrap');
+  if(w&&typeof aiDraft!=='undefined'){
+   var t=w.querySelector('#p423Title'),l=w.querySelector('#p423Lyrics'),c=w.querySelector('#p423Custom');
+   if(t)aiDraft.aiSongTitle=t.value.slice(0,200);
+   if(l)aiDraft.aiSongLyrics=l.value.slice(0,6000);
+   if(c)aiDraft.aiSongStyle=c.value.slice(0,500);
+   aiDraft.aiLyricsIdea=aiDraft.aiSongTitle||aiDraft.aiSongLyrics||aiDraft.aiLyricsIdea||'';
+   if(typeof aiPersistDraft==='function')aiPersistDraft();
+  }
+ }catch(_){}
+ openAiWrite();
+},true);
+window.p434OpenAiWrite=openAiWrite;
+window.pandyAiWrite434={clickOpensSheetVisibly:true,busyReset:true,syncErrorCannotBlock:true,forceVisible:true,fallbackSheet:true};
+})();
+</script>
