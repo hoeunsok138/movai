@@ -9045,7 +9045,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=416;
+ var WEB=417;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11289,7 +11289,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=416;
+ var WEB=417;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -16117,33 +16117,65 @@ var stagePct410=0,stageTarget410=0,stageTxt410='',stageTimer410=null;
 function stageRender410(){var e=document.getElementById('aiStoryStage');if(!e)return;var lines=String(stageTxt410||'').split('\n').map(function(ln){var done=/✓/.test(ln)&&!/…/.test(ln);var active=!done&&(/…|កំពុង/.test(ln));return '<div class="st414line '+(done?'st414done':active?'st414active':'st414wait')+'">'+(active?'<span class="st414spin"></span>':'')+esc(ln)+(active?'<span class="st414dots"><i>.</i><i>.</i><i>.</i></span>':'')+'</div>'}).join('');e.innerHTML=lines+'<div class="st414pct">'+Math.round(stagePct410)+'%</div><div class="aistorybar403"><i style="width:'+stagePct410+'%;transition:width .25s linear"></i></div>'}
 function stage(txt,pct){stageTxt410=txt;pct=Math.max(0,Math.min(100,pct));if(pct===0&&/មិនបាន|សូមសរសេរ/.test(txt)){stagePct410=0;stageTarget410=0;clearInterval(stageTimer410);stageRender410();return}stageTarget410=Math.max(stageTarget410,Math.min(pct,100));if(stageTarget410<100)stageTarget410=Math.min(stageTarget410,99);clearInterval(stageTimer410);stageTimer410=setInterval(function(){if(stagePct410<stageTarget410){stagePct410=Math.min(stageTarget410,stagePct410+1);stageRender410()}else clearInterval(stageTimer410)},30);stageRender410()}
 function chunks(text){/* web415 Oun: full words, complete sentences, NEVER cut a word/phrase - TTS chunks split ONLY at sentence boundaries (។ . ! ? …), whole sentences grouped, a long sentence is sent whole */var raw=String(text||'').replace(/\s+/g,' ').trim();if(!raw)return[];var parts=raw.match(/[^.!?…។]+(?:[.!?…។]+["'»”)]*)?/g)||[raw],out=[],cur='';parts.forEach(function(p){var t=p.trim();if(!t)return;if(cur&&(cur+' '+t).length>180){out.push(cur);cur=t}else cur=cur?cur+' '+t:t});if(cur)out.push(cur);return out}
-function queueJob(kind,prompt,payload){
- var base=window.PANDY_DB4_BASE;
- return fetch(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),kind:kind,prompt:prompt,payload:payload||{}})})
- .then(function(r){return r.json()}).then(function(d){if(!d.id)throw new Error(d.error||'submit');return d.id})
- .then(function(id){return new Promise(function(resolve,reject){var t0=Date.now();(function step(){
-   fetch(base+'/ai-queue/job?id='+encodeURIComponent(id)+'&account_key='+encodeURIComponent(acct()),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-    if(d&&d.status==='done'&&d.result_text)resolve(d.result_text);
-    else if(Date.now()-t0>180000)reject(new Error('timeout'));
-    else setTimeout(step,250);
-   }).catch(function(){setTimeout(step,700)});
- })()})});
+function queueJob(kind,prompt,payload,onTick417){
+ /* web417 Oun 3-min story: writing died "timeout" after long wait.
+    Root cause: ONE DB4 job only, poll fetch no timeout, error status
+    ignored, hard 180s cap, no retry. Fix like Translate web416:
+    race DB4+DB3 ai-queue same tap, first valid done wins, every fetch
+    abort-timeout, dead/invalid job resubmits immediately, staggered
+    resubmit rounds 40/90/150/240s, longer cap 480s per chapter,
+    chapters run in parallel, onTick reports honest elapsed/round. */
+ var bases=[window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean);
+ if(!bases.length)return Promise.reject(new Error('no-base'));
+ function fetchT(url,opt,ms){opt=opt||{};if(window.AbortController){var ac=new AbortController();opt.signal=ac.signal;setTimeout(function(){try{ac.abort()}catch(e){}},ms||8000)}return fetch(url,opt)}
+ return new Promise(function(resolve,reject){
+  var started=Date.now(),jobs=[],done=false,round=0;
+  var roundsAt=[40000,90000,150000,240000];
+  function submitAll(){round++;bases.forEach(function(base){
+   fetchT(base+'/ai-queue/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),kind:kind,prompt:prompt,payload:payload||{}})},10000)
+   .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(r.ok&&d.id&&!done)jobs.push({base:base,id:d.id,dead:false})})}).catch(function(){});
+  })}
+  submitAll();
+  (function step(){
+   if(done)return;var el=Date.now()-started;
+   if(onTick417)try{onTick417(el,round)}catch(e){}
+   if(el>480000){done=true;reject(new Error('timeout'));return}
+   var live=jobs.filter(function(j){return !j.dead});
+   if(round<=roundsAt.length&&el>roundsAt[round-1])submitAll();
+   else if(jobs.length&&!live.length&&round<6)submitAll();
+   live=jobs.filter(function(j){return !j.dead});
+   if(!live.length){setTimeout(step,500);return}
+   Promise.all(live.map(function(j){
+    return fetchT(j.base+'/ai-queue/job?id='+encodeURIComponent(j.id)+'&account_key='+encodeURIComponent(acct()),{cache:'no-store'},8000)
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{j:j,d:d}})}).catch(function(){return{j:j,d:{}}});
+   })).then(function(rs){
+    if(done)return;
+    for(var i=0;i<rs.length;i++){var d=rs[i].d||{};
+     if(d.status==='done'){var t=String(d.result_text||'').trim();
+      if(t&&(kind!=='story'||/scenes/.test(t))){done=true;resolve(t);return}
+      rs[i].j.dead=true}
+     else if(d.status==='error'||d.status==='failed')rs[i].j.dead=true;
+    }
+    setTimeout(step,350);
+   });
+  })();
+ });
 }
 function imgLoads408(src){return new Promise(function(res){if(!src)return res(false);var im=new Image();var done=false;function f(v){if(!done){done=true;res(v)}}im.onload=function(){f(!!(im.naturalWidth>10))};im.onerror=function(){f(false)};setTimeout(function(){f(false)},20000);im.src=src})}
-function imageJob(prompt,i,total){var SZ={'9:16':'512x896','16:9':'896x512','1:1':'640x640'};
+function imageJob(prompt,i,total){var SZ={'9:16':'384x672','16:9':'672x384','1:1':'480x480'}; /* web417 small images fast */
  var bases=[window.PANDY_DB4_BASE,window.PANDY_DB3_BASE].filter(Boolean);
  var batchId='story'+Date.now()+'-'+i;
- var message='[HENDA_AI_IMAGE batch='+batchId+' idx=1 total=1] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបភាពរឿងនិទានមួយសន្លឹក។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+ratio+' '+(SZ[ratio]||'512x896')+' (សមាមាត្រ '+ratio+' ត្រូវតែត្រូវពិត)\nរចនាប័ទ្ម: Story '+STYLES405[style405].en+' - '+STYLES405[style405].prompt+'\nតួអង្គដដែលគ្រប់ឈុត មុខ សក់ សម្លៀកបំពាក់ ពណ៌ ដូចគ្នាទាំងអស់ consistent same characters every scene, beautiful, no logo/watermark/text. មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ។';
+ var message='[HENDA_AI_IMAGE batch='+batchId+' idx=1 total=1] បង្កើតរូបភ្លាម លឿនបំផុត។ រូបភាពរឿងនិទានមួយសន្លឹក។\nអត្ថបទរបស់ Oun ផ្ទាល់ (ច្បាប់ដើម មិនកែ មិនបកប្រែខុស):\n<<<OUN_TEXT>>>\n'+prompt+'\n<<<END_OUN_TEXT>>>\nទំហំរូបភាព: '+ratio+' '+(SZ[ratio]||'384x672')+' (សមាមាត្រ '+ratio+' ត្រូវតែត្រូវពិត)\nរចនាប័ទ្ម: Story '+STYLES405[style405].en+' - '+STYLES405[style405].prompt+'\nតួអង្គដដែលគ្រប់ឈុត មុខ សក់ សម្លៀកបំពាក់ ពណ៌ ដូចគ្នាទាំងអស់ consistent same characters every scene, beautiful, no logo/watermark/text. មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ។';
  function attempt(bi,tryNo){
   if(bi>=bases.length)return Promise.resolve('');
-  return fetch(bases[bi]+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),client_id:'story408-'+Date.now()+'-'+i+'-'+tryNo,prompt:message,face_image:'',count:1,ratio:ratio,size:SZ[ratio]||'512x896',style:'Story '+STYLES405[style405].en,batch_id:batchId,idx:1,total:1})})
+  return fetch(bases[bi]+'/ai-image/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_key:acct(),client_id:'story408-'+Date.now()+'-'+i+'-'+tryNo,prompt:message,face_image:'',count:1,ratio:ratio,size:SZ[ratio]||'384x672',style:'Story '+STYLES405[style405].en,batch_id:batchId,idx:1,total:1})})
   .then(function(r){return r.json()}).then(function(d){if(!d||!d.id)throw new Error('queue');return{base:bases[bi],id:d.id}})
   .then(function(job){return new Promise(function(resolve){var t0=Date.now();(function step(){
    fetch(job.base+'/ai-image/job?id='+encodeURIComponent(job.id)+'&account_key='+encodeURIComponent(acct()),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
     if(d&&d.status==='done'&&d.result_image){imgLoads408(d.result_image).then(function(ok){resolve(ok?d.result_image:'')})}
     else if(d&&d.status==='done'&&d.has_result_image){fetch(job.base+'/ai-image/mine?since=0&account_key='+encodeURIComponent(acct())).then(function(r){return r.json()}).then(function(dd){var j=(dd.jobs||[]).filter(function(x){return x.id===job.id&&x.result_image})[0];if(j)imgLoads408(j.result_image).then(function(ok){resolve(ok?j.result_image:'')});else if(Date.now()-t0>240000)resolve('');else setTimeout(step,1500)}).catch(function(){setTimeout(step,1500)})}
     else if(Date.now()-t0>240000)resolve('');
-    else setTimeout(step,450);
+    else setTimeout(step,300);
    }).catch(function(){if(Date.now()-t0>240000)resolve('');else setTimeout(step,1500)});
   })()})})
   .then(function(img){if(img)return img;if(tryNo<2)return attempt(bi+1>=bases.length?0:bi+1,tryNo+1);return ''})
@@ -16280,14 +16312,14 @@ window.aiStoryOpen=function(){
   var lang=document.getElementById('aiStoryLang').value;
   var minutes=Math.max(1,Math.min(35,Math.round(+d.dataset.minutes||3)));
   var estScenes=minutes*8; /* guide only ~8/min, Muse chooses exact scene count from story phrases */
-  var chapters=Math.ceil(minutes/5);
+  var chapters=Math.ceil(minutes/2); /* web417 chapters parallel smaller (3min=2) so writing finishes faster, not one big job */
   if(!idea){stage('សូមសរសេរគំនិតរឿងជាមុនសិន',0);return}
   busy=true;var goBtn=document.getElementById('aiStoryGo');goBtn.disabled=true;
   var t0=Date.now();
   stagePct410=0;stageTarget410=0;document.getElementById('aiStoryTray').classList.remove('open');stage('1. ✍️ កំពុងសរសេររឿង 0/'+chapters+' ជំពូក …\n2. 🖼️ បង្កើតរូបភាពតាមឈុតឆាក (រង់ចាំ)\n3. 🎙️ បង្កើតសំឡេងនិទាន ប្រុស/ស្រីតាមតួអង្គ (រង់ចាំ)',1);
   Promise.race([aiUse('lyrics'),new Promise(function(r){setTimeout(function(){r('server-limited')},400)})])
   .then(function(ok){if(ok===false)throw new Error('limit');
-   var title='',chapScenes414=[],chapDone=0,creep414=1;
+   var title='',chapScenes414=[],chapDone=0,creep414=1,retryNote417='',writeSec417=0;
    var imgDone=0,voiceDone=0;mediaJobs=[];var imgActive413=0,imgWait413=[],voiceActive413=0,voiceWait413=[];
    function known414(){var n=0;chapScenes414.forEach(function(a){if(a)n+=a.length});return n}
    function flat414(){var out=[];chapScenes414.forEach(function(a){if(a)out=out.concat(a)});return out}
@@ -16302,7 +16334,7 @@ window.aiStoryOpen=function(){
     var pct=Math.max(actual,Math.min(cap,creep414));
     var denom=known?(known+(writingDone?'':'+')):'?';
     var cur414=!writingDone?1:(!imgAll?2:3);
-    stage('1. ✍️ '+(writingDone?'សរសេររឿង ':'កំពុងសរសេររឿង ')+chapDone+'/'+chapters+' ជំពូក '+(writingDone?'✓':'…')
+    stage('1. ✍️ '+(writingDone?'សរសេររឿង ':'កំពុងសរសេររឿង ')+chapDone+'/'+chapters+' ជំពូក '+(writingDone?'✓':'…'+retryNote417)
      +'\n2. 🖼️ '+(imgAll?'បង្កើតរូបភាពតាមឈុតឆាក ':(cur414===2?'កំពុងបង្កើតរូបភាពតាមឈុតឆាក ':'បង្កើតរូបភាពតាមឈុតឆាក '))+imgDone+'/'+denom+' សន្លឹក '+(imgAll?'✓':(cur414===2?'…':'(រង់ចាំ)'))
      +'\n3. 🎙️ '+(voiceAll?'បង្កើតសំឡេងនិទាន ':(cur414===3?'កំពុងបង្កើតសំឡេងនិទាន ':'បង្កើតសំឡេងនិទាន '))+voiceDone+'/'+denom+' ឈុត '+(voiceAll?'✓':(cur414===3?'…':'(រង់ចាំ)')),pct);
    };
@@ -16313,8 +16345,8 @@ window.aiStoryOpen=function(){
       fn().then(function(v){resolve(v)}).catch(function(){resolve('')}).then(function(){
        if(kind==='img'){imgActive413--;var n=imgWait413.shift();if(n)n()}else{voiceActive413--;var n2=voiceWait413.shift();if(n2)n2()}
       });}
-     if(kind==='img'){if(imgActive413<6)run();else imgWait413.push(run)}
-     else{if(voiceActive413<10)run();else voiceWait413.push(run)}
+     if(kind==='img'){if(imgActive413<24)run() /* web417 all scene images parallel */;else imgWait413.push(run)}
+     else{if(voiceActive413<24)run() /* web417 all scene voices parallel */;else voiceWait413.push(run)}
     });
    };
    function startSceneMedia413(sc,label414){
@@ -16324,7 +16356,7 @@ window.aiStoryOpen=function(){
    function chapter(ci){
     var chapMin=minutes/chapters, lo=Math.max(2,Math.round(chapMin*6)), hi=Math.max(lo+1,Math.round(chapMin*10)), cap414=hi+Math.ceil(hi/4);
     var prompt='[AI_STORY] User gave ONLY a brief idea. YOU arrange the full complete story yourself (beginning, middle, ending, characters, dialogue/narration) - user does not write script. Create story chapter '+(ci+1)+' of '+chapters+' now in ONE pass. No tools. Mark done via ai-queue complete, result_text ONLY valid JSON, no markdown.\nLanguage: '+lang+' (scene text, narration voice and subtitles ALL ONLY in this chosen language, PURE language only, NO English words mixed in (except proper names), no language/country labels, clear natural STORYTELLING narration like a storyteller telling a tale (Khmer: begin chapter 1 with កាលពីព្រេងនាយ… , other languages: Once upon a time… equivalent), warm storytelling voice always, never silent)\nFULL WORDS, COMPLETE SENTENCES, NEVER CUT: write every word in full and every sentence complete from beginning to its ending punctuation (Khmer ។) - NEVER cut a word, phrase or sentence in the middle, never truncate, never use ellipsis to shorten, never leave a scene text unfinished. Each scene text must be complete narration/dialogue that can be read aloud exactly as written, ending with full sentence punctuation. If a sentence is long, keep it whole in one scene instead of cutting it\nSCENE COUNT IS NOT FIXED: split this chapter into as many scenes as the story phrases/moments need - one scene per short phrase or single visual moment, each scene only 1-2 short sentences (about 6-9 seconds spoken). Guide about 6-10 scenes per minute, so a 1-minute story often has about 8 scenes, NOT fixed 3. YOU choose the exact count from the story (guide this chapter '+lo+'-'+hi+' scenes, more if distinct phrases/moments need it, never merge different moments or pad to hit a fixed number). Every scene gets its OWN image matching that exact phrase/moment.\nVisual style: '+styleLabel405()+' - '+STYLES405[style405].prompt+'. Every image_prompt MUST describe the SAME consistent characters (same face, hair, clothes, colors) in this exact style, beautiful, no text in image.\nJSON: {"title":"...","scenes":[{"text":"...","speaker":"male|female|narrator (AUTOMATIC voice by character: split dialogue into separate scenes per speaker - male character=male, female character=female, narrator=female; if story has only female or only male characters use only that voice)","image_prompt":"detailed visual English of THIS exact phrase/moment, same consistent characters, in chosen visual style, no text in image"}]}\nIdea: '+idea+'\nThis chapter is generated IN PARALLEL with other chapters for speed: follow the same characters/world, chapter '+(ci+1)+' covers story part '+(ci+1)+' of '+chapters+' (beginning/middle/ending accordingly), do not restart the story.';
-    return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters,style:style405}).then(function(txt){
+    return queueJob('story',prompt,{lang:lang,minutes:minutes,chapter:ci+1,chapters:chapters,style:style405},function(el,round){retryNote417=el>40000?' សាកផ្ញើម្តងទៀតជុំ '+round+' ('+Math.round(el/1000)+' វិនាទី)':'';if(el>40000)prog413()}).then(function(txt){
      var data=null;try{data=JSON.parse(txt.replace(/```json|```/g,''))}catch(e){}
      if(!data||!Array.isArray(data.scenes)||!data.scenes.length)data={title:idea,scenes:txt.split(/\n+/).filter(Boolean).map(function(t){return{text:t,image_prompt:idea+' '+t}})};
      if(data.title&&!title)title=data.title;
@@ -16335,7 +16367,7 @@ window.aiStoryOpen=function(){
     });
    }
    var chapJobs=[];for(var ci0=0;ci0<chapters;ci0++)chapJobs.push(chapter(ci0));prog413();
-   return Promise.all(chapJobs).then(function(){return{title:title||idea,scenes:flat414()}});
+   return Promise.all(chapJobs).then(function(){writeSec417=Math.round((Date.now()-t0)/1000);return{title:title||idea,scenes:flat414()}});
   }).then(function(data){
    scenes=data.scenes;idx=0;renderPlayer();prog413();
    return Promise.all(mediaJobs).then(function(){
@@ -16346,9 +16378,9 @@ window.aiStoryOpen=function(){
      .then(function(){if(scenes.some(function(x){return !x.img}))throw new Error('រូបភាពបង្កើតមិនបានគ្រប់ឈុត សូមចុចបង្កើតម្ដងទៀត');return data});
    });
   }).then(function(data){
-   clearInterval(beat414);stage('1. ✍️ សរសេររឿង ✓\n2. 🖼️ បង្កើតរូបភាពតាមឈុតឆាក '+scenes.length+'/'+scenes.length+' សន្លឹក ✓\n3. 🎙️ បង្កើតសំឡេងនិទាន '+scenes.length+'/'+scenes.length+' ឈុត ✓\n🎬 វីដេអូរឿង '+minutes+' នាទី ('+scenes.length+' ឈុត) រួចរាល់ជោគជ័យ ✓ បង្កើតអស់ '+Math.round((Date.now()-t0)/1000)+' វិនាទី ចុច ▶ ចាក់វីដេអូ',100);
+   clearInterval(beat414);stage('1. ✍️ សរសេររឿង ✓\n2. 🖼️ បង្កើតរូបភាពតាមឈុតឆាក '+scenes.length+'/'+scenes.length+' សន្លឹក ✓\n3. 🎙️ បង្កើតសំឡេងនិទាន '+scenes.length+'/'+scenes.length+' ឈុត ✓\n🎬 វីដេអូរឿង '+minutes+' នាទី ('+scenes.length+' ឈុត) រួចរាល់ជោគជ័យ ✓ បង្កើតអស់ '+Math.round((Date.now()-t0)/1000)+' វិនាទី (សរសេរ '+writeSec417+' វិនាទី · រូប+សំឡេង '+Math.max(0,Math.round((Date.now()-t0)/1000)-writeSec417)+' វិនាទី) ចុច ▶ ចាក់វីដេអូ',100);
    histSave((data.title||idea)+' · '+minutes+'នាទី');renderHist();idx=0;renderPlayer();var _pb=document.getElementById('aiStoryPlayer');if(_pb&&_pb.scrollIntoView)_pb.scrollIntoView({behavior:'smooth',block:'center'});play();
-  }).catch(function(e){try{clearInterval(beat414)}catch(_e){}stage('បង្កើតរឿងមិនបាន៖ '+((e&&e.message)||e),0)})
+  }).catch(function(e){try{clearInterval(beat414)}catch(_e){}var m417=String((e&&e.message)||e);stage('បង្កើតរឿងមិនបាន៖ '+(m417==='timeout'?'សរសេររឿងយូរពេក សាកផ្ញើច្រើនជុំហើយនៅមិនទាន់បាន សូមចុចបង្កើតម្ដងទៀត':m417==='limit'?'ប្រើគ្រប់ចំនួនថ្ងៃនេះហើយ សូមរង់ចាំថ្ងៃស្អែក ឬទិញ Pro':/[\u1780-\u17FF]/.test(m417)?m417:'មានបញ្ហាបណ្តាញ សូមចុចបង្កើតម្ដងទៀត'),0)})
   .then(function(){busy=false;goBtn.disabled=false});
  };
 };
@@ -16362,7 +16394,7 @@ function inject(){
  pg.appendChild(b);
 }
 setInterval(inject,800);
-window.pandyAi415={aiStory:true,fullWords:true,completeSentences:true,ttsSentenceBoundaries:true,studioVoice:true,autoMaleFemale:true};window.pandyAi414={aiStory:true,animatedStages:true,dynamicScenes:true,autoVoice:true,autoplay:true};window.pandyAi413={aiStory:true,imagePerScene:true,subtitle2Lines:true,clearStages:true,pipeline:true};window.pandyAi412={aiStory:true,plusCircleFixed52:true,rotateIconOnly:true};window.pandyAi411={aiStory:true,plusCircle:true,horizontalTray:true};window.pandyAi410={aiStory:true,tray:true,smoothPercent:true};window.pandyAi409={aiStory:true,design:'approved-compact',autoVoice:true};window.pandyAi408={aiStory:true,compact:true,imageRetry:true,playerTime:true};window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
+window.pandyAi417={aiStory:true,queueRaceDB4DB3:true,resubmitRounds:true,cap480s:true,chaptersParallel:true,khmerReason:true,parallelAll:true,smallImages:true,measureStages:true};window.pandyAi415={aiStory:true,fullWords:true,completeSentences:true,ttsSentenceBoundaries:true,studioVoice:true,autoMaleFemale:true};window.pandyAi414={aiStory:true,animatedStages:true,dynamicScenes:true,autoVoice:true,autoplay:true};window.pandyAi413={aiStory:true,imagePerScene:true,subtitle2Lines:true,clearStages:true,pipeline:true};window.pandyAi412={aiStory:true,plusCircleFixed52:true,rotateIconOnly:true};window.pandyAi411={aiStory:true,plusCircle:true,horizontalTray:true};window.pandyAi410={aiStory:true,tray:true,smoothPercent:true};window.pandyAi409={aiStory:true,design:'approved-compact',autoVoice:true};window.pandyAi408={aiStory:true,compact:true,imageRetry:true,playerTime:true};window.pandyAi407={aiStory:true,download:true};window.pandyAi406={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi405={aiStory:true,ratio:function(){return ratio},style:function(){return style405}};window.pandyAi404=window.pandyAi405;
 })();
 </script>
 
