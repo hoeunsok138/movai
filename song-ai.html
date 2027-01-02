@@ -822,6 +822,8 @@ async function thumbExactSize(src,size){
  const ctx=c.getContext('2d');const tr=w/h,sr=img.naturalWidth/img.naturalHeight;
  let sw=img.naturalWidth,sh=img.naturalHeight,sx=0,sy=0;
  if(sr>tr){sw=Math.round(sh*tr);sx=Math.round((img.naturalWidth-sw)/2)}else{sh=Math.round(sw/tr);sy=Math.round((img.naturalHeight-sh)/2)}
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ try{ctx.filter='contrast(1.08) saturate(1.14) brightness(1.02)'}catch(e){}
  ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
  return c.toDataURL('image/png')}
 async function thumbShow(src,size,ratio){
@@ -869,14 +871,26 @@ $('thumbGo').onclick=async()=>{
   const [w,h]=thumbSize.split('x');
   const ratio=thumbRatio||({'1080x1080':'1:1','1080x1440':'3:4','1920x1080':'16:9','1080x1920':'9:16'}[thumbSize]||'16:9');
   const message='[HENDA_AI_IMAGE batch=songai-thumb-'+Date.now()+' idx=1 total=1] '
-   +'Muse himself is the creator. Generate this YouTube thumbnail image yourself now, fast, in ONE pass. No outside AI. Mark done with result_image immediately when generated.\n'
+   +'Muse himself is the creator. Generate this YouTube thumbnail image yourself now, fast. No outside AI. '
+   +'It MUST be crystal clear, sharp and attractive enough to make viewers stop scrolling and click. '
+   +'Do NOT mark done until you have visually verified it (checklist below); if any check fails, regenerate instead of returning it.\n'
    +'<<<OUN_TEXT>>>\nYouTube thumbnail. Big title text on the image, EXACTLY this text, huge, bold, readable: "'+title+'"\n'
    +'Picture: '+(idea||title)+'\n<<<END_OUN_TEXT>>>\n'
    +'ទំហំរូបភាព: '+ratio+' '+thumbSize+' (សមាមាត្រ '+ratio+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\n'
    +'គុណភាព: Full HD ('+thumbSize+')\n'
    +'រចនាប័ទ្ម: '+thumbStyle+'\n'
-   +'ច្បាប់ដាច់ខាត: អត្ថបទធំលើរូបត្រូវតែជា "'+title+'" តែប៉ុណ្ណោះ អានច្បាស់ ហាម logo/watermark/អក្សរផ្សេង។ '
-   +'មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើអក្សរខុសបង្កើតម្ដងទៀត។';
+   +'ច្បាប់ច្បាស់ទាក់ទាញអ្នកមើល (ដាច់ខាត):\n'
+   +'1) TITLE: "'+title+'" is the ONLY text. Make it as LARGE as possible, extra-bold, max 3 lines, thick dark outline + strong drop shadow, '
+   +'bright colour that contrasts hard against the background behind it, safe margins so no letter is cut off. '
+   +'It must stay instantly readable even at tiny phone thumbnail size. NO small text, NO subtitle, NO extra words/letters/numbers anywhere.\n'
+   +'2) FOCAL SUBJECT: ONE clear main subject, large in frame, sharp focus, expressive face/emotion that creates curiosity, '
+   +'clean separation from the background (rim light / glow / darker or blurred-clean backdrop behind the subject only — the subject and title themselves must NEVER be blurred).\n'
+   +'3) COLOUR & CONTRAST: vivid saturated colours, high contrast, bright focal lighting, dark clean areas behind the title so the title pops. '
+   +'No dull, washed-out, muddy or low-contrast look. No clutter, no busy background competing with title/subject.\n'
+   +'4) SHARPNESS: tack-sharp, high detail, no blur, no softness, no noise/grain, no distorted face/hands, no watermark/logo.\n'
+   +'VERIFY BEFORE RETURN (mandatory): look at the generated image yourself and check — (a) title spelling EXACTLY "'+title+'" and huge/readable at small size, '
+   +'(b) one sharp focal subject with clear emotion, (c) high contrast, title pops, (d) nothing blurry, no small/extra text, no logo/watermark, ratio '+ratio+'. '
+   +'If ANY check fails, regenerate a corrected version and verify again; only then mark done with result_image. Never return a blurry, dull or unreadable thumbnail.';
   const clientId='songai-thumb-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   const sent=await queueLyrics(message,clientId,'song-ai-thumbnail');
   const job={id:sent.id,base:sent.base,started:Date.now(),size:thumbSize,ratio:thumbRatio};
