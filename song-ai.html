@@ -155,7 +155,7 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <button class="tool" id="aiWriteBtn">✨ Ai សរសេរ</button>
 </div>
 <input type="file" id="coverFile" accept="audio/*,.mp3" hidden>
-<div class="note" id="attachNote"></div>
+<div class="note" id="attachNote"></div><div id="coverPreview"></div>
 <button class="tool" id="attachClear" style="display:none;width:100%;margin-top:8px">✕ ដក Cover ចេញ</button>
 </div>
 
@@ -341,6 +341,7 @@ function email(){const m=me();if(m&&(m.googleEmail||m.email))return m.googleEmai
 function deviceId(){let v='';try{v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}}catch(e){}return v}
 
 /* state */
+let coverPreviewUrl='';
 let voice='auto',instrumental=false,maxMode=false,coverName='',coverUrl='',coverUploading=false,myVoiceReady=false,busy=false;
 let styles=ls('songai_styles',['Pop']);if(!Array.isArray(styles)||!styles.length)styles=['Pop'];
 const STYLES=['Pop','Ballad','Lo-Fi','Acoustic','EDM','R&B','Rock','Hip Hop','Phonk','Jazz','Country','Classical','Khmer Traditional','Pleng Kar','Romvong','Saravan','Chapei','Ayay','Sad','Love','Hope','Angry','Cinematic'];
@@ -426,6 +427,8 @@ function recordToggle(btn,noteEl,maxSec){
     if(sec>=maxSec&&rec&&rec.state==='recording'){recResolve={resolve,reject};rec.stop()}};
    tick();recTimer=setInterval(tick,500);
   }catch(e){reject(new Error('បើក Mic មិនបាន៖ '+(e.message||e)))}})}
+
+function previewHtml(url,label){return '<p style="margin:10px 0 6px;font-weight:900">▶ '+label+'</p><audio controls preload="metadata" src="'+url+'" style="width:100%"></audio>'}
 function voiceShow(html){$('voiceBody').innerHTML=html;if(typeof applyLang==='function')applyLang()}
 function selectMyVoice(){voice='myvoice';
  document.querySelectorAll('#voiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v==='myvoice'));
@@ -454,7 +457,10 @@ function voiceStep1(){
   try{
    const w=await recordToggle(btn,note,60);
    if(w.dur<5)throw new Error('ថតខ្លីពេក សូមថតយ៉ាងតិច 10 វិនាទី');
-   note.innerHTML='<span class="spin"></span>កំពុង Upload សំឡេងទៅ Server…';
+   const pv=URL.createObjectURL(w.blob);
+   note.innerHTML=previewHtml(pv,'ស្តាប់សំឡេងដើមរបស់អ្នក មុនបញ្ជូន')+'<button class="tool" id="voiceUse1" style="width:100%;margin-top:8px">✓ ប្រើសំឡេងនេះ</button><button class="tool" id="voiceRedo1" style="width:100%;margin-top:8px">↻ ថតម្ដងទៀត</button>';
+   await new Promise((res,rej)=>{$('voiceUse1').onclick=res;$('voiceRedo1').onclick=()=>{URL.revokeObjectURL(pv);voiceStep1();rej(new Error('ថតម្ដងទៀត'))}});
+   note.innerHTML='<span class="spin"></span>កំពុង Upload សំឡេងដើមទៅ Server…';
    const voiceUrl=await uploadAudio(w.blob,w.name);
    note.innerHTML='<span class="spin"></span>Upload ហើយ ✓ កំពុងឲ្យប្រព័ន្ធពិនិត្យសំឡេង…';
    const v=await postJson(AI_API,'/api/voice/validate',
@@ -477,6 +483,9 @@ function voiceStep2(validateTaskId,phrase){
   const btn=$('voiceRec2'),note=$('voiceNote');
   try{
    const w=await recordToggle(btn,note,60);
+   const pv=URL.createObjectURL(w.blob);
+   note.innerHTML=previewHtml(pv,'ស្តាប់សំឡេងអានឃ្លា មុនបញ្ជូន')+'<button class="tool" id="voiceUse2" style="width:100%;margin-top:8px">✓ ប្រើសំឡេងនេះ បង្កើតសំឡេងដើមខ្ញុំ</button><button class="tool" id="voiceRedo2" style="width:100%;margin-top:8px">↻ ថតម្ដងទៀត</button>';
+   await new Promise((res,rej)=>{$('voiceUse2').onclick=res;$('voiceRedo2').onclick=()=>{URL.revokeObjectURL(pv);voiceStep2(validateTaskId,phrase);rej(new Error('ថតម្ដងទៀត'))}});
    note.innerHTML='<span class="spin"></span>កំពុង Upload សំឡេងអានឃ្លា…';
    const verifyUrl=await uploadAudio(w.blob,w.name);
    note.innerHTML='<span class="spin"></span>កំពុងបង្កើតសំឡេងរបស់អ្នក…';
@@ -497,19 +506,19 @@ $('recordBtn').onclick=openVoice;
 $('voiceSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v="myvoice"]');
  if(b&&!myVoiceReady)openVoice()});
 function coverNote(){$('attachClear').style.display=coverUrl?'block':'none'}
-$('attachClear').onclick=()=>{coverName='';coverUrl='';$('coverFile').value='';
+$('attachClear').onclick=()=>{coverName='';coverUrl='';$('coverFile').value='';if(coverPreviewUrl)URL.revokeObjectURL(coverPreviewUrl);coverPreviewUrl='';$('coverPreview').innerHTML='';
  $('attachNote').textContent='';coverNote()};
 $('coverBtn').onclick=()=>$('coverFile').click();
 $('coverFile').onchange=async()=>{
  const f=$('coverFile').files[0];if(!f)return;
- coverName=f.name;coverUrl='';
+ coverName=f.name;coverUrl='';if(coverPreviewUrl)URL.revokeObjectURL(coverPreviewUrl);coverPreviewUrl=URL.createObjectURL(f);$('coverPreview').innerHTML=previewHtml(coverPreviewUrl,'ស្តាប់បទ Upload មុន Generate');
  if(f.size>20*1024*1024){$('attachNote').textContent='✕ File ធំពេក អតិបរមា 20 MB';return}
  await restoreSession();
  if(!token()||!me()){openLogin('generate');$('attachNote').textContent='សូមចូលគណនីសិន ទើប Upload Cover បាន';return}
  coverUploading=true;
  $('attachNote').innerHTML='<span class="spin"></span>កំពុង Upload បទពិតទៅ Server… '+esc(coverName);
  try{coverUrl=await uploadAudio(f,coverName);
-  $('attachNote').textContent='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+coverName+' · ចុច Generate បទថ្មីនឹងតាមបទនេះ';
+  $('attachNote').textContent='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+coverName+' · ស្តាប់សាកខាងក្រោម រួចចុច Generate បទថ្មីនឹងតាមបទនេះ';
  }catch(e){coverName='';$('attachNote').textContent='✕ Upload មិនបាន៖ '+(e.message||e)}
  coverUploading=false;coverNote()};
 
@@ -1525,7 +1534,7 @@ const I18N={
 'ចូលគណនីជាមុនសិន រួចទិញកញ្ចប់ក្នុងទំព័រនេះផ្ទាល់។':'Sign in first, then buy a package right on this page.',
 '✨ Ai សរសេរអត្ថបទ':'✨ Ai Write Lyrics','ប្រាប់គំនិតរឿង ខ្ញុំសរសេរឲ្យមានខ្លឹមសារ អារម្មណ៍ពិត ភ្ជាប់គ្នាដើមដល់ចប់។':'Tell me your story idea and I will write connected lyrics with real meaning and emotion, from start to end.',
 'ឧ. ស្នេហាបែកគ្នា នៅនឹក នៅស្ដាយ…':'e.g. A love that ended, still missing, still regretting…','ខ្មែរ · Khmer':'Khmer',
-'✨ សរសេរអត្ថបទ':'✨ Write Lyrics','កំពុងបង្កើត…':'Creating…','🎙 ថតសំឡេងហើយ':'🎙 Voice recorded','⏹ ឈប់ថត':'⏹ Stop Recording',
+'✨ សរសេរអត្ថបទ':'✨ Write Lyrics','▶ ស្តាប់បទ Upload មុន Generate':'▶ Listen to uploaded song before Generate','▶ ស្តាប់សំឡេងដើមរបស់អ្នក មុនបញ្ជូន':'▶ Listen to your original voice before sending','▶ ស្តាប់សំឡេងអានឃ្លា មុនបញ្ជូន':'▶ Listen to phrase recording before sending','✓ ប្រើសំឡេងនេះ':'✓ Use this recording','✓ ប្រើសំឡេងនេះ បង្កើតសំឡេងដើមខ្ញុំ':'✓ Use this recording, create my original voice','↻ ថតម្ដងទៀត':'↻ Record again','កំពុងបង្កើត…':'Creating…','🎙 ថតសំឡេងហើយ':'🎙 Voice recorded','⏹ ឈប់ថត':'⏹ Stop Recording',
 'បើក Mic មិនបាន៖':'Could not open microphone:','បទ':'songs','▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់':'▶ Stream · Listen before it finishes',
 'លើស 5 នាទី កំពុងពិនិត្យចុងក្រោយជាមួយ Server…':'Over 5 minutes, doing a final check with the server…',
 'សូមចូលគណនីក្នុង Song Ai នេះសិន':'Please sign in to Song Ai first','សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន':'Please add a title, lyrics or style first',
