@@ -64,12 +64,12 @@ async function loadReqs(){$('reqMsg').innerHTML='<span class="spin"></span>ក�
    session reads DB4 first (and vice versa) — first-ok hid real requests */
   const all=[];reqBase={};
   for(const base of BASES){try{const d=await apiOn(base,'/admin/overview');(d.purchase_requests||[]).forEach(x=>{if(!all.some(y=>y.id===x.id)){all.push(x);reqBase[x.id]=base}})}catch(e){}}
-  const rows=all.filter(x=>String(x.package).indexOf('songai-')===0).sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(b.created_at||0)-(a.created_at||0));
+  const rows=all.filter(x=>String(x.package).indexOf('songai-')===0||(x.package==='music'&&x.status==='pending'&&Number(x.amount)===4.99)).sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(b.created_at||0)-(a.created_at||0));
   const pend=rows.filter(x=>x.status==='pending').length;
   $('pendCount').innerHTML=pend?'<b style="color:#fbbf24">រង់ចាំ '+pend+' សំណើ</b>':'<small>គ្មានសំណើរង់ចាំទេ</small>';
   $('reqMsg').textContent=rows.length?'':'មិនទាន់មានសំណើទិញ Song Ai ទេ';
   $('reqs').innerHTML=rows.map(x=>'<div class="req"><div class="row" style="justify-content:space-between"><b>'+esc(x.name||x.username||'')+'</b>'+badge(x.status)+'</div>'+
-   '<div>'+esc(PACK[x.package]||x.package)+'</div><small>'+new Date(x.created_at).toLocaleString()+(x.reason?' · '+esc(x.reason):'')+'</small>'+
+   '<div>'+esc(PACK[x.package]||'600 + 24 credits · $4.99 (Song Ai)')+'</div><small>'+new Date(x.created_at).toLocaleString()+(x.reason?' · '+esc(x.reason):'')+'</small>'+
    (x.has_receipt?'<div><button data-rc="'+esc(x.id)+'">🧾 មើលវិក្កយបត្រ</button><div id="rc-'+esc(x.id)+'"></div></div>':'<div><small>គ្មានវិក្កយបត្រ</small></div>')+
    (x.status==='pending'?'<div class="row" style="margin-top:10px"><button class="ok" data-ap="'+esc(x.id)+'">✓ Approve</button><button class="no" data-rj="'+esc(x.id)+'">✕ Reject</button></div>':'')+
    '</div>').join('');
