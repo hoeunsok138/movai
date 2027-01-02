@@ -394,9 +394,15 @@ function buyUpload(){clearInterval(buyTimer);
  $('buyBack2').onclick=()=>buyKhqr(buyFlow);$('buySend').onclick=buySubmit;
  $('buyFile').onchange=()=>{const f=$('buyFile').files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,1000/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);buyReceipt=c.toDataURL('image/jpeg',.82);const pv=$('buyPrev');pv.src=buyReceipt;pv.style.display='block'};img.src=URL.createObjectURL(f)}}
 async function buyApi(path,opts){let last=null;for(const base of ACCOUNT_BASES){try{const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),Authorization:'Bearer '+token()}},opts||{}));const j=await r.json().catch(()=>null);if(r.ok&&j)return j;last=new Error((j&&j.error)||('Server '+r.status));if(r.status===400||r.status===413)throw last}catch(e){last=e;if(/required|too large/.test(String(e.message)))throw e}}throw last||new Error('Failed to fetch')}
+/* Purchase routing fix: account may live on DB1 or DB4. A server that does not
+   know songai packs silently stores package 'music' — never accept that as
+   pending. Try every base until response package matches exactly, and merge
+   status from every base so Admin (reading the other base) sees the request. */
+async function buyRequest(pkg,receipt){let last=null;for(const base of ACCOUNT_BASES){try{const r=await fetch(base+'/purchase/request',{method:'POST',headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),Authorization:'Bearer '+token()},body:JSON.stringify({package:pkg,receipt})});const j=await r.json().catch(()=>null);if(r.ok&&j&&j.package===pkg)return j;last=new Error((j&&j.error)||('Server '+r.status));if(r.status===413)throw last}catch(e){last=e;if(/too large/.test(String(e.message)))throw e}}throw last||new Error('Failed to fetch')}
+async function buyStatusAll(){const rows=[];for(const base of ACCOUNT_BASES){try{const r=await fetch(base+'/purchase/status',{headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),Authorization:'Bearer '+token()}});const j=await r.json().catch(()=>null);if(r.ok&&j)(j.purchases||[]).forEach(x=>{if(!rows.some(y=>y.id===x.id))rows.push(x)})}catch(e){}}rows.sort((a,b)=>(b.created_at||0)-(a.created_at||0));return{purchases:rows}}
 async function buySubmit(){const st=$('buyStat');if(!buyReceipt){if(st)st.innerHTML='<div class="buystat rejected">សូមដាក់វិក្កយបត្រសិន</div>';return}
  const btn=$('buySend');btn.disabled=true;btn.innerHTML='<span class="spin"></span>កំពុងផ្ញើវិក្កយបត្រ…';
- try{const d=await buyApi('/purchase/request',{method:'POST',body:JSON.stringify({package:buyFlow.pkg,receipt:buyReceipt})});
+ try{const d=await buyRequest(buyFlow.pkg,buyReceipt);
   buyShow(buySteps(3)+'<div class="buystat pending">🟡 ស្នើពិនិត្យហើយ<br>'+buyFlow.label+' credits · $'+buyFlow.amount.toFixed(2)+'<br>Admin កំពុងពិនិត្យ · Approve ភ្លាម Credit ចូលគណនីភ្លាម</div><button class="buyback" id="buyDone">បិទ</button>');
   $('buyDone').onclick=()=>$('packModal').classList.remove('show');buyPollStatus();
  }catch(e){btn.disabled=false;btn.textContent='ផ្ញើវិក្កយបត្រទៅ Admin · ស្នើពិនិត្យ';if(st)st.innerHTML='<div class="buystat rejected">✕ '+esc(e.message||e)+'</div>'}}
@@ -405,14 +411,14 @@ function buyStatusHtml(r){const pack={'songai-624':'600 + 24','songai-1224':'1,2
  if(r.status==='approved')return '<div class="buystat approved">🟢 ជោគជ័យ · Admin Approve ហើយ<br>+'+(r.credits||'')+' credits ចូលគណនីហើយ</div>';
  if(r.status==='rejected')return '<div class="buystat rejected">🔴 មិនទទួលទេ<br>'+esc(r.reason||'Admin មិនទទួលសំណើនេះ')+'</div>';
  return ''}
-async function buyCheckStatus(){if(!token()||!me())return;try{const d=await buyApi('/purchase/status');const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(!rows.length)return;const r=rows[0];const html=buyStatusHtml(r);if(!html)return;
+async function buyCheckStatus(){if(!token()||!me())return;try{const d=await buyStatusAll();const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(!rows.length)return;const r=rows[0];const html=buyStatusHtml(r);if(!html)return;
  ['buyStat','buyProf'].forEach(id=>{const el=$(id);if(el)el.innerHTML=html});
  const g=$('buyGlobal');if(g){g.innerHTML=html;g.style.display='block'}
  if(r.status==='approved')loadCredits();
  if(r.status==='pending'&&!buyPoll)buyPollStatus();
 }catch(e){}}
 setInterval(()=>{if(token()&&me())buyCheckStatus()},30000);setTimeout(()=>buyCheckStatus(),1500);
-function buyPollStatus(){clearInterval(buyPoll);let n=0;buyPoll=setInterval(async()=>{n++;if(n>60){clearInterval(buyPoll);return}try{const d=await buyApi('/purchase/status');const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(rows.length&&rows[0].status!=='pending'){clearInterval(buyPoll);buyPackages();loadCredits()}}catch(e){}},5000)}
+function buyPollStatus(){clearInterval(buyPoll);let n=0;buyPoll=setInterval(async()=>{n++;if(n>60){clearInterval(buyPoll);return}try{const d=await buyStatusAll();const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(rows.length&&rows[0].status!=='pending'){clearInterval(buyPoll);buyPackages();loadCredits()}}catch(e){}},5000)}
 
 
 /* status + progress (honest: 100 only when songs arrive) */
