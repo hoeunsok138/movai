@@ -479,10 +479,30 @@ function addMine(songs,title,style){const cur=localSongs();
  let kept=0;all.forEach(x=>{if(x.thumb){kept++;if(kept>20)x.thumb=''}});
  saveLs(songsKey(),all.slice(0,300));renderMine();syncAccountData()}
 let syncBusy=false,syncAt=0;
+/* Light My Songs pull FIRST: songs only with urls, no heavy image sync.
+   Oun 2027-01-02: 2 songs in account never showed in Music. */
+async function pullSongsLight(){
+ for(let pass=0;pass<2;pass++){
+  try{const r=await fetch(ACCOUNT_BASES[0]+'/ai-creations/songs?t='+Date.now(),
+    {headers:{'X-Device-Id':deviceId(),Authorization:'Bearer '+token()}});
+   const j=await r.json().catch(()=>null);
+   if(r.status===401&&pass===0){if(await refreshOn(ACCOUNT_BASES[0]))continue;return 'login'}
+   if(r.ok&&j&&j.ok&&Array.isArray(j.songs)){
+    const cur=localSongs();let changed=false;
+    j.songs.forEach(x=>{if(x&&x.url&&!cur.some(y=>y.id===x.id||y.url===x.url)){
+     cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true});changed=true}});
+    if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
+    const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
+    return 'ok'}
+   return 'err:'+((j&&j.error)||r.status);
+  }catch(e){if(pass===1)return 'err:'+String((e&&e.message)||e);await new Promise(r=>setTimeout(r,1200))}}
+ return 'err'}
 async function syncAccountData(){
  if(syncBusy||!token()||!acctKey())return;
  if(Date.now()-syncAt<5000)return;syncBusy=true;syncAt=Date.now();
- try{
+ try{const light=await pullSongsLight();
+  if(light==='login'){const ss=$('syncStat');if(ss)ss.textContent='✕ សូម Login គណនីម្ដងទៀត ដើម្បីឃើញបទ';return}
+  if(light!=='ok'&&!localSongs().length){const ss=$('syncStat');if(ss)ss.innerHTML='✕ ទាញបទមិនបាន ('+light+') <button class="tool" onclick="syncAt=0;syncAccountData()">↻ សាកម្តងទៀត</button>'}
   const songs=localSongs();
   const items=songs.filter(x=>x.url).slice(0,30).map(x=>({id:x.id||('songai-song-'+hashId(x.url)),
    kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now()}));
