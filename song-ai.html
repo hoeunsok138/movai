@@ -229,6 +229,7 @@ input[type=password]:focus{border-color:#8b5cf6}
 </div>
 <div class="note">បង្កើតម្ដងបាន 2 បទ · MP3</div>
 </section>
+<div id="buyGlobal" style="display:none;margin:0 0 12px"></div>
 <section class="sec" id="sec-profile">
 <div class="card"><div class="lab"><span>👤 Profile</span></div>
 <div class="profrow"><span>គណនី</span><b id="profName">មិនទាន់ចូល</b></div>
@@ -237,7 +238,9 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div class="profrow"><span>♪ បទរបស់ខ្ញុំ</span><b id="profSongs">0 បទ</b></div>
 <button class="bigbtn" id="installBtn" style="display:none;background:linear-gradient(90deg,#16a34a,#0891b2)">📲 ដំឡើង Song Ai ជា App</button>
 <button class="bigbtn" id="profLogin">👤 ចូលគណនី · Google Connect</button>
+<div id="buyProf"></div>
 <button class="bigbtn" id="profBuy" style="background:#241858;border:1px solid #3d2a80">⚡ ទិញ Song Credits</button>
+<a class="bigbtn" href="song-ai-admin.html" style="display:block;text-align:center;text-decoration:none;background:#241858;border:1px solid #3d2a80">👑 Song Ai Admin</a>
 </div></section>
 </div>
 
@@ -397,11 +400,18 @@ async function buySubmit(){const st=$('buyStat');if(!buyReceipt){if(st)st.innerH
   buyShow(buySteps(3)+'<div class="buystat pending">🟡 ស្នើពិនិត្យហើយ<br>'+buyFlow.label+' credits · $'+buyFlow.amount.toFixed(2)+'<br>Admin កំពុងពិនិត្យ · Approve ភ្លាម Credit ចូលគណនីភ្លាម</div><button class="buyback" id="buyDone">បិទ</button>');
   $('buyDone').onclick=()=>$('packModal').classList.remove('show');buyPollStatus();
  }catch(e){btn.disabled=false;btn.textContent='ផ្ញើវិក្កយបត្រទៅ Admin · ស្នើពិនិត្យ';if(st)st.innerHTML='<div class="buystat rejected">✕ '+esc(e.message||e)+'</div>'}}
-async function buyCheckStatus(){if(!token()||!me())return;try{const d=await buyApi('/purchase/status');const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(!rows.length)return;const r=rows[0];const el=$('buyStat');if(!el)return;
- if(r.status==='pending')el.innerHTML='<div class="buystat pending">🟡 កំពុងរង់ចាំ Admin ពិនិត្យ · '+esc(r.package)+' · $'+Number(r.amount).toFixed(2)+'</div>';
- else if(r.status==='approved'){el.innerHTML='<div class="buystat approved">🟢 Admin Approve ហើយ · +'+(r.credits||'')+' credits ចូលគណនីហើយ</div>';loadCredits()}
- else if(r.status==='rejected')el.innerHTML='<div class="buystat rejected">🔴 Admin មិនទទួលទេ៖ '+esc(r.reason||'')+'</div>';
+function buyStatusHtml(r){const pack={'songai-624':'600 + 24','songai-1224':'1,200 + 24','songai-2424':'2,400 + 24'}[r.package]||r.package;
+ if(r.status==='pending')return '<div class="buystat pending">🟡 កំពុងរង់ចាំ Admin ពិនិត្យ<br>'+pack+' credits · $'+Number(r.amount).toFixed(2)+'</div>';
+ if(r.status==='approved')return '<div class="buystat approved">🟢 ជោគជ័យ · Admin Approve ហើយ<br>+'+(r.credits||'')+' credits ចូលគណនីហើយ</div>';
+ if(r.status==='rejected')return '<div class="buystat rejected">🔴 មិនទទួលទេ<br>'+esc(r.reason||'Admin មិនទទួលសំណើនេះ')+'</div>';
+ return ''}
+async function buyCheckStatus(){if(!token()||!me())return;try{const d=await buyApi('/purchase/status');const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(!rows.length)return;const r=rows[0];const html=buyStatusHtml(r);if(!html)return;
+ ['buyStat','buyProf'].forEach(id=>{const el=$(id);if(el)el.innerHTML=html});
+ const g=$('buyGlobal');if(g){g.innerHTML=html;g.style.display='block'}
+ if(r.status==='approved')loadCredits();
+ if(r.status==='pending'&&!buyPoll)buyPollStatus();
 }catch(e){}}
+setInterval(()=>{if(token()&&me())buyCheckStatus()},30000);setTimeout(()=>buyCheckStatus(),1500);
 function buyPollStatus(){clearInterval(buyPoll);let n=0;buyPoll=setInterval(async()=>{n++;if(n>60){clearInterval(buyPoll);return}try{const d=await buyApi('/purchase/status');const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0);if(rows.length&&rows[0].status!=='pending'){clearInterval(buyPoll);buyPackages();loadCredits()}}catch(e){}},5000)}
 
 

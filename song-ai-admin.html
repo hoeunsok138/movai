@@ -1,0 +1,137 @@
+<!doctype html><html lang="km"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Song Ai Admin</title>
+<meta name="theme-color" content="#07051a">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:linear-gradient(160deg,#07051a,#17103d 55%,#2a0a3d);color:#f4f1ff;min-height:100dvh;padding:16px 14px 40px}
+.wrap{max-width:640px;margin:0 auto}h1{font-size:24px;margin:6px 0 2px}.sub{color:#b9b2e8;font-size:14px;margin:0 0 16px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(167,139,250,.35);border-radius:18px;padding:16px;margin:0 0 16px}
+.card h2{font-size:17px;margin:0 0 12px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.1);color:#fff}
+.ok{background:linear-gradient(135deg,#16a34a,#22c55e)}.no{background:linear-gradient(135deg,#dc2626,#f43f5e)}
+.grad{background:linear-gradient(135deg,#7c3aed,#ec4899);width:100%;padding:15px}
+input,textarea{width:100%;border:1px solid rgba(167,139,250,.45);background:rgba(0,0,0,.35);color:#fff;border-radius:12px;padding:13px;font-size:15px;margin:0 0 10px}
+.req{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:13px;margin:0 0 12px;background:rgba(0,0,0,.25)}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:900}
+.pend{background:#f59e0b;color:#111}.appr{background:#22c55e;color:#052e12}.rej{background:#ef4444;color:#fff}.exp{background:#6b7280;color:#fff}
+small{color:#b9b2e8}.msg{font-size:14px;margin:8px 0;min-height:20px}.err{color:#fda4af}.good{color:#86efac}
+img.rc{width:100%;border-radius:12px;margin:10px 0}.key{font-family:ui-monospace,monospace;word-break:break-all;font-size:13px}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}a{color:#f0abfc}
+</style></head><body><div class="wrap">
+<h1>👑 Song Ai Admin</h1>
+<p class="sub">សំណើទិញ Credit · API Keys · ចូលផ្ទាល់មិនវាយ Password</p>
+<div id="gate" class="card"><div class="msg" id="gateMsg"><span class="spin"></span>កំពុងចូល Admin…</div>
+<div id="gBtn"></div></div>
+
+<div id="main" style="display:none">
+<div class="card"><h2>🛒 សំណើទិញ Song Credits</h2>
+<div class="row"><button id="refresh">↻ ផ្ទុកឡើងវិញ</button><span id="pendCount"></span></div>
+<div class="msg" id="reqMsg"></div><div id="reqs"></div></div>
+
+<div class="card"><h2>🔑 Suno API Keys</h2>
+<p><small>Keys នៅលើ Server តែប៉ុណ្ណោះ · Endpoint: https://api.sunoapi.org</small></p>
+<div class="msg" id="keyMsg"></div><div id="keys"></div>
+<input id="newKey" placeholder="ដាក់ Suno API Key ថ្មីនៅទីនេះ" autocomplete="off">
+<button class="grad" id="addKey">＋ បន្ថែម API Key</button>
+<div class="row" style="margin-top:10px"><button id="keyStatus">ពិនិត្យ Keys</button><button id="keyBal">Credit នៅសល់</button></div>
+</div>
+<p><a href="song-ai.html">← ត្រឡប់ Song Ai</a></p>
+</div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=x=>String(x||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const BASES=[...new Set([(()=>{try{return (localStorage.getItem('pandy_api_base')||'').replace(/\/$/,'')}catch(e){return ''}})(),
+ 'https://pandy-db4.hoeunsok138.workers.dev','https://pandy-api.hoeunsok138.workers.dev'].filter(Boolean))];
+const PROXY='https://movai-proxy-wasr.onrender.com';
+const GOOGLE_CLIENT_ID="280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com";
+function cookieGet(n){try{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
+function token(){try{return localStorage.getItem('pandy_token')||cookieGet('pandy_token')||''}catch(e){return cookieGet('pandy_token')}}
+async function api(path,opts){let last=null;for(const base of BASES){try{
+ const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()}},opts||{}));
+ const j=await r.json().catch(()=>null);if(r.ok&&j&&j.ok!==false)return j;
+ last=new Error((j&&j.error)||('Server '+r.status));if(r.status===403)throw last;
+}catch(e){last=e;if(/owner only/.test(e.message))throw e}}throw last||new Error('Failed to fetch')}
+
+/* ---- purchase requests (owner session from Song Ai, no password) ---- */
+const PACK={'songai-624':'600 + 24 credits · $4.99','songai-1224':'1,200 + 24 credits · $9.99','songai-2424':'2,400 + 24 credits · $19.99'};
+function badge(s){return s==='pending'?'<span class="badge pend">🟡 រង់ចាំពិនិត្យ</span>':s==='approved'?'<span class="badge appr">🟢 Approve ហើយ</span>':s==='rejected'?'<span class="badge rej">🔴 មិនទទួល</span>':'<span class="badge exp">'+esc(s)+'</span>'}
+async function loadReqs(){$('reqMsg').innerHTML='<span class="spin"></span>កំពុងផ្ទុកសំណើ…';
+ try{const d=await api('/admin/overview');
+  const rows=(d.purchase_requests||[]).filter(x=>String(x.package).indexOf('songai-')===0);
+  const pend=rows.filter(x=>x.status==='pending').length;
+  $('pendCount').innerHTML=pend?'<b style="color:#fbbf24">រង់ចាំ '+pend+' សំណើ</b>':'<small>គ្មានសំណើរង់ចាំទេ</small>';
+  $('reqMsg').textContent=rows.length?'':'មិនទាន់មានសំណើទិញ Song Ai ទេ';
+  $('reqs').innerHTML=rows.map(x=>'<div class="req"><div class="row" style="justify-content:space-between"><b>'+esc(x.name||x.username||'')+'</b>'+badge(x.status)+'</div>'+
+   '<div>'+esc(PACK[x.package]||x.package)+'</div><small>'+new Date(x.created_at).toLocaleString()+(x.reason?' · '+esc(x.reason):'')+'</small>'+
+   (x.has_receipt?'<div><button data-rc="'+esc(x.id)+'">🧾 មើលវិក្កយបត្រ</button><div id="rc-'+esc(x.id)+'"></div></div>':'<div><small>គ្មានវិក្កយបត្រ</small></div>')+
+   (x.status==='pending'?'<div class="row" style="margin-top:10px"><button class="ok" data-ap="'+esc(x.id)+'">✓ Approve</button><button class="no" data-rj="'+esc(x.id)+'">✕ Reject</button></div>':'')+
+   '</div>').join('');
+  document.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='កំពុងផ្ទុក…';
+   try{const d=await api('/admin/purchase-receipt?id='+encodeURIComponent(b.dataset.rc));
+    $('rc-'+b.dataset.rc).innerHTML=d.receipt?'<img class="rc" src="'+d.receipt+'">':'<small>គ្មានរូបវិក្កយបត្រ</small>';b.remove();
+   }catch(e){b.disabled=false;b.textContent='🧾 មើលវិក្កយបត្រ';$('reqMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}});
+  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>decide(b.dataset.ap,'approve',''));
+  document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=()=>{const r=prompt('មូលហេតុមិនទទួល (បង្ហាញទៅអ្នកទិញ)');if(r&&r.trim())decide(b.dataset.rj,'reject',r.trim())});
+ }catch(e){$('reqMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}}
+async function decide(id,action,reason){$('reqMsg').innerHTML='<span class="spin"></span>កំពុង'+(action==='approve'?'Approve':'Reject')+'…';
+ try{await api('/admin/purchase',{method:'POST',body:JSON.stringify({id,action,reason})});
+  $('reqMsg').innerHTML='<span class="good">✓ '+(action==='approve'?'Approve ហើយ Credit ចូលគណនីអ្នកទិញភ្លាម':'Reject ហើយ')+'</span>';loadReqs();
+ }catch(e){$('reqMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}}
+$('refresh').onclick=loadReqs;
+
+/* ---- Suno API keys (server side; Google one tap, no password) ---- */
+function adminTok(){try{return localStorage.getItem('songai_admin_session')||''}catch(e){return ''}}
+async function proxyApi(path,opts){const r=await fetch(PROXY+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+adminTok()}},opts||{}));
+ const j=await r.json().catch(()=>null);if(!j||j.ok===false)throw new Error((j&&j.error)||('Server '+r.status));return j}
+async function loadKeys(){if(!adminTok()){$('keyMsg').innerHTML='ចុច Google Connect ខាងលើម្ដង ដើម្បីគ្រប់គ្រង API Keys (មិនវាយ Password)';return}
+ $('keyMsg').innerHTML='<span class="spin"></span>កំពុងផ្ទុក Keys…';
+ try{const d=await proxyApi('/api/admin/keys/values?provider=suno');
+  $('keyMsg').textContent='មាន '+d.keys.length+' Key នៅលើ Server';
+  $('keys').innerHTML=d.keys.map((k,i)=>'<div class="req"><div class="key">🔑 '+esc(k.key.slice(0,8))+'••••••'+esc(k.key.slice(-4))+'</div>'+
+   '<small>'+esc(k.endpoint||'https://api.sunoapi.org')+(k.addedAt?' · '+esc(String(k.addedAt).slice(0,10)):'')+'</small>'+
+   '<div class="row" style="margin-top:8px"><button data-copy="'+i+'">ចម្លង</button><button class="no" data-del="'+i+'">លុប</button></div></div>').join('')||'<small>មិនទាន់មាន Key ទេ</small>';
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(d.keys[+b.dataset.copy].key);b.textContent='✓ ចម្លងហើយ'});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('លុប Key នេះមែនទេ?'))return;
+   try{await proxyApi('/api/admin/keys',{method:'DELETE',body:JSON.stringify({provider:'suno',index:+b.dataset.del})});loadKeys()}
+   catch(e){$('keyMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}});
+ }catch(e){$('keyMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>';
+  if(/key|session|admin/i.test(e.message)){try{localStorage.removeItem('songai_admin_session')}catch(_){}showGoogle()}}}
+$('addKey').onclick=async()=>{const k=$('newKey').value.trim();if(!k){$('keyMsg').innerHTML='<span class="err">សូមដាក់ API Key សិន</span>';return}
+ if(!adminTok()){showGoogle();return}
+ $('addKey').disabled=true;
+ try{await proxyApi('/api/admin/keys',{method:'POST',body:JSON.stringify({provider:'suno',key:k,endpoint:'https://api.sunoapi.org'})});
+  $('newKey').value='';$('keyMsg').innerHTML='<span class="good">✓ បន្ថែម Key ហើយ នៅលើ Server</span>';loadKeys();
+ }catch(e){$('keyMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}
+ $('addKey').disabled=false};
+$('keyStatus').onclick=async()=>{if(!adminTok()){showGoogle();return}$('keyMsg').innerHTML='<span class="spin"></span>កំពុងពិនិត្យ…';
+ try{const d=await proxyApi('/api/admin/keys/status?provider=suno');
+  $('keyMsg').textContent=JSON.stringify(d).slice(0,400);
+ }catch(e){$('keyMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}};
+$('keyBal').onclick=async()=>{if(!adminTok()){showGoogle();return}$('keyMsg').innerHTML='<span class="spin"></span>កំពុងពិនិត្យ Credit…';
+ try{const d=await proxyApi('/api/admin/suno-balance');
+  $('keyMsg').innerHTML='<b>Credit នៅសល់សរុប: '+esc(d.totalRemaining)+'</b>';
+ }catch(e){$('keyMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}};
+
+/* ---- gate: owner straight in, no password typing ---- */
+function showGoogle(){$('gate').style.display='block';
+ $('gateMsg').textContent='ចុច Google Connect ម្ដង (Gmail ម្ចាស់) ចូល Admin ផ្ទាល់ មិនវាយ Password';
+ const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+ sc.onload=()=>{google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:async resp=>{
+   $('gateMsg').innerHTML='<span class="spin"></span>កំពុងចូល…';
+   try{const r=await fetch(PROXY+'/api/admin/key/verify-google',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({idToken:resp.credential})});const j=await r.json().catch(()=>null);
+    if(!j||j.ok===false||!(j.session||j.session||j.token||j.sessionToken))throw new Error((j&&j.error)||'ចូលមិនបាន');
+    try{localStorage.setItem('songai_admin_session',j.session||j.token||j.sessionToken)}catch(e){}
+    enter();
+   }catch(e){$('gateMsg').innerHTML='<span class="err">✕ '+esc(e.message)+'</span>'}}});
+  google.accounts.id.renderButton($('gBtn'),{theme:'filled_blue',size:'large',text:'continue_with',width:320})};
+ document.head.appendChild(sc)}
+function enter(){$('gate').style.display='none';$('main').style.display='block';loadReqs();loadKeys()}
+(async()=>{ /* straight in when owner session already on this phone */
+ if(token()){try{await api('/admin/overview');enter();return}catch(e){
+   if(/owner only/.test(e.message)){$('gateMsg').innerHTML='<span class="err">គណនីនេះមិនមែនម្ចាស់ទេ</span>';return}}}
+ if(adminTok()){enter();return}
+ showGoogle()})();
+</script></body></html>
