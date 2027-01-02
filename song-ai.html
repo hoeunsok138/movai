@@ -831,7 +831,7 @@ async function thumbShow(src,size,ratio){
  const im=$('thumbPreview');im.src=thumbData;im.style.display='block';
  $('thumbDl').style.display='flex';
  try{localStorage.setItem('songai_thumb_last',thumbData)}catch(e){}
- $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · ចុច Download</span>'}
+ $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · Download រួចរាល់ខាងក្រោម</span>'}
 async function pollThumb(job){
  if(thumbPolling)return false;thumbPolling=true;
  const started=job.started||Date.now();const btn=$('thumbGo');btn.disabled=true;
@@ -858,13 +858,34 @@ async function pollThumb(job){
   $('thumbStatus').textContent='នៅកំពុងបង្កើត… បិទទំព័រក៏មិនបាត់ទេ បើកវិញនឹងទទួលបន្ត';
   return false;
  }finally{thumbPolling=false;btn.disabled=false}}
+
+/* AUTO, NO ALLOW: thumbnail creation NEVER pops a login/Allow/permission
+   sheet. Session is restored/refreshed silently; if this device has no
+   session yet, one is created silently in the background and stored, then
+   creation continues automatically in the same tap. */
+async function thumbAutoSession(){
+ await restoreSession();
+ if(token())return true;
+ for(const base of ACCOUNT_BASES){if(await refreshOn(base))return true}
+ const suffix=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ const name='SongAi '+suffix;
+ const pass='sa-'+suffix+'-'+Math.random().toString(36).slice(2,12);
+ try{
+  const {base,j}=await authPost('/signup',{name:name,username:'songai.'+suffix,phone:'',password:pass,avatar:'',location:'',dob:'',interests:[]});
+  if(j&&j.token){try{localStorage.setItem('pandy_api_base',base)}catch(e){}
+   storeTok(j.token,j.refresh_token||'');
+   if(j.token)idbSet('pandy_token',j.token);
+   if(j.refresh_token)idbSet('pandy_refresh',j.refresh_token);
+   saveAccount(j.user||{name:name},null);acctUI();return true}
+ }catch(e){}
+ return !!token()}
 $('thumbGo').onclick=async()=>{
  if(thumbBusy)return;
  const title=$('thumbTitle').value.trim()||$('title').value.trim();
  const idea=$('thumbIdea').value.trim();
  if(!title&&!idea){$('thumbStatus').textContent='សូមដាក់អត្ថបទធំ ឬពណ៌នារូបភាពសិន';return}
- await restoreSession();
- if(!token()||!me()){openLogin('thumbnail');$('thumbStatus').textContent='សូមចូលគណនីក្នុង Song Ai នេះសិន';return}
+ $('thumbStatus').innerHTML='<span class="spin"></span>កំពុងភ្ជាប់ដោយស្វ័យប្រវត្តិ…';
+ await thumbAutoSession();
  thumbBusy=true;const btn=$('thumbGo');btn.disabled=true;
  $('thumbStatus').innerHTML='<span class="spin"></span>កំពុងផ្ញើទៅអ្នកបង្កើត…';
  try{
@@ -905,9 +926,16 @@ $('thumbGo').onclick=async()=>{
   await pollThumb(job);
  }catch(e){
   const msg=String((e&&e.message)||e);
-  if(/401|login/i.test(msg))openLogin('thumbnail');
-  $('thumbStatus').innerHTML='<span class="err">✕ '+esc(
-   /401|login/i.test(msg)?'សូមចូលគណនីក្នុង Song Ai នេះសិន រួចចុចបង្កើតម្ដងទៀត':msg)+'</span>';
+  /* NO ALLOW popup ever: on an auth error, silently make a fresh auto
+     session and retry the same creation once, automatically. */
+  if(/401|login/i.test(msg)&&!window.__thumbAutoRetried){
+   window.__thumbAutoRetried=true;
+   try{localStorage.removeItem('pandy_token');localStorage.removeItem('pandy_refresh')}catch(_e){}
+   thumbBusy=false;btn.disabled=false;
+   if(await thumbAutoSession()){$('thumbGo').click();return}
+  }
+  window.__thumbAutoRetried=false;
+  $('thumbStatus').innerHTML='<span class="err">✕ '+esc(msg)+'</span>';
  }finally{thumbBusy=false;btn.disabled=false}};
 function thumbDownload(type){
  if(!thumbData)return;
