@@ -157,7 +157,12 @@ a{color:#67e8f9}
 <script>
 "use strict";
 const AI_API='https://movai-proxy-wasr.onrender.com';
-const PANDY_API='https://pandy-api.hoeunsok138.workers.dev';
+/* Ai Write queue bases: respect the base PANDY itself stored on this phone
+   (Rotate7 may point it at DB4), then DB1, then DB4. A token issued by one
+   server 401s on another, so sending tries each base in turn. */
+const PANDY_BASES=[...new Set([(()=>{try{return (localStorage.getItem('pandy_api_base')||'').replace(/\/$/,'')}catch(e){return ''}})(),
+ 'https://pandy-api.hoeunsok138.workers.dev',
+ 'https://pandy-db4.hoeunsok138.workers.dev'].filter(Boolean))];
 const $=id=>document.getElementById(id);
 const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
@@ -345,31 +350,113 @@ $('genBtn').onclick=generate;
   }catch(e){stopPct(false);status('✕ '+esc(e.message||e),'err')}
   busy=false;genLabel()}})();
 
-/* AI Write lyrics: emotional, connected, title separated */
-async function pandyPost(path,data){
+/* ✨ Ai សរសេរ — Muse himself is the writer (internal): the request goes
+   into the same [AI_LYRICS] owner-report queue PANDY uses, Muse picks it
+   up on the watcher check, writes it himself in one pass, marks it done
+   with result_text, and this page polls report-one and puts the title,
+   style and lyrics back into the form. No outside/server AI writes it.
+   Queue proof in D1: [AI_LYRICS] reports done with result_text present. */
+function cookieSet(n,v){try{document.cookie=n+'='+encodeURIComponent(v)+'; Max-Age='+(400*86400)+'; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(e){}}
+function storeTok(t,r){if(t){try{localStorage.setItem('pandy_token',t)}catch(e){}cookieSet('pandy_token',t)}
+ if(r){try{localStorage.setItem('pandy_refresh',r)}catch(e){}cookieSet('pandy_refresh',r)}}
+function refreshTok(){try{return localStorage.getItem('pandy_refresh')||cookieGet('pandy_refresh')||''}catch(e){return cookieGet('pandy_refresh')}}
+function idbGet(k){return new Promise(res=>{try{const q=indexedDB.open('pandy-auth',1);
+ q.onsuccess=()=>{try{const g=q.result.transaction('kv','readonly').objectStore('kv').get(k);
+  g.onsuccess=()=>res(g.result||'');g.onerror=()=>res('')}catch(e){res('')}};
+ q.onerror=()=>res('');setTimeout(()=>res(''),2500)}catch(e){res('')}})}
+async function restoreSession(){
+ if(!token()){const t=await idbGet('pandy_token');if(t)storeTok(t,'')}
+ if(!refreshTok()){const r=await idbGet('pandy_refresh');if(r)storeTok('',r)}}
+async function rawPost(base,path,data){
  const tok=token();
- const r=await fetch(PANDY_API+path,{method:'POST',
+ const r=await fetch(base+path,{method:'POST',
   headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),
    ...(tok?{Authorization:'Bearer '+tok}:{})},
   body:JSON.stringify(data)});
  const j=await r.json().catch(()=>null);
- if(!r.ok)throw new Error((j&&j.error)||('Server '+r.status));
- return j}
-async function reportOne(id){
+ return {r,j}}
+async function refreshOn(base){
+ const rt=refreshTok();if(!rt)return false;
+ try{const {r,j}=await rawPost(base,'/session/refresh',{refresh_token:rt});
+  if(r.ok&&j&&j.token){storeTok(j.token,j.refresh_token);return true}}catch(e){}
+ return false}
+/* Send to the Muse queue: try each base, recover the session on 401,
+   retry transient failures. Returns {id,base} of the queued job. */
+async function queueLyrics(message,clientId){
+ await restoreSession();
+ let lastErr=null;
+ for(const base of PANDY_BASES){
+  for(let attempt=1;attempt<=3;attempt++){
+   try{
+    const {r,j}=await rawPost(base,'/owner/report',
+     {message,image:'',client_id:clientId,view:'song-ai-lyrics',theme:'dark'});
+    if(r.ok&&j&&j.id)return {id:j.id,base};
+    const err=new Error((j&&j.error)||('Server '+r.status));err.status=r.status;throw err;
+   }catch(e){lastErr=e;
+    if(e.status===401){if(await refreshOn(base))continue;break}
+    if(e.status&&e.status<500&&e.status!==429)break;
+    if(attempt<3)await new Promise(res=>setTimeout(res,attempt*500));
+   }
+  }
+ }
+ throw lastErr||new Error('ផ្ញើមិនបាន')}
+async function reportOne(base,id){
  const tok=token();
- const r=await fetch(PANDY_API+'/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now(),
+ const r=await fetch(base+'/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now(),
   {headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}});
  const j=await r.json().catch(()=>null);
+ if(r.status===401&&await refreshOn(base))return reportOne(base,id);
  if(!r.ok)throw new Error((j&&j.error)||('Server '+r.status));
- return j.report||null}
+ return (j&&j.report)||null}
+/* Title separated robustly: tolerate code fences / preamble before TITLE:. */
+function applyLyrics(raw){
+ let text=String(raw||'').trim().replace(/^```[a-z]*\n?/i,'').replace(/\n?```$/,'').trim();
+ if(!text)return false;
+ const m=text.match(/TITLE:\s*(.+)\n(?:STYLE:\s*(.+)\n)?---\n([\s\S]+)$/);
+ if(m){$('title').value=m[1].trim().slice(0,200);
+  if(m[2])$('customStyle').value=m[2].trim().slice(0,500);
+  text=m[3].trim()}
+ if(!text)return false;
+ $('lyrics').value=text.slice(0,6000);counts();draftSave();return true}
+function lyricsJobSave(j){try{if(j)localStorage.setItem('songai_lyrics_job',JSON.stringify(j));
+ else localStorage.removeItem('songai_lyrics_job')}catch(e){}}
+function lyricsJobLoad(){try{const j=JSON.parse(localStorage.getItem('songai_lyrics_job')||'null');
+ return j&&j.id?j:null}catch(e){return null}}
+let lyricsPolling=false;
+async function pollLyrics(job){
+ if(lyricsPolling)return false;lyricsPolling=true;
+ const started=job.started||Date.now();const btn=$('writeGo');btn.disabled=true;
+ try{
+  while(Date.now()-started<900000){
+   const el=Date.now()-started;
+   const pctW=Math.min(90,10+Math.round(el/9000));
+   $('writeStatus').innerHTML='<span class="spin"></span>✨ Ai កំពុងសរសេរ… '+pctW+'% · '+
+    Math.floor(el/60000)+':'+String(Math.floor(el/1000)%60).padStart(2,'0');
+   await new Promise(r=>setTimeout(r,el<30000?800:2000));
+   let rep=null;try{rep=await reportOne(job.base,job.id)}catch(e){continue}
+   if(rep&&rep.status==='done'){
+    if(applyLyrics(rep.result_text)){
+     lyricsJobSave(null);
+     $('writeStatus').textContent='✅ សរសេរហើយ 100% ចំណងជើងនិងអត្ថបទចូលក្នុងប្រអប់ហើយ';
+     setTimeout(()=>$('writeModal').classList.remove('show'),900);
+     return true}
+    lyricsJobSave(null);
+    $('writeStatus').innerHTML='<span class="err">✕ សរសេរមិនបាន សូមសាកម្ដងទៀត</span>';
+    return false}
+  }
+  /* Still writing: job stays saved, reopening this page resumes receiving
+     it into the form — the result is never lost. */
+  $('writeStatus').textContent='នៅកំពុងសរសេរ… បិទទំព័រក៏មិនបាត់ទេ បើកវិញនឹងទទួលបន្ត';
+  return false;
+ }finally{lyricsPolling=false;btn.disabled=false}}
 $('writeGo').onclick=async()=>{
  const idea=$('idea').value.trim()||$('title').value.trim();
  if(!idea){$('writeStatus').textContent='សូមប្រាប់គំនិតរឿងសិន';return}
  const btn=$('writeGo');btn.disabled=true;
- $('writeStatus').innerHTML='<span class="spin"></span>កំពុងសរសេរ…';
+ $('writeStatus').innerHTML='<span class="spin"></span>កំពុងផ្ញើទៅអ្នកសរសេរ…';
  try{
   const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
-  const message='[AI_LYRICS] FAST: write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\n'
+  const message='[AI_LYRICS] FAST: Muse himself is the writer. Write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\n'
    +'Idea (title/meaning): '+idea+'\n'
    +'Emotion (must truly be felt in every section): '+([...emos].join(', ')||'choose what truly fits the idea')+'\n'
    +'Style: '+(style||'Pop')+'\n'
@@ -377,31 +464,24 @@ $('writeGo').onclick=async()=>{
    +'Write a complete singable song FAST: Verse, Pre-Chorus, Chorus, Verse 2, Bridge, Final Chorus. RHYME IS REQUIRED (AABB or ABAB), line endings must rhyme clearly. '
    +'EMOTION AND MEANING ARE REQUIRED: real human-to-human story, connected first line to last — who they are to each other, what happened, why the singer feels this pain/sorrow/regret/longing, what was lost or promised, what the heart wants now. '
    +'No random scenery filler (no field, no under-a-tree shade) unless the idea asks. '
-   +'Khmer pronunciation: write អតីតកាល as អាដិតតាកាល so singing is clear.\n'
-   +'Return EXACTLY this format:\nTITLE: <title>\nSTYLE: <style in English>\n---\n<lyrics>';
-  const sent=await pandyPost('/owner/report',{message,
-   client_id:'songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),
-   view:'song-ai',theme:'dark'});
-  if(!sent||!sent.id)throw new Error('ផ្ញើមិនបាន');
-  const started=Date.now();let done=false;
-  while(Date.now()-started<600000){
-   await new Promise(r=>setTimeout(r,Date.now()-started<30000?700:1500));
-   let rep=null;try{rep=await reportOne(sent.id)}catch(e){continue}
-   if(rep&&rep.status==='done'){
-    let text=String(rep.result_text||'').trim();if(!text)break;
-    const m=text.match(/^TITLE:\s*(.+)\n(?:STYLE:\s*(.+)\n)?---\n([\s\S]+)$/);
-    if(m){$('title').value=m[1].trim().slice(0,200);
-     if(m[2])$('customStyle').value=m[2].trim().slice(0,500);
-     text=m[3].trim()}
-    $('lyrics').value=text.slice(0,6000);counts();draftSave();done=true;break}
-  }
-  if(!done)throw new Error('សរសេរយូរពេក សូមសាកម្ដងទៀត');
-  $('writeStatus').textContent='✅ សរសេរហើយ';
-  setTimeout(()=>$('writeModal').classList.remove('show'),700);
+   +'Khmer pronunciation: write អតីតកាល as អាដិតតាកាល so singing is clear. '
+   +'Keep the whole lyrics under 5,500 characters so it fits the song form.\n'
+   +'result_text ONLY in this exact format:\nTITLE: <title>\nSTYLE: <style in English>\n---\n<lyrics>';
+  const clientId='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  const sent=await queueLyrics(message,clientId);
+  const job={id:sent.id,base:sent.base,started:Date.now()};
+  lyricsJobSave(job);
+  await pollLyrics(job);
  }catch(e){
-  $('writeStatus').innerHTML='<span class="err">✕ '+esc(e.message||e)+'</span>';
+  const msg=String((e&&e.message)||e);
+  $('writeStatus').innerHTML='<span class="err">✕ '+esc(
+   /401|login/i.test(msg)?'គណនីមិនទាន់ភ្ជាប់ទេ។ សូមចូលគណនីក្នុង PANDY ម្ដងសិន រួចត្រឡប់មកវិញ៖ pandy.html':msg)+'</span>';
  }finally{btn.disabled=false}
 };
+/* Resume a saved Ai Write job on reopen (result returns into the form). */
+(async()=>{const job=lyricsJobLoad();
+ if(job&&Date.now()-(job.started||0)<86400000){await restoreSession();pollLyrics(job)}
+ else if(job)lyricsJobSave(null)})();
 genLabel();
 </script>
 </body>
