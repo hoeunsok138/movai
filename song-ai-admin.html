@@ -48,8 +48,15 @@ const PROXY='https://movai-proxy-wasr.onrender.com';
 const GOOGLE_CLIENT_ID="280046437602-16mnff5qtpeb2jk4r5cass8rmaaj2vof.apps.googleusercontent.com";
 function cookieGet(n){try{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
 function token(){try{return localStorage.getItem('pandy_token')||cookieGet('pandy_token')||''}catch(e){return cookieGet('pandy_token')}}
+/* ROOT FIX: one pandy_token is issued by ONE server and 401s on the other.
+   Admin must keep a token PER base (Google credential -> auth/google on
+   every base), else merge silently reads only the token's server and
+   requests on the other server never show. */
+function baseTokens(){try{return JSON.parse(localStorage.getItem('songai_admin_base_tokens')||'{}')}catch(e){return{}}}
+function tokenFor(base){const m=baseTokens();return m[base]||token()}
+function saveBaseToken(base,t){try{const m=baseTokens();m[base]=t;localStorage.setItem('songai_admin_base_tokens',JSON.stringify(m))}catch(e){}}
 async function api(path,opts){let last=null;for(const base of BASES){try{
- const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()}},opts||{}));
+ const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokenFor(base)}},opts||{}));
  const j=await r.json().catch(()=>null);if(r.ok&&j&&j.ok!==false)return j;
  last=new Error((j&&j.error)||('Server '+r.status));if(r.status===403)throw last;
 }catch(e){last=e;if(/owner only/.test(e.message))throw e}}throw last||new Error('Failed to fetch')}
@@ -58,16 +65,18 @@ async function api(path,opts){let last=null;for(const base of BASES){try{
 const PACK={'songai-624':'600 + 24 credits · $4.99','songai-1224':'1,200 + 24 credits · $9.99','songai-2424':'2,400 + 24 credits · $19.99'};
 function badge(s){return s==='pending'?'<span class="badge pend">🟡 រង់ចាំពិនិត្យ</span>':s==='approved'?'<span class="badge appr">🟢 Approve ហើយ</span>':s==='rejected'?'<span class="badge rej">🔴 មិនទទួល</span>':'<span class="badge exp">'+esc(s)+'</span>'}
 let reqBase={};
-async function apiOn(base,path,opts){const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()}},opts||{}));const j=await r.json().catch(()=>null);if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('Server '+r.status));return j}
+async function apiOn(base,path,opts){const r=await fetch(base+path,Object.assign({headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokenFor(base)}},opts||{}));const j=await r.json().catch(()=>null);if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('Server '+r.status));return j}
 async function loadReqs(){$('reqMsg').innerHTML='<span class="spin"></span>កំពុងផ្ទុកសំណើ…';
  try{/* merge BOTH account servers: buyer may have sent to DB1 while Admin
    session reads DB4 first (and vice versa) — first-ok hid real requests */
   const all=[];reqBase={};
-  for(const base of BASES){try{const d=await apiOn(base,'/admin/overview');(d.purchase_requests||[]).forEach(x=>{if(!all.some(y=>y.id===x.id)){all.push(x);reqBase[x.id]=base}})}catch(e){}}
+  const errs=[];
+  for(const base of BASES){try{const d=await apiOn(base,'/admin/overview');(d.purchase_requests||[]).forEach(x=>{if(!all.some(y=>y.id===x.id)){all.push(x);reqBase[x.id]=base}})}catch(e){errs.push(base.replace('https://','').split('.')[0]+': '+e.message)}}
+  window._reqErrs=errs;
   const rows=all.filter(x=>String(x.package).indexOf('songai-')===0||(x.package==='music'&&x.status==='pending')).sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(b.created_at||0)-(a.created_at||0));
   window._legacyIds={};rows.forEach(x=>{if(x.package==='music')window._legacyIds[x.id]=1});const pend=rows.filter(x=>x.status==='pending').length;
   $('pendCount').innerHTML=pend?'<b style="color:#fbbf24">រង់ចាំ '+pend+' សំណើ</b>':'<small>គ្មានសំណើរង់ចាំទេ</small>';
-  $('reqMsg').textContent=rows.length?'':'មិនទាន់មានសំណើទិញ Song Ai ទេ';
+  $('reqMsg').innerHTML=(rows.length?'':'មិនទាន់មានសំណើទិញ Song Ai ទេ')+(window._reqErrs&&window._reqErrs.length?'<br><span class="err">Server អានមិនបាន: '+esc(window._reqErrs.join(' · '))+' — ចុច Google ម្ចាស់ម្ដងទៀត</span>':'');
   $('reqs').innerHTML=rows.map(x=>'<div class="req"><div class="row" style="justify-content:space-between"><b>'+esc(x.name||x.username||'')+'</b>'+badge(x.status)+'</div>'+
    '<div>'+esc(PACK[x.package]||'600 + 24 credits · $4.99 (Song Ai)')+'</div><small>'+new Date(x.created_at).toLocaleString()+(x.reason?' · '+esc(x.reason):'')+'</small>'+
    (x.has_receipt?'<div><button data-rc="'+esc(x.id)+'">🧾 មើលវិក្កយបត្រ</button><div id="rc-'+esc(x.id)+'"></div></div>':'<div><small>គ្មានវិក្កយបត្រ</small></div>')+
@@ -129,9 +138,10 @@ function showGoogle(){$('gate').style.display='block';
     let lastErr=null,got=false;
     for(const base of BASES){try{const ar=await fetch(base+'/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({id_token:resp.credential,android_auto:true})});const aj=await ar.json().catch(()=>null);
-     if(ar.ok&&aj&&aj.token){try{localStorage.setItem('pandy_token',aj.token);
-       document.cookie='pandy_token='+encodeURIComponent(aj.token)+';path=/;max-age=15552000;SameSite=Lax'}catch(e){}
-      got=true;break}
+     if(ar.ok&&aj&&aj.token){saveBaseToken(base,aj.token);
+      if(!got){try{localStorage.setItem('pandy_token',aj.token);
+       document.cookie='pandy_token='+encodeURIComponent(aj.token)+';path=/;max-age=15552000;SameSite=Lax'}catch(e){}}
+      got=true;continue}
      lastErr=new Error((aj&&aj.error)||('Server '+ar.status))}catch(e){lastErr=e}}
     if(!got)throw lastErr||new Error('ចូលមិនបាន');
     const r=await fetch(PROXY+'/api/admin/key/verify-google',{method:'POST',headers:{'Content-Type':'application/json'},
