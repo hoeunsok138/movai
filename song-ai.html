@@ -294,12 +294,9 @@ input[type=password]:focus{border-color:#8b5cf6}
 <script>
 "use strict";
 const AI_API='https://movai-proxy-wasr.onrender.com';
-/* Ai Write queue bases: respect the base Song Ai itself stored on this phone
-   (Rotate7 may point it at DB4), then DB1, then DB4. A token issued by one
-   server 401s on another, so sending tries each base in turn. */
-const ACCOUNT_BASES=[...new Set([(()=>{try{return (localStorage.getItem('pandy_api_base')||'').replace(/\/$/,'')}catch(e){return ''}})(),
- 'https://pandy-api.hoeunsok138.workers.dev',
- 'https://pandy-db4.hoeunsok138.workers.dev'].filter(Boolean))];
+/* ONE server only (Oun 2027-01-02): Song Ai account, credits and
+   My Songs all live on DB1. No rotation, no switching servers. */
+const ACCOUNT_BASES=['https://pandy-api.hoeunsok138.workers.dev'];
 const $=id=>document.getElementById(id);
 const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
@@ -489,13 +486,17 @@ async function syncAccountData(){
   const items=songs.filter(x=>x.url).slice(0,30).map(x=>({id:x.id||('songai-song-'+hashId(x.url)),
    kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now()}));
   let thumb='';try{thumb=localStorage.getItem('songai_thumb_last')||''}catch(e){}
-  if(thumb&&thumb.length<2400000&&/^data:image\//.test(thumb))
+  if(thumb&&thumb.length<300000&&/^data:image\//.test(thumb))
    items.push({id:'songai-thumb-'+hashId(thumb.slice(-4000)+thumb.length),kind:'image',url:thumb,
     title:'Song Ai Thumbnail',prompt:'',provider:'songai',time:Date.now()});
   let serverItems=null,usedBase='';
-  for(const base of ACCOUNT_BASES){
-   try{const j=await postJson(base,'/ai-creations/sync',{items},60000);
-    if(j&&j.ok&&Array.isArray(j.items)){serverItems=j.items;usedBase=base;break}}catch(e){}}
+  for(let pass=0;pass<2&&!serverItems;pass++){
+   for(const base of ACCOUNT_BASES){
+    try{const j=await postJson(base,'/ai-creations/sync',{items},60000);
+     if(j&&j.ok&&Array.isArray(j.items)){serverItems=j.items;usedBase=base;break}}catch(e){}}
+   /* token may belong to another server (Admin overwrote it): refresh
+      the DB1 session once and pull again, never switch servers */
+   if(!serverItems&&pass===0){try{await refreshOn(ACCOUNT_BASES[0])}catch(e){}}}
   if(!serverItems)return;
   /* mark uploaded + pull every account song back (new phone restore) */
   const cur=localSongs();let changed=false;
@@ -1223,7 +1224,7 @@ function goSec(name){['home','create','thumb','music','profile'].forEach(x=>{
  $('sec-'+x).classList.toggle('on',x===name)});
  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));
  $('genBtn').style.display=name==='create'?'':'none';
- if(name==='music')renderMine();profUI();window.scrollTo(0,0)}
+ if(name==='music'){renderMine();syncAt=0;syncAccountData()}profUI();window.scrollTo(0,0)}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goSec(b.dataset.go)));
 $('profLogin').onclick=()=>openLogin('');
 $('profLogout').onclick=()=>{$('logoutBtn').click();profUI()};
