@@ -50,7 +50,7 @@ select{width:100%;background:#120c2c;border:1px solid #34266e;border-radius:14px
 .spin{display:inline-block;width:16px;height:16px;border:3px solid #3b2a6e;border-top-color:#ec4899;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
 @keyframes s{to{transform:rotate(360deg)}}
 .err{color:#fca5a5}.ok{color:#6ee7b7}
-.song{background:#120c2c;border:1px solid #34266e;border-radius:16px;padding:12px;margin-top:10px}
+.song{content-visibility:auto;contain-intrinsic-size:auto 320px;background:#120c2c;border:1px solid #34266e;border-radius:16px;padding:12px;margin-top:10px}
 .song b{display:block;margin-bottom:8px;word-break:break-word}
 audio{width:100%}
 .dl{display:inline-block;margin-top:8px;color:#67e8f9;font-weight:800;text-decoration:none}
@@ -301,7 +301,7 @@ const ACCOUNT_BASES=['https://pandy-api.hoeunsok138.workers.dev'];
 const $=id=>document.getElementById(id);
 const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
-function saveLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function saveLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}try{if(String(k).indexOf('songai_songs')===0)_songsCache=null}catch(e){}}
 function cookieGet(n){try{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
 function token(){try{return localStorage.getItem('pandy_token')||cookieGet('pandy_token')||''}catch(e){return cookieGet('pandy_token')}}
 function me(){try{const users=ls('pandy_users',[]),session=ls('pandy_session',null);return (users||[]).find(u=>u&&u.id===session)||null}catch(e){return null}}
@@ -324,7 +324,7 @@ function genLabel(){$('genBtn').textContent=busy?'កំពុងបង្កើ
 function draftSave(){saveLs('songai_draft',{title:$('title').value,lyrics:$('lyrics').value,custom:$('customStyle').value,model:$('model').value})}
 (function restore(){const d=ls('songai_draft',{});if(d.title)$('title').value=d.title;if(d.lyrics)$('lyrics').value=d.lyrics;
  if(d.custom)$('customStyle').value=d.custom;if(d.model)$('model').value=d.model;counts()})();
-['title','lyrics','customStyle'].forEach(id=>$(id).addEventListener('input',()=>{counts();draftSave()}));
+let draftT=0;['title','lyrics','customStyle'].forEach(id=>$(id).addEventListener('input',()=>{counts();clearTimeout(draftT);draftT=setTimeout(draftSave,500)}));
 $('model').addEventListener('change',draftSave);
 
 $('styleChips').innerHTML=STYLES.map(s=>'<button class="chip'+(styles.includes(s)?' on':'')+'" data-s="'+esc(s)+'">'+esc(s)+'</button>').join('');
@@ -410,13 +410,13 @@ function buyStatusHtml(r){const pack={'songai-624':'600 + 24','songai-1224':'1,2
  if(r.status==='rejected')return '<div class="buystat rejected">🔴 មិនទទួលទេ<br>'+esc(r.reason||'Admin មិនទទួលសំណើនេះ')+'</div>';
  return ''}
 async function buyCheckStatus(){if(!token()||!me())return;try{const d=await buyStatusAll();const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0||(x.package==='music'&&x.status==='pending'));if(!rows.length)return;const r=rows[0];const html=buyStatusHtml(r);if(!html)return;
- const st=$('buyStat');if(st)st.innerHTML=html;
+ const st=$('buyStat');if(st&&st._h!==html){st._h=html;st.innerHTML=html}
  const g=$('buyGlobal');if(g){const fresh=r.status!=='approved'||(Date.now()-(r.decided_at||r.created_at||0))<864e5;
-  g.innerHTML=fresh?html:'';g.style.display=fresh?'block':'none'}
- if(r.status==='approved')loadCredits();
+  const gh=fresh?html:'';if(g._h!==gh){g._h=gh;g.innerHTML=gh;g.style.display=fresh?'block':'none'}}
+ if(r.status==='approved'&&buyCheckStatus._a!==r.id){buyCheckStatus._a=r.id;loadCredits()}
  if(r.status==='pending'&&!buyPoll)buyPollStatus();
 }catch(e){}}
-setInterval(()=>{if(token()&&me())buyCheckStatus()},30000);setTimeout(()=>buyCheckStatus(),1500);
+setInterval(()=>{if(!document.hidden&&token()&&me())buyCheckStatus()},30000);setTimeout(()=>buyCheckStatus(),1500);
 function buyPollStatus(){clearInterval(buyPoll);let n=0;buyPoll=setInterval(async()=>{n++;if(n>60){clearInterval(buyPoll);return}try{const d=await buyStatusAll();const rows=(d.purchases||[]).filter(x=>String(x.package).indexOf('songai-')===0||(x.package==='music'&&x.status==='pending'));if(rows.length&&rows[0].status!=='pending'){clearInterval(buyPoll);buyPackages();loadCredits()}}catch(e){}},5000)}
 
 
@@ -438,8 +438,9 @@ function acctKey(){const m=me();if(!m)return '';
  return String(m.serverId||m.googleEmail||m.email||m.user||m.id||'')}
 function songsKey(){const a=acctKey();return a?'songai_songs:'+a:'songai_songs'}
 function cleanMp3(u){return String(u||'').replace(/,?fl_attachment(?::[^/,]*)?/g,'').replace(/\?_a=[^&]*/,'')}
+let _songsCache=null,_songsCacheKey='';
 function localSongs(){
- const key=songsKey();let a=ls(key,null);
+ const key=songsKey();if(_songsCache&&_songsCacheKey===key)return _songsCache;let a=ls(key,null);
  if(!Array.isArray(a)){a=ls('songai_songs',[]);
   /* legacy unscoped songs belong to first signed-in account on this
      phone; claim once so another account never sees them */
@@ -452,10 +453,10 @@ function localSongs(){
  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
   const url=cleanMp3(x&&(x.url||x.audioUrl||x.permanentMp3Url));if(!url||seen.has(url))return;seen.add(url);
   out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',n:x.n||0})});
- return out.sort((x,y)=>(y.time||0)-(x.time||0))}
+ out.sort((x,y)=>(y.time||0)-(x.time||0));_songsCache=out;_songsCacheKey=key;return out}
 function mySongs(){return localSongs()}
 function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
- return '<div class="song">'+(th?'<img class="songthumb" src="'+esc(th)+'" alt="Thumbnail">':'')+
+ return '<div class="song">'+(th?'<img class="songthumb" loading="lazy" decoding="async" src="'+esc(th)+'" alt="Thumbnail">':'')+
   '<b>'+esc(s.title)+(s.n?' · បទទី '+s.n:'')+'</b>'+
   (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
   '<audio controls preload="metadata" playsinline src="'+esc(s.url)+'"></audio>'+
@@ -463,7 +464,10 @@ function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
 function lastThumbFor(title){try{const t=localStorage.getItem('songai_thumb_title')||'';
  if(title&&t&&title.trim().toLowerCase()===t.trim().toLowerCase())
   return localStorage.getItem('songai_thumb_last')||''}catch(e){}return ''}
+let _mineSig='';
 function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
+ const sig=list.map(s=>s.id+'|'+s.url+'|'+(s.thumb?s.thumb.length+':'+s.thumb.slice(-24):0)+'|'+s.title).join('~');
+ if(sig===_mineSig)return;_mineSig=sig;
  $('mySongs').innerHTML=list.length?list.map(s=>songCard(s,true)).join('')
   :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>';
  const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,false)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
@@ -498,18 +502,22 @@ async function pullSongsLight(){
    return 'err:'+((j&&j.error)||r.status);
   }catch(e){if(pass===1)return 'err:'+String((e&&e.message)||e);await new Promise(r=>setTimeout(r,1200))}}
  return 'err'}
-async function syncAccountData(){
+async function syncAccountData(full){
  if(syncBusy||!token()||!acctKey())return;
  if(Date.now()-syncAt<5000)return;syncBusy=true;syncAt=Date.now();
  try{const light=await pullSongsLight();
+  if(full===false){if(light==='login'){const ss=$('syncStat');if(ss)ss.textContent='✕ សូម Login គណនីម្ដងទៀត ដើម្បីឃើញបទ'}
+   else if(light!=='ok'&&!localSongs().length){const ss=$('syncStat');if(ss)ss.innerHTML='✕ ទាញបទមិនបាន ('+light+') <button class="tool" onclick="syncAt=0;syncAccountData(true)">↻ សាកម្តងទៀត</button>'}
+   return} /* light: songs only, no heavy full sync (lag fix) */
   if(light==='login'){const ss=$('syncStat');if(ss)ss.textContent='✕ សូម Login គណនីម្ដងទៀត ដើម្បីឃើញបទ';return}
   if(light!=='ok'&&!localSongs().length){const ss=$('syncStat');if(ss)ss.innerHTML='✕ ទាញបទមិនបាន ('+light+') <button class="tool" onclick="syncAt=0;syncAccountData()">↻ សាកម្តងទៀត</button>'}
   const songs=localSongs();
   const items=songs.filter(x=>x.url).slice(0,30).map(x=>({id:x.id||('songai-song-'+hashId(x.url)),
    kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now()}));
   let thumb='';try{thumb=localStorage.getItem('songai_thumb_last')||''}catch(e){}
-  if(thumb&&thumb.length<300000&&/^data:image\//.test(thumb))
-   items.push({id:'songai-thumb-'+hashId(thumb.slice(-4000)+thumb.length),kind:'image',url:thumb,
+  const thumbId=thumb?'songai-thumb-'+hashId(thumb.slice(-4000)+thumb.length):'';
+  if(thumb&&thumb.length<300000&&/^data:image\//.test(thumb)&&localStorage.getItem('songai_thumb_synced')!==thumbId)
+   items.push({id:thumbId,kind:'image',url:thumb,
     title:'Song Ai Thumbnail',prompt:'',provider:'songai',time:Date.now()});
   let serverItems=null,usedBase='';
   for(let pass=0;pass<2&&!serverItems;pass++){
@@ -531,6 +539,7 @@ async function syncAccountData(){
     if(it&&it.url&&!cur.some(y=>y.url===it.url)){
      cur.push({id:it.id,title:it.title||'Song Ai',url:it.url,style:it.style||'',time:it.time||0,server:true});changed=true}
    }catch(e){}}
+  if(thumbId&&items.some(x=>x.id===thumbId))try{localStorage.setItem('songai_thumb_synced',thumbId)}catch(e){}
   if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
   const ss2=$('syncStat');if(ss2)ss2.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
   /* restore latest Song Ai thumbnail if this phone has none */
@@ -542,7 +551,7 @@ async function syncAccountData(){
      if(typeof thumbShow==='function')thumbShow(j.item.url).catch(()=>{})}}catch(e){}}}
  }catch(e){}finally{syncBusy=false}}
 renderMine();
-setTimeout(()=>{syncAt=0;syncAccountData()},800);setInterval(()=>{syncAt=0;syncAccountData()},60000);
+setTimeout(()=>{syncAt=0;syncAccountData(true)},2500);setInterval(()=>{if(document.hidden)return;syncAt=0;syncAccountData(false)},60000);
 /* ⚡ balance is server account data: fetch /ai/plan, never local 0 */
 function setCredits(v){if(v==null||isNaN(+v))return;const n=Math.max(0,Math.floor(+v));
  $('creditN').textContent=n;const pc=$('profCredit');if(pc)pc.textContent=n;
@@ -974,7 +983,7 @@ async function googleLogin(){
 $('googleBtn').onclick=googleLogin;
 /* preload GIS early + mount real button before login sheet opens,
    so one tap on Google shows the Gmail list immediately */
-setTimeout(()=>{loadGis().then(()=>mountGoogleBtn()).catch(()=>{})},800);
+setTimeout(()=>{loadGis().then(()=>mountGoogleBtn()).catch(()=>{})},3500);
 $('logoutBtn').onclick=()=>{
  try{localStorage.setItem('pandy_explicit_logout_v391','1');
   localStorage.removeItem('pandy_token');localStorage.removeItem('pandy_refresh');
@@ -1245,14 +1254,14 @@ function profUI(){try{const m=me(),signed=!!(m&&token());
  $('profLogout').style.display=signed?'':'none';
  const n=mySongs().length;$('profSongs').textContent=n+' បទ';
  $('homeCount').textContent=n?n+' បទ':'';
- const list=mySongs().slice(0,3);
- $('homeSongs').innerHTML=list.length?list.map(x=>'<div class="song"><b>'+esc(x.title)+'</b><audio controls preload="metadata" playsinline src="'+esc(x.url)+'"></audio></div>').join(''):'<div class="empty">មិនទាន់មានបទទេ<br>ចុច Create បង្កើតបទដំបូង</div>';
+ /* home cards rendered by renderMine (signature-guarded); profUI counts only.
+    Rebuilding home audio here on every tap/sync caused stutter. */
 }catch(e){}}
 function goSec(name){['home','create','thumb','music','profile'].forEach(x=>{
  $('sec-'+x).classList.toggle('on',x===name)});
  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));
  $('genBtn').style.display=name==='create'?'':'none';
- if(name==='music'){renderMine();syncAt=0;syncAccountData()}profUI();window.scrollTo(0,0)}
+ if(name==='music'){renderMine();syncAt=0;syncAccountData(false)}profUI();window.scrollTo(0,0)}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goSec(b.dataset.go)));
 $('profLogin').onclick=()=>openLogin('');
 $('profLogout').onclick=()=>{$('logoutBtn').click();profUI()};
@@ -1331,30 +1340,37 @@ const I18N={
 let LANG=localStorage.getItem('songai_lang')||'km';
 const ENMAP={},REV={};Object.keys(I18N).forEach(k=>{if(/[\u1780-\u17FF]/.test(k))ENMAP[k]=I18N[k];if(/[\u1780-\u17FF]/.test(I18N[k]))REV[k]=I18N[k]});Object.keys(ENMAP).forEach(k=>REV[ENMAP[k]]=k);
 const ENKEYS=Object.keys(ENMAP).sort((a,b)=>b.length-a.length),REVKEYS=Object.keys(REV).sort((a,b)=>b.length-a.length);
+const _trCache=new Map();
 function trText(t){
  if(!t||!t.trim())return t;
+ const ck=LANG+'|'+t;if(_trCache.has(ck))return _trCache.get(ck);
  const map=LANG==='en'?ENMAP:REV,keys=LANG==='en'?ENKEYS:REVKEYS;
  let out=t;
  keys.forEach(k=>{if(out.includes(k))out=out.split(k).join(map[k])});
  if(LANG==='en')out=out.replace(/(\d+) songs/g,'$1 songs');
- return out}
+ if(_trCache.size>600)_trCache.clear();_trCache.set(ck,out);return out}
 let translating=false;
 function applyLang(){
  if(translating)return;translating=true;
  document.documentElement.lang=LANG==='en'?'en':'km';
  document.title=LANG==='en'?'Song Ai · Create Ai Songs':'Song Ai · បង្កើតបទចម្រៀង Ai';
  const skip=n=>{let e=n.parentElement;while(e){if(e.classList&&(e.classList.contains('song')||e.id==='langBar'))return true;e=e.parentElement}return false};
- const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const root=(applyLang._root&&document.contains(applyLang._root))?applyLang._root:document.body;applyLang._root=null;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  nodes.forEach(n=>{if(!skip(n)){const v=trText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}});
- document.querySelectorAll('[placeholder]').forEach(e=>{const v=trText(e.placeholder);if(v!==e.placeholder)e.placeholder=v});
+ (root.querySelectorAll?root:document).querySelectorAll('[placeholder]').forEach(e=>{const v=trText(e.placeholder);if(v!==e.placeholder)e.placeholder=v}); if(root.placeholder){const v=trText(root.placeholder);if(v!==root.placeholder)root.placeholder=v}
  document.querySelectorAll('#langBar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===LANG));
  translating=false}
 function setLang(l){LANG=l;localStorage.setItem('songai_lang',l);applyLang();
  if(l==='en'&&$('writeLang').value==='Khmer')$('writeLang').value='English';
  if(l==='km'&&$('writeLang').value==='English')$('writeLang').value='Khmer'}
 document.querySelectorAll('#langBar button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
-let langTimer=0;const langObs=new MutationObserver(()=>{if(translating)return;clearTimeout(langTimer);langTimer=setTimeout(()=>{langObs.disconnect();applyLang();langObs.observe(document.body,{childList:true,subtree:true})},250)});langObs.observe(document.body,{childList:true,subtree:true});
+let langTimer=0;const langObs=new MutationObserver(muts=>{if(translating)return;
+ const added=[];muts.forEach(m=>m.addedNodes&&m.addedNodes.forEach(n=>{if(n.nodeType===1)added.push(n)}));
+ if(!added.length)return;clearTimeout(langTimer);langTimer=setTimeout(()=>{langObs.disconnect();
+  added.forEach(n=>{if(document.contains(n)){applyLang._root=n;applyLang()}});
+  langObs.observe(document.body,{childList:true,subtree:true})},250)});langObs.observe(document.body,{childList:true,subtree:true});
 applyLang();
 
 /* PWA installable standalone (no Chrome badge): SW scope is ONLY
