@@ -102,6 +102,11 @@ input[type=password]:focus{border-color:#8b5cf6}
 #thumbViewerX{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid #4c3485;background:#1c1438;color:#fff;font-size:20px;z-index:2}
 #thumbViewerHint{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;color:#d9d0f5;font-size:13px;pointer-events:none}
 .thumbdl{display:none;gap:8px;margin-top:10px}.thumbdl button{flex:1}
+.songthumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;display:block;margin-bottom:10px;background:linear-gradient(135deg,#3b1470,#7c3aed,#ec4899)}
+.song.playing{border-color:#ec4899;box-shadow:0 0 0 2px rgba(236,72,153,.45),0 10px 30px rgba(236,72,153,.25)}
+#nowCard{display:none;margin-bottom:10px}#nowCard.show{display:block}
+#nowThumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block;background:linear-gradient(135deg,#3b1470,#7c3aed,#ec4899)}
+#nowTitle{font-weight:900;margin-top:8px;word-break:break-word}
 </style>
 </head>
 <body>
@@ -128,6 +133,7 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div class="card status" id="statusCard">
 <div id="statusText"></div>
 <div class="bar"><i id="barFill"></i></div>
+<div id="nowCard"><img id="nowThumb" alt="Thumbnail"><div id="nowTitle"></div><div class="note" id="nowNote" style="text-align:left"></div></div>
 <div id="streamBox"></div>
 </div>
 
@@ -388,21 +394,34 @@ function localSongs(){
  const seen=new Set(),out=[];
  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
   const url=x&&(x.url||x.audioUrl||x.permanentMp3Url);if(!url||seen.has(url))return;seen.add(url);
-  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server})});
+  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',n:x.n||0})});
  return out.sort((x,y)=>(y.time||0)-(x.time||0))}
 function mySongs(){return localSongs()}
-function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
- $('mySongs').innerHTML=list.length?list.map(s=>'<div class="song"><b>'+esc(s.title)+'</b>'+
+function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
+ return '<div class="song">'+(th?'<img class="songthumb" src="'+esc(th)+'" alt="Thumbnail">':'')+
+  '<b>'+esc(s.title)+(s.n?' · បទទី '+s.n:'')+'</b>'+
   (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
   '<audio controls preload="none" playsinline src="'+esc(s.url)+'"></audio>'+
-  '<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a></div>').join('')
+  (dl?'<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a>':'')+'</div>'}
+function lastThumbFor(title){try{const t=localStorage.getItem('songai_thumb_title')||'';
+ if(title&&t&&title.trim().toLowerCase()===t.trim().toLowerCase())
+  return localStorage.getItem('songai_thumb_last')||''}catch(e){}return ''}
+function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
+ $('mySongs').innerHTML=list.length?list.map(s=>songCard(s,true)).join('')
   :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>';
- const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>'<div class="song"><b>'+esc(s.title)+'</b><audio controls preload="none" playsinline src="'+esc(s.url)+'"></audio></div>').join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
+ const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,false)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
 function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(36)}
 function addMine(songs,title,style){const cur=localSongs();
- songs.forEach(s=>{const url=s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl;
-  if(url&&!cur.some(x=>x.url===url))cur.unshift({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,style:s.style||style||'',time:Date.now(),server:false})});
- saveLs(songsKey(),cur.slice(0,300));renderMine();syncAccountData()}
+ const th=lastThumbFor(title);
+ const fresh=[];
+ (songs||[]).forEach((s,i)=>{const url=s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl;
+  if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
+   fresh.push({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,
+    style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',n:i+1})});
+ const all=fresh.concat(cur);
+ /* keep card thumbnails only on the newest 20 songs (phone storage) */
+ let kept=0;all.forEach(x=>{if(x.thumb){kept++;if(kept>20)x.thumb=''}});
+ saveLs(songsKey(),all.slice(0,300));renderMine();syncAccountData()}
 let syncBusy=false,syncAt=0;
 async function syncAccountData(){
  if(syncBusy||!token()||!acctKey())return;
@@ -486,11 +505,18 @@ async function postJson(base,path,data,ms){
   }finally{if(tm)clearTimeout(tm)}}
  throw lastErr||new Error('Failed to fetch')}
 
-function streamPlay(url,title){if(!url)return;const box=$('streamBox');
- if(box.dataset.url===url)return;box.dataset.url=url;
- box.innerHTML='<div class="song"><b>▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់</b>'+
-  '<div class="note" style="text-align:left">'+esc(title||'Song Ai')+'</div>'+
-  '<audio controls autoplay playsinline preload="auto" src="'+esc(url)+'"></audio></div>';
+function showNow(title,note){const c=$('nowCard');if(!c)return;
+ c.classList.add('show');$('nowTitle').textContent=title||'Song Ai';
+ const th=lastThumbFor(title);const im=$('nowThumb');
+ if(th)im.src=th;else im.removeAttribute('src');
+ $('nowNote').textContent=note||''}
+function streamPlay(urls,title){const list=(Array.isArray(urls)?urls:[urls]).filter(Boolean).slice(0,2);
+ if(!list.length)return;const box=$('streamBox');
+ const key=list.join('|');if(box.dataset.url===key)return;box.dataset.url=key;
+ showNow(title,'▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់');
+ box.innerHTML=list.map((u,i)=>'<div class="song"><b>▶ Stream · បទទី '+(i+1)+
+  ' · ស្ដាប់មុនពេលបង្កើតចប់</b><audio controls '+(i===0?'autoplay ':'')+
+  'playsinline preload="auto" src="'+esc(u)+'"></audio></div>').join('');
  const a=box.querySelector('audio');if(a)a.play().catch(()=>{})}
 
 async function pollJob(job){
@@ -519,8 +545,7 @@ async function pollJob(job){
    first:'បទដំបូងចេញហើយ កំពុងបញ្ចប់…',saving:'បទចេញហើយ កំពុងរៀបចំឲ្យស្ដាប់…'}[st.providerStatus];
   if(stage)status('<span class="spin"></span>'+stage+' '+Math.round(pct)+'%');
   if(st.ok&&st.songs&&st.songs.length){preview=st.songs;
-   const u=st.songs[0].streamAudioUrl||st.songs[0].audioUrl||st.songs[0].url;
-   if(u)streamPlay(u,job.title)}
+    streamPlay(st.songs.map(x=>x.streamAudioUrl||x.audioUrl||x.url),job.title)}
   else if(st.ok&&st.streamUrl){preview=[{title:job.title,url:st.streamUrl}];streamPlay(st.streamUrl,job.title)}
  }}
 
@@ -532,6 +557,7 @@ async function generate(){
  const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
  if(!title&&!lyrics&&!style){status('សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន','err');return}
  busy=true;genLabel();startPct();$('streamBox').innerHTML='';delete $('streamBox').dataset.url;
+ showNow(title||'Song Ai','🖼️ កំពុងបង្កើតរូប Thumbnail តាមបទ…');
  try{autoThumbForSong({title:title,lyrics:lyrics,style:style,voice:instrumental?'instrumental':voice})}catch(e){}
  status('<span class="spin"></span>កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…');
  try{
@@ -557,8 +583,9 @@ async function generate(){
   }
   localStorage.removeItem('songai_job');
   addMine(songs,title,style);stopPct(true);
-  status('✅ បទចម្រៀងបង្កើតហើយ 100% ចុច Play ក្នុង My Songs ស្ដាប់បានភ្លាម','ok');
-  $('mySongs').scrollIntoView({behavior:'smooth'});
+  showNow(title,'✅ បង្កើតហើយ '+songs.length+' បទ');
+  status('✅ បទចម្រៀងបង្កើតហើយ 100% បាន '+songs.length+' បទ ចុច Play ស្ដាប់បានភ្លាម','ok');
+  setTimeout(()=>goSec('music'),900);
  }catch(e){stopPct(false);
   status('✕ '+esc(e.message||e)+' <button class="tool" style="flex:none;padding:8px 14px" onclick="generate()">សាកម្ដងទៀត</button>','err');
  }finally{busy=false;genLabel()}
@@ -920,7 +947,14 @@ async function thumbShow(src,size,ratio){
  thumbData=await thumbExactSize(src,size||thumbSize);
  const im=$('thumbPreview');im.src=thumbData;im.style.display='block';
  $('thumbDl').style.display='flex';
- try{localStorage.setItem('songai_thumb_last',thumbData)}catch(e){}syncAt=0;setTimeout(()=>syncAccountData(),300);
+ try{localStorage.setItem('songai_thumb_last',thumbData);
+  localStorage.setItem('songai_thumb_title',($('thumbTitle').value||'').trim())}catch(e){}
+ const nt=$('nowThumb');if(nt&&$('nowCard').classList.contains('show'))nt.src=thumbData;
+ const sb=$('streamBox');if(sb&&sb.innerHTML)showNow($('nowTitle').textContent,'▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់');
+ try{const cur=localSongs();let ch=false;
+  cur.forEach(x=>{if(!x.thumb&&lastThumbFor(x.title)){x.thumb=thumbData;ch=true}});
+  if(ch){saveLs(songsKey(),cur.slice(0,300));renderMine()}}catch(e){}
+ syncAt=0;setTimeout(()=>syncAccountData(),300);
  $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · Download រួចរាល់ខាងក្រោម</span>'}
 async function pollThumb(job){
  if(thumbPolling)return false;thumbPolling=true;
@@ -1103,7 +1137,19 @@ $('thumbJpg').onclick=()=>thumbDownload('jpg');
  if(job&&Date.now()-(job.started||0)<86400000){await restoreSession();pollThumb(job)}
  else if(job)thumbJobSave(null)})();
 
-/* Bottom option bar: Home Create Music Profile */
+/* Thumbnail stays visible while the song plays; lock-screen artwork too */
+document.addEventListener('play',e=>{const a=e.target;
+ if(!a||a.tagName!=='AUDIO')return;
+ document.querySelectorAll('.song.playing').forEach(x=>x.classList.remove('playing'));
+ const card=a.closest('.song');if(card)card.classList.add('playing');
+ try{const img=card&&card.querySelector('.songthumb');
+  if(navigator.mediaSession&&window.MediaMetadata){
+   navigator.mediaSession.metadata=new MediaMetadata({
+    title:(card&&card.querySelector('b')||{}).textContent||'Song Ai',artist:'Song Ai',
+    artwork:img&&img.src?[{src:img.src,sizes:'1920x1080',type:'image/png'}]:[]})}}catch(err){}},true);
+document.addEventListener('pause',e=>{const a=e.target;
+ if(a&&a.tagName==='AUDIO'){const c=a.closest('.song');if(c)c.classList.remove('playing')}},true);
+/* Bottom option bar: Home Create Thumbnail Music Profile */
 function profUI(){try{const m=me(),signed=!!(m&&token());
  $('profName').textContent=signed?(m.name||m.user||'គណនី'):'មិនទាន់ចូល';
  $('profMail').textContent=signed?(m.googleEmail||m.email||(m.user?'@'+m.user:'—')):'—';
