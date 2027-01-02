@@ -509,7 +509,7 @@ function resolveAutoVoice(title,lyrics,style){const t=(title+' '+lyrics+' '+styl
  return h%2?'female':'male'}
 let _mineSig='';
 function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
- const sig=list.map(s=>s.id+'|'+s.url+'|'+(s.thumb?s.thumb.length+':'+s.thumb.slice(-24):0)+'|'+s.title).join('~');
+ const sig=list.map(s=>{const th=s.thumb||lastThumbFor(s.title);return s.id+'|'+s.url+'|'+(th?th.length+':'+th.slice(-24):0)+'|'+s.title}).join('~');
  if(sig===_mineSig)return;_mineSig=sig;
  $('mySongs').innerHTML=list.length?list.map(s=>songCard(s,true)).join('')
   :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>';
@@ -529,6 +529,19 @@ function addMine(songs,title,style,voice){const cur=localSongs();
 let syncBusy=false,syncAt=0;
 /* Light My Songs pull FIRST: songs only with urls, no heavy image sync.
    Oun 2027-01-02: 2 songs in account never showed in Music. */
+const _thumbTried=new Set();
+async function backfillThumbs(cur){
+ const titles=[...new Set(cur.filter(x=>!x.thumb&&!lastThumbFor(x.title)).map(x=>x.title))];
+ for(const title of titles){
+  if(_thumbTried.has(normTitle(title)))continue;_thumbTried.add(normTitle(title));
+  try{const r=await fetch(ACCOUNT_BASES[0]+'/ai-creations/thumb?title='+encodeURIComponent(title),
+    {headers:{'X-Device-Id':deviceId(),Authorization:'Bearer '+token()}});
+   const j=await r.json().catch(()=>null);
+   if(j&&j.ok&&j.url){const small=await thumbSmall(j.url);
+    if(small){thumbMapSet(title,small);let ch=false;
+     cur.forEach(x=>{if(normTitle(x.title)===normTitle(title)&&x.thumb!==small){x.thumb=small;ch=true}});
+     if(ch){saveLs(songsKey(),cur.slice(0,300));renderMine();syncAt=0;setTimeout(()=>syncAccountData(true),600)}}}
+  }catch(e){}}}
 async function pullSongsLight(){
  for(let pass=0;pass<2;pass++){
   try{const r=await fetch(ACCOUNT_BASES[0]+'/ai-creations/songs?t='+Date.now(),
@@ -545,6 +558,7 @@ async function pullSongsLight(){
     if(changed){const now2=localSongs();cur.forEach(x=>{if(!now2.some(y=>y.id===x.id||y.url===x.url))now2.push(x)});
      saveLs(songsKey(),now2.slice(0,300));renderMine()}
     const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
+    backfillThumbs(cur);
     return 'ok'}
    return 'err:'+((j&&j.error)||r.status);
   }catch(e){if(pass===1)return 'err:'+String((e&&e.message)||e);await new Promise(r=>setTimeout(r,1200))}}
