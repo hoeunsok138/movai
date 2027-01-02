@@ -437,6 +437,7 @@ function stopPct(ok){clearInterval(pctTimer);setPct(ok?100:pct)}
 function acctKey(){const m=me();if(!m)return '';
  return String(m.serverId||m.googleEmail||m.email||m.user||m.id||'')}
 function songsKey(){const a=acctKey();return a?'songai_songs:'+a:'songai_songs'}
+function cleanMp3(u){return String(u||'').replace(/,?fl_attachment(?::[^/,]*)?/g,'').replace(/\?_a=[^&]*/,'')}
 function localSongs(){
  const key=songsKey();let a=ls(key,null);
  if(!Array.isArray(a)){a=ls('songai_songs',[]);
@@ -449,7 +450,7 @@ function localSongs(){
  const b=acctKey()?[]:ls('pandy_ai_songs',[]);
  const seen=new Set(),out=[];
  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
-  const url=x&&(x.url||x.audioUrl||x.permanentMp3Url);if(!url||seen.has(url))return;seen.add(url);
+  const url=cleanMp3(x&&(x.url||x.audioUrl||x.permanentMp3Url));if(!url||seen.has(url))return;seen.add(url);
   out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',n:x.n||0})});
  return out.sort((x,y)=>(y.time||0)-(x.time||0))}
 function mySongs(){return localSongs()}
@@ -457,7 +458,7 @@ function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
  return '<div class="song">'+(th?'<img class="songthumb" src="'+esc(th)+'" alt="Thumbnail">':'')+
   '<b>'+esc(s.title)+(s.n?' · បទទី '+s.n:'')+'</b>'+
   (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
-  '<audio controls preload="none" playsinline src="'+esc(s.url)+'"></audio>'+
+  '<audio controls preload="metadata" playsinline src="'+esc(s.url)+'"></audio>'+
   (dl?'<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a>':'')+'</div>'}
 function lastThumbFor(title){try{const t=localStorage.getItem('songai_thumb_title')||'';
  if(title&&t&&title.trim().toLowerCase()===t.trim().toLowerCase())
@@ -470,7 +471,7 @@ function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.cha
 function addMine(songs,title,style){const cur=localSongs();
  const th=lastThumbFor(title);
  const fresh=[];
- (songs||[]).forEach((s,i)=>{const url=s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl;
+ (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl);
   if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
    fresh.push({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,
     style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',n:i+1})});
@@ -489,7 +490,7 @@ async function pullSongsLight(){
    if(r.status===401&&pass===0){if(await refreshOn(ACCOUNT_BASES[0]))continue;return 'login'}
    if(r.ok&&j&&j.ok&&Array.isArray(j.songs)){
     const cur=localSongs();let changed=false;
-    j.songs.forEach(x=>{if(x&&x.url&&!cur.some(y=>y.id===x.id||y.url===x.url)){
+    j.songs.forEach(x=>{if(x&&x.url)x.url=cleanMp3(x.url);const ex=x&&cur.find(y=>y.id===x.id);if(ex&&x.url&&ex.url!==x.url){ex.url=x.url;changed=true}if(x&&x.url&&!cur.some(y=>y.id===x.id||y.url===x.url)){
      cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true});changed=true}});
     if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
     const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
@@ -1245,7 +1246,7 @@ function profUI(){try{const m=me(),signed=!!(m&&token());
  const n=mySongs().length;$('profSongs').textContent=n+' បទ';
  $('homeCount').textContent=n?n+' បទ':'';
  const list=mySongs().slice(0,3);
- $('homeSongs').innerHTML=list.length?list.map(x=>'<div class="song"><b>'+esc(x.title)+'</b><audio controls preload="none" playsinline src="'+esc(x.url)+'"></audio></div>').join(''):'<div class="empty">មិនទាន់មានបទទេ<br>ចុច Create បង្កើតបទដំបូង</div>';
+ $('homeSongs').innerHTML=list.length?list.map(x=>'<div class="song"><b>'+esc(x.title)+'</b><audio controls preload="metadata" playsinline src="'+esc(x.url)+'"></audio></div>').join(''):'<div class="empty">មិនទាន់មានបទទេ<br>ចុច Create បង្កើតបទដំបូង</div>';
 }catch(e){}}
 function goSec(name){['home','create','thumb','music','profile'].forEach(x=>{
  $('sec-'+x).classList.toggle('on',x===name)});
