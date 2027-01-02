@@ -455,7 +455,8 @@ async function postJson(base,path,data,ms){
  const ctl=('AbortController' in window)?new AbortController():null;
  const tm=ctl?setTimeout(()=>ctl.abort(),ms||30000):null;
  try{const tok=token();
-  const r=await fetch(base+path,{method:'POST',
+  const ctl=window.AbortController?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),10000):null;
+ const r=await fetch(base+path,{method:'POST',signal:ctl?ctl.signal:undefined,
    headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),
     ...(tok?{'X-Pandy-Token':tok,'Authorization':'Bearer '+tok}:{})},
    body:JSON.stringify(data),signal:ctl?ctl.signal:undefined});
@@ -569,10 +570,11 @@ async function restoreSession(){
  if(!refreshTok()){const r=await idbGet('pandy_refresh');if(r)storeTok('',r)}}
 async function rawPost(base,path,data){
  const tok=token();
- const r=await fetch(base+path,{method:'POST',
+ const ctl=window.AbortController?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),10000):null;
+ const r=await fetch(base+path,{method:'POST',signal:ctl?ctl.signal:undefined,
   headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),
    ...(tok?{Authorization:'Bearer '+tok}:{})},
-  body:JSON.stringify(data)});
+  body:JSON.stringify(data)});if(tm)clearTimeout(tm);
  const j=await r.json().catch(()=>null);
  return {r,j}}
 async function refreshOn(base){
@@ -629,10 +631,10 @@ async function pollLyrics(job){
  try{
   while(Date.now()-started<900000){
    const el=Date.now()-started;
-   const pctW=Math.min(90,10+Math.round(el/9000));
-   $('writeStatus').innerHTML='<span class="spin"></span>✨ Ai កំពុងសរសេរ… '+pctW+'% · '+
+   const stage=el<15000?'ផ្ញើហើយ កំពុងទទួល':el<60000?'កំពុងសរសេរ':'កំពុងសរសេរ ជិតហើយ';
+   $('writeStatus').innerHTML='<span class="spin"></span>✨ Ai '+stage+'… · '+
     Math.floor(el/60000)+':'+String(Math.floor(el/1000)%60).padStart(2,'0');
-   await new Promise(r=>setTimeout(r,el<60000?500:1500));
+   await new Promise(r=>setTimeout(r,el<120000?400:800));
    let rep=null;try{rep=await reportOne(job.base,job.id)}catch(e){continue}
    if(rep&&rep.status==='done'){
     if(applyLyrics(rep.result_text)){
@@ -658,7 +660,7 @@ $('writeGo').onclick=async()=>{
  $('writeStatus').innerHTML='<span class="spin"></span>កំពុងផ្ញើទៅអ្នកសរសេរ…';
  try{
   const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
-  const message='[AI_LYRICS] FAST: Muse himself is the writer. Write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\n'
+  const message='[AI_LYRICS] URGENT FAST PRIORITY pickup immediately: Muse himself writer. ONE pass now, no tools/files/search/code/deploy, mark done immediately. Target under 60 seconds.\n'
    +'Idea (title/meaning): '+idea+'\n'
    +'Emotion (must truly be felt in every section): '+([...emos].join(', ')||'choose what truly fits the idea')+'\n'
    +'Style: '+(style||'Pop')+'\n'
@@ -667,7 +669,7 @@ $('writeGo').onclick=async()=>{
    +'EMOTION AND MEANING ARE REQUIRED: real human-to-human story, connected first line to last — who they are to each other, what happened, why the singer feels this pain/sorrow/regret/longing, what was lost or promised, what the heart wants now. '
    +'No random scenery filler (no field, no under-a-tree shade) unless the idea asks. '
    +'Khmer pronunciation: write អតីតកាល as អាដិតតាកាល so singing is clear. '
-   +'Keep the whole lyrics under 5,500 characters so it fits the song form.\n'
+   +'Count roughly: 3000-3800 characters total, never over 4000, so writing returns fast.\n'
    +'result_text ONLY in this exact format:\nTITLE: <title>\nSTYLE: <style in English>\n---\n<lyrics>';
   const clientId='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   const sent=await queueLyrics(message,clientId);
@@ -741,7 +743,8 @@ function loginDone(base,j,prof){
 async function authPost(path,data){
  let last=null;
  for(const base of ACCOUNT_BASES){
-  try{const r=await fetch(base+path,{method:'POST',
+  try{const ctl=window.AbortController?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),10000):null;
+ const r=await fetch(base+path,{method:'POST',signal:ctl?ctl.signal:undefined,
     headers:{'Content-Type':'application/json','X-Device-Id':deviceId()},
     body:JSON.stringify(data)});
    const j=await r.json().catch(()=>null);
