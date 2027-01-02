@@ -153,7 +153,7 @@ input[type=password]:focus{border-color:#8b5cf6}
 <button class="x" data-close="loginModal">✕</button>
 <h2>👤 ចូលគណនី Song Ai</h2>
 <p>ចូលគណនីក្នុងទំព័រនេះផ្ទាល់។ គណនីដដែលដែលអ្នកមានរួច ប្រើបានភ្លាម Session នៅជាប់ បិទបើកវិញមិនបាច់ចូលម្ដងទៀតទេ។</p>
-<button class="gbtn" id="googleBtn"><svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Google Connect</span></button>
+<div id="googleWrap"><button class="gbtn" id="googleBtn"><svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Google Connect</span></button></div>
 <div class="orline">ឬ</div>
 <input type="text" id="loginName" autocomplete="username" placeholder="ឈ្មោះ / @username / Gmail">
 <input type="password" id="loginPass" autocomplete="current-password" placeholder="ពាក្យសម្ងាត់">
@@ -622,47 +622,71 @@ function loadGis(){return new Promise((res,rej)=>{
  if(window.google&&google.accounts)return res();
  const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';t.async=true;
  t.onload=()=>res();t.onerror=()=>rej(new Error('load'));document.head.appendChild(t)})}
+async function finishGoogle(payload,prof){
+ $('loginStatus').innerHTML='<span class="spin"></span>កំពុងចូលគណនី Google…';
+ try{const{base,j}=await authPost('/auth/google',payload);
+  loginDone(base,j,prof);return}
+ catch(e){
+  if(e.status!==404&&e.status!==401)throw e;
+  /* Google not linked yet: create the account here in Song Ai with
+     the Google name/email, same account from now on. */
+  const username=(prof.email?prof.email.split('@')[0]:'songai').toLowerCase().replace(/[^a-z0-9._]+/g,'.');
+  const pw='pandy-google-'+prof.id;
+  try{const{base,j}=await authPost('/signup',{name:prof.name||username,username,phone:'',password:pw,avatar:prof.picture||'',location:'',dob:'',interests:[],email:prof.email});
+   loginDone(base,j,prof);return}
+  catch(e2){const{base,j}=await authPost('/login',{login:username,password:pw});
+   loginDone(base,j,prof);return}
+ }}
+function googleFallbackBtn(){
+ /* OAuth popup blocked (some in-app/Home Screen browsers): replace the
+    ONE button in the same place with Google's own button; tap it, Gmail
+    accounts show, tap one -> same account in. Never two buttons. */
+ try{const w=$('googleWrap');if(!w||!window.google||!google.accounts.id)return false;
+  google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,auto_select:true,cancel_on_tap_outside:true,
+   callback:async r=>{try{
+     const pj=JSON.parse(decodeURIComponent(escape(atob(r.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));
+     const prof={id:pj.sub||'',name:pj.name||'',email:pj.email||'',picture:pj.picture||''};
+     await finishGoogle({id_token:r.credential,android_auto:/Android/i.test(navigator.userAgent||'')},prof);
+    }catch(e){$('loginStatus').innerHTML='<span class="err">✕ ចូល Google មិនបាន៖ '+esc(e.message||e)+'</span>'}}});
+  w.innerHTML='';google.accounts.id.renderButton(w,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'pill',width:320});
+  $('loginStatus').textContent='ចុចប៊ូតុង Google ខាងលើ រើស Gmail របស់អ្នក';
+  return true}catch(e){return false}}
+async function ensureGoogleClient(){
+ await loadGis();
+ if(!gClient)gClient=google.accounts.oauth2.initTokenClient({
+  client_id:GOOGLE_CLIENT_ID,scope:'openid email profile',prompt:'select_account',
+  callback:async resp=>{
+   gBusy=false;const btn=$('googleBtn');if(btn)btn.disabled=false;
+   if(!resp||!resp.access_token){$('loginStatus').textContent='';return}
+   try{
+    const pr=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',
+     {headers:{Authorization:'Bearer '+resp.access_token}});
+    const pj=await pr.json();
+    if(!pj||(!pj.sub&&!pj.email))throw new Error('Google profile');
+    const prof={id:pj.sub||'',name:pj.name||'',email:pj.email||'',picture:pj.picture||''};
+    await finishGoogle({access_token:resp.access_token,android_auto:/Android/i.test(navigator.userAgent||'')},prof);
+   }catch(e){$('loginStatus').innerHTML='<span class="err">✕ ចូល Google មិនបាន៖ '+esc(e.message||e)+'</span>'}
+  },
+  error_callback:err=>{gBusy=false;const btn=$('googleBtn');if(btn)btn.disabled=false;
+   if(err&&err.type==='popup_closed'){$('loginStatus').textContent='';return}
+   if(!googleFallbackBtn())
+    $('loginStatus').innerHTML='<span class="err">✕ បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត</span>'}});
+ return gClient}
 async function googleLogin(){
  if(gBusy)return;gBusy=true;
- const btn=$('googleBtn');btn.disabled=true;
+ const btn=$('googleBtn');if(btn)btn.disabled=true;
  $('loginStatus').innerHTML='<span class="spin"></span>កំពុងបើក Google…';
  try{
-  await loadGis();
-  if(!gClient)gClient=google.accounts.oauth2.initTokenClient({
-   client_id:GOOGLE_CLIENT_ID,scope:'openid email profile',prompt:'select_account',
-   callback:async resp=>{
-    gBusy=false;btn.disabled=false;
-    if(!resp||!resp.access_token){$('loginStatus').textContent='';return}
-    $('loginStatus').innerHTML='<span class="spin"></span>កំពុងចូលគណនី Google…';
-    try{
-     const pr=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',
-      {headers:{Authorization:'Bearer '+resp.access_token}});
-     const pj=await pr.json();
-     if(!pj||(!pj.sub&&!pj.email))throw new Error('Google profile');
-     const prof={id:pj.sub||'',name:pj.name||'',email:pj.email||'',picture:pj.picture||''};
-     try{const{base,j}=await authPost('/auth/google',
-       {access_token:resp.access_token,android_auto:/Android/i.test(navigator.userAgent||'')});
-      loginDone(base,j,prof);return}
-     catch(e){
-      if(e.status!==404&&e.status!==401)throw e;
-      /* Google not linked yet: create the account here in Song Ai with
-         the Google name/email, same account from now on. */
-      const username=(prof.email?prof.email.split('@')[0]:'songai').toLowerCase().replace(/[^a-z0-9._]+/g,'.');
-      const pw='pandy-google-'+prof.id;
-      try{const{base,j}=await authPost('/signup',{name:prof.name||username,username,phone:'',password:pw,avatar:prof.picture||'',location:'',dob:'',interests:[],email:prof.email});
-       loginDone(base,j,prof);return}
-      catch(e2){const{base,j}=await authPost('/login',{login:username,password:pw});
-       loginDone(base,j,prof);return}
-     }
-    }catch(e){$('loginStatus').innerHTML='<span class="err">✕ ចូល Google មិនបាន៖ '+esc(e.message||e)+'</span>'}
-   },
-   error_callback:err=>{gBusy=false;btn.disabled=false;
-    if(err&&err.type==='popup_closed'){$('loginStatus').textContent='';return}
-    $('loginStatus').innerHTML='<span class="err">✕ បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត</span>'}});
-  gClient.requestAccessToken({prompt:'select_account'});
- }catch(e){gBusy=false;btn.disabled=false;
-  $('loginStatus').innerHTML='<span class="err">✕ បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត</span>'}}
+  const c=await ensureGoogleClient();
+  /* ONE tap: Gmail accounts already on this phone/browser show now,
+     tap one -> enters the same account directly. */
+  c.requestAccessToken({prompt:'select_account'});
+ }catch(e){gBusy=false;if(btn)btn.disabled=false;
+  if(!googleFallbackBtn())
+   $('loginStatus').innerHTML='<span class="err">✕ បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត</span>'}}
 $('googleBtn').onclick=googleLogin;
+/* preload Google so the one tap opens the Gmail list immediately */
+setTimeout(()=>{ensureGoogleClient().catch(()=>{})},600);
 $('logoutBtn').onclick=()=>{
  try{localStorage.setItem('pandy_explicit_logout_v391','1');
   localStorage.removeItem('pandy_token');localStorage.removeItem('pandy_refresh');
