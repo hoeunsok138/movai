@@ -15,7 +15,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 setTimeout(function(){document.documentElement.classList.add('p431ready')},2200);})();</script>
 <script id="p440-early">/* web440 light load: registry so login can pause heavy timers/observers and resume after */
 (function(){if(window.__p440)return;var R={timers:new Map(),obs:new Set(),paused:false,origSI:window.setInterval,origCI:window.clearInterval,origMO:window.MutationObserver};
-window.__p440=R;window.PANDY_WEB=444;
+window.__p440=R;window.PANDY_WEB=445;
 window.setInterval=function(fn,d){var a=[].slice.call(arguments,2);var id=R.origSI.apply(window,[fn,d].concat(a));R.timers.set(id,{fn:fn,d:d,a:a,cur:id});return id};
 window.clearInterval=function(id){var t=R.timers.get(id);R.origCI(t?t.cur:id);R.timers.delete(id)};
 if(R.origMO){function MO(cb){var o=new R.origMO(cb);o.__p440calls=[];var ob=o.observe.bind(o),dc=o.disconnect.bind(o);
@@ -9042,7 +9042,7 @@ html.android #auth .card>.btn:not(.ghost){position:sticky!important;bottom:12px;
    iOS untouched. Future releases: bump WEB below + pandy-version.json. */
 (function(){try{
  if(!/Android/i.test(navigator.userAgent||''))return;
- var WEB=444;
+ var WEB=445;
  /* web290 Oun Android: Update New popped ~20 times after tap.
     Root: this early Android check never read the seen marker, so
     every reload/visibility re-popped the same announce while the
@@ -11286,7 +11286,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    (categories/channels/artists/words Oun watches, sings, listens to),
    already-watched pushed down so it keeps changing, not same-same. */
 (function(){
- var WEB=444;
+ var WEB=445;
  /* ---------- interest memory ---------- */
  var KEY='pandy_interest_v1',store={cat:{},by:{},word:{},seen:{}};
  try{var raw=JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.cat)store=raw}catch(e){}
@@ -17219,7 +17219,7 @@ body.p440-login #auth{position:relative;z-index:20;pointer-events:auto;overflow-
 #auth input,#auth button{pointer-events:auto!important}
 </style>
 <script id="p440-light-js">
-(function(){var WEB=444;window.PANDY_WEB=WEB;
+(function(){var WEB=445;window.PANDY_WEB=WEB;
 function signedIn(){try{return typeof me==='function'&&!!me()}catch(e){return false}}
 function authOpen(){return document.body.classList.contains('pandy-auth-open')||!!document.querySelector('#auth')}
 function lazy(){try{document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async'});
@@ -17318,5 +17318,57 @@ function clearStale(){
 }
 clearStale();setInterval(clearStale,1000);
 window.pandy444={seeAllOneRow:true,aiTextNoFreeFooter:true,staleBannerClear:true,noFreePillFlash:true};
+})();
+</script>
+
+<style id="p445-taps-fix">
+/* web445 URGENT taps: nothing may cover the app. Music banner is a small
+   non-blocking card, splash/centre overlays never eat taps, app visible. */
+#app{visibility:visible!important;animation:none!important}
+#splash{display:none!important;pointer-events:none!important}
+#pmBannerWrap{pointer-events:none!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:flex-end!important;justify-content:center!important}
+#pmBannerWrap .pmb-card{pointer-events:auto!important;position:relative!important;inset:auto!important;width:min(340px,88vw)!important;height:auto!important;max-height:60dvh!important;overflow-y:auto!important;border-radius:24px!important;margin-bottom:calc(84px + env(safe-area-inset-bottom))!important;box-shadow:0 18px 44px rgba(0,0,0,.30)!important}
+#sheetwrap:not(.open){display:none!important;pointer-events:none!important}
+.aicentre176,.aidubcentre{pointer-events:none!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.aicentre176 .card,.aidubcentre .card{pointer-events:none!important}
+header,nav{pointer-events:auto!important;visibility:visible!important;opacity:1!important}
+nav{z-index:500!important}
+button,a,input,textarea,select,[onclick]{touch-action:manipulation!important}
+</style>
+<script id="p445-taps-fix-js">
+(function(){if(window.__p445)return;window.__p445=1;
+/* ROOT CAUSE: web440 login-pause froze ALL registered intervals/observers
+   (music countdown, unblock watchdogs, section timers) whenever #auth was
+   in DOM and me() was momentarily null; the full-screen Music banner then
+   covered every tap and never counted down/closed on Oun's phone.
+   Fix: pause disabled forever, timers resumed, blockers removed. */
+try{if(window.__p440){__p440.resume();__p440.pause=function(){};}}catch(_){}
+document.body.classList.remove('p440-login');
+document.documentElement.classList.add('p431ready');
+function signedIn(){try{return typeof me==='function'&&!!me()}catch(e){return false}}
+function unblock(){
+ try{if(window.__p440&&__p440.paused)__p440.resume()}catch(_){}
+ try{var sp=document.getElementById('splash');if(sp)sp.remove()}catch(_){}
+ try{var sw=document.getElementById('sheetwrap');if(sw&&!sw.classList.contains('open')){sw.style.display='none';sw.style.pointerEvents='none'}}catch(_){}
+ try{document.querySelectorAll('.aicentre176,.aidubcentre').forEach(function(e){e.style.pointerEvents='none'})}catch(_){}
+ /* signed-in: auth layer must never sit over the app */
+ try{if(signedIn()){document.body.classList.remove('pandy-auth-open','p440-login');
+   var a=document.getElementById('auth');if(a&&a.parentNode&&a.parentNode.id!=='app')a.remove();}}catch(_){}
+ /* Music banner: auto-remove 8s after it appears, X always works */
+ try{var pm=document.getElementById('pmBannerWrap');if(pm){pm.style.pointerEvents='none';
+   if(!pm.dataset.p445seen){pm.dataset.p445seen=String(Date.now());
+     setTimeout(function(){var w=document.getElementById('pmBannerWrap');if(w)w.remove()},8000)}
+   else if(Date.now()-+pm.dataset.p445seen>8000)pm.remove();}}catch(_){}
+}
+unblock();
+document.addEventListener('DOMContentLoaded',unblock);
+setInterval(unblock,1000);
+/* Nav fallback: if inline onclick was swallowed, capture tap still opens section */
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('nav [data-nav]');if(!b)return;
+ var v=b.getAttribute('data-nav');if(!v)return;
+ setTimeout(function(){try{if(typeof view!=='undefined'&&view!==v&&typeof go==='function')go(v)}catch(_){}},60);
+},true);
+window.pandy445={tapsFixed:true,loginPauseDisabled:true,musicBannerNonBlocking:true,navFallback:true};
 })();
 </script>
