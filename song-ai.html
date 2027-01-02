@@ -474,7 +474,7 @@ function localSongs(){
  const seen=new Set(),out=[];
  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
   const url=cleanMp3(x&&(x.url||x.audioUrl||x.permanentMp3Url));if(!url||seen.has(url))return;seen.add(url);
-  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',n:x.n||0})});
+  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',voice:x.voice||'',n:x.n||0})});
  out.sort((x,y)=>(y.time||0)-(x.time||0));_songsCache=out;_songsCacheKey=key;return out}
 function mySongs(){return localSongs()}
 function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
@@ -483,9 +483,30 @@ function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
   (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
   '<audio controls preload="metadata" playsinline src="'+esc(s.url)+'"></audio>'+
   (dl?'<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a>':'')+'</div>'}
-function lastThumbFor(title){try{const t=localStorage.getItem('songai_thumb_title')||'';
- if(title&&t&&title.trim().toLowerCase()===t.trim().toLowerCase())
+function normTitle(t){return String(t||'').trim().toLowerCase()}
+function thumbMap(){try{return JSON.parse(localStorage.getItem('songai_thumbs')||'{}')}catch(e){return{}}}
+function thumbMapSet(title,small){if(!title||!small)return;try{const m=thumbMap();m[normTitle(title)]=small;
+ const ks=Object.keys(m);if(ks.length>80)ks.slice(0,ks.length-80).forEach(k=>delete m[k]);
+ localStorage.setItem('songai_thumbs',JSON.stringify(m))}catch(e){}}
+/* EVERY song keeps its OWN thumbnail forever (Oun 2027-01-02): per-title
+   map + small card copy on the song + server meta. New thumb never
+   overwrites an old song's image. */
+function lastThumbFor(title){try{const m=thumbMap();const v=m[normTitle(title)];if(v)return v;
+ const t=localStorage.getItem('songai_thumb_title')||'';
+ if(title&&t&&normTitle(title)===normTitle(t))
   return localStorage.getItem('songai_thumb_last')||''}catch(e){}return ''}
+async function thumbSmall(src){try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+ const w=Math.min(640,img.naturalWidth||640),h=Math.round(w*(img.naturalHeight||360)/(img.naturalWidth||640));
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ c.getContext('2d').drawImage(img,0,0,w,h);return c.toDataURL('image/jpeg',0.72)}catch(e){return ''}}
+/* Auto voice: decide male/female BEFORE generating, send that exact
+   gender to the provider AND the thumbnail, so image always matches
+   the singing voice (Oun 2027-01-02). */
+function resolveAutoVoice(title,lyrics,style){const t=(title+' '+lyrics+' '+style).toLowerCase();
+ if(/female vocal|female singer|សំឡេងស្រី|អ្នកចម្រៀងស្រី|នាងខ្ញុំ|ខ្ញុំជាស្រី/.test(t))return 'female';
+ if(/male vocal|male singer|សំឡេងប្រុស|អ្នកចម្រៀងប្រុស|ខ្ញុំជាប្រុស/.test(t))return 'male';
+ let h=0;const k=title+'|'+lyrics.slice(0,200);for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;
+ return h%2?'female':'male'}
 let _mineSig='';
 function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
  const sig=list.map(s=>s.id+'|'+s.url+'|'+(s.thumb?s.thumb.length+':'+s.thumb.slice(-24):0)+'|'+s.title).join('~');
@@ -494,16 +515,16 @@ function renderMine(){const list=mySongs();$('myCount').textContent=list.length?
   :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>';
  const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,false)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
 function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(36)}
-function addMine(songs,title,style){const cur=localSongs();
- let th=lastThumbFor(title);if(th&&th.length>60000)th='';
+function addMine(songs,title,style,voice){const cur=localSongs();
+ let th=lastThumbFor(title);if(th&&th.length>90000)th='';
  const fresh=[];
  (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl);
   if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
    fresh.push({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,
-    style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',n:i+1})});
+    style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',voice:voice||s.voice||'',n:i+1})});
  const all=fresh.concat(cur);
- /* keep card thumbnails only on the newest 20 songs (phone storage) */
- let kept=0;all.forEach(x=>{if(x.thumb){kept++;if(kept>20)x.thumb=''}});
+ /* thumbnails stay on EVERY song, old and new — never stripped here;
+    small card copies + server meta keep them permanent */
  saveLs(songsKey(),all.slice(0,300));renderMine();syncAt=0;syncAccountData(true)}
 let syncBusy=false,syncAt=0;
 /* Light My Songs pull FIRST: songs only with urls, no heavy image sync.
@@ -516,8 +537,11 @@ async function pullSongsLight(){
    if(r.status===401&&pass===0){if(await refreshOn(ACCOUNT_BASES[0]))continue;return 'login'}
    if(r.ok&&j&&j.ok&&Array.isArray(j.songs)){
     const cur=localSongs();let changed=false;
-    j.songs.forEach(x=>{if(x&&x.url)x.url=cleanMp3(x.url);const ex=x&&cur.find(y=>y.id===x.id);if(ex&&x.url&&ex.url!==x.url){ex.url=x.url;changed=true}if(x&&x.url&&!cur.some(y=>y.id===x.id||y.url===x.url)){
-     cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true});changed=true}});
+    j.songs.forEach(x=>{if(x&&x.url)x.url=cleanMp3(x.url);const ex=x&&cur.find(y=>y.id===x.id||y.url===x.url);
+     if(ex){if(x.url&&ex.url!==x.url){ex.url=x.url;changed=true}
+      if(x.thumb&&ex.thumb!==x.thumb){ex.thumb=x.thumb;thumbMapSet(ex.title,x.thumb);changed=true}
+      if(x.voice&&ex.voice!==x.voice){ex.voice=x.voice;changed=true}}
+     else if(x&&x.url){cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true,thumb:x.thumb||lastThumbFor(x.title),voice:x.voice||''});changed=true}});
     if(changed){const now2=localSongs();cur.forEach(x=>{if(!now2.some(y=>y.id===x.id||y.url===x.url))now2.push(x)});
      saveLs(songsKey(),now2.slice(0,300));renderMine()}
     const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
@@ -536,12 +560,14 @@ async function syncAccountData(full){
   if(light!=='ok'&&!localSongs().length){const ss=$('syncStat');if(ss)ss.innerHTML='✕ ទាញបទមិនបាន ('+light+') <button class="tool" onclick="syncAt=0;syncAccountData()">↻ សាកម្តងទៀត</button>'}
   const songs=localSongs();
   const items=songs.filter(x=>x.url).slice(0,30).map(x=>({id:x.id||('songai-song-'+hashId(x.url)),
-   kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now()}));
+   kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now(),
+   thumb:(x.thumb&&x.thumb.length<=120000)?x.thumb:(lastThumbFor(x.title).length<=120000?lastThumbFor(x.title):''),voice:x.voice||''}));
   let thumb='';try{thumb=localStorage.getItem('songai_thumb_last')||''}catch(e){}
-  const thumbId=thumb?'songai-thumb-'+hashId(thumb.slice(-4000)+thumb.length):'';
-  if(thumb&&thumb.length<300000&&/^data:image\//.test(thumb)&&localStorage.getItem('songai_thumb_synced')!==thumbId)
+  const thumbTitle=(()=>{try{return localStorage.getItem('songai_thumb_title')||''}catch(e){return ''}})();
+  const thumbId=thumb?'songai-thumb-'+hashId(normTitle(thumbTitle)||thumb.slice(-4000)):'';
+  if(thumb&&thumb.length<900000&&/^data:image\//.test(thumb)&&localStorage.getItem('songai_thumb_synced')!==thumbId+':'+thumb.length)
    items.push({id:thumbId,kind:'image',url:thumb,
-    title:'Song Ai Thumbnail',prompt:'',provider:'songai',time:Date.now()});
+    title:thumbTitle||'Song Ai Thumbnail',prompt:thumbTitle,provider:'songai',time:Date.now()});
   let serverItems=null,usedBase='';
   for(let pass=0;pass<2&&!serverItems;pass++){
    for(const base of ACCOUNT_BASES){
@@ -562,8 +588,25 @@ async function syncAccountData(full){
     if(it&&it.url&&!cur.some(y=>y.url===it.url)){
      cur.push({id:it.id,title:it.title||'Song Ai',url:it.url,style:it.style||'',time:it.time||0,server:true});changed=true}
    }catch(e){}}
-  if(thumbId&&items.some(x=>x.id===thumbId))try{localStorage.setItem('songai_thumb_synced',thumbId)}catch(e){}
+  if(thumbId&&items.some(x=>x.id===thumbId))try{localStorage.setItem('songai_thumb_synced',thumbId+':'+thumb.length)}catch(e){}
   if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
+  /* backfill: old songs whose thumbnail was overwritten locally get
+     their own image back from account image items matching the title */
+  if(!window.__thumbBackfill){window.__thumbBackfill=true;
+   const need=cur.filter(x=>!x.thumb&&!lastThumbFor(x.title));
+   if(need.length){const imgs=serverItems.filter(x=>x&&x.kind==='image'&&x.id).slice(0,40);let got=false,tried=0;
+    for(const im of imgs){if(tried>=14||!need.some(x=>!x.thumb))break;
+     const hint=normTitle((im.title||'')+' '+(im.prompt||''));
+     const hit=need.find(x=>!x.thumb&&hint.includes(normTitle(x.title)));
+     if(!hit&&hint)continue;tried++;
+     try{const r=await fetch(usedBase+'/ai-creations/item?id='+encodeURIComponent(im.id),
+       {headers:{'X-Device-Id':deviceId(),'Authorization':'Bearer '+token()}});
+      const j=await r.json().catch(()=>null);const it=j&&j.item;if(!it||!it.url)continue;
+      const hay=normTitle((it.title||'')+' '+(it.prompt||''));
+      const song=need.find(x=>!x.thumb&&hay.includes(normTitle(x.title)))||(!hay?hit:null);
+      if(song){const small=await thumbSmall(it.url);if(small){song.thumb=small;thumbMapSet(song.title,small);got=true}}
+     }catch(e){}}
+    if(got){saveLs(songsKey(),cur.slice(0,300));renderMine();syncAt=0;setTimeout(()=>syncAccountData(true),800)}}}
   const ss2=$('syncStat');if(ss2)ss2.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
   /* restore latest Song Ai thumbnail if this phone has none */
   if(!thumb){const t=serverItems.find(x=>x&&x.kind==='image'&&String(x.id).startsWith('songai-thumb-'));
@@ -626,7 +669,7 @@ async function postJson(base,path,data,ms){
 
 function showNow(title,note){const c=$('nowCard');if(!c)return;
  c.classList.add('show');$('nowTitle').textContent=title||'Song Ai';
- let th=lastThumbFor(title);if(th&&th.length>60000)th='';const im=$('nowThumb');
+ let th=lastThumbFor(title);if(th&&th.length>90000)th='';const im=$('nowThumb');
  if(th)im.src=th;else im.removeAttribute('src');
  $('nowNote').textContent=note||''}
 function streamPlay(urls,title){const list=(Array.isArray(urls)?urls:[urls]).filter(Boolean).slice(0,2);
@@ -676,8 +719,9 @@ async function generate(){
  const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
  if(!title&&!lyrics&&!style){status('សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន','err');return}
  busy=true;genLabel();startPct();$('streamBox').innerHTML='';delete $('streamBox').dataset.url;
+ const genVoice=instrumental?'instrumental':(voice==='auto'?resolveAutoVoice(title,lyrics,style):voice);
  showNow(title||'Song Ai','🖼️ កំពុងបង្កើតរូប Thumbnail តាមបទ…');
- try{autoThumbForSong({title:title,lyrics:lyrics,style:style,voice:instrumental?'instrumental':voice})}catch(e){}
+ try{autoThumbForSong({title:title,lyrics:lyrics,style:style,voice:genVoice})}catch(e){}
  status('<span class="spin"></span>កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…');
  try{
   const j=await postJson(AI_API,'/api/gen/song',{
@@ -686,7 +730,7 @@ async function generate(){
    model:$('model').value,maxMode:!!maxMode,credits:maxMode?24:12,
    coverMp3Name:coverName,recordedVoiceName:recordName,
    stream:true,streamPreview:true,instrumental,
-   voice:instrumental?'random':voice},60000);
+   voice:instrumental?'random':genVoice},60000);
   if(j.songCredits!=null)setCredits(j.songCredits);
   else if(j.balance!=null)setCredits(j.balance);
   if(!j.ok){
@@ -696,12 +740,12 @@ async function generate(){
   let songs=j.songs&&j.songs.length?j.songs:null;
   if(!songs){
    if(!j.jobId)throw new Error('Server មិនបានផ្តល់លេខការងារបទទេ សូមសាកម្ដងទៀត');
-   const job={jobId:j.jobId,title,style,started:Date.now()};
+   const job={jobId:j.jobId,title,style,voice:genVoice,started:Date.now()};
    saveLs('songai_job',job);
    songs=await pollJob(job);
   }
   localStorage.removeItem('songai_job');
-  addMine(songs,title,style);stopPct(true);
+  addMine(songs,title,style,genVoice);stopPct(true);
   showNow(title,'✅ បង្កើតហើយ '+songs.length+' បទ');
   status('✅ បទចម្រៀងបង្កើតហើយ 100% បាន '+songs.length+' បទ ចុច Play ស្ដាប់បានភ្លាម','ok');
   setTimeout(()=>goSec('music'),900);
@@ -717,7 +761,7 @@ $('genBtn').onclick=generate;
   busy=true;genLabel();startPct();
   status('<span class="spin"></span>កំពុងពិនិត្យបទដែលកំពុងបង្កើត…');
   try{const songs=await pollJob(job);localStorage.removeItem('songai_job');
-   addMine(songs,job.title,job.style);stopPct(true);
+   addMine(songs,job.title,job.style,job.voice||'');stopPct(true);
    status('✅ បទចម្រៀងបង្កើតហើយ 100%','ok');
   }catch(e){stopPct(false);status('✕ '+esc(e.message||e),'err')}
   busy=false;genLabel()}})();
@@ -1070,10 +1114,12 @@ async function thumbShow(src,size,ratio){
   localStorage.setItem('songai_thumb_title',($('thumbTitle').value||'').trim())}catch(e){}
  const nt=$('nowThumb');if(nt&&$('nowCard').classList.contains('show'))nt.src=thumbData;
  const sb=$('streamBox');if(sb&&sb.innerHTML)showNow($('nowTitle').textContent,'▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់');
- try{const cur=localSongs();let ch=false;
-  cur.forEach(x=>{if(!x.thumb&&thumbData.length<=60000&&lastThumbFor(x.title)){x.thumb=thumbData;ch=true}});
+ try{const tt=($('thumbTitle').value||'').trim();const small=await thumbSmall(thumbData);
+  if(small&&tt)thumbMapSet(tt,small);
+  const cur=localSongs();let ch=false;
+  cur.forEach(x=>{if(small&&tt&&normTitle(x.title)===normTitle(tt)&&x.thumb!==small){x.thumb=small;ch=true}});
   if(ch){saveLs(songsKey(),cur.slice(0,300));renderMine()}}catch(e){}
- syncAt=0;setTimeout(()=>syncAccountData(),300);
+ syncAt=0;setTimeout(()=>syncAccountData(true),300);
  $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · Download រួចរាល់ខាងក្រោម</span>'}
 async function pollThumb(job){
  if(thumbPolling)return false;thumbPolling=true;
@@ -1148,7 +1194,7 @@ async function createThumbnail(opt){
       +((song&&song.voice)==='male'?'SINGER GENDER: MALE song, so the main person MUST be a YOUNG MALE singer. '
        :(song&&song.voice)==='female'?'SINGER GENDER: FEMALE song, so the main person MUST be a YOUNG FEMALE singer. '
        :(song&&song.voice)==='instrumental'?'INSTRUMENTAL song: main person is a YOUNG musician/DJ owner with instrument/headphones, no singing pose needed. '
-       :'SINGER GENDER: Auto voice — read the lyrics/title and match the singer gender to the narrator of the song; if truly unclear, one young singer whose look matches the story. ')
+       :'SINGER GENDER: Auto was resolved before generation; match the singer gender to the narrator of the song exactly. ')
       +'YOUNG STYLE OWNER (ស្តាយក្មេងជាម្ចាស់, absolute): the person is YOUNG and youthful, about 18-25, fresh modern stylish hair/outfit, energetic star/owner of the song, main subject large in frame. NOT the old mature/dramatic adult style from before: no older-looking, middle-aged, heavy or aged face.\n'
      :'CUSTOM IMAGE ONLY (បង្កើតតែរូបភាព កម្មង់តាមខ្លួនឯងទាំងអស់, absolute): follow the user description above EXACTLY and completely — subject, person, scene, colours, mood, everything is the user\'s own order. Do NOT add a singer, person, scene or element the user did not ask for, and do not change their idea into a song thumbnail. Only if a person is in the picture and the user did not specify age/look, make that person YOUNG youthful stylish (about 18-25) as the owner/main subject, never old/mature style.\n')
    +'ទំហំរូបភាព: '+ratio+' '+thumbSize+' (សមាមាត្រ '+ratio+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\n'
