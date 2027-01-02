@@ -89,6 +89,14 @@ input[type=password]:focus{border-color:#8b5cf6}
 .profrow{display:flex;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #2e2260;font-size:14px}
 .profrow small{color:#a99bc9}
 .langbar{display:flex;background:#1c1438;border:1px solid #3b2a6e;border-radius:999px;padding:3px;gap:3px}.langbar button{background:none;border:0;color:#a99bc9;font-weight:900;font-size:12px;padding:7px 10px;border-radius:999px;cursor:pointer}.langbar button.on{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
+
+.thumbgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumbgrid button,.thumbstyles button{background:#1c1438;border:1px solid #3b2a6e;color:#d9d0f5;border-radius:14px;padding:12px 8px;font-weight:800;cursor:pointer}
+.thumbgrid button.on,.thumbstyles button.on{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
+.thumbstyles{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.thumbstyles::-webkit-scrollbar{display:none}
+.thumbstyles button{white-space:nowrap}
+#thumbPreview{width:100%;border-radius:16px;display:none;margin-top:12px}
+.thumbdl{display:none;gap:8px;margin-top:10px}.thumbdl button{flex:1}
 </style>
 </head>
 <body>
@@ -106,6 +114,7 @@ input[type=password]:focus{border-color:#8b5cf6}
 <p>បង្កើតបទចម្រៀង Ai ផ្ទាល់ខ្លួន<br>សរសេរទំនុក ឬឲ្យ Ai សរសេរឲ្យ<br>បង្កើតម្ដងបាន 2 បទ MP3</p>
 <button class="bigbtn" data-go="create">♪ បង្កើតបទចម្រៀង</button>
 <button class="bigbtn" data-go="music" style="background:#241858;border:1px solid #3d2a80">🎧 ស្ដាប់បទរបស់ខ្ញុំ</button>
+<button class="bigbtn" id="thumbHomeBtn" style="background:#241858;border:1px solid #3d2a80">🖼️ បង្កើត YouTube Thumbnail</button>
 </div>
 <div class="card"><div class="lab"><span>♪ បទថ្មីៗរបស់ខ្ញុំ</span><small id="homeCount"></small></div>
 <div id="homeSongs"><div class="empty">មិនទាន់មានបទទេ</div></div></div>
@@ -117,6 +126,38 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div id="streamBox"></div>
 </div>
 
+
+<div class="card" id="thumbCard">
+<div class="lab"><span>🖼️ YouTube Thumbnail</span><small>បង្កើតសម្រាប់ដាក់លើ YouTube</small></div>
+<input type="text" id="thumbTitle" maxlength="120" placeholder="អត្ថបទធំលើ Thumbnail…">
+<div style="height:10px"></div>
+<textarea id="thumbIdea" maxlength="600" style="height:76px" placeholder="ពណ៌នារូបភាព… ឧ. អ្នកចម្រៀងក្មេង ភ្លើងណេអុង ពណ៌ស្វាយផ្កាឈូក"></textarea>
+<div style="height:10px"></div>
+<div class="lab"><span>ទំហំរូបភាព</span></div>
+<div class="thumbgrid" id="thumbSizes">
+<button data-size="1280x720" class="on">1280 × 720<br><small>YouTube</small></button>
+<button data-size="1920x1080">1920 × 1080<br><small>Full HD</small></button>
+<button data-size="1080x1080">1080 × 1080<br><small>ការ៉េ</small></button>
+<button data-size="1080x1920">1080 × 1920<br><small>បញ្ឈរ Shorts</small></button>
+</div>
+<div style="height:10px"></div>
+<div class="lab"><span>រចនាប័ទ្ម Thumbnail</span></div>
+<div class="thumbstyles" id="thumbStyles">
+<button data-style="Bold Music YouTube thumbnail, huge readable title text, dramatic singer, high contrast" class="on">🎤 តន្ត្រីធំច្បាស់</button>
+<button data-style="Neon purple pink cyan glow, modern music thumbnail, huge readable title text">💜 ណេអុង</button>
+<button data-style="Khmer traditional gold ornament, elegant, huge readable title text">🇰🇭 ប្រពៃណីខ្មែរ</button>
+<button data-style="Sad emotional cinematic, tears, rain light, huge readable title text">😢 ក្រៀមក្រំ</button>
+<button data-style="Bright pop colorful, happy energy, huge readable title text">🌈 ពណ៌ភ្លឺ</button>
+<button data-style="Cinematic movie poster, dramatic light, huge readable title text">🎬 ភាពយន្ត</button>
+</div>
+<button class="bigbtn" id="thumbGo">🖼️ បង្កើត Thumbnail</button>
+<p id="thumbStatus"></p>
+<img id="thumbPreview" alt="YouTube Thumbnail">
+<div class="thumbdl" id="thumbDl">
+<button class="tool" id="thumbPng">⬇ Download PNG</button>
+<button class="tool" id="thumbJpg">⬇ Download JPG</button>
+</div>
+</div>
 <div class="card">
 <div class="lab"><span>♪ ចំណងជើងបទ</span><small id="titleCount">0 / 200</small></div>
 <input type="text" id="title" maxlength="200" placeholder="ដាក់ចំណងជើងបទ…">
@@ -463,14 +504,14 @@ async function refreshOn(base){
  return false}
 /* Send to the Muse queue: try each base, recover the session on 401,
    retry transient failures. Returns {id,base} of the queued job. */
-async function queueLyrics(message,clientId){
+async function queueLyrics(message,clientId,view){
  await restoreSession();
  let lastErr=null;
  for(const base of ACCOUNT_BASES){
   for(let attempt=1;attempt<=3;attempt++){
    try{
     const {r,j}=await rawPost(base,'/owner/report',
-     {message,image:'',client_id:clientId,view:'song-ai-lyrics',theme:'dark'});
+     {message,image:'',client_id:clientId,view:view||'song-ai-lyrics',theme:'dark'});
     if(r.ok&&j&&j.id)return {id:j.id,base};
     const err=new Error((j&&j.error)||('Server '+r.status));err.status=r.status;throw err;
    }catch(e){lastErr=e;
@@ -617,7 +658,8 @@ function loginDone(base,j,prof){
  setTimeout(()=>{$('loginModal').classList.remove('show');
   if(after==='generate')generate();
   else if(after==='write'){$('writeModal').classList.add('show');$('writeGo').click()}
-  else if(after==='buy')$('packModal').classList.add('show')},600)}
+  else if(after==='buy')$('packModal').classList.add('show');
+  else if(after==='thumbnail'){$('thumbGo').click()}},600)}
 async function authPost(path,data){
  let last=null;
  for(const base of ACCOUNT_BASES){
@@ -759,6 +801,114 @@ acctUI();
 
 genLabel();
 
+
+/* ===== YouTube Thumbnail: Muse himself is the creator (internal).
+   Request goes into the same owner-report image queue as Ai Write,
+   tagged [HENDA_AI_IMAGE]; Muse himself generates the image, marks
+   done with result_image, page polls report-one / report-image,
+   crops/resizes to the exact chosen size, PNG/JPG download.
+   No outside/server AI creates it. ===== */
+let thumbSize='1280x720',thumbStyle='Bold Music YouTube thumbnail, huge readable title text, dramatic singer, high contrast',thumbData='',thumbBusy=false,thumbPolling=false;
+$('thumbSizes').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;thumbSize=b.dataset.size;
+ document.querySelectorAll('#thumbSizes button').forEach(x=>x.classList.toggle('on',x===b))});
+$('thumbStyles').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(!b)return;thumbStyle=b.dataset.style;
+ document.querySelectorAll('#thumbStyles button').forEach(x=>x.classList.toggle('on',x===b))});
+function thumbJobSave(j){try{if(j)localStorage.setItem('songai_thumb_job',JSON.stringify(j));else localStorage.removeItem('songai_thumb_job')}catch(e){}}
+function thumbJobLoad(){try{const j=JSON.parse(localStorage.getItem('songai_thumb_job')||'null');return j&&j.id?j:null}catch(e){return null}}
+async function thumbExactSize(src,size){
+ const [w,h]=size.split('x').map(Number);
+ const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const ctx=c.getContext('2d');const tr=w/h,sr=img.naturalWidth/img.naturalHeight;
+ let sw=img.naturalWidth,sh=img.naturalHeight,sx=0,sy=0;
+ if(sr>tr){sw=Math.round(sh*tr);sx=Math.round((img.naturalWidth-sw)/2)}else{sh=Math.round(sw/tr);sy=Math.round((img.naturalHeight-sh)/2)}
+ ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
+ return c.toDataURL('image/png')}
+async function thumbShow(src,size){
+ thumbData=await thumbExactSize(src,size||thumbSize);
+ const im=$('thumbPreview');im.src=thumbData;im.style.display='block';
+ $('thumbDl').style.display='flex';
+ try{localStorage.setItem('songai_thumb_last',thumbData)}catch(e){}
+ $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · ចុច Download</span>'}
+async function pollThumb(job){
+ if(thumbPolling)return false;thumbPolling=true;
+ const started=job.started||Date.now();const btn=$('thumbGo');btn.disabled=true;
+ try{
+  while(Date.now()-started<900000){
+   const el=Date.now()-started;
+   const pctT=Math.min(90,10+Math.round(el/9000));
+   $('thumbStatus').innerHTML='<span class="spin"></span>🖼️ កំពុងបង្កើត Thumbnail… '+pctT+'% · '+
+    Math.floor(el/60000)+':'+String(Math.floor(el/1000)%60).padStart(2,'0');
+   await new Promise(r=>setTimeout(r,el<30000?800:2000));
+   let rep=null;try{rep=await reportOne(job.base,job.id)}catch(e){continue}
+   if(rep&&rep.status==='done'){
+    let img=rep.result_image||'';
+    if(!img&&rep.has_result_image){
+     try{const tok=token();const r=await fetch(job.base+'/admin/report-image?id='+encodeURIComponent(job.id)+'&kind=result&t='+Date.now(),
+      {headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}});
+      const j=await r.json().catch(()=>null);img=(j&&j.image)||''}catch(e){}}
+    if(!img&&rep.result_text&&/^data:image\//.test(rep.result_text.trim()))img=rep.result_text.trim();
+    if(img){thumbJobSave(null);await thumbShow(img,job.size);return true}
+    thumbJobSave(null);
+    $('thumbStatus').innerHTML='<span class="err">✕ បង្កើត Thumbnail មិនបាន សូមសាកម្ដងទៀត</span>';
+    return false}
+  }
+  $('thumbStatus').textContent='នៅកំពុងបង្កើត… បិទទំព័រក៏មិនបាត់ទេ បើកវិញនឹងទទួលបន្ត';
+  return false;
+ }finally{thumbPolling=false;btn.disabled=false}}
+$('thumbGo').onclick=async()=>{
+ if(thumbBusy)return;
+ const title=$('thumbTitle').value.trim()||$('title').value.trim();
+ const idea=$('thumbIdea').value.trim();
+ if(!title&&!idea){$('thumbStatus').textContent='សូមដាក់អត្ថបទធំ ឬពណ៌នារូបភាពសិន';return}
+ await restoreSession();
+ if(!token()||!me()){openLogin('thumbnail');$('thumbStatus').textContent='សូមចូលគណនីក្នុង Song Ai នេះសិន';return}
+ thumbBusy=true;const btn=$('thumbGo');btn.disabled=true;
+ $('thumbStatus').innerHTML='<span class="spin"></span>កំពុងផ្ញើទៅអ្នកបង្កើត…';
+ try{
+  const [w,h]=thumbSize.split('x');
+  const ratio=(w/h>=1.7?'16:9':w/h<=0.6?'9:16':'1:1');
+  const message='[HENDA_AI_IMAGE batch=songai-thumb-'+Date.now()+' idx=1 total=1] '
+   +'Muse himself is the creator. Generate this YouTube thumbnail image yourself now, fast, in ONE pass. No outside AI. Mark done with result_image immediately when generated.\n'
+   +'<<<OUN_TEXT>>>\nYouTube thumbnail. Big title text on the image, EXACTLY this text, huge, bold, readable: "'+title+'"\n'
+   +'Picture: '+(idea||title)+'\n<<<END_OUN_TEXT>>>\n'
+   +'ទំហំរូបភាព: '+ratio+' '+thumbSize+' (សមាមាត្រ '+ratio+' ត្រូវតែត្រូវពិត ហាមដូរទៅសមាមាត្រផ្សេង)\n'
+   +'គុណភាព: Full HD ('+thumbSize+')\n'
+   +'រចនាប័ទ្ម: '+thumbStyle+'\n'
+   +'ច្បាប់ដាច់ខាត: អត្ថបទធំលើរូបត្រូវតែជា "'+title+'" តែប៉ុណ្ណោះ អានច្បាស់ ហាម logo/watermark/អក្សរផ្សេង។ '
+   +'មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើអក្សរខុសបង្កើតម្ដងទៀត។';
+  const clientId='songai-thumb-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  const sent=await queueLyrics(message,clientId,'song-ai-thumbnail');
+  const job={id:sent.id,base:sent.base,started:Date.now(),size:thumbSize};
+  thumbJobSave(job);
+  await pollThumb(job);
+ }catch(e){
+  const msg=String((e&&e.message)||e);
+  if(/401|login/i.test(msg))openLogin('thumbnail');
+  $('thumbStatus').innerHTML='<span class="err">✕ '+esc(
+   /401|login/i.test(msg)?'សូមចូលគណនីក្នុង Song Ai នេះសិន រួចចុចបង្កើតម្ដងទៀត':msg)+'</span>';
+ }finally{thumbBusy=false;btn.disabled=false}};
+function thumbDownload(type){
+ if(!thumbData)return;
+ const a=document.createElement('a');
+ const finish=url=>{a.href=url;a.download='youtube-thumbnail-'+thumbSize+'.'+(type==='jpg'?'jpg':'png');
+  document.body.appendChild(a);a.click();a.remove()};
+ if(type==='png'){finish(thumbData);return}
+ const img=new Image();img.onload=()=>{const c=document.createElement('canvas');
+  c.width=img.naturalWidth;c.height=img.naturalHeight;
+  const ctx=c.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(img,0,0);finish(c.toDataURL('image/jpeg',0.92))};
+ img.src=thumbData}
+$('thumbPng').onclick=()=>thumbDownload('png');
+$('thumbJpg').onclick=()=>thumbDownload('jpg');
+/* resume thumbnail job / last thumbnail on reopen */
+(async()=>{try{const last=localStorage.getItem('songai_thumb_last');
+ if(last&&/^data:image\//.test(last)){thumbData=last;const im=$('thumbPreview');
+  im.src=last;im.style.display='block';$('thumbDl').style.display='flex'}}catch(e){}
+ const job=thumbJobLoad();
+ if(job&&Date.now()-(job.started||0)<86400000){await restoreSession();pollThumb(job)}
+ else if(job)thumbJobSave(null)})();
+
 /* Bottom option bar: Home Create Music Profile */
 function profUI(){try{const m=me(),signed=!!(m&&token());
  $('profName').textContent=signed?(m.name||m.user||'គណនី'):'មិនទាន់ចូល';
@@ -776,6 +926,7 @@ function goSec(name){['home','create','music','profile'].forEach(x=>{
  if(name==='music')renderMine();profUI();window.scrollTo(0,0)}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goSec(b.dataset.go)));
 $('profLogin').onclick=()=>openLogin('');
+$('thumbHomeBtn').onclick=()=>{goSec('create');setTimeout(()=>$('thumbCard').scrollIntoView({behavior:'smooth'}),60)};
 $('profBuy').onclick=()=>$('packModal').classList.add('show');
 const _acctUI=acctUI;acctUI=function(){_acctUI();profUI()};
 const _renderMine=renderMine;renderMine=function(){_renderMine();profUI()};
@@ -831,7 +982,18 @@ const I18N={
 'Home':'ទំព័រដើម','Create':'បង្កើត','Music':'តន្ត្រី','Profile':'ប្រវត្តិ','Style':'រចនាប័ទ្ម','Instrumental':'ភ្លេងសុទ្ធ',
 'Auto':'ស្វ័យប្រវត្តិ','♪ My Songs':'♪ បទរបស់ខ្ញុំ','⬇ Download MP3':'⬇ ទាញយក MP3','♪ Generate':'♪ បង្កើត',
 '😢 Sad':'😢 ក្រៀមក្រំ','💔 Heartbroken':'💔 បែកបាក់ចិត្ត','😔 Regret':'😔 ស្ដាយក្រោយ','🥺 Longing':'🥺 នឹករលឹក',
-'❤️ Love':'❤️ ស្នេហា','🌅 Hope':'🌅 ក្ដីសង្ឃឹម','😤 Angry':'😤 ខឹង'
+'❤️ Love':'❤️ ស្នេហា','🌅 Hope':'🌅 ក្ដីសង្ឃឹម','😤 Angry':'😤 ខឹង',
+'🖼️ បង្កើត YouTube Thumbnail':'🖼️ Create YouTube Thumbnail','បង្កើតសម្រាប់ដាក់លើ YouTube':'Create for YouTube',
+'អត្ថបទធំលើ Thumbnail…':'Big text on the thumbnail…','ពណ៌នារូបភាព… ឧ. អ្នកចម្រៀងក្មេង ភ្លើងណេអុង ពណ៌ស្វាយផ្កាឈូក':'Describe the picture… e.g. young singer, neon purple pink light',
+'ទំហំរូបភាព':'Image Size','ការ៉េ':'Square','បញ្ឈរ Shorts':'Vertical Shorts','រចនាប័ទ្ម Thumbnail':'Thumbnail Style',
+'🎤 តន្ត្រីធំច្បាស់':'🎤 Bold Music','💜 ណេអុង':'💜 Neon','🇰🇭 ប្រពៃណីខ្មែរ':'🇰🇭 Khmer Traditional','😢 ក្រៀមក្រំ':'😢 Sad Emotional',
+'🌈 ពណ៌ភ្លឺ':'🌈 Bright Pop','🎬 ភាពយន្ត':'🎬 Cinematic','🖼️ បង្កើត Thumbnail':'🖼️ Create Thumbnail',
+'សូមដាក់អត្ថបទធំ ឬពណ៌នារូបភាពសិន':'Please add big text or describe the picture first',
+'កំពុងផ្ញើទៅអ្នកបង្កើត…':'Sending to the creator…','🖼️ កំពុងបង្កើត Thumbnail…':'🖼️ Creating thumbnail…',
+'✅ Thumbnail បង្កើតហើយ 100%':'✅ Thumbnail created 100%','ចុច Download':'Tap Download',
+'✕ បង្កើត Thumbnail មិនបាន សូមសាកម្ដងទៀត':'✕ Could not create thumbnail. Please try again',
+'នៅកំពុងបង្កើត… បិទទំព័រក៏មិនបាត់ទេ បើកវិញនឹងទទួលបន្ត':'Still creating… closing the page will not lose it; reopen to receive it',
+'សូមចូលគណនីក្នុង Song Ai នេះសិន រួចចុចបង្កើតម្ដងទៀត':'Please sign in to Song Ai first, then tap Create again',
 };
 let LANG=localStorage.getItem('songai_lang')||'km';
 const ENMAP={},REV={};Object.keys(I18N).forEach(k=>{if(/[\u1780-\u17FF]/.test(k))ENMAP[k]=I18N[k];if(/[\u1780-\u17FF]/.test(I18N[k]))REV[k]=I18N[k]});Object.keys(ENMAP).forEach(k=>REV[ENMAP[k]]=k);
