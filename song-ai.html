@@ -664,7 +664,7 @@ function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.cha
 function addMine(songs,title,style,voice){const cur=localSongs();
  let th=lastThumbFor(title);if(th&&th.length>90000)th='';
  const fresh=[];
- (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl);
+ (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.permanentMp3Url||s.url||s.audioUrl||s.streamAudioUrl);
   if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
    fresh.push({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,
     style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',voice:voice||s.voice||'',n:i+1})});
@@ -867,7 +867,10 @@ async function pollJob(job){
    first:'បទដំបូងចេញហើយ កំពុងបញ្ចប់…',saving:'បទចេញហើយ កំពុងរៀបចំឲ្យស្ដាប់…'}[st.providerStatus];
   if(stage)status('<span class="spin"></span>'+stage+' '+Math.round(pct)+'%');
   if(st.ok&&st.songs&&st.songs.length){preview=st.songs;
-    streamPlay(st.songs.map(x=>x.streamAudioUrl||x.audioUrl||x.url),job.title)}
+    streamPlay(st.songs.map(x=>x.streamAudioUrl||x.audioUrl||x.url),job.title);
+    const ready=st.songs.filter(x=>x.songStatus==='ready'&&(x.permanentMp3Url||x.audioUrl||x.url));
+    if(ready.length){try{addMine(ready,job.title,job.style||'',job.voice||'')}catch(e){}
+     if(elapsed>=180000)return ready.length>=2?ready:preview}}
   else if(st.ok&&st.streamUrl){preview=[{title:job.title,url:st.streamUrl}];streamPlay(st.streamUrl,job.title)}
  }}
 
@@ -927,6 +930,24 @@ async function generate(){
 }
 $('genBtn').onclick=generate;
 
+/* Auto-recover finished songs that never entered My Songs (Oun
+   2027-01-02 23:59: generation long, finished, no song). Scan own
+   account tasks, add ready songs automatically. Throttled 5 min. */
+async function autoRecoverSongs(){
+ try{
+  const last=+localStorage.getItem('songai_recover_at')||0;
+  if(Date.now()-last<300000||!token()||!email())return;
+  localStorage.setItem('songai_recover_at',Date.now());
+  const scan=await postJson(AI_API,'/api/public/song-recovery-scan',{email:email()},90000);
+  for(const t of ((scan&&scan.tasks)||[]).slice(0,6)){
+   try{const st=await postJson(AI_API,'/api/gen/song/status',{provider:'suno',jobId:t.taskId},25000);
+    const ready=((st&&st.songs)||[]).filter(x=>(x.permanentMp3Url||x.audioUrl||x.url)&&x.songStatus!=='streaming');
+    if(ready.length)addMine(ready,ready[0].title||'Song Ai','','');
+   }catch(e){}}
+  pullSongsLight();
+ }catch(e){}}
+setTimeout(autoRecoverSongs,4000);
+setInterval(autoRecoverSongs,300000);
 /* resume a saved job on reopen (no second charge) */
 (async()=>{const job=ls('songai_job',null);
  if(job&&job.jobId&&Date.now()-(job.started||0)<3600000){
