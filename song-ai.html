@@ -53,7 +53,18 @@ select{width:100%;background:#120c2c;border:1px solid #34266e;border-radius:14px
 .song{content-visibility:auto;contain-intrinsic-size:auto 320px;background:#120c2c;border:1px solid #34266e;border-radius:16px;padding:12px;margin-top:10px}
 .song b{display:block;margin-bottom:8px;word-break:break-word}
 audio{width:100%}
-.dl{display:inline-block;margin-top:8px;color:#67e8f9;font-weight:800;text-decoration:none}
+.dl{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:linear-gradient(100deg,#0891b2,#7c3aed);color:#fff;font-weight:950;font-size:15px;cursor:pointer}
+.dl:disabled{opacity:.65}
+.song .stitle{font-size:16px;line-height:1.45;display:block}
+.playset{display:flex;gap:8px;margin:4px 0 2px}
+.playset button{flex:1;padding:11px 6px;border-radius:13px;border:1px solid #3d2a80;background:#120c2c;color:#cfc4ff;font-weight:900;font-size:13.5px;cursor:pointer}
+.copybox{margin-top:10px;background:#0d0822;border:1px solid #34266e;border-radius:14px;padding:10px}
+.copybox .chead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.copybox .chead b{font-size:13px;color:#cfc4ff}
+.copybtn{flex:none;padding:7px 14px;border:0;border-radius:99px;background:linear-gradient(100deg,#7c3aed,#ec4899);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer}
+.copybtn.bot{width:100%;margin-top:8px;padding:10px}
+.twoline{margin-top:7px;max-height:3.1em;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.55;color:#e9e2ff;padding-right:4px}
+.playset button.on{background:linear-gradient(100deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
 .empty{color:#a99bc9;text-align:center;padding:14px 0}
 .modal{position:fixed;inset:0;background:rgba(3,2,12,.72);display:none;place-items:center;z-index:20;padding:16px}
 .modal.show{display:grid}
@@ -148,7 +159,9 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 <div class="card">
 <div class="lab"><span>✎ អត្ថបទចម្រៀង</span><small id="lyricsCount">0 / 6000</small></div>
+<button class="copybtn" data-copyfrom="lyrics" style="margin-bottom:8px">⧉ Copy ទំនុក</button>
 <textarea id="lyrics" maxlength="6000" placeholder="សរសេរអត្ថបទចម្រៀង… ឬចុច Ai សរសេរឲ្យ"></textarea>
+<button class="copybtn bot" data-copyfrom="lyrics">⧉ Copy ទំនុកច្រៀង</button>
 <div class="row" style="margin-top:10px">
 <button class="tool" id="recordBtn">🎙 ថតសំឡេង</button>
 <button class="tool" id="coverBtn">⬆ Upload MP3</button>
@@ -173,7 +186,9 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div class="lab"><span>Style</span><small>ចុចរើសបានច្រើន</small></div>
 <div class="chips" id="styleChips"></div>
 <div style="height:10px"></div>
+<button class="copybtn" data-copyfrom="style" style="margin-bottom:8px">⧉ Copy Style</button>
 <input type="text" id="customStyle" maxlength="500" placeholder="Style ផ្ទាល់ខ្លួន… (ឧ. Khmer sad ballad, piano)">
+<button class="copybtn bot" data-copyfrom="style">⧉ Copy Style</button>
 <div class="note" style="text-align:right" id="styleCount">0 / 500</div>
 </div>
 
@@ -230,6 +245,7 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <section class="sec" id="sec-music">
 <div class="card">
 <div class="lab"><span>♪ My Songs</span><small id="myCount"></small></div>
+<div class="playset" id="playSet"><button data-play="next">▶▶ ចាក់បន្ត Auto</button><button data-play="one">⏹ ចាក់តែមួយបទ</button></div>
 <div id="mySongs"><div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div></div>
 <div id="syncStat" class="note" style="text-align:center;margin-top:8px"></div>
 </div>
@@ -343,6 +359,7 @@ function deviceId(){let v='';try{v=localStorage.getItem('pandy_device_id')||'';i
 /* state */
 let coverPreviewUrl='';
 let voice='auto',instrumental=false,maxMode=false,coverName='',coverUrl='',coverUploading=false,myVoiceReady=false,busy=false;
+let styleTouched=false;
 let styles=ls('songai_styles',['Pop']);if(!Array.isArray(styles)||!styles.length)styles=['Pop'];
 const STYLES=['Pop','Ballad','Lo-Fi','Acoustic','EDM','R&B','Rock','Hip Hop','Phonk','Jazz','Country','Classical','Khmer Traditional','Pleng Kar','Romvong','Saravan','Chapei','Ayay','Sad','Love','Hope','Angry','Cinematic'];
 const EMOS=['😢 Sad','💔 Heartbroken','😔 Regret','🥺 Longing','❤️ Love','🌅 Hope','😤 Angry'];
@@ -360,7 +377,7 @@ $('model').addEventListener('change',draftSave);
 
 $('styleChips').innerHTML=STYLES.map(s=>'<button class="chip'+(styles.includes(s)?' on':'')+'" data-s="'+esc(s)+'">'+esc(s)+'</button>').join('');
 $('styleChips').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;
- const s=b.dataset.s;styles=styles.includes(s)?styles.filter(x=>x!==s):styles.concat(s);
+ const s=b.dataset.s;styleTouched=true;styles=styles.includes(s)?styles.filter(x=>x!==s):styles.concat(s);
  if(!styles.length)styles=[s];b.classList.toggle('on',styles.includes(s));saveLs('songai_styles',styles)});
 $('emoChips').innerHTML=EMOS.map(s=>'<button class="chip" data-e="'+esc(s)+'">'+esc(s)+'</button>').join('');
 $('emoChips').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;
@@ -505,6 +522,18 @@ function voiceStep2(validateTaskId,phrase){
 $('recordBtn').onclick=openVoice;
 $('voiceSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v="myvoice"]');
  if(b&&!myVoiceReady)openVoice()});
+/* Closing the voice sheet without a ready clone must not leave
+   'myvoice' selected (Generate would fail). Back to Auto. */
+document.addEventListener('click',e=>{
+ if(e.target.closest&&e.target.closest('[data-close="voiceModal"]')&&!myVoiceReady&&voice==='myvoice'){
+  voice='auto';document.querySelectorAll('#voiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v==='auto'))}});
+/* Returning user: if his cloned voice is already in the account, mark
+   ready silently so 🎙 សំឡេងខ្ញុំ works at once. */
+setTimeout(async()=>{try{await restoreSession();if(!token()||!me())return;
+ const j=await postJson(AI_API,'/api/voice/check',{email:email()},30000);
+ if(j&&j.hasVoice&&j.available){myVoiceReady=true;
+  const b=document.querySelector('#voiceSeg [data-v="myvoice"]');
+  if(b)b.textContent='🎙 សំឡេងខ្ញុំ ✓'}}catch(e){}},3500);
 function coverNote(){$('attachClear').style.display=coverUrl?'block':'none'}
 $('attachClear').onclick=()=>{coverName='';coverUrl='';$('coverFile').value='';if(coverPreviewUrl)URL.revokeObjectURL(coverPreviewUrl);coverPreviewUrl='';$('coverPreview').innerHTML='';
  $('attachNote').textContent='';coverNote()};
@@ -518,9 +547,44 @@ $('coverFile').onchange=async()=>{
  coverUploading=true;
  $('attachNote').innerHTML='<span class="spin"></span>កំពុង Upload បទពិតទៅ Server… '+esc(coverName);
  try{coverUrl=await uploadAudio(f,coverName);
-  $('attachNote').textContent='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+coverName+' · ស្តាប់សាកខាងក្រោម រួចចុច Generate បទថ្មីនឹងតាមបទនេះ';
+  $('attachNote').innerHTML='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+esc(coverName)+'<br><span class="spin"></span>កំពុងចាប់ Style និងទំនុកពីបទដើម…';
+  /* Extract style + lyrics from the uploaded song itself (Oun
+     2027-01-03) and put them in the form, editable: ID3 title/genre
+     from the file + server transcription/classify. Never overwrite
+     what Oun already typed. */
+  const meta=await id3Meta(f).catch(()=>({}));
+  if(meta.title&&!$('title').value.trim()){$('title').value=meta.title.slice(0,200)}
+  let got=[];
+  try{const an=await postJson(AI_API,'/api/gen/song/cover-analyze',
+    {email:email(),audioUrl:coverUrl,filename:coverName,title:$('title').value.trim()},180000);
+   if(an&&an.ok){
+    if(an.lyrics&&!$('lyrics').value.trim()){$('lyrics').value=String(an.lyrics).slice(0,6000);got.push('ទំនុក')}
+    const sty=meta.genre||an.style||'';
+    if(sty&&!$('customStyle').value.trim()){$('customStyle').value=String(sty).slice(0,500);got.push('Style: '+sty)}
+    if(an.title&&!$('title').value.trim())$('title').value=String(an.title).slice(0,200);
+   }}catch(e2){}
+  if(meta.genre&&!$('customStyle').value.trim()){$('customStyle').value=meta.genre.slice(0,500);if(!got.length)got.push('Style: '+meta.genre)}
+  counts();draftSave();
+  $('attachNote').textContent='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+coverName+
+   (got.length?' · ចាប់បាន '+got.join(' + ')+' ដាក់ក្នុងប្រអប់ហើយ កែបាន':' · បទថ្មីនឹងតាម Style/ភ្លេងបទដើមនេះ')+
+   ' · ស្តាប់សាកខាងក្រោម រួចចុច Generate';
  }catch(e){coverName='';$('attachNote').textContent='✕ Upload មិនបាន៖ '+(e.message||e)}
  coverUploading=false;coverNote()};
+/* Read ID3 title/genre from the MP3 file on the phone (no upload). */
+async function id3Meta(f){const buf=new Uint8Array(await f.slice(0,262144).arrayBuffer());
+ const txt=(a,b)=>new TextDecoder('utf-8').decode(buf.slice(a,b)).replace(/\0/g,'').trim();
+ if(txt(0,3)!=='ID3')return{};
+ const ver=buf[3];let size=((buf[6]&127)<<21)|((buf[7]&127)<<14)|((buf[8]&127)<<7)|(buf[9]&127);
+ let o=10;const out={};
+ while(o+10<=Math.min(buf.length,10+size)){
+  const id=txt(o,o+4);if(!/^[A-Z0-9]{4}$/.test(id))break;
+  let len=ver>=4?((buf[o+4]&127)<<21)|((buf[o+5]&127)<<14)|((buf[o+6]&127)<<7)|(buf[o+7]&127)
+   :(buf[o+4]<<24)|(buf[o+5]<<16)|(buf[o+6]<<8)|buf[o+7];
+  if(len<=0||o+10+len>buf.length)break;
+  if(id==='TIT2'||id==='TCON'){let v=txt(o+11,o+10+len).replace(/^\(\d+\)/,'').trim();
+   if(id==='TIT2')out.title=v;else if(v&&!/^\d+$/.test(v))out.genre=v}
+  o+=10+len}
+ return out}
 
 /* modals */
 $('creditBtn').onclick=()=>{buyPackages();$('packModal').classList.add('show')};
@@ -620,15 +684,66 @@ function localSongs(){
  const seen=new Set(),out=[];
  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
   const url=cleanMp3(x&&(x.url||x.audioUrl||x.permanentMp3Url));if(!url||seen.has(url))return;seen.add(url);
-  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',voice:x.voice||'',n:x.n||0})});
+  out.push({id:x.id||'',title:x.title||'Song Ai',url,style:x.style||'',lyrics:x.lyrics||x.prompt||'',time:x.time||0,server:!!x.server,thumb:x.thumb||'',voice:x.voice||'',n:x.n||0})});
  out.sort((x,y)=>(y.time||0)-(x.time||0));_songsCache=out;_songsCacheKey=key;return out}
 function mySongs(){return localSongs()}
+/* Lyrics + Style copy (Oun 2027-01-03): box shows 2 lines, scroll
+   inside for the rest; Copy button at TOP and BOTTOM of the box. */
+function copyBox(label,text){if(!text)return '';
+ return '<div class="copybox"><div class="chead"><b>'+esc(label)+'</b>'+
+  '<button class="copybtn" data-copy="'+esc(text)+'">⧉ Copy</button></div>'+
+  '<div class="twoline">'+esc(text)+'</div>'+
+  '<button class="copybtn bot" data-copy="'+esc(text)+'">⧉ Copy '+esc(label)+'</button></div>'}
+document.addEventListener('click',async e=>{
+ const cf=e.target.closest&&e.target.closest('[data-copyfrom]');
+ if(cf){const text=cf.dataset.copyfrom==='lyrics'?$('lyrics').value
+   :[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
+  cf.dataset.copy=text;cf.removeAttribute('data-copyfrom');
+  setTimeout(()=>cf.setAttribute('data-copyfrom',cf.textContent.includes('Style')?'style':'lyrics'),1900)}
+ const b=e.target.closest&&e.target.closest('[data-copy]');if(!b)return;
+ const old=b.textContent;
+ try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='✓ Copy ហើយ'}
+ catch(_){const ta=document.createElement('textarea');ta.value=b.dataset.copy;
+  document.body.appendChild(ta);ta.select();try{document.execCommand('copy');b.textContent='✓ Copy ហើយ'}catch(__){b.textContent='✕ Copy មិនបាន'}ta.remove()}
+ setTimeout(()=>b.textContent=old,1800)});
 function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
+ const name=s.title+(s.n?' · បទទី '+s.n:'');
  return '<div class="song">'+(th?'<img class="songthumb" loading="lazy" decoding="async" src="'+esc(th)+'" alt="Thumbnail">':'')+
-  '<b>'+esc(s.title)+(s.n?' · បទទី '+s.n:'')+'</b>'+
-  (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
+  '<b class="stitle">♪ '+esc(name)+'</b>'+
+  copyBox('Style',s.style)+copyBox('ទំនុកច្រៀង',s.lyrics)+
   '<audio controls preload="metadata" playsinline src="'+esc(s.url)+'"></audio>'+
-  (dl?'<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a>':'')+'</div>'}
+  '<button class="dl" data-dl="'+esc(s.url)+'" data-name="'+esc(name)+'">⬇ Download MP3 · '+esc(s.title)+'</button></div>'}
+/* Download in place with the correct song name (Oun 2027-01-03): the old
+   cross-origin <a download> was ignored by the phone and opened a player
+   page with an ugly file name. Fetch the MP3 and save it here as
+   "<title>.mp3". */
+document.addEventListener('click',async e=>{
+ const b=e.target.closest&&e.target.closest('[data-dl]');if(!b||b.disabled)return;
+ const url=b.dataset.dl,name=(b.dataset.name||'Song Ai').replace(/[\\/:*?"<>|]/g,' ').trim()||'Song Ai';
+ const old=b.textContent;b.disabled=true;b.textContent='⏳ កំពុង Download… '+name;
+ try{const r=await fetch(url);if(!r.ok)throw new Error('Server '+r.status);
+  const blob=await r.blob();const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name+'.mp3';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  b.textContent='✓ Download ហើយ · '+name+'.mp3';
+ }catch(err){b.textContent='✕ Download មិនបាន សាកម្ដងទៀត';
+  try{window.open(url,'_blank')}catch(_){}}
+ setTimeout(()=>{b.disabled=false;b.textContent=old},3500)});
+/* Play setting (Oun 2027-01-03): song ends -> auto play the next song
+   below it, OR stop after one song. Saved on the phone. */
+function playMode(){try{return localStorage.getItem('songai_playmode')==='one'?'one':'next'}catch(e){return 'next'}}
+function playSetUI(){document.querySelectorAll('#playSet button').forEach(x=>x.classList.toggle('on',x.dataset.play===playMode()))}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#playSet [data-play]');
+ if(!b)return;try{localStorage.setItem('songai_playmode',b.dataset.play)}catch(_){}playSetUI()});
+document.addEventListener('ended',e=>{const a=e.target;
+ if(!a||a.tagName!=='AUDIO'||playMode()==='one')return;
+ const box=a.closest('#mySongs,#homeSongs,#streamBox');if(!box)return;
+ const list=[...box.querySelectorAll('audio')];const i=list.indexOf(a);
+ const nxt=list[i+1];if(!nxt)return;
+ const card=nxt.closest('.song');try{if(card)card.scrollIntoView({behavior:'smooth',block:'center'})}catch(_){}
+ nxt.play().catch(()=>{})},true);
+setTimeout(playSetUI,300);
 function normTitle(t){return String(t||'').trim().toLowerCase()}
 function thumbMap(){try{return JSON.parse(localStorage.getItem('songai_thumbs')||'{}')}catch(e){return{}}}
 function thumbMapSet(title,small){if(!title||!small)return;try{const m=thumbMap();m[normTitle(title)]=small;
@@ -655,19 +770,21 @@ function resolveAutoVoice(title,lyrics,style){const t=(title+' '+lyrics+' '+styl
  return h%2?'female':'male'}
 let _mineSig='';
 function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
- const sig=list.map(s=>{const th=s.thumb||lastThumbFor(s.title);return s.id+'|'+s.url+'|'+(th?th.length+':'+th.slice(-24):0)+'|'+s.title}).join('~');
+ const sig=list.map(s=>{const th=s.thumb||lastThumbFor(s.title);return s.id+'|'+s.url+'|'+(th?th.length+':'+th.slice(-24):0)+'|'+s.title+'|'+(s.style||'')+'|'+(s.lyrics||'').length}).join('~');
  if(sig===_mineSig)return;_mineSig=sig;
  $('mySongs').innerHTML=list.length?list.map(s=>songCard(s,true)).join('')
   :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>';
- const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,false)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
+ const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,true)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
 function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(36)}
-function addMine(songs,title,style,voice){const cur=localSongs();
+function addMine(songs,title,style,voice,lyrics){const cur=localSongs();
  let th=lastThumbFor(title);if(th&&th.length>90000)th='';
  const fresh=[];
  (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.permanentMp3Url||s.url||s.audioUrl||s.streamAudioUrl);
   if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
    fresh.push({id:'songai-song-'+hashId(url),title:s.title||title||'Song Ai',url,
-    style:s.style||style||'',time:Date.now(),server:false,thumb:th||'',voice:voice||s.voice||'',n:i+1})});
+    style:s.style||style||'',lyrics:s.lyrics||lyrics||'',time:Date.now(),server:false,thumb:th||'',voice:voice||s.voice||'',n:i+1})});
+ cur.forEach(x=>{if(lyrics&&!x.lyrics&&x.title===title)x.lyrics=lyrics;
+  if(style&&!x.style&&x.title===title)x.style=style});
  const all=fresh.concat(cur);
  /* thumbnails stay on EVERY song, old and new — never stripped here;
     small card copies + server meta keep them permanent */
@@ -699,8 +816,10 @@ async function pullSongsLight(){
     j.songs.forEach(x=>{if(x&&x.url)x.url=cleanMp3(x.url);const ex=x&&cur.find(y=>y.id===x.id||y.url===x.url);
      if(ex){if(x.url&&ex.url!==x.url){ex.url=x.url;changed=true}
       if(x.thumb&&ex.thumb!==x.thumb){ex.thumb=x.thumb;thumbMapSet(ex.title,x.thumb);changed=true}
-      if(x.voice&&ex.voice!==x.voice){ex.voice=x.voice;changed=true}}
-     else if(x&&x.url){cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true,thumb:x.thumb||lastThumbFor(x.title),voice:x.voice||''});changed=true}});
+      if(x.voice&&ex.voice!==x.voice){ex.voice=x.voice;changed=true}
+       if(x.lyrics&&ex.lyrics!==x.lyrics){ex.lyrics=x.lyrics;changed=true}
+       if(x.style&&ex.style!==x.style){ex.style=x.style;changed=true}}
+     else if(x&&x.url){cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',lyrics:x.lyrics||'',time:x.time||0,server:true,thumb:x.thumb||lastThumbFor(x.title),voice:x.voice||''});changed=true}});
     if(changed){const now2=localSongs();cur.forEach(x=>{if(!now2.some(y=>y.id===x.id||y.url===x.url))now2.push(x)});
      saveLs(songsKey(),now2.slice(0,300));renderMine()}
     const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
@@ -720,7 +839,7 @@ async function syncAccountData(full){
   if(light!=='ok'&&!localSongs().length){const ss=$('syncStat');if(ss)ss.innerHTML='✕ ទាញបទមិនបាន ('+light+') <button class="tool" onclick="syncAt=0;syncAccountData()">↻ សាកម្តងទៀត</button>'}
   const songs=localSongs();
   const items=songs.filter(x=>x.url).slice(0,30).map(x=>({id:x.id||('songai-song-'+hashId(x.url)),
-   kind:'song',url:x.url,title:x.title||'Song Ai',prompt:'',style:x.style||'',provider:'songai',time:x.time||Date.now(),
+   kind:'song',url:x.url,title:x.title||'Song Ai',prompt:(x.lyrics||'').slice(0,2000),style:x.style||'',lyrics:(x.lyrics||'').slice(0,6000),provider:'songai',time:x.time||Date.now(),
    thumb:(x.thumb&&x.thumb.length<=120000)?x.thumb:(lastThumbFor(x.title).length<=120000?lastThumbFor(x.title):''),voice:x.voice||''}));
   let thumb='';try{thumb=localStorage.getItem('songai_thumb_last')||''}catch(e){}
   const thumbTitle=(()=>{try{return localStorage.getItem('songai_thumb_title')||''}catch(e){return ''}})();
@@ -746,7 +865,7 @@ async function syncAccountData(full){
      {headers:{'X-Device-Id':deviceId(),Authorization:'Bearer '+tok}});
     const j=await r.json().catch(()=>null);const it=j&&j.item;
     if(it&&it.url&&!cur.some(y=>y.url===it.url)){
-     cur.push({id:it.id,title:it.title||'Song Ai',url:it.url,style:it.style||'',time:it.time||0,server:true});changed=true}
+     cur.push({id:it.id,title:it.title||'Song Ai',url:it.url,style:it.style||'',lyrics:it.lyrics||it.prompt||'',time:it.time||0,server:true});changed=true}
    }catch(e){}}
   if(thumbId&&items.some(x=>x.id===thumbId))try{localStorage.setItem('songai_thumb_synced',thumbId+':'+thumb.length)}catch(e){}
   if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
@@ -801,7 +920,7 @@ async function postJson(base,path,data,ms){
     the request before it left the phone: "Failed to fetch". Send
     exactly what the old website sends; retry while the server wakes,
     never retry a creation that may already have reached the server. */
- const isAi=base===AI_API,tries=(isAi&&!/cover|voice\/(validate|generate)/.test(path))?6:1;let lastErr=null;
+ const isAi=base===AI_API,tries=(isAi&&!/cover|voice\/(validate|generate)|\/status$/.test(path))?6:1;let lastErr=null;
  for(let i=0;i<tries;i++){
   const ctl=('AbortController' in window)?new AbortController():null;
   const tm=ctl?setTimeout(()=>ctl.abort(),ms||30000):null;
@@ -853,14 +972,24 @@ async function pollJob(job){
     throw new Error(t.refunded||t.alreadyRefunded
      ?'អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ Server បានសង Song Credits វិញហើយ។ សូមចុចបង្កើតម្ដងទៀត។'
      :'អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ។ សូមចុចបង្កើតម្ដងទៀត។')}}
-  if(elapsed>=600000){
+  if(elapsed>=360000){
    if(preview&&preview.length)return preview;
    throw new Error('បទនៅមិនទាន់ចេញទេ ប៉ុន្តែការងារត្រូវបានរក្សាទុកហើយ មិនបាត់ទេ។ បើកទំព័រនេះម្ដងទៀតដើម្បីពិនិត្យ (មិនកាត់ Credit ទេ) កុំចុចបង្កើតថ្មី។')}
   await new Promise(r=>setTimeout(r,elapsed<60000?1200:elapsed<180000?2000:3000));
   let st=null;
-  try{st=await postJson(AI_API,'/api/gen/song/status',{provider:'suno',jobId:job.jobId},25000)}catch(e){continue}
+  try{st=await postJson(AI_API,'/api/gen/song/status',{provider:'suno',jobId:job.jobId},12000)}catch(e){continue}
   if(!st)continue;
   if(st.ok&&st.status==='done'&&st.songs&&st.songs.length)return st.songs;
+  /* Done but no songs in the reply = the old stuck-spin (Oun
+     2027-01-03: finished but song never came out until refresh).
+     Pull the account songs and finish here, no refresh needed. */
+  if(st.ok&&st.status==='done'){pollJob._doneEmpty=(pollJob._doneEmpty||0)+1;
+   if(pollJob._doneEmpty>=2){pollJob._doneEmpty=0;
+    try{await pullSongsLight()}catch(e){}
+    const mine=mySongs().filter(x=>x.title===job.title);
+    if(mine.length)return mine.map(x=>({title:x.title,url:x.url,permanentMp3Url:x.url}));
+    if(preview&&preview.length)return preview;
+    try{autoRecoverSongs()}catch(e){}}}
   if(st.ok===false&&st.status==='failed'){localStorage.removeItem('songai_job');
    throw new Error((st.error||'song failed')+(st.refunded?' · Song Credits បានសងវិញហើយ':''))}
   const stage={queued:'Server ទទួលហើយ កំពុងរង់ចាំ Ai និពន្ធ…',text:'Ai កំពុងនិពន្ធភ្លេង…',
@@ -869,8 +998,9 @@ async function pollJob(job){
   if(st.ok&&st.songs&&st.songs.length){preview=st.songs;
     streamPlay(st.songs.map(x=>x.streamAudioUrl||x.audioUrl||x.url),job.title);
     const ready=st.songs.filter(x=>x.songStatus==='ready'&&(x.permanentMp3Url||x.audioUrl||x.url));
-    if(ready.length){try{addMine(ready,job.title,job.style||'',job.voice||'')}catch(e){}
-     if(elapsed>=180000)return ready.length>=2?ready:preview}}
+    if(ready.length){try{addMine(ready,job.title,job.style||'',job.voice||'',job.lyrics||'')}catch(e){}
+      if(ready.length>=2)return ready;
+      if(elapsed>=150000)return preview&&preview.length>ready.length?preview:ready}}
   else if(st.ok&&st.streamUrl){preview=[{title:job.title,url:st.streamUrl}];streamPlay(st.streamUrl,job.title)}
  }}
 
@@ -879,7 +1009,10 @@ async function generate(){
  await restoreSession();
  if(!token()||!me()){openLogin('generate');status('សូមចូលគណនីក្នុង Song Ai នេះសិន','err');return}
  const title=$('title').value.trim(),lyrics=instrumental?'':$('lyrics').value.trim();
- const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
+ let style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
+ /* Cover: if Oun did not pick a style himself, send NO style so the
+    new song follows the original song's own style (audioWeight). */
+ if(coverUrl&&!styleTouched&&!$('customStyle').value.trim())style='';
  if(!title&&!lyrics&&!style){status('សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន','err');return}
  busy=true;genLabel();startPct();$('streamBox').innerHTML='';delete $('streamBox').dataset.url;
  const genVoice=instrumental?'instrumental':(voice==='auto'||voice==='myvoice'?resolveAutoVoice(title,lyrics,style):voice);
@@ -915,12 +1048,12 @@ async function generate(){
   let songs=j.songs&&j.songs.length?j.songs:null;
   if(!songs){
    if(!j.jobId)throw new Error('Server មិនបានផ្តល់លេខការងារបទទេ សូមសាកម្ដងទៀត');
-   const job={jobId:j.jobId,title,style,voice:genVoice,started:Date.now()};
+   const job={jobId:j.jobId,title,style,lyrics,voice:genVoice,started:Date.now()};
    saveLs('songai_job',job);
    songs=await pollJob(job);
   }
   localStorage.removeItem('songai_job');
-  addMine(songs,title,style,genVoice);stopPct(true);
+  addMine(songs,title,style,genVoice,lyrics);stopPct(true);
   showNow(title,'✅ បង្កើតហើយ '+songs.length+' បទ');
   status('✅ បទចម្រៀងបង្កើតហើយ 100% បាន '+songs.length+' បទ ចុច Play ស្ដាប់បានភ្លាម','ok');
   setTimeout(()=>goSec('music'),900);
@@ -954,7 +1087,7 @@ setInterval(autoRecoverSongs,300000);
   busy=true;genLabel();startPct();
   status('<span class="spin"></span>កំពុងពិនិត្យបទដែលកំពុងបង្កើត…');
   try{const songs=await pollJob(job);localStorage.removeItem('songai_job');
-   addMine(songs,job.title,job.style,job.voice||'');stopPct(true);
+   addMine(songs,job.title,job.style,job.voice||'',job.lyrics||'');stopPct(true);
    status('✅ បទចម្រៀងបង្កើតហើយ 100%','ok');
   }catch(e){stopPct(false);status('✕ '+esc(e.message||e),'err')}
   busy=false;genLabel()}})();
