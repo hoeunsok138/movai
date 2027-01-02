@@ -55,15 +55,20 @@ select{width:100%;background:#120c2c;border:1px solid #34266e;border-radius:14px
 audio{width:100%}
 .dl{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:linear-gradient(100deg,#0891b2,#7c3aed);color:#fff;font-weight:950;font-size:15px;cursor:pointer}
 .dl:disabled{opacity:.65}
-.song .stitle{font-size:16px;line-height:1.45;display:block}
+.song .stitle{cursor:pointer;-webkit-tap-highlight-color:transparent;font-size:16px;line-height:1.45;display:block}
 .playset{display:flex;gap:8px;margin:4px 0 2px}
 .playset button{flex:1;padding:11px 6px;border-radius:13px;border:1px solid #3d2a80;background:#120c2c;color:#cfc4ff;font-weight:900;font-size:13.5px;cursor:pointer}
-.copybox{margin-top:10px;background:#0d0822;border:1px solid #34266e;border-radius:14px;padding:10px}
+.copybox{margin-top:8px;background:#0d0822;border:1px solid #34266e;border-radius:14px;padding:0 10px;overflow:hidden}
+.copybox .chead{width:100%;padding:11px 0;background:none;border:0;cursor:pointer;text-align:left}
+.copybox .chev{color:#a78bfa;font-size:15px;transition:transform .25s}
+.copybox.open .chev{transform:rotate(180deg)}
+.copybox .cbody{display:none;padding-bottom:10px}
+.copybox.open .cbody{display:block}
 .copybox .chead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .copybox .chead b{font-size:13px;color:#cfc4ff}
 .copybtn{flex:none;padding:7px 14px;border:0;border-radius:99px;background:linear-gradient(100deg,#7c3aed,#ec4899);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer}
 .copybtn.bot{width:100%;margin-top:8px;padding:10px}
-.twoline{margin-top:7px;max-height:3.1em;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.55;color:#e9e2ff;padding-right:4px}
+.twoline{margin-top:7px;max-height:11em;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.55;color:#e9e2ff;padding-right:4px}
 #miniPlayer{position:fixed;left:10px;right:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:linear-gradient(120deg,rgba(36,24,88,.97),rgba(88,28,135,.97) 55%,rgba(190,24,93,.95));border:1px solid rgba(255,255,255,.25);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(10px);touch-action:none;user-select:none;-webkit-user-select:none}
 #miniPlayer.show{display:flex}
 #miniPlayer img{width:46px;height:46px;border-radius:12px;object-fit:cover;flex:none;background:#241858;pointer-events:none}
@@ -707,11 +712,17 @@ function localSongs(){
 function mySongs(){return localSongs()}
 /* Lyrics + Style copy (Oun 2027-01-03): box shows 2 lines, scroll
    inside for the rest; Copy button at TOP and BOTTOM of the box. */
+/* Collapsed strip (Oun 2027-01-03): Style/Lyrics show ONLY as a strip;
+   tap the strip -> expands down with text + Copy top and bottom. */
 function copyBox(label,text){if(!text)return '';
- return '<div class="copybox"><div class="chead"><b>'+esc(label)+'</b>'+
-  '<button class="copybtn" data-copy="'+esc(text)+'">⧉ Copy</button></div>'+
+ return '<div class="copybox"><button type="button" class="chead" data-expand aria-expanded="false"><b>'+esc(label)+'</b>'+
+  '<span class="chev">⌄</span></button>'+
+  '<div class="cbody"><button class="copybtn" data-copy="'+esc(text)+'">⧉ Copy</button>'+
   '<div class="twoline">'+esc(text)+'</div>'+
-  '<button class="copybtn bot" data-copy="'+esc(text)+'">⧉ Copy '+esc(label)+'</button></div>'}
+  '<button class="copybtn bot" data-copy="'+esc(text)+'">⧉ Copy '+esc(label)+'</button></div></div>'}
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-expand]');
+ if(!h)return;const box=h.closest('.copybox');const open=box.classList.toggle('open');
+ h.setAttribute('aria-expanded',open?'true':'false')});
 document.addEventListener('click',async e=>{
  const cf=e.target.closest&&e.target.closest('[data-copyfrom]');
  if(cf){const text=cf.dataset.copyfrom==='lyrics'?$('lyrics').value
@@ -727,27 +738,25 @@ document.addEventListener('click',async e=>{
 function songCard(s,dl){const th=s.thumb||lastThumbFor(s.title);
  const name=s.title+(s.n?' · បទទី '+s.n:'');
  return '<div class="song">'+(th?'<img class="songthumb" loading="lazy" decoding="async" src="'+esc(th)+'" alt="Thumbnail">':'')+
-  '<b class="stitle">♪ '+esc(name)+'</b>'+
+  '<b class="stitle" data-dltitle title="ចុចពីរដង Download">♪ '+esc(name)+'</b>'+
   copyBox('Style',s.style)+copyBox('ទំនុកច្រៀង',s.lyrics)+
   '<audio controls preload="metadata" playsinline src="'+esc(s.url)+'"></audio>'+
-  '<button class="dl" data-dl="'+esc(s.url)+'" data-name="'+esc(name)+'">⬇ Download MP3 · '+esc(s.title)+'</button></div>'}
-/* Download in place with the correct song name (Oun 2027-01-03): the old
-   cross-origin <a download> was ignored by the phone and opened a player
-   page with an ugly file name. Fetch the MP3 and save it here as
-   "<title>.mp3". */
-document.addEventListener('click',async e=>{
- const b=e.target.closest&&e.target.closest('[data-dl]');if(!b||b.disabled)return;
- const url=b.dataset.dl,name=(b.dataset.name||'Song Ai').replace(/[\\/:*?"<>|]/g,' ').trim()||'Song Ai';
- const old=b.textContent;b.disabled=true;b.textContent='⏳ កំពុង Download… '+name;
- try{const r=await fetch(url);if(!r.ok)throw new Error('Server '+r.status);
-  const blob=await r.blob();const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=name+'.mp3';
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  b.textContent='✓ Download ហើយ · '+name+'.mp3';
- }catch(err){b.textContent='✕ Download មិនបាន សាកម្ដងទៀត';
-  try{window.open(url,'_blank')}catch(_){}}
- setTimeout(()=>{b.disabled=false;b.textContent=old},3500)});
+  '<a class="dl" style="text-decoration:none" href="'+AI_API+'/api/gen/song/download?u='+encodeURIComponent(s.url)+'&name='+encodeURIComponent(name)+'" download>⬇ Download MP3 · '+esc(s.title)+'</a></div>'}
+/* Download (Oun 2027-01-03): direct http attachment link to the server
+   download endpoint. The old blob: download was silently IGNORED by the
+   SongAi APK WebView (and some phone browsers) - tap did nothing. A real
+   http link with Content-Disposition downloads in Chrome, iPhone and APK. */
+/* Double-click / double-tap the song TITLE -> download automatically
+   (Oun 2027-01-03). Works with mouse dblclick and phone double-tap. */
+document.addEventListener('dblclick',e=>{const t=e.target.closest&&e.target.closest('[data-dltitle]');
+ if(!t)return;const card=t.closest('.song');const a=card&&card.querySelector('a.dl');
+ if(a)a.click()});
+let _lastTitleTap=0,_lastTitleEl=null;
+document.addEventListener('touchend',e=>{const t=e.target.closest&&e.target.closest('[data-dltitle]');
+ if(!t)return;const now=Date.now();
+ if(_lastTitleEl===t&&now-_lastTitleTap<380){_lastTitleTap=0;_lastTitleEl=null;
+  const card=t.closest('.song');const a=card&&card.querySelector('a.dl');if(a)a.click()}
+ else{_lastTitleTap=now;_lastTitleEl=t}},{passive:true});
 /* Play setting (Oun 2027-01-03): song ends -> auto play the next song
    below it, OR stop after one song. Saved on the phone. */
 function playMode(){try{return localStorage.getItem('songai_playmode')==='one'?'one':'next'}catch(e){return 'next'}}
@@ -1193,9 +1202,9 @@ async function pollLyrics(job){
   while(Date.now()-started<900000){
    const el=Date.now()-started;
    /* Queue pickup can stall (Ai Write stuck 7:30 on 2027-01-02: hook poll
-      gap ~8 min). If no result in 75s, re-send the same request once/twice
+      gap ~8 min). If no result in 45s, re-send the same request once/twice
       with a new client_id to wake the writer again; first done wins. */
-   if(job.message&&resends<2&&Date.now()-lastResend>75000){
+   if(job.message&&resends<2&&Date.now()-lastResend>45000){
     lastResend=Date.now();resends++;
     try{const cid='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
      const sent=await queueLyrics(job.message,cid);
@@ -1483,9 +1492,9 @@ async function pollThumb(job){
   while(Date.now()-started<900000){
    const el=Date.now()-started;
    /* Queue pickup can stall (Ai Write stuck 7:30 on 2027-01-02: hook poll
-      gap ~8 min). If no result in 75s, re-send the same request once/twice
+      gap ~8 min). If no result in 45s, re-send the same request once/twice
       with a new client_id to wake the writer again; first done wins. */
-   if(job.message&&resends<2&&Date.now()-lastResend>75000){
+   if(job.message&&resends<2&&Date.now()-lastResend>45000){
     lastResend=Date.now();resends++;
     try{const cid='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
      const sent=await queueLyrics(job.message,cid);
