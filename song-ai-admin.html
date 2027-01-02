@@ -116,11 +116,20 @@ $('keyBal').onclick=async()=>{if(!adminTok()){showGoogle();return}$('keyMsg').in
 
 /* ---- gate: owner straight in, no password typing ---- */
 function showGoogle(){$('gate').style.display='block';
- $('gateMsg').textContent='ចុច Google Connect ម្ដង (Gmail ម្ចាស់) ចូល Admin ផ្ទាល់ មិនវាយ Password';
+ $('gateMsg').textContent='ចុច Gmail ម្ចាស់ម្ដង ចូល Admin ផ្ទាល់៖ hoeunsok138@gmail.com ឬ skhoeun75@gmail.com · មិនវាយ Password';
  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
- sc.onload=()=>{google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:async resp=>{
+ sc.onload=()=>{google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,auto_select:false,callback:async resp=>{
    $('gateMsg').innerHTML='<span class="spin"></span>កំពុងចូល…';
-   try{const r=await fetch(PROXY+'/api/admin/key/verify-google',{method:'POST',headers:{'Content-Type':'application/json'},
+   try{/* owner account session first, so purchase requests load (both owner Gmails) */
+    let lastErr=null,got=false;
+    for(const base of BASES){try{const ar=await fetch(base+'/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id_token:resp.credential,android_auto:true})});const aj=await ar.json().catch(()=>null);
+     if(ar.ok&&aj&&aj.token){try{localStorage.setItem('pandy_token',aj.token);
+       document.cookie='pandy_token='+encodeURIComponent(aj.token)+';path=/;max-age=15552000;SameSite=Lax'}catch(e){}
+      got=true;break}
+     lastErr=new Error((aj&&aj.error)||('Server '+ar.status))}catch(e){lastErr=e}}
+    if(!got)throw lastErr||new Error('ចូលមិនបាន');
+    const r=await fetch(PROXY+'/api/admin/key/verify-google',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({idToken:resp.credential})});const j=await r.json().catch(()=>null);
     if(!j||j.ok===false||!(j.session||j.session||j.token||j.sessionToken))throw new Error((j&&j.error)||'ចូលមិនបាន');
     try{localStorage.setItem('songai_admin_session',j.session||j.token||j.sessionToken)}catch(e){}
@@ -130,8 +139,7 @@ function showGoogle(){$('gate').style.display='block';
  document.head.appendChild(sc)}
 function enter(){$('gate').style.display='none';$('main').style.display='block';loadReqs();loadKeys()}
 (async()=>{ /* straight in when owner session already on this phone */
- if(token()){try{await api('/admin/overview');enter();return}catch(e){
-   if(/owner only/.test(e.message)){$('gateMsg').innerHTML='<span class="err">គណនីនេះមិនមែនម្ចាស់ទេ</span>';return}}}
+ if(token()){try{await api('/admin/overview');enter();return}catch(e){/* not owner session: fall through to one-tap Google */}}
  if(adminTok()){enter();return}
  showGoogle()})();
 </script></body></html>
