@@ -991,8 +991,9 @@ async function queueLyrics(message,clientId,view){
  throw lastErr||new Error('ផ្ញើមិនបាន')}
 async function reportOne(base,id){
  const tok=token();
- const r=await fetch(base+'/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now(),
-  {headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}});
+ const ctl=window.AbortController?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),8000):null;
+ let r;try{r=await fetch(base+'/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now(),
+  {signal:ctl?ctl.signal:undefined,headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}})}finally{if(tm)clearTimeout(tm)}
  const j=await r.json().catch(()=>null);
  if(r.status===401&&await refreshOn(base))return reportOne(base,id);
  if(!r.ok)throw new Error((j&&j.error)||('Server '+r.status));
@@ -1016,13 +1017,22 @@ async function pollLyrics(job){
  if(lyricsPolling)return false;lyricsPolling=true;
  const started=job.started||Date.now();const btn=$('writeGo');btn.disabled=true;
  try{
+  let resends=job.resends||0,lastResend=started,fails=0;
   while(Date.now()-started<900000){
    const el=Date.now()-started;
+   /* Queue pickup can stall (Ai Write stuck 7:30 on 2027-01-02: hook poll
+      gap ~8 min). If no result in 75s, re-send the same request once/twice
+      with a new client_id to wake the writer again; first done wins. */
+   if(job.message&&resends<2&&Date.now()-lastResend>75000){
+    lastResend=Date.now();resends++;
+    try{const cid='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+     const sent=await queueLyrics(job.message,cid);
+     job={...job,id:sent.id,base:sent.base,resends};lyricsJobSave(job)}catch(e){}}
    const stage=el<15000?'ផ្ញើហើយ កំពុងទទួល':el<60000?'កំពុងសរសេរ':'កំពុងសរសេរ ជិតហើយ';
    $('writeStatus').innerHTML='<span class="spin"></span>✨ Ai '+stage+'… · '+
     Math.floor(el/60000)+':'+String(Math.floor(el/1000)%60).padStart(2,'0');
    await new Promise(r=>setTimeout(r,el<120000?400:800));
-   let rep=null;try{rep=await reportOne(job.base,job.id)}catch(e){continue}
+   let rep=null;try{rep=await reportOne(job.base,job.id);fails=0}catch(e){fails++;if(fails>=8){$('writeStatus').innerHTML='<span class="err">✕ ទាញលទ្ធផលមិនបាន ('+esc(e.message||e)+') កំពុងសាកបន្ត…</span>'}continue}
    if(rep&&rep.status==='done'){
     if(applyLyrics(rep.result_text)){
      lyricsJobSave(null);
@@ -1060,7 +1070,7 @@ $('writeGo').onclick=async()=>{
    +'result_text ONLY in this exact format:\nTITLE: <title>\nSTYLE: <style in English>\n---\n<lyrics>';
   const clientId='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   const sent=await queueLyrics(message,clientId);
-  const job={id:sent.id,base:sent.base,started:Date.now()};
+  const job={id:sent.id,base:sent.base,started:Date.now(),message,resends:0};
   lyricsJobSave(job);
   await pollLyrics(job);
  }catch(e){
@@ -1297,13 +1307,22 @@ async function pollThumb(job){
  if(thumbPolling)return false;thumbPolling=true;
  const started=job.started||Date.now();const btn=$('thumbGo');btn.disabled=true;
  try{
+  let resends=job.resends||0,lastResend=started,fails=0;
   while(Date.now()-started<900000){
    const el=Date.now()-started;
+   /* Queue pickup can stall (Ai Write stuck 7:30 on 2027-01-02: hook poll
+      gap ~8 min). If no result in 75s, re-send the same request once/twice
+      with a new client_id to wake the writer again; first done wins. */
+   if(job.message&&resends<2&&Date.now()-lastResend>75000){
+    lastResend=Date.now();resends++;
+    try{const cid='songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+     const sent=await queueLyrics(job.message,cid);
+     job={...job,id:sent.id,base:sent.base,resends};lyricsJobSave(job)}catch(e){}}
    const pctT=Math.min(90,10+Math.round(el/9000));
    $('thumbStatus').innerHTML='<span class="spin"></span>🖼️ កំពុងបង្កើត Thumbnail… '+pctT+'% · '+
     Math.floor(el/60000)+':'+String(Math.floor(el/1000)%60).padStart(2,'0');
    await new Promise(r=>setTimeout(r,el<30000?800:2000));
-   let rep=null;try{rep=await reportOne(job.base,job.id)}catch(e){continue}
+   let rep=null;try{rep=await reportOne(job.base,job.id);fails=0}catch(e){fails++;if(fails>=8){$('writeStatus').innerHTML='<span class="err">✕ ទាញលទ្ធផលមិនបាន ('+esc(e.message||e)+') កំពុងសាកបន្ត…</span>'}continue}
    if(rep&&rep.status==='done'){
     let img=rep.result_image||'';
     if(!img&&rep.has_result_image){
