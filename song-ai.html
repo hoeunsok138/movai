@@ -76,6 +76,18 @@ input[type=password]:focus{border-color:#8b5cf6}
 .bigbtn{width:100%;padding:15px;font-size:15px;background:linear-gradient(135deg,#7c3aed,#ec4899);border:0;border-radius:14px;color:#fff;font-weight:900;cursor:pointer;margin-top:12px}
 .bigbtn:disabled{opacity:.55}
 .linkbtn{background:none;border:0;color:#67e8f9;font-weight:800;cursor:pointer;font-size:14px;padding:10px}
+
+.wrap{padding-bottom:190px}
+.gen{bottom:calc(86px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(560px,100vw);z-index:30;display:flex;background:rgba(13,8,36,.97);border-top:1px solid #3b2a6e;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;background:none;border:0;color:#a99bc9;font-size:12px;font-weight:800;padding:7px 2px;border-radius:14px;cursor:pointer;touch-action:manipulation}
+.tabbar button span{display:block;font-size:21px;line-height:1.15}
+.tabbar button.on{color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.55),rgba(236,72,153,.45))}
+.sec{display:none}.sec.on{display:block}
+.hero{text-align:center;padding:22px 16px}
+.hero h2{margin:6px 0;font-size:24px}.hero p{color:#b9aede;line-height:1.7;font-size:14px}
+.profrow{display:flex;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #2e2260;font-size:14px}
+.profrow small{color:#a99bc9}
 </style>
 </head>
 <body>
@@ -87,6 +99,16 @@ input[type=password]:focus{border-color:#8b5cf6}
 <button class="credit" id="creditBtn" aria-label="Song Credits">⚡ <span id="creditN">0</span></button>
 </header>
 
+<section class="sec on" id="sec-home">
+<div class="card hero"><div style="font-size:44px">♪</div><h2>Song Ai</h2>
+<p>បង្កើតបទចម្រៀង Ai ផ្ទាល់ខ្លួន<br>សរសេរទំនុក ឬឲ្យ Ai សរសេរឲ្យ<br>បង្កើតម្ដងបាន 2 បទ MP3</p>
+<button class="bigbtn" data-go="create">♪ បង្កើតបទចម្រៀង</button>
+<button class="bigbtn" data-go="music" style="background:#241858;border:1px solid #3d2a80">🎧 ស្ដាប់បទរបស់ខ្ញុំ</button>
+</div>
+<div class="card"><div class="lab"><span>♪ បទថ្មីៗរបស់ខ្ញុំ</span><small id="homeCount"></small></div>
+<div id="homeSongs"><div class="empty">មិនទាន់មានបទទេ</div></div></div>
+</section>
+<section class="sec" id="sec-create">
 <div class="card status" id="statusCard">
 <div id="statusText"></div>
 <div class="bar"><i id="barFill"></i></div>
@@ -140,14 +162,32 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div class="switchrow"><div><b>👑 Max Mode</b><small>វែងជាង · ខ្លាំងជាង · ⚡24</small></div><button class="sw" id="maxSw" aria-label="Max Mode"></button></div>
 </div>
 
+</section>
+<section class="sec" id="sec-music">
 <div class="card">
 <div class="lab"><span>♪ My Songs</span><small id="myCount"></small></div>
 <div id="mySongs"><div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div></div>
 </div>
-<div class="note">បង្កើតម្ដងបាន 2 បទ · MP3<br>ចូលគណនីក្នុង Song Ai នេះផ្ទាល់ Session នៅជាប់</div>
+<div class="note">បង្កើតម្ដងបាន 2 បទ · MP3</div>
+</section>
+<section class="sec" id="sec-profile">
+<div class="card"><div class="lab"><span>👤 Profile</span></div>
+<div class="profrow"><span>គណនី</span><b id="profName">មិនទាន់ចូល</b></div>
+<div class="profrow"><span>Gmail</span><small id="profMail">—</small></div>
+<div class="profrow"><span>⚡ Song Credits</span><b id="profCredit">0</b></div>
+<div class="profrow"><span>♪ បទរបស់ខ្ញុំ</span><b id="profSongs">0 បទ</b></div>
+<button class="bigbtn" id="profLogin">👤 ចូលគណនី · Google Connect</button>
+<button class="bigbtn" id="profBuy" style="background:#241858;border:1px solid #3d2a80">⚡ ទិញ Song Credits</button>
+</div></section>
 </div>
 
-<button class="gen" id="genBtn">♪ Generate · ⚡12</button>
+<nav class="tabbar" id="tabbar">
+<button data-go="home" class="on"><span>⌂</span>Home</button>
+<button data-go="create"><span>＋</span>Create</button>
+<button data-go="music"><span>♪</span>Music</button>
+<button data-go="profile"><span>👤</span>Profile</button>
+</nav>
+<button class="gen" id="genBtn" style="display:none">♪ Generate · ⚡12</button>
 
 <div class="modal" id="loginModal"><div class="sheet">
 <button class="x" data-close="loginModal">✕</button>
@@ -716,6 +756,28 @@ $('logoutBtn').onclick=()=>{
 acctUI();
 
 genLabel();
+
+/* Bottom option bar: Home Create Music Profile */
+function profUI(){try{const m=me(),signed=!!(m&&token());
+ $('profName').textContent=signed?(m.name||m.user||'គណនី'):'មិនទាន់ចូល';
+ $('profMail').textContent=signed?(m.googleEmail||m.email||(m.user?'@'+m.user:'—')):'—';
+ $('profCredit').textContent=$('creditN').textContent;
+ const n=mySongs().length;$('profSongs').textContent=n+' បទ';
+ $('homeCount').textContent=n?n+' បទ':'';
+ const list=mySongs().slice(0,3);
+ $('homeSongs').innerHTML=list.length?list.map(x=>'<div class="song"><b>'+esc(x.title)+'</b><audio controls preload="none" playsinline src="'+esc(x.url)+'"></audio></div>').join(''):'<div class="empty">មិនទាន់មានបទទេ<br>ចុច Create បង្កើតបទដំបូង</div>';
+}catch(e){}}
+function goSec(name){['home','create','music','profile'].forEach(x=>{
+ $('sec-'+x).classList.toggle('on',x===name)});
+ document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));
+ $('genBtn').style.display=name==='create'?'':'none';
+ if(name==='music')renderMine();profUI();window.scrollTo(0,0)}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goSec(b.dataset.go)));
+$('profLogin').onclick=()=>openLogin('');
+$('profBuy').onclick=()=>$('packModal').classList.add('show');
+const _acctUI=acctUI;acctUI=function(){_acctUI();profUI()};
+const _renderMine=renderMine;renderMine=function(){_renderMine();profUI()};
+profUI();
 </script>
 </body>
 </html>
