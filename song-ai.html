@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Song Ai · បង្កើតបទចម្រៀង Ai</title>
+<meta name="theme-color" content="#07051a">
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#07051a;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{min-height:100dvh;background:radial-gradient(900px 500px at 80% -10%,#3b1470 0,transparent 60%),radial-gradient(700px 420px at 0 0,#123a6b 0,transparent 55%),#07051a}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 110px}
+header{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
+.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#7c3aed,#ec4899,#06b6d4);display:grid;place-items:center;font-size:24px;flex:none}
+h1{font-size:22px;margin:0;line-height:1.15}header small{color:#b9aede;display:block;font-size:12px;margin-top:2px}
+.credit{margin-left:auto;background:#1c1438;border:1px solid #3b2a6e;color:#fde68a;border-radius:999px;padding:9px 14px;font-weight:800;font-size:15px;cursor:pointer}
+.card{background:rgba(24,17,52,.92);border:1px solid #2e2260;border-radius:20px;padding:14px;margin:0 0 12px}
+.lab{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px;margin-bottom:8px}
+.lab small{color:#a99bc9;font-weight:600}
+input[type=text],textarea{width:100%;background:#120c2c;border:1px solid #34266e;border-radius:14px;color:#fff;padding:12px;font-size:16px;outline:none}
+input:focus,textarea:focus{border-color:#8b5cf6}
+textarea{height:132px;line-height:1.55;resize:vertical;overflow-y:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.tool{flex:1;min-width:100px;background:#241858;border:1px solid #3d2a80;color:#fff;border-radius:12px;padding:11px 6px;font-weight:700;font-size:13px;cursor:pointer}
+.tool:active,.chip:active{transform:scale(.98)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#1c1438;border:1px solid #3b2a6e;color:#d9d2f5;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.chip.on{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
+.seg{display:flex;background:#120c2c;border:1px solid #34266e;border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;background:transparent;border:0;color:#b9aede;border-radius:10px;padding:10px 4px;font-weight:800;font-size:13px;cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
+.switchrow{display:flex;align-items:center;gap:10px}
+.switchrow b{font-size:14px}.switchrow small{color:#a99bc9;display:block;font-size:12px}
+.sw{margin-left:auto;width:54px;height:30px;border-radius:999px;border:1px solid #3b2a6e;background:#241858;position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#a99bc9;transition:.2s}
+.sw.on{background:linear-gradient(135deg,#7c3aed,#ec4899)}.sw.on::after{left:27px;background:#fff}
+select{width:100%;background:#120c2c;border:1px solid #34266e;border-radius:14px;color:#fff;padding:12px;font-size:15px}
+.gen{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(532px,calc(100vw - 28px));background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border:0;border-radius:18px;padding:17px;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 12px 32px rgba(236,72,153,.35);z-index:5}
+.gen:disabled{opacity:.55}
+.status{display:none}.status.show{display:block}
+.bar{height:10px;background:#241858;border-radius:99px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#06b6d4,#7c3aed,#ec4899);transition:width .5s}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #3b2a6e;border-top-color:#ec4899;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+.err{color:#fca5a5}.ok{color:#6ee7b7}
+.song{background:#120c2c;border:1px solid #34266e;border-radius:16px;padding:12px;margin-top:10px}
+.song b{display:block;margin-bottom:8px;word-break:break-word}
+audio{width:100%}
+.dl{display:inline-block;margin-top:8px;color:#67e8f9;font-weight:800;text-decoration:none}
+.empty{color:#a99bc9;text-align:center;padding:14px 0}
+.modal{position:fixed;inset:0;background:rgba(3,2,12,.72);display:none;place-items:center;z-index:20;padding:16px}
+.modal.show{display:grid}
+.sheet{width:min(420px,100%);max-height:88dvh;overflow-y:auto;background:#17102e;border:1px solid #3b2a6e;border-radius:22px;padding:16px}
+.sheet h2{margin:0 0 4px;font-size:19px}.sheet p{color:#b9aede;font-size:13px;line-height:1.6}
+.x{float:right;background:#241858;color:#fff;border:1px solid #3b2a6e;width:36px;height:36px;border-radius:50%;font-size:16px;cursor:pointer}
+.pack{display:flex;justify-content:space-between;align-items:center;background:#120c2c;border:1px solid #34266e;border-radius:16px;padding:14px;margin-top:10px}
+.pack b{font-size:17px}.pack small{color:#a99bc9;display:block;margin-top:2px}
+.pack button{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:900;cursor:pointer}
+.emo{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.note{color:#a99bc9;font-size:12px;text-align:center;line-height:1.7}
+a{color:#67e8f9}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="logo">♪</div>
+<div><h1>Song Ai</h1><small>បង្កើតបទចម្រៀង Ai · PANDY Ai</small></div>
+<button class="credit" id="creditBtn" aria-label="Song Credits">⚡ <span id="creditN">0</span></button>
+</header>
+
+<div class="card status" id="statusCard">
+<div id="statusText"></div>
+<div class="bar"><i id="barFill"></i></div>
+<div id="streamBox"></div>
+</div>
+
+<div class="card">
+<div class="lab"><span>♪ ចំណងជើងបទ</span><small id="titleCount">0 / 200</small></div>
+<input type="text" id="title" maxlength="200" placeholder="ដាក់ចំណងជើងបទ…">
+</div>
+
+<div class="card">
+<div class="lab"><span>✎ អត្ថបទចម្រៀង</span><small id="lyricsCount">0 / 6000</small></div>
+<textarea id="lyrics" maxlength="6000" placeholder="សរសេរអត្ថបទចម្រៀង… ឬចុច Ai សរសេរឲ្យ"></textarea>
+<div class="row" style="margin-top:10px">
+<button class="tool" id="recordBtn">🎙 ថតសំឡេង</button>
+<button class="tool" id="coverBtn">⬆ Upload MP3</button>
+<button class="tool" id="aiWriteBtn">✨ Ai សរសេរ</button>
+</div>
+<input type="file" id="coverFile" accept="audio/*,.mp3" hidden>
+<div class="note" id="attachNote"></div>
+</div>
+
+<div class="card">
+<div class="switchrow"><div><b>Instrumental</b><small>ភ្លេងសុទ្ធ គ្មានសំឡេងច្រៀង</small></div><button class="sw" id="instSw" aria-label="Instrumental"></button></div>
+<div style="height:12px"></div>
+<div class="lab"><span>សំឡេងច្រៀង</span></div>
+<div class="seg" id="voiceSeg">
+<button data-v="male">ប្រុស</button><button data-v="female">ស្រី</button><button data-v="auto" class="on">Auto</button>
+</div>
+</div>
+
+<div class="card">
+<div class="lab"><span>Style</span><small>ចុចរើសបានច្រើន</small></div>
+<div class="chips" id="styleChips"></div>
+<div style="height:10px"></div>
+<input type="text" id="customStyle" maxlength="500" placeholder="Style ផ្ទាល់ខ្លួន… (ឧ. Khmer sad ballad, piano)">
+<div class="note" style="text-align:right" id="styleCount">0 / 500</div>
+</div>
+
+<div class="card">
+<div class="lab"><span>Model · PANDY Ai</span></div>
+<select id="model">
+<option value="v6_1" selected>V6.1 Ultra · សំឡេងច្បាស់ជាងគេ</option>
+<option value="v6_1-wild">V6.1 Wild · ភ្លេងប្លែកៗ</option>
+<option value="v6">V6 · ស្តង់ដារ</option>
+<option value="v6-wild">V6 Wild</option>
+<option value="v6-mini">V6 Mini · លឿន ស្រាល</option>
+</select>
+<div style="height:12px"></div>
+<div class="switchrow"><div><b>👑 Max Mode</b><small>វែងជាង · ខ្លាំងជាង · ⚡24</small></div><button class="sw" id="maxSw" aria-label="Max Mode"></button></div>
+</div>
+
+<div class="card">
+<div class="lab"><span>♪ My Songs</span><small id="myCount"></small></div>
+<div id="mySongs"><div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div></div>
+</div>
+<div class="note">បង្កើតម្ដងបាន 2 បទ · MP3<br>គណនី PANDY ដដែលក្នុងទូរស័ព្ទនេះ</div>
+</div>
+
+<button class="gen" id="genBtn">♪ Generate · ⚡12</button>
+
+<div class="modal" id="packModal"><div class="sheet">
+<button class="x" data-close="packModal">✕</button>
+<h2>⚡ Song Credits</h2><p>ទិញកញ្ចប់ដើម្បីបង្កើតបទ។ គ្មាន Free ទេ។</p>
+<div class="pack"><div><b>$4.99</b><small>600 + 24 credits</small></div><button data-buy="624">$4.99</button></div>
+<div class="pack"><div><b>$9.99</b><small>1,200 + 24 credits</small></div><button data-buy="1224">$9.99</button></div>
+<div class="pack"><div><b>$19.99</b><small>2,400 + 24 credits</small></div><button data-buy="2424">$19.99</button></div>
+<p>ចុចទិញនឹងទៅទំព័របង់ប្រាក់ក្នុង PANDY (KHQR)។</p>
+</div></div>
+
+<div class="modal" id="writeModal"><div class="sheet">
+<button class="x" data-close="writeModal">✕</button>
+<h2>✨ Ai សរសេរអត្ថបទ</h2>
+<p>ប្រាប់គំនិតរឿង ខ្ញុំសរសេរឲ្យមានខ្លឹមសារ អារម្មណ៍ពិត ភ្ជាប់គ្នាដើមដល់ចប់។</p>
+<textarea id="idea" style="height:96px" placeholder="ឧ. ស្នេហាបែកគ្នា នៅនឹក នៅស្ដាយ…"></textarea>
+<div class="emo" id="emoChips"></div>
+<select id="writeLang">
+<option value="Khmer" selected>ខ្មែរ · Khmer</option><option value="English">English</option>
+<option value="Chinese">中文</option><option value="Vietnamese">Tiếng Việt</option>
+</select>
+<div style="height:12px"></div>
+<button class="tool" id="writeGo" style="width:100%;padding:15px;font-size:15px;background:linear-gradient(135deg,#7c3aed,#ec4899);border:0">✨ សរសេរអត្ថបទ</button>
+<p id="writeStatus"></p>
+</div></div>
+
+<script>
+"use strict";
+const AI_API='https://movai-proxy-wasr.onrender.com';
+const PANDY_API='https://pandy-api.hoeunsok138.workers.dev';
+const $=id=>document.getElementById(id);
+const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function saveLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function cookieGet(n){try{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
+function token(){try{return localStorage.getItem('pandy_token')||cookieGet('pandy_token')||''}catch(e){return cookieGet('pandy_token')}}
+function me(){try{const users=ls('pandy_users',[]),session=ls('pandy_session',null);return (users||[]).find(u=>u&&u.id===session)||null}catch(e){return null}}
+function email(){const m=me();if(m&&(m.googleEmail||m.email))return m.googleEmail||m.email;
+ const slug=String((m&&(m.serverId||m.user||m.id||m.name))||'user').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')||'user';
+ return 'pandy.'+slug+'@pandy.movai.app'}
+function deviceId(){let v='';try{v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}}catch(e){}return v}
+
+/* state */
+let voice='auto',instrumental=false,maxMode=false,coverName='',recordName='',busy=false;
+let styles=ls('songai_styles',['Pop']);if(!Array.isArray(styles)||!styles.length)styles=['Pop'];
+const STYLES=['Pop','Ballad','Lo-Fi','Acoustic','EDM','R&B','Rock','Hip Hop','Phonk','Jazz','Country','Classical','Khmer Traditional','Pleng Kar','Romvong','Saravan','Chapei','Ayay','Sad','Love','Hope','Angry','Cinematic'];
+const EMOS=['😢 Sad','💔 Heartbroken','😔 Regret','🥺 Longing','❤️ Love','🌅 Hope','😤 Angry'];
+let emos=new Set();
+
+function counts(){$('titleCount').textContent=$('title').value.length+' / 200';
+ $('lyricsCount').textContent=$('lyrics').value.length+' / 6000';
+ $('styleCount').textContent=$('customStyle').value.length+' / 500'}
+function genLabel(){$('genBtn').textContent=busy?'កំពុងបង្កើត…':'♪ Generate · ⚡'+(maxMode?24:12);$('genBtn').disabled=busy}
+function draftSave(){saveLs('songai_draft',{title:$('title').value,lyrics:$('lyrics').value,custom:$('customStyle').value,model:$('model').value})}
+(function restore(){const d=ls('songai_draft',{});if(d.title)$('title').value=d.title;if(d.lyrics)$('lyrics').value=d.lyrics;
+ if(d.custom)$('customStyle').value=d.custom;if(d.model)$('model').value=d.model;counts()})();
+['title','lyrics','customStyle'].forEach(id=>$(id).addEventListener('input',()=>{counts();draftSave()}));
+$('model').addEventListener('change',draftSave);
+
+$('styleChips').innerHTML=STYLES.map(s=>'<button class="chip'+(styles.includes(s)?' on':'')+'" data-s="'+esc(s)+'">'+esc(s)+'</button>').join('');
+$('styleChips').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;
+ const s=b.dataset.s;styles=styles.includes(s)?styles.filter(x=>x!==s):styles.concat(s);
+ if(!styles.length)styles=[s];b.classList.toggle('on',styles.includes(s));saveLs('songai_styles',styles)});
+$('emoChips').innerHTML=EMOS.map(s=>'<button class="chip" data-e="'+esc(s)+'">'+esc(s)+'</button>').join('');
+$('emoChips').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;
+ const s=b.dataset.e;emos.has(s)?emos.delete(s):emos.add(s);b.classList.toggle('on',emos.has(s))});
+$('voiceSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;voice=b.dataset.v;
+ document.querySelectorAll('#voiceSeg button').forEach(x=>x.classList.toggle('on',x===b))});
+$('instSw').onclick=()=>{instrumental=!instrumental;$('instSw').classList.toggle('on',instrumental)};
+$('maxSw').onclick=()=>{maxMode=!maxMode;$('maxSw').classList.toggle('on',maxMode);genLabel()};
+
+/* record + cover (names sent to server like PANDY; audio preview local) */
+let rec=null,chunks=[];
+$('recordBtn').onclick=async()=>{
+ if(rec&&rec.state==='recording'){rec.stop();return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  rec=new MediaRecorder(stream);chunks=[];
+  rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recordName='my-voice.webm';
+   $('recordBtn').textContent='🎙 ថតសំឡេង';$('attachNote').textContent='🎙 ថតសំឡេងហើយ · '+recordName};
+  rec.start();$('recordBtn').textContent='⏹ ឈប់ថត';
+ }catch(e){$('attachNote').textContent='បើក Mic មិនបាន៖ '+(e.message||e)}};
+$('coverBtn').onclick=()=>$('coverFile').click();
+$('coverFile').onchange=()=>{const f=$('coverFile').files[0];if(!f)return;coverName=f.name;
+ $('attachNote').textContent='⬆ MP3 Cover · '+coverName};
+
+/* modals */
+$('creditBtn').onclick=()=>$('packModal').classList.add('show');
+$('aiWriteBtn').onclick=()=>{if(!$('idea').value)$('idea').value=$('title').value;$('writeModal').classList.add('show')};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.remove('show'));
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')}));
+document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{location.href='pandy.html?buy=songcredits&credits='+b.dataset.buy});
+
+/* status + progress (honest: 100 only when songs arrive) */
+let pctTimer=null,pct=0;
+function status(html,cls){$('statusCard').classList.add('show');
+ $('statusText').innerHTML=html;$('statusText').className=cls||''}
+function setPct(p){pct=Math.max(0,Math.min(100,p));$('barFill').style.width=pct+'%'}
+function startPct(){setPct(5);clearInterval(pctTimer);
+ pctTimer=setInterval(()=>{if(pct<88)setPct(pct+Math.max(.4,(88-pct)*.03))},600)}
+function stopPct(ok){clearInterval(pctTimer);setPct(ok?100:pct)}
+
+/* My Songs (own storage, combined with PANDY songs on this phone) */
+function mySongs(){const a=ls('songai_songs',[]),b=ls('pandy_ai_songs',[]);
+ const seen=new Set(),out=[];
+ [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(s=>{
+  const url=s&&(s.url||s.audioUrl||s.permanentMp3Url);if(!url||seen.has(url))return;seen.add(url);
+  out.push({title:s.title||'Song Ai',url,style:s.style||''})});
+ return out}
+function renderMine(){const list=mySongs();$('myCount').textContent=list.length?list.length+' បទ':'';
+ $('mySongs').innerHTML=list.length?list.map(s=>'<div class="song"><b>'+esc(s.title)+'</b>'+
+  (s.style?'<div class="note" style="text-align:left">'+esc(s.style)+'</div>':'')+
+  '<audio controls preload="none" playsinline src="'+esc(s.url)+'"></audio>'+
+  '<a class="dl" href="'+esc(s.url)+'" download>⬇ Download MP3</a></div>').join('')
+  :'<div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div>'}
+function addMine(songs,title,style){const cur=ls('songai_songs',[]);
+ songs.forEach(s=>{const url=s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl;
+  if(url&&!cur.some(x=>x.url===url))cur.unshift({title:s.title||title||'Song Ai',url,style:s.style||style||'',time:Date.now()})});
+ saveLs('songai_songs',cur.slice(0,200));renderMine()}
+renderMine();
+
+async function postJson(base,path,data,ms){
+ const ctl=('AbortController' in window)?new AbortController():null;
+ const tm=ctl?setTimeout(()=>ctl.abort(),ms||30000):null;
+ try{const tok=token();
+  const r=await fetch(base+path,{method:'POST',
+   headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),
+    ...(tok?{'X-Pandy-Token':tok,'Authorization':'Bearer '+tok}:{})},
+   body:JSON.stringify(data),signal:ctl?ctl.signal:undefined});
+  const j=await r.json().catch(()=>null);
+  if(j)return j;throw new Error('Server '+r.status);
+ }finally{if(tm)clearTimeout(tm)}}
+
+function streamPlay(url,title){if(!url)return;const box=$('streamBox');
+ if(box.dataset.url===url)return;box.dataset.url=url;
+ box.innerHTML='<div class="song"><b>▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់</b>'+
+  '<div class="note" style="text-align:left">'+esc(title||'Song Ai')+'</div>'+
+  '<audio controls autoplay playsinline preload="auto" src="'+esc(url)+'"></audio></div>';
+ const a=box.querySelector('audio');if(a)a.play().catch(()=>{})}
+
+async function pollJob(job){
+ const started=job.started||Date.now();let preview=null,timeoutChecked=false;
+ while(true){
+  const elapsed=Date.now()-started;
+  if(!preview&&elapsed>=300000&&!timeoutChecked){timeoutChecked=true;
+   status('<span class="spin"></span>លើស 5 នាទី កំពុងពិនិត្យចុងក្រោយជាមួយ Server…');
+   let t=null;try{t=await postJson(AI_API,'/api/gen/song/timeout',{email:email(),provider:'suno',jobId:job.jobId},45000)}catch(e){}
+   if(t&&t.status==='done'&&t.songs&&t.songs.length)return t.songs;
+   if(t&&t.ok){localStorage.removeItem('songai_job');
+    throw new Error(t.refunded||t.alreadyRefunded
+     ?'អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ Server បានសង Song Credits វិញហើយ។ សូមចុចបង្កើតម្ដងទៀត។'
+     :'អ្នកផ្តល់សេវាបង្កើតយូរពេកលើស 5 នាទី គ្មានបទចេញទេ។ សូមចុចបង្កើតម្ដងទៀត។')}}
+  if(elapsed>=600000){
+   if(preview&&preview.length)return preview;
+   throw new Error('បទនៅមិនទាន់ចេញទេ ប៉ុន្តែការងារត្រូវបានរក្សាទុកហើយ មិនបាត់ទេ។ បើកទំព័រនេះម្ដងទៀតដើម្បីពិនិត្យ (មិនកាត់ Credit ទេ) កុំចុចបង្កើតថ្មី។')}
+  await new Promise(r=>setTimeout(r,elapsed<60000?1200:elapsed<180000?2000:3000));
+  let st=null;
+  try{st=await postJson(AI_API,'/api/gen/song/status',{provider:'suno',jobId:job.jobId},25000)}catch(e){continue}
+  if(!st)continue;
+  if(st.ok&&st.status==='done'&&st.songs&&st.songs.length)return st.songs;
+  if(st.ok===false&&st.status==='failed'){localStorage.removeItem('songai_job');
+   throw new Error((st.error||'song failed')+(st.refunded?' · Song Credits បានសងវិញហើយ':''))}
+  const stage={queued:'Server ទទួលហើយ កំពុងរង់ចាំ Ai និពន្ធ…',text:'Ai កំពុងនិពន្ធភ្លេង…',
+   first:'បទដំបូងចេញហើយ កំពុងបញ្ចប់…',saving:'បទចេញហើយ កំពុងរៀបចំឲ្យស្ដាប់…'}[st.providerStatus];
+  if(stage)status('<span class="spin"></span>'+stage+' '+Math.round(pct)+'%');
+  if(st.ok&&st.songs&&st.songs.length){preview=st.songs;
+   const u=st.songs[0].streamAudioUrl||st.songs[0].audioUrl||st.songs[0].url;
+   if(u)streamPlay(u,job.title)}
+  else if(st.ok&&st.streamUrl){preview=[{title:job.title,url:st.streamUrl}];streamPlay(st.streamUrl,job.title)}
+ }}
+
+async function generate(){
+ if(busy)return;
+ const title=$('title').value.trim(),lyrics=instrumental?'':$('lyrics').value.trim();
+ const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
+ if(!title&&!lyrics&&!style){status('សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន','err');return}
+ busy=true;genLabel();startPct();$('streamBox').innerHTML='';delete $('streamBox').dataset.url;
+ status('<span class="spin"></span>កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…');
+ try{
+  const j=await postJson(AI_API,'/api/gen/song',{
+   email:email(),provider:'suno',title,lyrics,style,
+   prompt:lyrics?'':(title+' '+style).trim(),
+   model:$('model').value,maxMode:!!maxMode,credits:maxMode?24:12,
+   coverMp3Name:coverName,recordedVoiceName:recordName,
+   stream:true,streamPreview:true,instrumental,
+   voice:instrumental?'random':voice},60000);
+  if(!j.ok){
+   if(j.needLogin)throw new Error('គណនីមិនទាន់ភ្ជាប់ទេ។ សូមចូលគណនីក្នុង PANDY ម្ដងសិន រួចត្រឡប់មកទំព័រនេះ៖ pandy.html');
+   throw new Error(j.error||'បង្កើតបទមិនបាន')}
+  let songs=j.songs&&j.songs.length?j.songs:null;
+  if(!songs){
+   if(!j.jobId)throw new Error('Server មិនបានផ្តល់លេខការងារបទទេ សូមសាកម្ដងទៀត');
+   const job={jobId:j.jobId,title,style,started:Date.now()};
+   saveLs('songai_job',job);
+   songs=await pollJob(job);
+  }
+  localStorage.removeItem('songai_job');
+  addMine(songs,title,style);stopPct(true);
+  status('✅ បទចម្រៀងបង្កើតហើយ 100% ចុច Play ក្នុង My Songs ស្ដាប់បានភ្លាម','ok');
+  $('mySongs').scrollIntoView({behavior:'smooth'});
+ }catch(e){stopPct(false);
+  status('✕ '+esc(e.message||e)+' <button class="tool" style="flex:none;padding:8px 14px" onclick="generate()">សាកម្ដងទៀត</button>','err');
+ }finally{busy=false;genLabel()}
+}
+$('genBtn').onclick=generate;
+
+/* resume a saved job on reopen (no second charge) */
+(async()=>{const job=ls('songai_job',null);
+ if(job&&job.jobId&&Date.now()-(job.started||0)<3600000){
+  busy=true;genLabel();startPct();
+  status('<span class="spin"></span>កំពុងពិនិត្យបទដែលកំពុងបង្កើត…');
+  try{const songs=await pollJob(job);localStorage.removeItem('songai_job');
+   addMine(songs,job.title,job.style);stopPct(true);
+   status('✅ បទចម្រៀងបង្កើតហើយ 100%','ok');
+  }catch(e){stopPct(false);status('✕ '+esc(e.message||e),'err')}
+  busy=false;genLabel()}})();
+
+/* AI Write lyrics: emotional, connected, title separated */
+async function pandyPost(path,data){
+ const tok=token();
+ const r=await fetch(PANDY_API+path,{method:'POST',
+  headers:{'Content-Type':'application/json','X-Device-Id':deviceId(),
+   ...(tok?{Authorization:'Bearer '+tok}:{})},
+  body:JSON.stringify(data)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw new Error((j&&j.error)||('Server '+r.status));
+ return j}
+async function reportOne(id){
+ const tok=token();
+ const r=await fetch(PANDY_API+'/admin/report-one?id='+encodeURIComponent(id)+'&t='+Date.now(),
+  {headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw new Error((j&&j.error)||('Server '+r.status));
+ return j.report||null}
+$('writeGo').onclick=async()=>{
+ const idea=$('idea').value.trim()||$('title').value.trim();
+ if(!idea){$('writeStatus').textContent='សូមប្រាប់គំនិតរឿងសិន';return}
+ const btn=$('writeGo');btn.disabled=true;
+ $('writeStatus').innerHTML='<span class="spin"></span>កំពុងសរសេរ…';
+ try{
+  const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
+  const message='[AI_LYRICS] FAST: write directly in ONE pass now. No tools, no files, no memory search, no code, no deploy. Mark done immediately when written.\n'
+   +'Idea (title/meaning): '+idea+'\n'
+   +'Emotion (must truly be felt in every section): '+([...emos].join(', ')||'choose what truly fits the idea')+'\n'
+   +'Style: '+(style||'Pop')+'\n'
+   +'Lyrics language: '+$('writeLang').value+' — title and ALL lyrics only in this language. STYLE line in English.\n'
+   +'Write a complete singable song FAST: Verse, Pre-Chorus, Chorus, Verse 2, Bridge, Final Chorus. RHYME IS REQUIRED (AABB or ABAB), line endings must rhyme clearly. '
+   +'EMOTION AND MEANING ARE REQUIRED: real human-to-human story, connected first line to last — who they are to each other, what happened, why the singer feels this pain/sorrow/regret/longing, what was lost or promised, what the heart wants now. '
+   +'No random scenery filler (no field, no under-a-tree shade) unless the idea asks. '
+   +'Khmer pronunciation: write អតីតកាល as អាដិតតាកាល so singing is clear.\n'
+   +'Return EXACTLY this format:\nTITLE: <title>\nSTYLE: <style in English>\n---\n<lyrics>';
+  const sent=await pandyPost('/owner/report',{message,
+   client_id:'songai-lyrics-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),
+   view:'song-ai',theme:'dark'});
+  if(!sent||!sent.id)throw new Error('ផ្ញើមិនបាន');
+  const started=Date.now();let done=false;
+  while(Date.now()-started<600000){
+   await new Promise(r=>setTimeout(r,Date.now()-started<30000?700:1500));
+   let rep=null;try{rep=await reportOne(sent.id)}catch(e){continue}
+   if(rep&&rep.status==='done'){
+    let text=String(rep.result_text||'').trim();if(!text)break;
+    const m=text.match(/^TITLE:\s*(.+)\n(?:STYLE:\s*(.+)\n)?---\n([\s\S]+)$/);
+    if(m){$('title').value=m[1].trim().slice(0,200);
+     if(m[2])$('customStyle').value=m[2].trim().slice(0,500);
+     text=m[3].trim()}
+    $('lyrics').value=text.slice(0,6000);counts();draftSave();done=true;break}
+  }
+  if(!done)throw new Error('សរសេរយូរពេក សូមសាកម្ដងទៀត');
+  $('writeStatus').textContent='✅ សរសេរហើយ';
+  setTimeout(()=>$('writeModal').classList.remove('show'),700);
+ }catch(e){
+  $('writeStatus').innerHTML='<span class="err">✕ '+esc(e.message||e)+'</span>';
+ }finally{btn.disabled=false}
+};
+genLabel();
+</script>
+</body>
+</html>
