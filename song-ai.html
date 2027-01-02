@@ -318,7 +318,12 @@ const ACCOUNT_BASES=['https://pandy-api.hoeunsok138.workers.dev'];
 const $=id=>document.getElementById(id);
 const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
-function saveLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}try{if(String(k).indexOf('songai_songs')===0)_songsCache=null}catch(e){}}
+function saveLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){
+  /* quota full (big thumbnail PNG): songs must never be lost — strip
+     embedded thumbs and retry, card falls back to lastThumbFor(title) */
+  try{if(Array.isArray(v)){const slim=v.map(x=>{const y=Object.assign({},x);if(y.thumb&&y.thumb.length>60000)y.thumb='';return y});
+   localStorage.setItem(k,JSON.stringify(slim))}}catch(e2){}}
+ try{if(String(k).indexOf('songai_songs')===0)_songsCache=null}catch(e){}}
 function cookieGet(n){try{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):''}catch(e){return ''}}
 function token(){try{return localStorage.getItem('pandy_token')||cookieGet('pandy_token')||''}catch(e){return cookieGet('pandy_token')}}
 function me(){try{const users=ls('pandy_users',[]),session=ls('pandy_session',null);return (users||[]).find(u=>u&&u.id===session)||null}catch(e){return null}}
@@ -490,7 +495,7 @@ function renderMine(){const list=mySongs();$('myCount').textContent=list.length?
  const hc=$('homeSongs');if(hc)hc.innerHTML=list.length?list.slice(0,3).map(s=>songCard(s,false)).join(''):'<div class="empty">មិនទាន់មានបទទេ</div>'}
 function hashId(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(36)}
 function addMine(songs,title,style){const cur=localSongs();
- const th=lastThumbFor(title);
+ let th=lastThumbFor(title);if(th&&th.length>60000)th='';
  const fresh=[];
  (songs||[]).forEach((s,i)=>{const url=cleanMp3(s.url||s.audioUrl||s.permanentMp3Url||s.streamAudioUrl);
   if(url&&!cur.some(x=>x.url===url)&&!fresh.some(x=>x.url===url))
@@ -499,7 +504,7 @@ function addMine(songs,title,style){const cur=localSongs();
  const all=fresh.concat(cur);
  /* keep card thumbnails only on the newest 20 songs (phone storage) */
  let kept=0;all.forEach(x=>{if(x.thumb){kept++;if(kept>20)x.thumb=''}});
- saveLs(songsKey(),all.slice(0,300));renderMine();syncAccountData()}
+ saveLs(songsKey(),all.slice(0,300));renderMine();syncAt=0;syncAccountData(true)}
 let syncBusy=false,syncAt=0;
 /* Light My Songs pull FIRST: songs only with urls, no heavy image sync.
    Oun 2027-01-02: 2 songs in account never showed in Music. */
@@ -513,7 +518,8 @@ async function pullSongsLight(){
     const cur=localSongs();let changed=false;
     j.songs.forEach(x=>{if(x&&x.url)x.url=cleanMp3(x.url);const ex=x&&cur.find(y=>y.id===x.id);if(ex&&x.url&&ex.url!==x.url){ex.url=x.url;changed=true}if(x&&x.url&&!cur.some(y=>y.id===x.id||y.url===x.url)){
      cur.push({id:x.id,title:x.title||'Song Ai',url:x.url,style:x.style||'',time:x.time||0,server:true});changed=true}});
-    if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
+    if(changed){const now2=localSongs();cur.forEach(x=>{if(!now2.some(y=>y.id===x.id||y.url===x.url))now2.push(x)});
+     saveLs(songsKey(),now2.slice(0,300));renderMine()}
     const ss=$('syncStat');if(ss)ss.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
     return 'ok'}
    return 'err:'+((j&&j.error)||r.status);
@@ -620,7 +626,7 @@ async function postJson(base,path,data,ms){
 
 function showNow(title,note){const c=$('nowCard');if(!c)return;
  c.classList.add('show');$('nowTitle').textContent=title||'Song Ai';
- const th=lastThumbFor(title);const im=$('nowThumb');
+ let th=lastThumbFor(title);if(th&&th.length>60000)th='';const im=$('nowThumb');
  if(th)im.src=th;else im.removeAttribute('src');
  $('nowNote').textContent=note||''}
 function streamPlay(urls,title){const list=(Array.isArray(urls)?urls:[urls]).filter(Boolean).slice(0,2);
@@ -1055,7 +1061,7 @@ async function thumbExactSize(src,size){
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  try{ctx.filter='contrast(1.08) saturate(1.14) brightness(1.02)'}catch(e){}
  ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
- return c.toDataURL('image/png')}
+ return c.toDataURL('image/jpeg',0.88)}
 async function thumbShow(src,size,ratio){
  thumbData=await thumbExactSize(src,size||thumbSize);
  const im=$('thumbPreview');im.src=thumbData;im.style.display='block';
@@ -1065,7 +1071,7 @@ async function thumbShow(src,size,ratio){
  const nt=$('nowThumb');if(nt&&$('nowCard').classList.contains('show'))nt.src=thumbData;
  const sb=$('streamBox');if(sb&&sb.innerHTML)showNow($('nowTitle').textContent,'▶ Stream · ស្ដាប់មុនពេលបង្កើតចប់');
  try{const cur=localSongs();let ch=false;
-  cur.forEach(x=>{if(!x.thumb&&lastThumbFor(x.title)){x.thumb=thumbData;ch=true}});
+  cur.forEach(x=>{if(!x.thumb&&thumbData.length<=60000&&lastThumbFor(x.title)){x.thumb=thumbData;ch=true}});
   if(ch){saveLs(songsKey(),cur.slice(0,300));renderMine()}}catch(e){}
  syncAt=0;setTimeout(()=>syncAccountData(),300);
  $('thumbStatus').innerHTML='<span class="ok">✅ Thumbnail បង្កើតហើយ 100% · '+esc(size||thumbSize)+' · Download រួចរាល់ខាងក្រោម</span>'}
