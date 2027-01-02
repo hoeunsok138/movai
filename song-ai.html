@@ -770,7 +770,7 @@ async function googleLogin(){
    $('loginStatus').innerHTML='<span class="err">✕ បើក Google មិនបាន សូមពិនិត្យអ៊ីនធឺណិត</span>'}}
 $('googleBtn').onclick=googleLogin;
 /* preload Google so the one tap opens the Gmail list immediately */
-setTimeout(()=>{ensureGoogleClient().catch(()=>{})},600);
+setTimeout(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>ensureGoogleClient().catch(()=>{}),{timeout:4000});else ensureGoogleClient().catch(()=>{})},5000);
 $('logoutBtn').onclick=()=>{
  try{localStorage.setItem('pandy_explicit_logout_v391','1');
   localStorage.removeItem('pandy_token');localStorage.removeItem('pandy_refresh');
@@ -1046,11 +1046,12 @@ const I18N={
 };
 let LANG=localStorage.getItem('songai_lang')||'km';
 const ENMAP={},REV={};Object.keys(I18N).forEach(k=>{if(/[\u1780-\u17FF]/.test(k))ENMAP[k]=I18N[k];if(/[\u1780-\u17FF]/.test(I18N[k]))REV[k]=I18N[k]});Object.keys(ENMAP).forEach(k=>REV[ENMAP[k]]=k);
+const ENKEYS=Object.keys(ENMAP).sort((a,b)=>b.length-a.length),REVKEYS=Object.keys(REV).sort((a,b)=>b.length-a.length);
 function trText(t){
  if(!t||!t.trim())return t;
- const map=LANG==='en'?ENMAP:REV;
+ const map=LANG==='en'?ENMAP:REV,keys=LANG==='en'?ENKEYS:REVKEYS;
  let out=t;
- Object.keys(map).sort((a,b)=>b.length-a.length).forEach(k=>{if(out.includes(k))out=out.split(k).join(map[k])});
+ keys.forEach(k=>{if(out.includes(k))out=out.split(k).join(map[k])});
  if(LANG==='en')out=out.replace(/(\d+) songs/g,'$1 songs');
  return out}
 let translating=false;
@@ -1061,15 +1062,15 @@ function applyLang(){
  const skip=n=>{let e=n.parentElement;while(e){if(e.classList&&(e.classList.contains('song')||e.id==='langBar'))return true;e=e.parentElement}return false};
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
- nodes.forEach(n=>{if(!skip(n))n.nodeValue=trText(n.nodeValue)});
- document.querySelectorAll('[placeholder]').forEach(e=>{e.placeholder=trText(e.placeholder)});
+ nodes.forEach(n=>{if(!skip(n)){const v=trText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}});
+ document.querySelectorAll('[placeholder]').forEach(e=>{const v=trText(e.placeholder);if(v!==e.placeholder)e.placeholder=v});
  document.querySelectorAll('#langBar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===LANG));
  translating=false}
 function setLang(l){LANG=l;localStorage.setItem('songai_lang',l);applyLang();
  if(l==='en'&&$('writeLang').value==='Khmer')$('writeLang').value='English';
  if(l==='km'&&$('writeLang').value==='English')$('writeLang').value='Khmer'}
 document.querySelectorAll('#langBar button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
-new MutationObserver(()=>{if(!translating)applyLang()}).observe(document.body,{childList:true,subtree:true,characterData:true});
+let langTimer=0;const langObs=new MutationObserver(()=>{if(translating)return;clearTimeout(langTimer);langTimer=setTimeout(()=>{langObs.disconnect();applyLang();langObs.observe(document.body,{childList:true,subtree:true})},250)});langObs.observe(document.body,{childList:true,subtree:true});
 applyLang();
 </script>
 </body>
