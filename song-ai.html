@@ -135,10 +135,10 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div style="height:10px"></div>
 <div class="lab"><span>ទំហំរូបភាព</span></div>
 <div class="thumbgrid" id="thumbSizes">
-<button data-size="1280x720" class="on">1280 × 720<br><small>YouTube</small></button>
-<button data-size="1920x1080">1920 × 1080<br><small>Full HD</small></button>
-<button data-size="1080x1080">1080 × 1080<br><small>ការ៉េ</small></button>
-<button data-size="1080x1920">1080 × 1920<br><small>បញ្ឈរ Shorts</small></button>
+<button data-size="1080x1080" data-ratio="1:1">1:1<br><small>1080 × 1080</small></button>
+<button data-size="1080x1440" data-ratio="3:4">3:4<br><small>1080 × 1440</small></button>
+<button data-size="1920x1080" data-ratio="16:9" class="on">16:9<br><small>1920 × 1080 · YouTube</small></button>
+<button data-size="1080x1920" data-ratio="9:16">9:16<br><small>1080 × 1920 · Shorts</small></button>
 </div>
 <div style="height:10px"></div>
 <div class="lab"><span>រចនាប័ទ្ម Thumbnail</span></div>
@@ -808,8 +808,8 @@ genLabel();
    done with result_image, page polls report-one / report-image,
    crops/resizes to the exact chosen size, PNG/JPG download.
    No outside/server AI creates it. ===== */
-let thumbSize='1280x720',thumbStyle='Bold Music YouTube thumbnail, huge readable title text, dramatic singer, high contrast',thumbData='',thumbBusy=false,thumbPolling=false;
-$('thumbSizes').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;thumbSize=b.dataset.size;
+let thumbSize='1920x1080',thumbRatio='16:9',thumbStyle='Bold Music YouTube thumbnail, huge readable title text, dramatic singer, high contrast',thumbData='',thumbBusy=false,thumbPolling=false;
+$('thumbSizes').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;thumbSize=b.dataset.size;thumbRatio=b.dataset.ratio||thumbRatio;
  document.querySelectorAll('#thumbSizes button').forEach(x=>x.classList.toggle('on',x===b))});
 $('thumbStyles').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(!b)return;thumbStyle=b.dataset.style;
  document.querySelectorAll('#thumbStyles button').forEach(x=>x.classList.toggle('on',x===b))});
@@ -824,7 +824,7 @@ async function thumbExactSize(src,size){
  if(sr>tr){sw=Math.round(sh*tr);sx=Math.round((img.naturalWidth-sw)/2)}else{sh=Math.round(sw/tr);sy=Math.round((img.naturalHeight-sh)/2)}
  ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
  return c.toDataURL('image/png')}
-async function thumbShow(src,size){
+async function thumbShow(src,size,ratio){
  thumbData=await thumbExactSize(src,size||thumbSize);
  const im=$('thumbPreview');im.src=thumbData;im.style.display='block';
  $('thumbDl').style.display='flex';
@@ -848,7 +848,7 @@ async function pollThumb(job){
       {headers:{'X-Device-Id':deviceId(),...(tok?{Authorization:'Bearer '+tok}:{})}});
       const j=await r.json().catch(()=>null);img=(j&&j.image)||''}catch(e){}}
     if(!img&&rep.result_text&&/^data:image\//.test(rep.result_text.trim()))img=rep.result_text.trim();
-    if(img){thumbJobSave(null);await thumbShow(img,job.size);return true}
+    if(img){thumbJobSave(null);await thumbShow(img,job.size,job.ratio);return true}
     thumbJobSave(null);
     $('thumbStatus').innerHTML='<span class="err">✕ បង្កើត Thumbnail មិនបាន សូមសាកម្ដងទៀត</span>';
     return false}
@@ -867,7 +867,7 @@ $('thumbGo').onclick=async()=>{
  $('thumbStatus').innerHTML='<span class="spin"></span>កំពុងផ្ញើទៅអ្នកបង្កើត…';
  try{
   const [w,h]=thumbSize.split('x');
-  const ratio=(w/h>=1.7?'16:9':w/h<=0.6?'9:16':'1:1');
+  const ratio=thumbRatio||({'1080x1080':'1:1','1080x1440':'3:4','1920x1080':'16:9','1080x1920':'9:16'}[thumbSize]||'16:9');
   const message='[HENDA_AI_IMAGE batch=songai-thumb-'+Date.now()+' idx=1 total=1] '
    +'Muse himself is the creator. Generate this YouTube thumbnail image yourself now, fast, in ONE pass. No outside AI. Mark done with result_image immediately when generated.\n'
    +'<<<OUN_TEXT>>>\nYouTube thumbnail. Big title text on the image, EXACTLY this text, huge, bold, readable: "'+title+'"\n'
@@ -879,7 +879,7 @@ $('thumbGo').onclick=async()=>{
    +'មុនដាក់ result_image ត្រូវមើលរូបផ្ទៀងនឹងអត្ថបទ បើអក្សរខុសបង្កើតម្ដងទៀត។';
   const clientId='songai-thumb-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   const sent=await queueLyrics(message,clientId,'song-ai-thumbnail');
-  const job={id:sent.id,base:sent.base,started:Date.now(),size:thumbSize};
+  const job={id:sent.id,base:sent.base,started:Date.now(),size:thumbSize,ratio:thumbRatio};
   thumbJobSave(job);
   await pollThumb(job);
  }catch(e){
@@ -891,7 +891,7 @@ $('thumbGo').onclick=async()=>{
 function thumbDownload(type){
  if(!thumbData)return;
  const a=document.createElement('a');
- const finish=url=>{a.href=url;a.download='youtube-thumbnail-'+thumbSize+'.'+(type==='jpg'?'jpg':'png');
+ const finish=url=>{a.href=url;a.download='youtube-thumbnail-'+thumbRatio.replace(':','x')+'-'+thumbSize+'.'+(type==='jpg'?'jpg':'png');
   document.body.appendChild(a);a.click();a.remove()};
  if(type==='png'){finish(thumbData);return}
  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');
