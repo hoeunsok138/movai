@@ -156,6 +156,7 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 </div>
 <input type="file" id="coverFile" accept="audio/*,.mp3" hidden>
 <div class="note" id="attachNote"></div>
+<button class="tool" id="attachClear" style="display:none;width:100%;margin-top:8px">✕ ដក Cover ចេញ</button>
 </div>
 
 <div class="card">
@@ -164,6 +165,7 @@ button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div class="lab"><span>សំឡេងច្រៀង</span></div>
 <div class="seg" id="voiceSeg">
 <button data-v="male">ប្រុស</button><button data-v="female">ស្រី</button><button data-v="auto" class="on">Auto</button>
+<button data-v="myvoice">🎙 សំឡេងខ្ញុំ</button>
 </div>
 </div>
 
@@ -289,6 +291,12 @@ document.addEventListener('click',function(e){
 </div>
 </div></div>
 
+<div class="modal" id="voiceModal"><div class="sheet">
+<button class="x" data-close="voiceModal">✕</button>
+<h2>🎙 សំឡេងខ្ញុំពិត</h2>
+<p>ថតសំឡេងខ្លួនឯង 2 ជំហាន៖ ជំហាន 1 ច្រៀង/និយាយ 10–30 វិនាទី · ជំហាន 2 អានឃ្លាដែលប្រព័ន្ធឲ្យ។ បង្កើតសំឡេងរួច បទក្រោយៗច្រៀងជាសំឡេងនេះពិត។</p>
+<div id="voiceBody"></div>
+</div></div>
 <div class="modal" id="packModal"><div class="sheet">
 <button class="x" data-close="packModal">✕</button>
 <h2>⚡ Song Credits</h2><div id="buyBody"></div>
@@ -333,7 +341,7 @@ function email(){const m=me();if(m&&(m.googleEmail||m.email))return m.googleEmai
 function deviceId(){let v='';try{v=localStorage.getItem('pandy_device_id')||'';if(!v){v='dev_'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('pandy_device_id',v)}}catch(e){}return v}
 
 /* state */
-let voice='auto',instrumental=false,maxMode=false,coverName='',recordName='',busy=false;
+let voice='auto',instrumental=false,maxMode=false,coverName='',coverUrl='',coverUploading=false,myVoiceReady=false,busy=false;
 let styles=ls('songai_styles',['Pop']);if(!Array.isArray(styles)||!styles.length)styles=['Pop'];
 const STYLES=['Pop','Ballad','Lo-Fi','Acoustic','EDM','R&B','Rock','Hip Hop','Phonk','Jazz','Country','Classical','Khmer Traditional','Pleng Kar','Romvong','Saravan','Chapei','Ayay','Sad','Love','Hope','Angry','Cinematic'];
 const EMOS=['😢 Sad','💔 Heartbroken','😔 Regret','🥺 Longing','❤️ Love','🌅 Hope','😤 Angry'];
@@ -361,20 +369,149 @@ $('voiceSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');
 $('instSw').onclick=()=>{instrumental=!instrumental;$('instSw').classList.toggle('on',instrumental)};
 $('maxSw').onclick=()=>{maxMode=!maxMode;$('maxSw').classList.toggle('on',maxMode);genLabel()};
 
-/* record + cover (names sent to server like Song Ai; audio preview local) */
-let rec=null,chunks=[];
-$('recordBtn').onclick=async()=>{
- if(rec&&rec.state==='recording'){rec.stop();return}
- try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  rec=new MediaRecorder(stream);chunks=[];
-  rec.ondataavailable=e=>chunks.push(e.data);
-  rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recordName='my-voice.webm';
-   $('recordBtn').textContent='🎙 ថតសំឡេង';$('attachNote').textContent='🎙 ថតសំឡេងហើយ · '+recordName};
-  rec.start();$('recordBtn').textContent='⏹ ឈប់ថត';
- }catch(e){$('attachNote').textContent='បើក Mic មិនបាន៖ '+(e.message||e)}};
+/* Record My Voice + Upload Cover — REAL connection (Oun 2027-01-02
+   asked if these were only shown). Before: only the file NAME was sent
+   (file-name flags) and the audio never left the phone,
+   so the song came out unrelated. Now: the audio file itself uploads
+   to Oun's server (/api/voice/upload), Cover Generate calls the real
+   cover endpoint with that uploadUrl, and Record runs the provider
+   voice-clone flow (upload sample -> validate phrase -> record phrase
+   -> generate voice -> personaId on Generate). Server identity/credits
+   come from the Song Ai account token, one server DB1. */
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();
+ r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)})}
+async function uploadAudio(blob,filename){
+ const data=await blobToB64(blob);
+ const j=await postJson(AI_API,'/api/voice/upload',{email:email(),filename,data},180000);
+ if(!j||!j.ok||!j.url)throw new Error((j&&j.error)||'Upload សំឡេងមិនបាន');
+ return j.url}
+async function aiGet(path){const tok=token();
+ const r=await fetch(AI_API+path,{headers:tok?{'X-Pandy-Token':tok}:{}});
+ const j=await r.json().catch(()=>null);if(!j)throw new Error('Server '+r.status);return j}
+/* MediaRecorder gives webm/m4a; provider voice takes wav/mp3 — decode
+   and re-encode 16-bit mono WAV on the phone before upload. */
+async function toWav(blob){
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return{blob,name:'voice.wav',dur:0};
+ const ctx=new AC();const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+ const dur=buf.duration,sr=buf.sampleRate,n=buf.length,ch=buf.numberOfChannels;
+ const mono=new Float32Array(n);
+ for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)mono[i]+=d[i]/ch}
+ const out=new DataView(new ArrayBuffer(44+n*2));
+ const wstr=(o,t)=>{for(let i=0;i<t.length;i++)out.setUint8(o+i,t.charCodeAt(i))};
+ wstr(0,'RIFF');out.setUint32(4,36+n*2,true);wstr(8,'WAVEfmt ');
+ out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+ out.setUint32(24,sr,true);out.setUint32(28,sr*2,true);out.setUint16(32,2,true);
+ out.setUint16(34,16,true);wstr(36,'data');out.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,mono[i]));
+  out.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+ try{ctx.close()}catch(e){}
+ return{blob:new Blob([out.buffer],{type:'audio/wav'}),name:'my-voice.wav',dur}}
+let rec=null,recChunks=[],recStarted=0,recResolve=null,recTimer=0;
+function recordToggle(btn,noteEl,maxSec){
+ return new Promise(async(resolve,reject)=>{
+  if(rec&&rec.state==='recording'){recResolve={resolve,reject};rec.stop();return}
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   rec=new MediaRecorder(stream);recChunks=[];recStarted=Date.now();
+   rec.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
+   rec.onstop=async()=>{clearInterval(recTimer);stream.getTracks().forEach(t=>t.stop());
+    btn.textContent='🎙 ថតសំឡេង';
+    const blob=new Blob(recChunks,{type:rec.mimeType||'audio/webm'});
+    const done=recResolve;recResolve=null;rec=null;
+    try{const w=await toWav(blob);(done?done.resolve:resolve)(w)}
+    catch(e){(done?done.reject:reject)(new Error('បម្លែងសំឡេងមិនបាន៖ '+(e.message||e)))}};
+   rec.start();btn.textContent='⏹ ឈប់ថត';
+   const tick=()=>{const sec=Math.floor((Date.now()-recStarted)/1000);
+    noteEl.textContent='🔴 កំពុងថត '+sec+' វិនាទី… ចុច ឈប់ថត ពេលរួច';
+    if(sec>=maxSec&&rec&&rec.state==='recording'){recResolve={resolve,reject};rec.stop()}};
+   tick();recTimer=setInterval(tick,500);
+  }catch(e){reject(new Error('បើក Mic មិនបាន៖ '+(e.message||e)))}})}
+function voiceShow(html){$('voiceBody').innerHTML=html;if(typeof applyLang==='function')applyLang()}
+function selectMyVoice(){voice='myvoice';
+ document.querySelectorAll('#voiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v==='myvoice'));
+ if(maxMode){maxMode=false;$('maxSw').classList.remove('on');genLabel()}
+ $('attachNote').textContent='🎙 សំឡេងខ្ញុំរួចរាល់ — បទនឹងច្រៀងជាសំឡេងនេះពិត'}
+async function openVoice(){
+ await restoreSession();
+ if(!token()||!me()){openLogin('generate');status('សូមចូលគណនីក្នុង Song Ai នេះសិន','err');return}
+ $('voiceModal').classList.add('show');
+ voiceShow('<p><span class="spin"></span>កំពុងពិនិត្យសំឡេងក្នុងគណនី…</p>');
+ try{
+  const j=await postJson(AI_API,'/api/voice/check',{email:email()},60000);
+  if(j&&j.hasVoice&&j.available){myVoiceReady=true;
+   voiceShow('<p>✓ សំឡេងរបស់អ្នកមានក្នុងគណនីរួចរាល់ ប្រើបានភ្លាម។</p>'+
+    '<button class="tool" id="voiceUse" style="width:100%">🎙 ប្រើសំឡេងខ្ញុំ</button>'+
+    '<button class="tool" id="voiceRedo" style="width:100%;margin-top:8px">ថតសំឡេងថ្មីម្ដងទៀត</button>');
+   $('voiceUse').onclick=()=>{selectMyVoice();$('voiceModal').classList.remove('show')};
+   $('voiceRedo').onclick=voiceStep1;return}
+ }catch(e){}
+ voiceStep1()}
+function voiceStep1(){
+ voiceShow('<p><b>ជំហាន 1/2</b> · ចុចថត ហើយច្រៀង ឬនិយាយជាសំឡេងខ្លួនឯង 10–30 វិនាទី កន្លែងស្ងាត់។</p>'+
+  '<button class="tool" id="voiceRec1" style="width:100%">🎙 ថតសំឡេង</button><p id="voiceNote"></p>');
+ $('voiceRec1').onclick=async()=>{
+  const btn=$('voiceRec1'),note=$('voiceNote');
+  try{
+   const w=await recordToggle(btn,note,60);
+   if(w.dur<5)throw new Error('ថតខ្លីពេក សូមថតយ៉ាងតិច 10 វិនាទី');
+   note.innerHTML='<span class="spin"></span>កំពុង Upload សំឡេងទៅ Server…';
+   const voiceUrl=await uploadAudio(w.blob,w.name);
+   note.innerHTML='<span class="spin"></span>Upload ហើយ ✓ កំពុងឲ្យប្រព័ន្ធពិនិត្យសំឡេង…';
+   const v=await postJson(AI_API,'/api/voice/validate',
+    {email:email(),voiceUrl,vocalStartS:0,vocalEndS:Math.max(1,Math.floor(Math.min(w.dur,60)))},120000);
+   if(!v||!v.ok||!v.taskId)throw new Error((v&&v.error)||'ពិនិត្យសំឡេងមិនបាន');
+   let phrase='';
+   for(let i=0;i<60&&!phrase;i++){await new Promise(r=>setTimeout(r,3000));
+    const info=await aiGet('/api/voice/validate-info?email='+encodeURIComponent(email())+
+     '&taskId='+encodeURIComponent(v.taskId));
+    if(info.validateInfo)phrase=info.validateInfo;
+    else if(info.status==='fail')throw new Error(info.errorMessage||'សំឡេងនេះពិនិត្យមិនជាប់ សូមថតច្បាស់ជាងនេះ')}
+   if(!phrase)throw new Error('ប្រព័ន្ធពិនិត្យយូរពេក សូមសាកម្ដងទៀត');
+   voiceStep2(v.taskId,phrase);
+  }catch(e){note.textContent='✕ '+(e.message||e)}}}
+function voiceStep2(validateTaskId,phrase){
+ voiceShow('<p><b>ជំហាន 2/2</b> · ចុចថត ហើយអានឃ្លានេះឲ្យច្បាស់៖</p>'+
+  '<p style="font-size:19px;font-weight:900;color:#fff;line-height:1.5">'+esc(phrase)+'</p>'+
+  '<button class="tool" id="voiceRec2" style="width:100%">🎙 ថតសំឡេង</button><p id="voiceNote"></p>');
+ $('voiceRec2').onclick=async()=>{
+  const btn=$('voiceRec2'),note=$('voiceNote');
+  try{
+   const w=await recordToggle(btn,note,60);
+   note.innerHTML='<span class="spin"></span>កំពុង Upload សំឡេងអានឃ្លា…';
+   const verifyUrl=await uploadAudio(w.blob,w.name);
+   note.innerHTML='<span class="spin"></span>កំពុងបង្កើតសំឡេងរបស់អ្នក…';
+   const g=await postJson(AI_API,'/api/voice/generate',
+    {email:email(),taskId:validateTaskId,verifyUrl,voiceName:'My Voice'},120000);
+   if(!g||!g.ok||!g.taskId)throw new Error((g&&g.error)||'បង្កើតសំឡេងមិនបាន');
+   for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r,3000));
+    const info=await aiGet('/api/voice/record-info?email='+encodeURIComponent(email())+
+     '&taskId='+encodeURIComponent(g.taskId));
+    if(info.ready){myVoiceReady=true;selectMyVoice();
+     voiceShow('<p>✓ សំឡេងរបស់អ្នកបង្កើតហើយ រក្សាក្នុងគណនី។ ចុច Generate បទនឹងច្រៀងជាសំឡេងនេះពិត។</p>'+
+      '<button class="tool" id="voiceDone" style="width:100%">✓ ប្រើសំឡេងខ្ញុំ</button>');
+     $('voiceDone').onclick=()=>$('voiceModal').classList.remove('show');return}
+    if(info.status==='fail')throw new Error(info.errorMessage||'បង្កើតសំឡេងមិនជាប់ សូមថតឃ្លាឲ្យច្បាស់ម្ដងទៀត')}
+   throw new Error('បង្កើតសំឡេងយូរពេក សូមបើក 🎙 សំឡេងខ្ញុំ ពិនិត្យម្ដងទៀត');
+  }catch(e){note.textContent='✕ '+(e.message||e)}}}
+$('recordBtn').onclick=openVoice;
+$('voiceSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v="myvoice"]');
+ if(b&&!myVoiceReady)openVoice()});
+function coverNote(){$('attachClear').style.display=coverUrl?'block':'none'}
+$('attachClear').onclick=()=>{coverName='';coverUrl='';$('coverFile').value='';
+ $('attachNote').textContent='';coverNote()};
 $('coverBtn').onclick=()=>$('coverFile').click();
-$('coverFile').onchange=()=>{const f=$('coverFile').files[0];if(!f)return;coverName=f.name;
- $('attachNote').textContent='⬆ MP3 Cover · '+coverName};
+$('coverFile').onchange=async()=>{
+ const f=$('coverFile').files[0];if(!f)return;
+ coverName=f.name;coverUrl='';
+ if(f.size>20*1024*1024){$('attachNote').textContent='✕ File ធំពេក អតិបរមា 20 MB';return}
+ await restoreSession();
+ if(!token()||!me()){openLogin('generate');$('attachNote').textContent='សូមចូលគណនីសិន ទើប Upload Cover បាន';return}
+ coverUploading=true;
+ $('attachNote').innerHTML='<span class="spin"></span>កំពុង Upload បទពិតទៅ Server… '+esc(coverName);
+ try{coverUrl=await uploadAudio(f,coverName);
+  $('attachNote').textContent='✓ Upload ហើយ · Cover ពិតពីបទនេះ៖ '+coverName+' · ចុច Generate បទថ្មីនឹងតាមបទនេះ';
+ }catch(e){coverName='';$('attachNote').textContent='✕ Upload មិនបាន៖ '+(e.message||e)}
+ coverUploading=false;coverNote()};
 
 /* modals */
 $('creditBtn').onclick=()=>{buyPackages();$('packModal').classList.add('show')};
@@ -655,7 +792,7 @@ async function postJson(base,path,data,ms){
     the request before it left the phone: "Failed to fetch". Send
     exactly what the old website sends; retry while the server wakes,
     never retry a creation that may already have reached the server. */
- const isAi=base===AI_API,tries=isAi?6:1;let lastErr=null;
+ const isAi=base===AI_API,tries=(isAi&&!/cover|voice\/(validate|generate)/.test(path))?6:1;let lastErr=null;
  for(let i=0;i<tries;i++){
   const ctl=('AbortController' in window)?new AbortController():null;
   const tm=ctl?setTimeout(()=>ctl.abort(),ms||30000):null;
@@ -733,22 +870,34 @@ async function generate(){
  const style=[styles.join(', '),$('customStyle').value.trim()].filter(Boolean).join(', ');
  if(!title&&!lyrics&&!style){status('សូមដាក់ចំណងជើង អត្ថបទ ឬ Style ជាមុនសិន','err');return}
  busy=true;genLabel();startPct();$('streamBox').innerHTML='';delete $('streamBox').dataset.url;
- const genVoice=instrumental?'instrumental':(voice==='auto'?resolveAutoVoice(title,lyrics,style):voice);
+ const genVoice=instrumental?'instrumental':(voice==='auto'||voice==='myvoice'?resolveAutoVoice(title,lyrics,style):voice);
+ if(coverUploading){busy=false;genLabel();status('Cover កំពុង Upload សូមរង់ចាំបន្តិច','err');return}
+ if(coverName&&!coverUrl){busy=false;genLabel();status('Cover មិនទាន់ Upload ទៅ Server ទេ សូមជ្រើស File ម្ដងទៀត','err');return}
+ if(voice==='myvoice'&&!instrumental&&maxMode){maxMode=false;$('maxSw').classList.remove('on');genLabel()}
  showNow(title||'Song Ai','🖼️ កំពុងបង្កើតរូប Thumbnail តាមបទ…');
  try{autoThumbForSong({title:title,lyrics:lyrics,style:style,voice:genVoice})}catch(e){}
  status('<span class="spin"></span>កំពុងបង្កើតបទចម្រៀង ជាធម្មតា 1–3 នាទី…');
  try{
-  const j=await postJson(AI_API,'/api/gen/song',{
-   email:email(),provider:'suno',title,lyrics,style,
-   prompt:lyrics?'':(title+' '+style).trim(),
-   model:$('model').value,maxMode:!!maxMode,credits:maxMode?24:12,
-   coverMp3Name:coverName,recordedVoiceName:recordName,
-   stream:true,streamPreview:true,instrumental,
-   voice:instrumental?'random':genVoice},60000);
+  /* Cover attached = real cover endpoint with the uploaded audio URL;
+     My Voice = persona flag the server resolves to the cloned voice. */
+  const j=coverUrl
+   ?await postJson(AI_API,'/api/gen/song/cover',{
+     email:email(),uploadUrl:coverUrl,title,style,lyrics,instrumental,
+     model:$('model').value,maxMode:!!maxMode,
+     vocalGender:genVoice==='male'?'m':genVoice==='female'?'f':undefined,
+     myVoice:voice==='myvoice'&&!instrumental},180000)
+   :await postJson(AI_API,'/api/gen/song',{
+     email:email(),provider:'suno',title,lyrics,style,
+     prompt:lyrics?'':(title+' '+style).trim(),
+     model:$('model').value,maxMode:!!maxMode,credits:maxMode?24:12,
+     myVoice:voice==='myvoice'&&!instrumental,
+     stream:true,streamPreview:true,instrumental,
+     voice:instrumental?'random':(voice==='myvoice'?'myvoice':genVoice)},60000);
   if(j.songCredits!=null)setCredits(j.songCredits);
   else if(j.balance!=null)setCredits(j.balance);
   if(!j.ok){
    if(j.needLogin){openLogin('generate');throw new Error('សូមចូលគណនីក្នុង Song Ai នេះសិន រួចចុច Generate ម្ដងទៀត')}
+   if(j.needMyVoice){openVoice()}
    if(j.needBuy){buyPackages();$('packModal').classList.add('show')}
    throw new Error(j.error||'បង្កើតបទមិនបាន')}
   let songs=j.songs&&j.songs.length?j.songs:null;
@@ -1361,7 +1510,7 @@ const I18N={
 '♪ បង្កើតបទចម្រៀង':'♪ Create a Song','🎧 ស្ដាប់បទរបស់ខ្ញុំ':'🎧 Listen to My Songs','♪ បទថ្មីៗរបស់ខ្ញុំ':'♪ My Latest Songs',
 'មិនទាន់មានបទទេ':'No songs yet','♪ ចំណងជើងបទ':'♪ Song Title','ដាក់ចំណងជើងបទ…':'Enter song title…',
 '✎ អត្ថបទចម្រៀង':'✎ Lyrics','សរសេរអត្ថបទចម្រៀង… ឬចុច Ai សរសេរឲ្យ':'Write lyrics… or tap Ai Write',
-'🎙 ថតសំឡេង':'🎙 Record Voice','✨ Ai សរសេរ':'✨ Ai Write','ភ្លេងសុទ្ធ គ្មានសំឡេងច្រៀង':'Music only, no singing voice',
+'🎙 ថតសំឡេង':'🎙 Record Voice','🎙 សំឡេងខ្ញុំ':'🎙 My Voice','🎙 សំឡេងខ្ញុំពិត':'🎙 My Real Voice','✕ ដក Cover ចេញ':'✕ Remove Cover','✨ Ai សរសេរ':'✨ Ai Write','ភ្លេងសុទ្ធ គ្មានសំឡេងច្រៀង':'Music only, no singing voice',
 'សំឡេងច្រៀង':'Singing Voice','ប្រុស':'Male','ស្រី':'Female','ចុចរើសបានច្រើន':'Tap to select many',
 'Style ផ្ទាល់ខ្លួន… (ឧ. Khmer sad ballad, piano)':'Custom style… (e.g. sad ballad, piano)',
 'V6.1 Ultra · សំឡេងច្បាស់ជាងគេ':'V6.1 Ultra · Clearest voice','V6.1 Wild · ភ្លេងប្លែកៗ':'V6.1 Wild · Creative music',
