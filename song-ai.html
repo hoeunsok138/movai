@@ -226,6 +226,7 @@ input[type=password]:focus{border-color:#8b5cf6}
 <div class="card">
 <div class="lab"><span>♪ My Songs</span><small id="myCount"></small></div>
 <div id="mySongs"><div class="empty">មិនទាន់មានបទទេ<br>បង្កើតបទដំបូងរបស់អ្នកខាងលើ</div></div>
+<div id="syncStat" class="note" style="text-align:center;margin-top:8px"></div>
 </div>
 <div class="note">បង្កើតម្ដងបាន 2 បទ · MP3</div>
 </section>
@@ -497,7 +498,7 @@ async function syncAccountData(){
    /* token may belong to another server (Admin overwrote it): refresh
       the DB1 session once and pull again, never switch servers */
    if(!serverItems&&pass===0){try{await refreshOn(ACCOUNT_BASES[0])}catch(e){}}}
-  if(!serverItems)return;
+  if(!serverItems){const ss=$('syncStat');if(ss&&!localSongs().length)ss.innerHTML='✕ ទាញបទពីគណនីមិនបាន <button class="tool" onclick="syncAt=0;syncAccountData()">↻ សាកម្តងទៀត</button>';return}
   /* mark uploaded + pull every account song back (new phone restore) */
   const cur=localSongs();let changed=false;
   cur.forEach(x=>{if(!x.server){x.server=true;changed=true}});
@@ -510,6 +511,7 @@ async function syncAccountData(){
      cur.push({id:it.id,title:it.title||'Song Ai',url:it.url,style:it.style||'',time:it.time||0,server:true});changed=true}
    }catch(e){}}
   if(changed){saveLs(songsKey(),cur.slice(0,300));renderMine()}
+  const ss2=$('syncStat');if(ss2)ss2.textContent=cur.length?('✓ បទក្នុងគណនី '+cur.length+' បទ'):'';
   /* restore latest Song Ai thumbnail if this phone has none */
   if(!thumb){const t=serverItems.find(x=>x&&x.kind==='image'&&String(x.id).startsWith('songai-thumb-'));
    if(t){try{const tok=token();const r=await fetch(usedBase+'/ai-creations/item?id='+encodeURIComponent(t.id),
@@ -548,9 +550,14 @@ async function postJson(base,path,data,ms){
   const ctl=('AbortController' in window)?new AbortController():null;
   const tm=ctl?setTimeout(()=>ctl.abort(),ms||30000):null;
   try{const tok=token();
+   /* ROOT FIX 2027-01-02 My Songs empty: DB1 CORS allow-list is
+      Content-Type,Authorization,X-API-Key,X-Device-Id — sending
+      X-Pandy-Token to DB1 made the browser block /ai-creations/sync
+      at preflight, so the 2 account songs never pulled. X-Pandy-Token
+      is ONLY for the AI proxy; DB1 gets Authorization only. */
    const headers=isAi?{'Content-Type':'application/json',...(tok?{'X-Pandy-Token':tok}:{})}
     :{'Content-Type':'application/json','X-Device-Id':deviceId(),
-      ...(tok?{'X-Pandy-Token':tok,'Authorization':'Bearer '+tok}:{})};
+      ...(tok?{'Authorization':'Bearer '+tok}:{})};
    const r=await fetch(base+path,{method:'POST',headers,
     body:JSON.stringify(data),signal:ctl?ctl.signal:undefined});
    const j=await r.json().catch(()=>null);
